@@ -1,0 +1,789 @@
+{
+  "_about": "Bento OS settings: light/dark themes (Vivaldi1 / Vivaldi2) with the wallpaper, tab bar setup. Applied by the installers.",
+  "wallpaper": {
+    "id": "RATXNDJ2O4JNNEND3DRZZCKMA6G4736G.jpg",
+    "file": "wallpaper.jpg"
+  },
+  "set": {
+    "vivaldi.address_bar.position": 0,
+    "vivaldi.address_bar.visible": false,
+    "vivaldi.auto_hide": {
+      "enabled": false
+    },
+    "vivaldi.bookmarks.bar.visible": false,
+    "vivaldi.clock": {
+      "button_show_date": false,
+      "button_show_name": false,
+      "button_style": 1
+    },
+    "vivaldi.dashboard.columns": 3,
+    "vivaldi.features": {
+      "feeds": true
+    },
+    "vivaldi.keyboard": {
+      "tab_to_all": 0,
+      "tab_to_all_uses_system_default": false
+    },
+    "vivaldi.panels.elements": [
+      {
+        "id": "PanelBookmarks",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelReadingList",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelDownloads",
+        "resizable": false,
+        "width": 260
+      },
+      {
+        "id": "PanelHistory",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelNotes",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelWindow",
+        "resizable": false,
+        "width": 463
+      },
+      {
+        "id": "PanelTranslate",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelMail",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelCalendar",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelTasks",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelFeeds",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelContacts",
+        "resizable": false,
+        "width": -1
+      },
+      {
+        "id": "PanelSession",
+        "resizable": false,
+        "width": -1
+      }
+    ],
+    "vivaldi.panels.position": 1,
+    "vivaldi.panels.window_defaults": {
+      "barVisible": false,
+      "contentVisible": false,
+      "width": 463
+    },
+    "vivaldi.startpage": {
+      "navigation": 2,
+      "speed_dial": {
+        "columns": 8
+      }
+    },
+    "vivaldi.status_bar": {
+      "display": 1
+    },
+    "vivaldi.system.mac": {
+      "action_on_double_click": "Minimize",
+      "keyboard_ui_mode": 0,
+      "menubar_visible_in_fullscreen": false,
+      "swipe_scroll_direction": false
+    },
+    "vivaldi.system.search_engine": {
+      "default": {
+        "index": 5,
+        "last_change": 10000175
+      }
+    },
+    "vivaldi.tabs": {
+      "bar": {
+        "position": 0
+      },
+      "double_click": 2,
+      "never_close_last": true,
+      "stacking": {
+        "mode": 3,
+        "open_accordions": []
+      },
+      "visible": true
+    },
+    "vivaldi.toolbars.navigation": [
+      "Back",
+      "Forward",
+      "Reload",
+      "Home",
+      "AddressField",
+      "DownloadButton",
+      "Spacer",
+      "Extensions",
+      "VPNButton",
+      "UpdateButton",
+      "AccountButton"
+    ],
+    "vivaldi.toolbars.status": [
+      "Settings",
+      "BreakMode",
+      "SyncStatus",
+      "MailStatus",
+      "CalendarStatus",
+      "StatusInfo",
+      "VersionInfo",
+      "AutoHideToggle",
+      "CaptureImages",
+      "TilingToggle",
+      "PageActions",
+      "Zoom",
+      "Clock"
+    ],
+    "vivaldi.toolbars.tabbar_after": [
+      "NewTab",
+      "FlexibleSpacer",
+      "COMMAND_vostimer",
+      "COMMAND_vosdate",
+      "Clock",
+      "PanelToggle"
+    ],
+    "vivaldi.toolbars.tabbar_before": [
+      "COMMAND_vosbento",
+      "COMMAND_vosmission",
+      "FlexibleSpacer",
+      "Back",
+      "AddressField"
+    ],
+    "vivaldi.webpages": {
+      "tab_focuses_links": true
+    },
+    "vivaldi.workspaces.button": {
+      "show_name": false
+    },
+    "account_values.vivaldi.address_bar": {
+      "autocomplete": {
+        "enabled": true,
+        "suffix_expansion": {
+          "enabled": false
+        }
+      },
+      "extensions": {
+        "render_in_dropdown": true,
+        "show_all_toggle": true
+      },
+      "highlight_base_domain": true,
+      "inline_search": {
+        "suggest_on_nickname": false
+      },
+      "omnibox": {
+        "cutcopy_encoded": true,
+        "enabled": true,
+        "show_typed_history": true
+      },
+      "search": {
+        "display": 0,
+        "in_new_tab": false,
+        "show_favicon": true,
+        "show_keyword": false
+      },
+      "select_on_click": true,
+      "show_full_url": false,
+      "show_progress": false,
+      "show_qr_generator": false,
+      "strip_javascript_on_paste": true,
+      "url_open_shortcut": 0
+    },
+    "account_values.vivaldi.appearance": {
+      "disable_title_bar": true
+    },
+    "account_values.vivaldi.bookmarks.bar": {
+      "display": 3,
+      "position": 0,
+      "sorting": {
+        "sortField": "manually",
+        "sortOrder": 1
+      },
+      "visible": false
+    },
+    "account_values.vivaldi.mouse_wheel": {
+      "tab_switch": false
+    },
+    "account_values.vivaldi.notes": {
+      "creation": {
+        "add_screenshot": true,
+        "notify": true,
+        "show_panel": false
+      },
+      "manager": {
+        "layout": 1
+      }
+    },
+    "account_values.vivaldi.page": {
+      "search": {
+        "in_background": false
+      }
+    },
+    "account_values.vivaldi.panels": {
+      "as_overlay": {
+        "auto_close": false,
+        "enabled": true
+      },
+      "lazy_load": true,
+      "show_close_button": true,
+      "show_folder_badge": true,
+      "show_toggle": false,
+      "translate": {
+        "paste": false,
+        "redirect": false
+      },
+      "window": {
+        "drag_to_stack": true,
+        "show_pinned_group": true,
+        "single_click_opens": false
+      }
+    },
+    "account_values.vivaldi.popups": {
+      "show_in_tab": false
+    },
+    "account_values.vivaldi.quick_commands.keep_value": false,
+    "account_values.vivaldi.reading_list": {
+      "panel": {
+        "single_click_opens": false
+      },
+      "show_counter": true
+    },
+    "account_values.vivaldi.sessions": {
+      "save_days": 3,
+      "save_on_exit": 1
+    },
+    "account_values.vivaldi.settings": {
+      "in_tab": false
+    },
+    "account_values.vivaldi.startpage": {
+      "navigation_shorcuts": false,
+      "speed_dial": {
+        "add_button_visible": false,
+        "controls_visible": true,
+        "delete_visible": false,
+        "display_search": false,
+        "favicon_visible": true,
+        "game_button_show": false,
+        "titles_visible": 0
+      }
+    },
+    "account_values.vivaldi.tabs": {
+      "activation": {
+        "on_clone": 0,
+        "on_close": 0,
+        "prefer_related": true
+      },
+      "active_min_size": 30,
+      "align_next": true,
+      "at_edge": false,
+      "bar": {
+        "height": 150,
+        "width": 260
+      },
+      "close_button_left": true,
+      "close_button_permanent": false,
+      "confirm_closing_tabs": true,
+      "counter_detection": true,
+      "cycle_by_recent_order": true,
+      "dim_hibernated": true,
+      "focus_webview": false,
+      "horizontal_scrolling": false,
+      "minimize": true,
+      "never_close_last": true,
+      "new_page": {
+        "link": 0
+      },
+      "new_placement": 2,
+      "open_new_in_background": false,
+      "page_load_info": 3,
+      "selection": {
+        "enabled": true,
+        "include_active": true
+      },
+      "show_close_button": false,
+      "show_separator": true,
+      "stacking": {
+        "allow_dnd": true,
+        "auto_expand": false
+      },
+      "thumbnails": false,
+      "tooltip": true,
+      "unread": false,
+      "visible": true,
+      "visual_switch": {
+        "enable": false
+      }
+    },
+    "account_values.vivaldi.theme": {
+      "use_animation": true
+    },
+    "account_values.vivaldi.workspaces": {
+      "button": {
+        "show_name": false
+      },
+      "enabled": true
+    },
+    "default_search_provider": {
+      "guid": "485bf7d3-0215-45af-87dc-538868000001",
+      "guid_image": "485bf7d3-0215-45af-87dc-538868000001",
+      "guid_private": "485bf7d3-0215-45af-87dc-538868000007",
+      "guid_search_field": "485bf7d3-0215-45af-87dc-538868000001",
+      "guid_search_field_private": "485bf7d3-0215-45af-87dc-538868000007",
+      "guid_speeddials": "485bf7d3-0215-45af-87dc-538868000001",
+      "guid_speeddials_private": "485bf7d3-0215-45af-87dc-538868000007",
+      "reset_occurred": false
+    },
+    "vivaldi.theme.dim_blurred": false
+  },
+  "reset": [],
+  "themeIds": [
+    "Vivaldi1",
+    "Vivaldi2",
+    "VivaldiZen",
+    "VivaldiSoria",
+    "VivaldiForest",
+    "VivaldiKawaii",
+    "Vivaldi10",
+    "Vivaldi4",
+    "Vivaldi7",
+    "Vivaldi5",
+    "Vivaldi9"
+  ],
+  "systemThemes": [
+    {
+      "accentFromPage": true,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 1,
+      "backgroundImage": "chrome://vivaldi-data/local-image/RATXNDJ2O4JNNEND3DRZZCKMA6G4736G.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 10,
+      "colorAccentBg": "#ef3939",
+      "colorBg": "#f5f5f5",
+      "colorFg": "#383838",
+      "colorHighlightBg": "#5D7AEE",
+      "colorPosition": "tabbar",
+      "colorWindowBg": "",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_gradient_09.webp",
+      "engineVersion": 1,
+      "id": "Vivaldi1",
+      "name": "Vivaldi",
+      "preferSystemAccent": false,
+      "radius": 14,
+      "transparencyTabBar": false,
+      "transparencyTabs": true,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": true,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 0,
+      "backgroundImage": "chrome://vivaldi-data/local-image/RATXNDJ2O4JNNEND3DRZZCKMA6G4736G.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 6,
+      "colorAccentBg": "#cfcfcf",
+      "colorBg": "#000000",
+      "colorFg": "#d3d9e3",
+      "colorHighlightBg": "#7aa0ff",
+      "colorPosition": "tabbar",
+      "colorWindowBg": "#2e2f37",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_dark-8.png",
+      "engineVersion": 1,
+      "id": "Vivaldi2",
+      "name": "Dark",
+      "preferSystemAccent": false,
+      "radius": 14,
+      "transparencyTabBar": false,
+      "transparencyTabs": true,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": false,
+      "accentSaturationLimit": 1,
+      "alpha": 0.3,
+      "backgroundImage": "/resources/bg_zen-8.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 10,
+      "colorAccentBg": "#728a92",
+      "colorBg": "#f7f7f7",
+      "colorFg": "#2f2d2d",
+      "colorHighlightBg": "#657bec",
+      "colorPosition": "unified",
+      "colorWindowBg": "#f7f7f7",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_zen-8.jpg",
+      "engineVersion": 1,
+      "id": "VivaldiZen",
+      "name": "Zen",
+      "preferSystemAccent": false,
+      "radius": 14,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": false,
+      "accentSaturationLimit": 1,
+      "alpha": 0,
+      "backgroundImage": "/resources/bg_soria-8.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 10,
+      "colorAccentBg": "#d6dae1",
+      "colorBg": "#f7f7f7",
+      "colorFg": "#2f2d2d",
+      "colorHighlightBg": "#c75a00",
+      "colorPosition": "unified",
+      "colorWindowBg": "#f7f7f7",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_soria-8.jpg",
+      "engineVersion": 1,
+      "id": "VivaldiSoria",
+      "name": "Soria Moria",
+      "preferSystemAccent": false,
+      "radius": 8,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": false,
+      "accentSaturationLimit": 1,
+      "alpha": 0.2,
+      "backgroundImage": "/resources/bg_forest-8.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 10,
+      "colorAccentBg": "#5d68fd",
+      "colorBg": "#162e64",
+      "colorFg": "#dbe9ff",
+      "colorHighlightBg": "#f1a8ff",
+      "colorPosition": "unified",
+      "colorWindowBg": "#2e2f37",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_forest-8.jpg",
+      "dimBlurred": false,
+      "engineVersion": 1,
+      "id": "VivaldiForest",
+      "name": "Sunset Forest",
+      "preferSystemAccent": false,
+      "radius": 8,
+      "simpleScrollbar": false,
+      "transparencyTabBar": true,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": false,
+      "accentSaturationLimit": 1,
+      "alpha": 0.52,
+      "backgroundImage": "/resources/bg_kawaii-8.jpg",
+      "backgroundPosition": "stretch",
+      "backgroundSource": "",
+      "blur": 2,
+      "colorAccentBg": "#6b568a",
+      "colorBg": "#f7f1ed",
+      "colorFg": "#2c354e",
+      "colorHighlightBg": "#d52a8e",
+      "colorPosition": "unified",
+      "colorWindowBg": "#2e2f37",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg_kawaii-8.jpg",
+      "dimBlurred": false,
+      "engineVersion": 1,
+      "id": "VivaldiKawaii",
+      "name": "Kawaii Clouds",
+      "preferSystemAccent": false,
+      "radius": 14,
+      "simpleScrollbar": true,
+      "transparencyTabBar": true,
+      "transparencyTabs": true,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": true,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 0.85,
+      "backgroundImage": "/resources/bg-paint.webp",
+      "backgroundPosition": "stretch",
+      "blur": 8,
+      "colorAccentBg": "#ff7452",
+      "colorBg": "#f7f7f7",
+      "colorFg": "#585555",
+      "colorHighlightBg": "#1ab5d1",
+      "colorWindowBg": "#f7f7f7",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg-paint.webp",
+      "engineVersion": 1,
+      "id": "Vivaldi10",
+      "name": "Paint",
+      "preferSystemAccent": false,
+      "radius": 6,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": true,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 0.85,
+      "backgroundImage": "/resources/bg-soft-pink.webp",
+      "backgroundPosition": "stretch",
+      "blur": 8,
+      "colorAccentBg": "#9e769a",
+      "colorBg": "#f7f7f7",
+      "colorFg": "#5d4b5a",
+      "colorHighlightBg": "#9e769a",
+      "colorWindowBg": "#f7f7f7",
+      "contrast": 0,
+      "defaultBackground": "/resources/bg-soft-pink.webp",
+      "engineVersion": 1,
+      "id": "Vivaldi4",
+      "name": "Soft Pink",
+      "preferSystemAccent": false,
+      "radius": 14,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": true,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 0.8,
+      "backgroundImage": "/resources/bg_alt_4.webp",
+      "backgroundPosition": "stretch",
+      "blur": 10,
+      "colorAccentBg": "#29b2a4",
+      "colorBg": "#f1efea",
+      "colorFg": "#192419",
+      "colorHighlightBg": "#e9780e",
+      "colorPosition": "unified",
+      "colorWindowBg": "#f1efea",
+      "contrast": 1,
+      "defaultBackground": "/resources/bg_alt_4.webp",
+      "engineVersion": 1,
+      "id": "Vivaldi7",
+      "name": "Beach",
+      "preferSystemAccent": false,
+      "radius": 5,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": true,
+      "accentSaturationLimit": 1,
+      "alpha": 1,
+      "backgroundImage": "",
+      "backgroundPosition": "stretch",
+      "blur": 0,
+      "buttons": {
+        "Back": "/resources/theme/vivaldi/Back.svg",
+        "BreakMode": "/resources/theme/vivaldi/BreakMode.svg",
+        "CalendarStatus": "/resources/theme/vivaldi/CalendarStatus.svg",
+        "CaptureImages": "/resources/theme/vivaldi/CaptureImages.svg",
+        "Clock": "/resources/theme/vivaldi/Clock.svg",
+        "DownloadButton": "/resources/theme/vivaldi/DownloadButton.svg",
+        "Extensions": "/resources/theme/vivaldi/Extensions.svg",
+        "FastForward": "/resources/theme/vivaldi/FastForward.svg",
+        "Forward": "/resources/theme/vivaldi/Forward.svg",
+        "Home": "/resources/theme/vivaldi/Home.svg",
+        "ImagesToggle": "/resources/theme/vivaldi/ImagesToggle.svg",
+        "MailBack": "/resources/theme/vivaldi/MailBack.svg",
+        "MailCompose": "/resources/theme/vivaldi/MailCompose.svg",
+        "MailComposeFormat": "/resources/theme/vivaldi/MailRenderingMethod.svg",
+        "MailComposeFormatText": "/resources/theme/vivaldi/MailRenderingMethodText.svg",
+        "MailComposerDock": "/resources/theme/vivaldi/MailComposerDock.svg",
+        "MailComposerUndock": "/resources/theme/vivaldi/MailComposerUndock.svg",
+        "MailForward": "/resources/theme/vivaldi/MailForward.svg",
+        "MailMsgArchive": "/resources/theme/vivaldi/MailMsgArchive.svg",
+        "MailMsgArchiveRestore": "/resources/theme/vivaldi/MailMsgArchiveRestore.svg",
+        "MailMsgAttach": "/resources/theme/vivaldi/MailMsgAttach.svg",
+        "MailMsgDiscard": "/resources/theme/vivaldi/MailMsgDiscard.svg",
+        "MailMsgEdit": "/resources/theme/vivaldi/MailMsgEdit.svg",
+        "MailMsgFlag": "/resources/theme/vivaldi/MailMsgFlag.svg",
+        "MailMsgForward": "/resources/theme/vivaldi/MailMsgForward.svg",
+        "MailMsgLabel": "/resources/theme/vivaldi/MailMsgLabel.svg",
+        "MailMsgMove": "/resources/theme/vivaldi/MailMsgMove.svg",
+        "MailMsgReply": "/resources/theme/vivaldi/MailMsgReply.svg",
+        "MailMsgReplyToAll": "/resources/theme/vivaldi/MailMsgReplyToAll.svg",
+        "MailMsgSend": "/resources/theme/vivaldi/MailMsgSend.svg",
+        "MailMsgShowHeaders": "/resources/theme/vivaldi/MailMsgShowHeaders.svg",
+        "MailMsgSpam": "/resources/theme/vivaldi/MailMsgSpam.svg",
+        "MailMsgSpamRestore": "/resources/theme/vivaldi/MailMsgSpamRestore.svg",
+        "MailMsgStatusRead": "/resources/theme/vivaldi/MailMsgStatusRead.svg",
+        "MailMsgStatusUnread": "/resources/theme/vivaldi/MailMsgStatusUnread.svg",
+        "MailMsgTrash": "/resources/theme/vivaldi/MailMsgTrash.svg",
+        "MailMsgTrashRestore": "/resources/theme/vivaldi/MailMsgTrashRestore.svg",
+        "MailReload": "/resources/theme/vivaldi/MailReload.svg",
+        "MailRenderingMethod": "/resources/theme/vivaldi/MailRenderingMethod.svg",
+        "MailRenderingMethodText": "/resources/theme/vivaldi/MailRenderingMethodText.svg",
+        "MailStatus": "/resources/theme/vivaldi/MailStatus.svg",
+        "MailViewLayout": "/resources/theme/vivaldi/MailViewLayout.svg",
+        "MailViewThreading": "/resources/theme/vivaldi/MailViewThreading.svg",
+        "PageActions": "/resources/theme/vivaldi/PageActions.svg",
+        "PanelBookmarks": "/resources/theme/vivaldi/PanelBookmarks.svg",
+        "PanelCalendar": "/resources/theme/vivaldi/PanelCalendar.svg",
+        "PanelContacts": "/resources/theme/vivaldi/PanelContacts.svg",
+        "PanelDownloads": "/resources/theme/vivaldi/PanelDownloads.svg",
+        "PanelFeeds": "/resources/theme/vivaldi/PanelFeeds.svg",
+        "PanelHistory": "/resources/theme/vivaldi/PanelHistory.svg",
+        "PanelMail": "/resources/theme/vivaldi/PanelMail.svg",
+        "PanelNotes": "/resources/theme/vivaldi/PanelNotes.svg",
+        "PanelReadingList": "/resources/theme/vivaldi/PanelReadingList.svg",
+        "PanelSession": "/resources/theme/vivaldi/PanelSession.svg",
+        "PanelTasks": "/resources/theme/vivaldi/PanelTasks.svg",
+        "PanelToggle": "/resources/theme/vivaldi/PanelToggle.svg",
+        "PanelTranslate": "/resources/theme/vivaldi/PanelTranslate.svg",
+        "PanelWeb": "/resources/theme/vivaldi/PanelWeb.svg",
+        "PanelWindow": "/resources/theme/vivaldi/PanelWindow.svg",
+        "Proxy": "/resources/theme/vivaldi/Proxy.svg",
+        "ReadingList": "/resources/theme/vivaldi/ReadingList.svg",
+        "Reload": "/resources/theme/vivaldi/Reload.svg",
+        "Rewind": "/resources/theme/vivaldi/Rewind.svg",
+        "SearchField": "/resources/theme/vivaldi/SearchField.svg",
+        "Settings": "/resources/theme/vivaldi/Settings.svg",
+        "Stop": "/resources/theme/vivaldi/Stop.svg",
+        "SyncStatus": "/resources/theme/vivaldi/SyncStatus.svg",
+        "SyncedTabs": "/resources/theme/vivaldi/SyncStatus.svg",
+        "TabsTrash": "/resources/theme/vivaldi/MailMsgTrash.svg",
+        "TilingToggle": "/resources/theme/vivaldi/TilingToggle.svg",
+        "ToggleAutoHide": "/resources/theme/vivaldi/ToggleAutoHide.svg",
+        "UpdateButton": "/resources/theme/vivaldi/UpdateButton.svg",
+        "WorkspaceButton": "/resources/theme/vivaldi/WorkspaceButton.svg"
+      },
+      "colorAccentBg": "#cccccc",
+      "colorBg": "#f6f6f6",
+      "colorFg": "#333333",
+      "colorHighlightBg": "#4c70f0",
+      "colorWindowBg": "#edeef2",
+      "contrast": 1,
+      "defaultBackground": "",
+      "engineVersion": 1,
+      "id": "Vivaldi5",
+      "name": "Subtle",
+      "preferSystemAccent": true,
+      "radius": 7,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    },
+    {
+      "accentFromPage": false,
+      "accentOnWindow": false,
+      "accentSaturationLimit": 1,
+      "alpha": 1,
+      "backgroundImage": "",
+      "backgroundPosition": "stretch",
+      "blur": 0,
+      "colorAccentBg": "#404076",
+      "colorBg": "#23234f",
+      "colorFg": "#c0c0f1",
+      "colorHighlightBg": "#5f79fd",
+      "colorPosition": "unified",
+      "colorWindowBg": "#1b1a42",
+      "contrast": 2,
+      "defaultBackground": "",
+      "engineVersion": 1,
+      "id": "Vivaldi9",
+      "name": "Private",
+      "preferSystemAccent": false,
+      "radius": 4,
+      "transparencyTabBar": false,
+      "transparencyTabs": false,
+      "url": "",
+      "version": 1
+    }
+  ],
+  "setOnce": {
+    "vivaldi.themes.current": "Vivaldi1"
+  },
+  "_aboutUpdatesOnce": "Additions to the default setup for machines installed before them. Each id is applied once per machine (recorded in User Data/VivaldiOS/updates-once.done); 'insert' puts an item in a toolbar before another one, unless it is already there.",
+  "updatesOnce": [],
+  "userThemes": [],
+  "_synced": "visual settings copied from the Mac by sync-settings-from-mac.py",
+  "osChains": [
+    {
+      "category": "CATEGORY_COMMAND_CHAIN",
+      "chain": [],
+      "key": "vosbento",
+      "label": "OS · Bento",
+      "name": "COMMAND_vosbento"
+    },
+    {
+      "category": "CATEGORY_COMMAND_CHAIN",
+      "chain": [],
+      "key": "vosmission",
+      "label": "OS · Desktops",
+      "name": "COMMAND_vosmission"
+    },
+    {
+      "category": "CATEGORY_COMMAND_CHAIN",
+      "chain": [],
+      "key": "vostimer",
+      "label": "OS · Timer",
+      "name": "COMMAND_vostimer"
+    },
+    {
+      "category": "CATEGORY_COMMAND_CHAIN",
+      "chain": [],
+      "key": "vosdate",
+      "label": "OS · Date",
+      "name": "COMMAND_vosdate"
+    },
+    {
+      "category": "CATEGORY_COMMAND_CHAIN",
+      "chain": [],
+      "key": "vosdark",
+      "label": "OS · Dark Mode",
+      "name": "COMMAND_vosdark"
+    }
+  ]
+}

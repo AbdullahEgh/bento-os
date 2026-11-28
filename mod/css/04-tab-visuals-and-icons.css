@@ -1,0 +1,349 @@
+/* Individual tab slots (favicon-only layout) */
+#tabs-container .tab-position {
+  flex: 0 0 30px !important;  /* was var(--tabW) */
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  position: static !important;
+  --Width: 30px !important;
+  --Height: 30px !important;
+}
+
+#tabs-container .tab {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* New-tab button tab */
+.tab-strip .newtab {
+  flex: 0 0 30px !important;  /* was var(--tabW) */
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  position: static !important;
+  left: auto !important;
+}
+
+/* Center icon inside each tab cell */
+#tabs-container .tab-wrapper,
+#tabs-container .tab,
+#tabs-container .tab .tab-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+
+/* Hide all tab text and default indicators */
+#tabs-container .tab .title,
+#tabs-container .tab .close,
+#tabs-container .tab .indicator,
+#tabs-container .tab .progress-indicator,
+#tabs-container .tab .thumbnail-image,
+#tabs-container .tab .audio,
+#tabs-container .tab .tab-header::before,
+#tabs-container .tab .tab-header::after {
+  display: none !important;
+}
+
+/* Favicon / site icon size */
+#tabs-container .tab .favicon,
+#tabs-container .tab .site-icon {
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+}
+
+/* Active vs inactive tab styling */
+.tab.active {
+  filter: opacity(1.0) !important;
+  transform: scale(1) !important;
+  width: 30px !important;
+  max-width: 30px !important;
+}
+
+.tab:not(.active) {
+  filter: none !important; /* was opacity(0.75): full opacity like the active tab */
+  transform: scale(1) !important;
+  width: 30px !important;
+  max-width: 30px !important;
+}
+
+/* Remove any halo/border around favicons */
+#tabs-container .tab .favicon,
+#tabs-container .tab .site-icon,
+#tabs-container .tab.active .favicon,
+#tabs-container .tab.active .site-icon,
+#tabs-container .tab .favicon *,
+#tabs-container .tab .site-icon *,
+#tabs-container .tab.active .favicon *,
+#tabs-container .tab.active .site-icon * {
+  border: 0 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: 0 !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-mask-box-image: none !important;
+  mask-border: none !important;
+  -webkit-mask-composite: source-over !important;
+}
+
+#tabs-container .tab .site-icon svg,
+#tabs-container .tab .favicon svg,
+#tabs-container .tab.active .site-icon svg,
+#tabs-container .tab.active .favicon svg,
+#tabs-container .tab .site-icon svg *,
+#tabs-container .tab .favicon svg * {
+  stroke: none !important;
+  stroke-width: 0 !important;
+  stroke-opacity: 0 !important;
+  shape-rendering: auto !important;
+  vector-effect: none !important;
+  paint-order: fill !important;
+  filter: none !important;
+}
+
+#tabs-container .tab .favicon::before,
+#tabs-container .tab .favicon::after,
+#tabs-container .tab .site-icon::before,
+#tabs-container .tab .site-icon::after,
+#tabs-container .tab.active .favicon::before,
+#tabs-container .tab.active .favicon::after,
+#tabs-container .tab.active .site-icon::before,
+#tabs-container .tab.active .site-icon::after {
+  content: none !important;
+  display: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#tabs-container .tab .favicon img,
+#tabs-container .tab .site-icon img,
+#tabs-container .tab.active .favicon img,
+#tabs-container .tab.active .site-icon img {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* All tabs get the same solid background as the selected tab.
+   --colorBg is the theme background: white in light mode, dark grey in dark mode. */
+#browser #tabs-container .tab:not(.active),
+#browser #tabs-container .tab:not(.active):hover {
+  background-color: var(--colorBg) !important;
+  background-image: none !important;
+}
+
+/* New-tab (+) button: icon colour follows the tab bar background.
+   With the website colour on the tab bar, use its matching readable colour
+   (--colorAccentFg: light on dark sites, dark on light sites);
+   otherwise use the theme text colour. */
+#browser.color-behind-tabs-on .tab-strip .newtab,
+#browser.color-behind-tabs-on .tab-strip .newtab button {
+  color: var(--colorAccentFg) !important;
+  fill: var(--colorAccentFg) !important;
+}
+#browser.color-behind-tabs-off .tab-strip .newtab,
+#browser.color-behind-tabs-off .tab-strip .newtab button {
+  color: var(--colorFg) !important;
+  fill: var(--colorFg) !important;
+}
+#browser .tab-strip .newtab svg {
+  fill: currentColor !important;
+}
+
+/* Built-in page icons (Start Page / new tab, Settings, ...) are drawn in the
+   tab's text colour. On a dark tinted tab bar that colour is white, but every
+   tab sits on a theme-coloured circle (white in light mode), so the icon
+   vanished. Use the theme text colour, which always contrasts with the circle. */
+#browser #tabs-container .tab .favicon.svg,
+#browser #tabs-container .tab .favicon.svg span,
+#browser #tabs-container .tab .favicon.svg svg {
+  color: var(--colorFg) !important;
+  fill: var(--colorFg) !important;
+  opacity: 1 !important;
+}
+#browser #tabs-container .tab .favicon.svg svg * {
+  fill: currentColor !important;
+}
+
+/* Tabs of one split window share one long pill (floating-tile.js marks them
+   with data-ft-pill = first / mid / last): the pill is drawn behind them and
+   runs over the gaps between them; a solo app stays a circle. The selected
+   tab keeps its own highlight on top of the pill. */
+#browser #tabs-container .tab-position[data-ft-pill] {
+  position: relative !important;
+  isolation: isolate !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill]::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  height: 30px !important;
+  transform: translateY(-50%) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: -1 !important;
+  background: var(--colorBg) !important;
+  pointer-events: none !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="first"]::before {
+  right: -6px !important;                     /* across the gap to the next tab */
+  border-radius: 15px 0 0 15px !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="mid"]::before {
+  right: -6px !important;
+  border-radius: 0 !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="last"]::before {
+  border-radius: 0 15px 15px 0 !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill] .tab:not(.active),
+#browser #tabs-container .tab-position[data-ft-pill] .tab:not(.active):hover {
+  background-color: transparent !important;
+}
+
+/* a little room inside both ends of a split pill (the icons are not pressed
+   against its edges); the end tabs move out a bit so the pill keeps its gap
+   to the next tab */
+#browser #tabs-container .tab-position[data-ft-pill="first"] {
+  margin-left: 5px !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="last"] {
+  margin-right: 5px !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="first"]::before {
+  left: -5px !important;
+}
+#browser #tabs-container .tab-position[data-ft-pill="last"]::before {
+  right: -5px !important;
+}
+
+/* pinned tabs: the icon sits fully inside its circle (a square icon's corners were cut off) */
+#tabs-container .tab-position.is-pinned .tab .favicon,
+#tabs-container .tab-position.is-pinned .tab .site-icon { width: 16px !important; height: 16px !important; overflow: visible !important; }
+#tabs-container .tab-position.is-pinned .tab .favicon img,
+#tabs-container .tab-position.is-pinned .tab .favicon svg { width: 16px !important; height: 16px !important; object-fit: contain !important; }
+#tabs-container .tab-position.is-pinned, #tabs-container .tab-position.is-pinned .tab, #tabs-container .tab-position.is-pinned .tab-header { overflow: visible !important; }
+
+/* the app icons in the tab bar: as tall as the address field (30px, no shadow that makes them look bigger) */
+#browser #tabs-container .tab-position .tab-wrapper { align-items: center !important; justify-content: center !important; }
+#browser #tabs-container .tab-position .tab { width: 30px !important; min-width: 30px !important; max-width: 30px !important; height: 30px !important; min-height: 30px !important; flex: 0 0 30px !important; margin: auto !important; box-shadow: none !important; border-radius: 50% !important; }
+
+/* 1.0.219: an icon as dark (or as light) as its circle: a soft plate that lets it be seen */
+#browser #tabs-container .tab[data-vos-plate="light"],
+#browser #tabs-container .tab[data-vos-plate="light"]:hover { background-color: color-mix(in srgb, var(--colorFg) 30%, var(--colorBg)) !important; }
+#browser #tabs-container .tab[data-vos-plate="dark"],
+#browser #tabs-container .tab[data-vos-plate="dark"]:hover { background-color: color-mix(in srgb, var(--colorFg) 24%, var(--colorBg)) !important; }
+#browser #tabs-container .tab { transition: background-color 0.16s ease !important; }   /* (the plate comes and goes softly) */
+
+/* 1.0.254: a minimized app - a thin line under its circle, halfway to the bar's edge (a top or a bottom bar alike). Drawn by
+   the circle itself, so it IS the circle's colour (white, black, the soft plate) and changes with it, at the same moment */
+#browser #tabs-container .tab-position[data-vos-min] .tab { position: relative !important; overflow: visible !important; }
+#browser #tabs-container .tab-position[data-vos-min] .tab::after {
+  content: "" !important; display: block !important; position: absolute !important; left: 50% !important; top: calc(100% + 2px) !important;
+  width: 14px !important; height: 2px !important; margin-left: -7px !important; border-radius: 1px !important;
+  background: inherit !important; pointer-events: none !important; z-index: 10 !important;
+}
+/* (the tab strip may paint 8px past its edges - the line under the circles - it still trims; nothing moves) */
+#browser #tabs-container .tab-strip { overflow: clip !important; overflow-clip-margin: 8px !important; }
+
+/* 1.0.269: a minimized split - its tabs share one pill, so they share one line: joined across the gaps like the pill
+   (rounded only at its two ends), in the pill's colour (the circles in a pill are see-through) */
+#browser #tabs-container .tab-position[data-vos-min][data-ft-pill] .tab::after { background: var(--colorBg) !important; width: auto !important; margin-left: 0 !important; border-radius: 0 !important; }
+#browser #tabs-container .tab-position[data-vos-min][data-ft-pill="first"] .tab::after { left: 8px !important; right: -6px !important; border-radius: 1px 0 0 1px !important; }
+#browser #tabs-container .tab-position[data-vos-min][data-ft-pill="mid"] .tab::after { left: 0 !important; right: -6px !important; }
+#browser #tabs-container .tab-position[data-vos-min][data-ft-pill="last"] .tab::after { left: 0 !important; right: 8px !important; border-radius: 0 1px 1px 0 !important; }
+
+/* 1.0.279: a window switched to its own look (grey held): its circle in the tab bar is that look too */
+#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab,
+#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab:hover { background-color: #ffffff !important; }
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab,
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab:hover { background-color: #1f1f21 !important; }
+
+/* 1.0.286: an app's circle is only ever black or white - an icon that would vanish into it gets the other one (no grey) */
+#browser#browser #tabs-container .tab[data-vos-plate="light"],
+#browser#browser #tabs-container .tab[data-vos-plate="light"]:hover { background-color: #ffffff !important; }
+#browser#browser #tabs-container .tab[data-vos-plate="dark"],
+#browser#browser #tabs-container .tab[data-vos-plate="dark"]:hover { background-color: #000000 !important; }
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab,
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab:hover { background-color: #000000 !important; }
+
+/* 1.0.289: the circle follows the look - black in dark, white in light - even for an icon that blends into it (a window
+   switched to its own look: that look) */
+#browser#browser.theme-dark #tabs-container .tab[data-vos-plate],
+#browser#browser.theme-dark #tabs-container .tab[data-vos-plate]:hover { background-color: #000000 !important; }
+#browser#browser.theme-light #tabs-container .tab[data-vos-plate],
+#browser#browser.theme-light #tabs-container .tab[data-vos-plate]:hover { background-color: #ffffff !important; }
+#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab,
+#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab:hover { background-color: #ffffff !important; }
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab,
+#browser#browser #tabs-container .tab-position[data-vos-look="dark"] .tab:hover { background-color: #000000 !important; }
+
+/* 1.0.301: AN APP'S CIRCLE AND ITS ICON. An icon drawn on a tile of its own: the circle is that tile (the icon whole). An icon
+   that would vanish into the circle: the other one (white in dark, black in light). Any other: black in dark, white in light,
+   gently tinted with the icon's own colour */
+#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="soft"],
+#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="soft"]:hover { background-color: color-mix(in srgb, var(--vos-tint) 16%, #000000) !important; }
+#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint="soft"],
+#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint="soft"]:hover,
+#browser#browser#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab[data-vos-tint="soft"] { background-color: color-mix(in srgb, var(--vos-tint) 12%, #ffffff) !important; }
+#browser#browser#browser#browser.theme-light #tabs-container .tab-position[data-vos-look="dark"] .tab[data-vos-tint="soft"] { background-color: color-mix(in srgb, var(--vos-tint) 16%, #000000) !important; }
+#browser#browser#browser#browser #tabs-container .tab[data-vos-plate="light"],
+#browser#browser#browser#browser #tabs-container .tab[data-vos-plate="light"]:hover { background-color: #ffffff !important; }
+#browser#browser#browser#browser #tabs-container .tab[data-vos-plate="dark"],
+#browser#browser#browser#browser #tabs-container .tab[data-vos-plate="dark"]:hover { background-color: #000000 !important; }
+#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="tile"],
+#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="tile"]:hover { background-color: var(--vos-tint) !important; }
+
+/* 1.0.303: a grey or black icon's tint shows too (a little more of it) */
+#browser#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="soft"],
+#browser#browser#browser#browser#browser #tabs-container .tab[data-vos-tint="soft"]:hover { background-color: color-mix(in srgb, var(--vos-tint) 22%, #000000) !important; }
+#browser#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint="soft"],
+#browser#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint="soft"]:hover { background-color: color-mix(in srgb, var(--vos-tint) 14%, #ffffff) !important; }
+
+/* 1.0.304: every app's circle at the same level: its icon's colour (its tile's, or its own), deep in dark, pale in light -
+   none brighter than another (a window in its own look: that look's level) */
+#browser#browser#browser#browser#browser#browser #tabs-container .tab[data-vos-tint],
+#browser#browser#browser#browser#browser#browser #tabs-container .tab[data-vos-tint]:hover,
+#browser#browser#browser#browser#browser#browser.theme-light #tabs-container .tab-position[data-vos-look="dark"] .tab[data-vos-tint] { background-color: var(--vos-tint-d) !important; }
+#browser#browser#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint],
+#browser#browser#browser#browser#browser#browser.theme-light #tabs-container .tab[data-vos-tint]:hover,
+#browser#browser#browser#browser#browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab[data-vos-tint] { background-color: var(--vos-tint-l) !important; }
+
+/* 1.0.305: a window in the other look: its tab shows its icon's own version for that look (an icon that has one) */
+#browser #tabs-container .tab-position[data-vos-fav-url] .tab :is(.favicon, .site-icon) img { content: var(--vos-fav) !important; }
+
+/* 1.0.305: its tab circle changes with it, the same 0.45s (1.0.401 perf: x0.75 everywhere - 0.33s; 0.22s->0.16s, 0.2s->0.15s) */
+#browser#browser #tabs-container .tab { transition: background-color 0.33s ease !important; }
+
+/* 1.0.316: an icon too dim for the dark bar (a dark tile, a dark mark): a little brighter, on its far deeper circle */
+#browser #tabs-container .tab[data-vos-dim] :is(.favicon, .site-icon) img,
+#browser #webpage-stack > .vos-pin-badge[data-vos-dim] > img, #browser .vos-wctl .vos-wctl-ic[data-vos-dim] img { filter: brightness(1.45) saturate(1.15) !important; }
+
+/* 1.0.331: on the desktop the + is off (the desktop is the Launchpad already): dimmed, and it takes no press */
+#browser[data-vos-desk-bare] #tabs-tabbar-container :is(.newtab, #newtab-main) { opacity: 0.35 !important; pointer-events: none !important; transition: opacity 0.15s ease !important; }
+
+/* 1.0.338: a split's pill in the tab bar hugs its icons: its ends are the first and last circles' own edges (the circle is
+   30px, centred in its place) - no room past them on either side */
+#browser#browser #tabs-container .tab-position[data-ft-pill="first"], #browser#browser #tabs-container .tab-position[data-ft-pill="last"] { margin-left: 0 !important; margin-right: 0 !important; }
+#browser#browser #tabs-container .tab-position[data-ft-pill="first"]::before { left: calc(50% - 15px) !important; }
+#browser#browser #tabs-container .tab-position[data-ft-pill="last"]::before { right: calc(50% - 15px) !important; }
+

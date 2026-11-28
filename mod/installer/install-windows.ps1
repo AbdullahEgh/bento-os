@@ -1,0 +1,329 @@
+# Bento OS - installer for Windows (started by "Install Bento OS (Windows).cmd").
+#   - floating windows, traffic lights, desktop clock, tab tint (JS mods)
+#   - the CSS mods (mod\css, copied next to the Vivaldi profile) + "Allow CSS modifications"
+#   - the Vivaldi light/dark themes with the wallpaper, and the tab bar setup
+# Re-run after every Vivaldi update. Undo: the .vivaldi-os.bak / window.html.orig backups.
+#   -TestProfile <folder>  another Vivaldi profile folder (a test profile: vivaldi.exe --user-data-dir=<folder>)
+#   -SettingsOnly       only the settings of that profile: Vivaldi's files and the open Vivaldi are left alone
+#   -Uninstall          takes Bento OS out: Vivaldi's own window.html back, the scripts and the CSS mods off (your tabs,
+#                       bookmarks and other settings stay; the Bento themes stay in Settings > Themes, unused or not)
+param([string]$TestProfile = '', [switch]$SettingsOnly, [switch]$Uninstall)
+
+$ErrorActionPreference = 'Stop'
+$pkg = Split-Path $PSScriptRoot -Parent                    # the package's mod folder
+Add-Type -AssemblyName System.Web.Extensions
+$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+$json.MaxJsonLength = [int]::MaxValue
+$json.RecursionLimit = 1000
+
+function Read-Json($path) {
+  if (-not (Test-Path -LiteralPath $path)) { return (New-Object 'System.Collections.Generic.Dictionary[string,object]') }
+  return $json.DeserializeObject([IO.File]::ReadAllText($path))
+}
+# values that passed through PowerShell (function output, New-Object, Join-Path...) end up
+# PSObject-wrapped inside the dictionaries, and JavaScriptSerializer fails on those
+# ("circular reference"). Unwrapping in PowerShell itself re-wraps, so it is done in C#.
+if (-not ('VivaldiOsJson' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System.Collections;
+using System.Collections.Generic;
+using System.Management.Automation;
+public static class VivaldiOsJson {
+  public static object Plain(object o) {
+    PSObject p = o as PSObject;
+    if (p != null) o = p.BaseObject;
+    IDictionary d = o as IDictionary;
+    if (d != null) {
+      Dictionary<string, object> r = new Dictionary<string, object>();
+      foreach (DictionaryEntry e in d) r[e.Key.ToString()] = Plain(e.Value);
+      return r;
+    }
+    if (o is string) return o;
+    IEnumerable list = o as IEnumerable;
+    if (list != null) {
+      List<object> r = new List<object>();
+      foreach (object x in list) r.Add(Plain(x));
+      return r.ToArray();
+    }
+    return o;
+  }
+}
+'@
+}
+function Write-Json($path, $obj) {
+  $text = $json.Serialize([VivaldiOsJson]::Plain($obj))
+  if ($text.Length -lt 3) { throw "refusing to write an empty $path" }
+  [IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding $false))
+}
+function Backup-Once($path) {
+  if ((Test-Path -LiteralPath $path) -and -not (Test-Path -LiteralPath "$path.vivaldi-os.bak")) { Copy-Item -LiteralPath $path "$path.vivaldi-os.bak" }
+}
+function New-Dict { New-Object 'System.Collections.Generic.Dictionary[string,object]' }
+function Set-JsonPath($obj, [string]$path, $value) {
+  $keys = $path.Split('.')
+  for ($i = 0; $i -lt $keys.Length - 1; $i++) {
+    $k = $keys[$i]
+    if (-not $obj.ContainsKey($k) -or -not ($obj[$k] -is [System.Collections.Generic.IDictionary[string,object]])) { $obj[$k] = New-Dict }
+    $obj = $obj[$k]
+  }
+  $obj[$keys[-1]] = $value
+}
+function Remove-JsonPath($obj, [string]$path) {
+  $keys = $path.Split('.')
+  for ($i = 0; $i -lt $keys.Length - 1; $i++) {
+    if (-not $obj.ContainsKey($keys[$i])) { return }
+    $obj = $obj[$keys[$i]]
+  }
+  [void]$obj.Remove($keys[-1])
+}
+
+$version = if (Test-Path (Join-Path $pkg 'VERSION')) { (Get-Content (Join-Path $pkg 'VERSION') -Raw).Trim() } else { '' }
+Write-Host "== Bento OS $version installer =="
+
+# find Vivaldi (newest version folder with the UI files)
+$roots = @(
+  (Join-Path $env:LOCALAPPDATA 'Vivaldi\Application'),
+  (Join-Path $env:ProgramFiles 'Vivaldi\Application'),
+  (Join-Path ${env:ProgramFiles(x86)} 'Vivaldi\Application')
+)
+$app = $null; $res = $null
+foreach ($root in $roots) {
+  if (-not (Test-Path $root)) { continue }
+  $ver = Get-ChildItem $root -Directory |
+    Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\window.html')) } |
+    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+  if ($ver) { $app = $root; $res = Join-Path $ver.FullName 'resources\vivaldi'; break }
+}
+if (-not $res) { throw 'Vivaldi not found in AppData\Local or Program Files.' }
+$userData = Join-Path (Split-Path $app -Parent) 'User Data'      # standalone install
+if (-not (Test-Path $userData)) { $userData = Join-Path $env:LOCALAPPDATA 'Vivaldi\User Data' }
+if ($TestProfile) {
+  $TestProfile = [IO.Path]::GetFullPath($TestProfile)
+  if ($TestProfile.TrimEnd('\') -ieq $userData.TrimEnd('\')) { throw 'The test profile must be a different folder from your Vivaldi profile.' }
+  $userData = $TestProfile; New-Item -ItemType Directory -Force $userData | Out-Null
+}
+$prof = Join-Path $userData 'Default'
+$udArg = if ($TestProfile) { "--user-data-dir=`"$TestProfile`" " } else { '' }   # (one string: Windows PowerShell 5 joins a list's quoted items without a space)
+Write-Host "Vivaldi: $res"
+
+# the Vivaldi processes of this profile only (a test profile: never the Vivaldi you have open)
+function Get-ProfileVivaldi {
+  if (-not $TestProfile) { return @(Get-Process vivaldi -ErrorAction SilentlyContinue) }
+  $ids = @(Get-CimInstance Win32_Process -Filter "Name='vivaldi.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf("--user-data-dir=`"$TestProfile`"", [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { $_.ProcessId })
+  return @($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+}
+function Close-ProfileVivaldi {
+  $procs = Get-ProfileVivaldi
+  if (-not $procs) { return }
+  $procs | ForEach-Object { [void]$_.CloseMainWindow() }
+  for ($i = 0; $i -lt 90 -and (Get-ProfileVivaldi); $i++) { Start-Sleep -Milliseconds 500 }   # up to 45 s: Vivaldi saves your session as it closes
+  if (Get-ProfileVivaldi) {
+    Write-Host 'Vivaldi is still running in the background - stopping it.'
+    Get-ProfileVivaldi | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+  }
+  Start-Sleep -Seconds 1
+}
+
+# 0. a Vivaldi never opened yet has no profile: its settings files are made here (Vivaldi starts from them - its own
+#    setup wizard skipped, see below), so Vivaldi need not be opened first
+$newProfile = -not (Test-Path (Join-Path $prof 'Preferences'))
+if ($newProfile) {
+  Write-Host 'First time: setting up a new Vivaldi profile...'
+  New-Item -ItemType Directory -Force $prof | Out-Null
+  $fr = Join-Path $userData 'First Run'                              # (Chromium's "first run done" mark: no first-run welcome tab)
+  if (-not (Test-Path $fr)) { New-Item -ItemType File $fr | Out-Null }
+}
+
+# 1. close Vivaldi (it saves the open tabs and brings them back)
+if (Get-ProfileVivaldi) { Write-Host 'Closing Vivaldi...'; Close-ProfileVivaldi }
+
+# UNINSTALL: every Vivaldi version folder back to its own window.html, the scripts out, the CSS mods folder off
+if ($Uninstall) {
+  if (-not $SettingsOnly) {
+    foreach ($vd in Get-ChildItem $app -Directory | Where-Object { $_.Name -match '^\d+(\.\d+)+$' }) {
+      $r = Join-Path $vd.FullName 'resources\vivaldi'
+      if (Test-Path (Join-Path $r 'window.html.orig')) { Copy-Item (Join-Path $r 'window.html.orig') (Join-Path $r 'window.html') -Force; Remove-Item (Join-Path $r 'window.html.orig') -Force }
+      Get-ChildItem $r -File | Where-Object { $_.Name -like 'custom-*' -or $_.Name -like 'window.html.removed-*' } | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host 'removed: Bento OS scripts'
+  }
+  $prefPath = Join-Path $prof 'Preferences'
+  if (Test-Path $prefPath) { $prefs = Read-Json $prefPath; Remove-JsonPath $prefs 'vivaldi.appearance.css_ui_mods_directory'; Write-Json $prefPath $prefs }
+  Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'css') -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Host 'settings applied (CSS mods off)'
+  Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')
+  Write-Host 'Done. Bento OS is removed.'
+  exit 0
+}
+
+# 2. JS mods into Vivaldi
+$win = Join-Path $res 'window.html'
+$personal = Join-Path (Split-Path $pkg -Parent) 'personal'   # your own data (never in a release): a "personal" folder next to the mod folder
+if (-not $SettingsOnly) {
+if (-not (Test-Path "$win.orig")) { Copy-Item $win "$win.orig" }
+$html = [IO.File]::ReadAllText($win)
+# the CSS now comes from the CSS mods folder; drop the copy older installers added
+$html = $html -replace '\s*<link rel="stylesheet" href="custom-vivaldi-os.css">', ''
+Remove-Item (Join-Path $res 'custom-vivaldi-os.css') -ErrorAction SilentlyContinue
+foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js) {
+  if ($js.Length -eq 0) { throw "$($js.FullName) is empty - wait for iCloud to finish syncing, then run again." }
+  $name = "custom-$($js.Name)"
+  Copy-Item $js.FullName (Join-Path $res $name) -Force
+  if (-not $html.Contains("src=`"$name`"")) {
+    $html = $html -replace '</body>', "  <script src=`"$name`"></script>`n</body>"
+  }
+  Write-Host "installed: $name"
+}
+# the page-start file (one tab's own look): loaded by pages, not by window.html
+$pageLook = Join-Path $pkg 'page\page-look.js'
+if (Test-Path $pageLook) { Copy-Item $pageLook (Join-Path $res 'custom-vivaldi-os-page-look.js') -Force; Write-Host 'installed: custom-vivaldi-os-page-look.js' }
+# your own data (never in a release): a "personal" folder next to the mod folder
+$personal = Join-Path (Split-Path $pkg -Parent) 'personal'
+if (Test-Path (Join-Path $personal 'launchpad-seed.js')) {
+  Copy-Item (Join-Path $personal 'launchpad-seed.js') (Join-Path $res 'custom-launchpad-seed.js') -Force
+  Write-Host 'installed: your Launchpad apps (personal)'
+}
+# scripts no longer in the package (e.g. a mod that was removed): out of Vivaldi too
+foreach ($old in Get-ChildItem $res -Filter 'custom-*.js') {
+  if (Test-Path (Join-Path (Join-Path $pkg 'js') ($old.Name -replace '^custom-', ''))) { continue }
+  if ($old.Name -eq 'custom-vivaldi-os-page-look.js' -and (Test-Path $pageLook)) { continue }
+  Move-Item $old.FullName "$win.removed-$($old.Name)" -Force
+  $html = $html -replace ('[ \t]*<script src="' + [regex]::Escape($old.Name) + '"></script>\r?\n?'), ''
+  Write-Host "removed: $($old.Name)"
+}
+[IO.File]::WriteAllText($win, $html, (New-Object System.Text.UTF8Encoding $false))
+}
+
+# 3. settings
+$cfg = Read-Json (Join-Path $pkg 'settings\vivaldi-os-settings.json')
+$mineFile = Join-Path $personal 'personal-settings.json'
+if (-not $TestProfile -and (Test-Path $mineFile)) { $mine = Read-Json $mineFile; foreach ($k in $mine['set'].Keys) { $cfg['set'][$k] = $mine['set'][$k] } }   # (a test profile: as a newcomer gets it, none of your own)
+
+#   wallpaper, copied next to the profile (iCloud may free up files in the package)
+$wpDir = Join-Path $userData 'VivaldiOS'
+New-Item -ItemType Directory -Force $wpDir | Out-Null
+$wp = Join-Path $wpDir $cfg['wallpaper']['file']
+Copy-Item (Join-Path $pkg ('settings\' + $cfg['wallpaper']['file'])) $wp -Force
+$mapPath = Join-Path $prof 'file_mapping.json'
+Backup-Once $mapPath
+$map = Read-Json $mapPath
+if (-not $map.ContainsKey('mappings')) { $map['mappings'] = New-Dict }
+$entry = New-Dict; $entry['local_path'] = [string]$wp   # plain string: the serializer chokes on PowerShell-wrapped ones
+$map['mappings'][$cfg['wallpaper']['id']] = $entry
+Write-Json $mapPath $map
+
+#   Preferences: themes, tab bar, CSS folder
+$prefPath = Join-Path $prof 'Preferences'
+Backup-Once $prefPath
+$prefs = Read-Json $prefPath
+# your open windows and websites come back after the restart: continue where you left
+# off, and closing Vivaldi for this install (even a forced close) counts as a clean exit
+Set-JsonPath $prefs 'session.restore_on_startup' 1
+Set-JsonPath $prefs 'profile.exit_type' 'Normal'
+Set-JsonPath $prefs 'profile.exited_cleanly' $true
+if (-not $prefs.ContainsKey('vivaldi')) { $prefs['vivaldi'] = New-Dict }
+if (-not $prefs['vivaldi'].ContainsKey('themes')) { $prefs['vivaldi']['themes'] = New-Dict }
+$themes = $prefs['vivaldi']['themes']
+if (-not $themes.ContainsKey('system') -or @($themes['system']).Count -eq 0) {
+  $themes['system'] = $cfg['systemThemes']
+} else {
+  $list = New-Object System.Collections.ArrayList
+  $list.AddRange(@($themes['system']))
+  foreach ($id in $cfg['themeIds']) {
+    $t = @($cfg['systemThemes']) | Where-Object { $_['id'] -eq $id } | Select-Object -First 1
+    $found = $false
+    for ($i = 0; $i -lt $list.Count; $i++) { if ($list[$i]['id'] -eq $id) { $list[$i] = $t; $found = $true } }
+    if (-not $found) { [void]$list.Add($t) }
+  }
+  $themes['system'] = $list.ToArray()
+}
+#   Bento OS's tab bar buttons are Command Chains: they exist before a toolbar names them
+#   (a toolbar naming a missing chain breaks Vivaldi's tab bar) - added to your own, none of yours touched
+if ($cfg['osChains']) {
+  if (-not $prefs['vivaldi'].ContainsKey('chained_commands')) { $prefs['vivaldi']['chained_commands'] = New-Dict }
+  $cc = $prefs['vivaldi']['chained_commands']
+  $cl = New-Object System.Collections.ArrayList
+  if ($cc.ContainsKey('command_list') -and $cc['command_list']) { $cl.AddRange(@($cc['command_list'])) }
+  foreach ($c in @($cfg['osChains'])) {
+    $has = $false
+    foreach ($x in $cl) { if ($x -and $x['name'] -eq $c['name']) { $has = $true } }
+    if (-not $has) { [void]$cl.Add($c) }
+  }
+  $cc['command_list'] = $cl.ToArray()
+}
+foreach ($k in $cfg['set'].Keys) { Set-JsonPath $prefs $k $cfg['set'][$k] }
+#   Vivaldi's own setup wizard (theme, tab bar, layout) would undo Bento OS's look on a new Vivaldi: marked as seen
+Set-JsonPath $prefs 'vivaldi.startup.has_seen_welcome_page' $true
+if ($newProfile) {                                                   # (a profile with no "first seen" version is a new Vivaldi to it: it opens its welcome tab)
+  $vv = Split-Path (Split-Path (Split-Path $res -Parent) -Parent) -Leaf
+  foreach ($k in 'first_seen_version', 'last_seen_version', 'crash_detection_last_seen_version') { Set-JsonPath $prefs "vivaldi.startup.$k" $vv }
+}
+$wel = if ($prefs['vivaldi'].ContainsKey('welcome')) { $prefs['vivaldi']['welcome'] } else { $null }
+if (-not ($wel -is [System.Collections.IDictionary] -and @($wel.Keys) -contains 'read_pages')) {   # (Keys: a Dictionary has no plain Contains)
+  $pages = @('intro', 'a11y_settings', 'account', 'control', 'import_data', 'tracker_and_ad', 'layouts', 'personalize', 'panel_internal', 'panel_apps', 'tabs', 'welcome_feature_amount', 'mail_setup')   # (Vivaldi 8.3's pages)
+  Set-JsonPath $prefs 'vivaldi.welcome.read_pages' $pages
+  Set-JsonPath $prefs 'vivaldi.welcome.seen_pages' $pages
+}
+#   a Mac's keyboard shortcuts that came with an earlier package (Cmd keys): Ctrl again - shortcuts of your own stay
+if ($prefs['vivaldi'] -and $prefs['vivaldi'].ContainsKey('actions')) {
+  $aj = $json.Serialize([VivaldiOsJson]::Plain($prefs['vivaldi']['actions']))
+  if ($aj -match '"meta\+') { $prefs['vivaldi']['actions'] = $json.DeserializeObject(($aj -replace '"meta\+', '"ctrl+') -replace '\+meta\+', '+ctrl+') }
+}
+#   the tab bar items are only a starting point: set on the first install,
+#   then your own arrangement is never touched again
+$onceMark = Join-Path $wpDir 'set-once.done'
+if (-not (Test-Path $onceMark)) {
+  if ($cfg['setOnce']) { foreach ($k in $cfg['setOnce'].Keys) { Set-JsonPath $prefs $k $cfg['setOnce'][$k] } }
+  Set-Content -Path $onceMark -Value "tab bar items were set on $(Get-Date -Format o)"
+}
+#   later additions to the default setup (e.g. the Clock): each one once per machine,
+#   so an older install gets it too, and removing it afterwards sticks
+$updMark = Join-Path $wpDir 'updates-once.done'
+$done = New-Object System.Collections.ArrayList
+if (Test-Path $updMark) { $done.AddRange(@(Get-Content $updMark | Where-Object { $_ })) }
+foreach ($u in @($cfg['updatesOnce'])) {
+  if ($null -eq $u -or $done.Contains($u['id'])) { continue }
+  if ($u.ContainsKey('set')) { foreach ($k in $u['set'].Keys) { Set-JsonPath $prefs $k $u['set'][$k] } }
+  if ($u.ContainsKey('insert')) {
+    foreach ($ins in @($u['insert'])) {
+      $parent = $prefs; $keys = $ins['toolbar'].Split('.')
+      for ($i = 0; $i -lt $keys.Length - 1 -and $null -ne $parent; $i++) { $parent = if ($parent.ContainsKey($keys[$i])) { $parent[$keys[$i]] } else { $null } }
+      if ($null -eq $parent -or -not $parent.ContainsKey($keys[-1])) { continue }   # toolbar not customised yet: Vivaldi's default applies
+      $bar = New-Object System.Collections.ArrayList
+      $bar.AddRange(@($parent[$keys[-1]]))
+      if ($bar.Contains($ins['item'])) { continue }
+      $at = $bar.IndexOf($ins['before'])
+      if ($at -ge 0) { $bar.Insert($at, $ins['item']) } else { [void]$bar.Add($ins['item']) }
+      $parent[$keys[-1]] = $bar.ToArray()
+    }
+  }
+  [void]$done.Add($u['id'])
+}
+Set-Content -Path $updMark -Value ($done -join "`n")
+foreach ($k in $cfg['reset']) { Remove-JsonPath $prefs $k }
+#   the CSS mods: copied next to the profile too, so the package folder can be moved or deleted
+$cssDir = Join-Path $wpDir 'css'
+foreach ($c in Get-ChildItem (Join-Path $pkg 'css') -Filter *.css) {
+  if ($c.Length -eq 0) { throw "$($c.FullName) is empty - wait for iCloud to finish syncing, then run again." }
+}
+if (Test-Path $cssDir) { Remove-Item $cssDir -Recurse -Force }
+Copy-Item (Join-Path $pkg 'css') $cssDir -Recurse -Force
+Set-JsonPath $prefs 'vivaldi.appearance.css_ui_mods_directory' ([string]$cssDir)
+Write-Json $prefPath $prefs
+
+#   Local State: vivaldi://experiments -> Allow for using CSS modifications
+$lsPath = Join-Path $userData 'Local State'
+Backup-Once $lsPath
+$ls = Read-Json $lsPath
+if (-not $ls.ContainsKey('browser')) { $ls['browser'] = New-Dict }
+$labs = New-Object System.Collections.ArrayList
+if ($ls['browser'].ContainsKey('enabled_labs_experiments')) { $labs.AddRange(@($ls['browser']['enabled_labs_experiments'])) }
+if (-not $labs.Contains('vivaldi-css-mods@1')) { [void]$labs.Add('vivaldi-css-mods@1') }
+$ls['browser']['enabled_labs_experiments'] = $labs.ToArray()
+Write-Json $lsPath $ls
+Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experiment)'
+
+# 4. start Vivaldi again
+Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')   # your windows and tabs, as they were
+Write-Host 'Done. Vivaldi is now an OS.'
