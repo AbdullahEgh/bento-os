@@ -8051,6 +8051,10 @@ window.vosBeat = window.vosBeat || (() => {
       if (!c.getAttribute("xmlns")) c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       if (!c.getAttribute("viewBox")) { const w = svg.getAttribute("width") || 16, h = svg.getAttribute("height") || 16; c.setAttribute("viewBox", `0 0 ${w} ${h}`); }
       c.setAttribute("width", "16"); c.setAttribute("height", "16"); c.setAttribute("color", ink); c.style.color = ink;
+      /* 1.0.409: its colour goes with it - the tab bar paints the drawing through a style rule (fill: currentColor) that the copy
+         does not carry: its shapes came out black (Settings' gear invisible on its window's black circle in Dark) */
+      if (!c.getAttribute("fill") || c.getAttribute("fill") === "currentColor") c.setAttribute("fill", ink);
+      c.querySelectorAll("[fill]").forEach(n => { if (n.getAttribute("fill") === "currentColor") n.setAttribute("fill", ink); });
       const url = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(c).replace(/currentColor/g, ink));
       svg.__vosIc = { key, url }; return url;
     } catch (e) { return ""; }
