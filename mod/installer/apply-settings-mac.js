@@ -26,7 +26,12 @@ function run(argv) {
   // your own settings (web panels, workspaces, ...) over the mod's, when personal/ is there
   if (personal && exists(personal + "/personal-settings.json")) Object.assign(cfg.set, JSON.parse(read(personal + "/personal-settings.json")).set || {});
   const profile = userData + "/Default";
-  if (!exists(profile + "/Preferences")) throw new Error("No Vivaldi profile at " + profile + " - start Vivaldi once first.");
+  // a Vivaldi that was never started (just installed by the setup window): its profile is made here, like on Windows
+  const newProfile = !exists(profile + "/Preferences");
+  if (newProfile) {
+    fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(profile, true, $(), null);
+    if (!exists(userData + "/First Run")) write(userData + "/First Run", "");   // (Chromium's "first run done" mark: no first-run welcome tab)
+  }
 
   // 1. wallpaper: copied next to the profile (iCloud may evict files from the package)
   const wpDir = userData + "/VivaldiOS";
@@ -103,6 +108,17 @@ function run(argv) {
   }
   write(updMark, done.join("\n") + "\n");
   for (const k of cfg.reset) delPath(prefs, k);
+  // Vivaldi's own setup wizard (theme, tab bar, layout) would undo Bento OS's look on a new Vivaldi: marked as seen
+  setPath(prefs, "vivaldi.startup.has_seen_welcome_page", true);
+  if (newProfile) {   // (a profile with no "first seen" version is a new Vivaldi to it: it opens its welcome tab)
+    const vv = ObjC.unwrap($.NSBundle.bundleWithPath("/Applications/Vivaldi.app").infoDictionary.objectForKey("CFBundleShortVersionString")) || "";
+    if (vv) for (const k of ["first_seen_version", "last_seen_version", "crash_detection_last_seen_version"]) setPath(prefs, "vivaldi.startup." + k, vv);
+  }
+  if (!(prefs.vivaldi.welcome && typeof prefs.vivaldi.welcome === "object" && "read_pages" in prefs.vivaldi.welcome)) {
+    const pages = ["intro", "a11y_settings", "account", "control", "import_data", "tracker_and_ad", "layouts", "personalize", "panel_internal", "panel_apps", "tabs", "welcome_feature_amount", "mail_setup"];   // (Vivaldi 8.3's pages)
+    setPath(prefs, "vivaldi.welcome.read_pages", pages);
+    setPath(prefs, "vivaldi.welcome.seen_pages", pages);
+  }
   // the CSS mods: copied next to the profile too, so the package folder can be moved or deleted
   const cssDir = wpDir + "/css";
   if (exists(cssDir)) fm.removeItemAtPathError(cssDir, null);

@@ -12,7 +12,28 @@ RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resou
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
 
-MODE="${1:-install}"                                              # install / --uninstall (the setup app's Remove Bento OS)
+MODE="${1:-install}"                                              # install / --uninstall (the setup app's Remove Bento OS) / --get-vivaldi
+
+# GET VIVALDI (the setup window's Install Vivaldi, when there is none yet): the newest Vivaldi from vivaldi.com's own
+# update feed, used only if it carries Vivaldi Technologies' Apple signature, then put in /Applications
+if [[ "$MODE" == "--get-vivaldi" ]]; then
+  [[ -d "$APP" ]] && { echo "Vivaldi: already in /Applications"; exit 0; }
+  VT="4XF3XNRN6Y"                                                 # (Vivaldi Technologies' Apple Team ID)
+  D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
+  echo "Downloading Vivaldi…"
+  U="$(curl -fsSL --max-time 30 https://update.vivaldi.com/update/1.0/public/mac/appcast.xml | sed -n 's/.*<enclosure url="\(https:\/\/downloads\.vivaldi\.com\/[^"]*\.universal\.tar\.xz\)".*/\1/p' | head -1)"
+  [[ -n "$U" ]] || { echo "Vivaldi's download could not be found (no internet?)."; exit 4; }
+  curl -fsSL --retry 2 "$U" -o "$D/v.tar.xz" || { echo "Vivaldi could not be downloaded (no internet?)."; exit 4; }
+  echo "Unpacking Vivaldi…"
+  mkdir "$D/x" && tar -xJf "$D/v.tar.xz" -C "$D/x" || { echo "Vivaldi's download was damaged. Try again."; exit 4; }
+  [[ -d "$D/x/Vivaldi.app" ]] || { echo "Vivaldi's download was not what was expected. Nothing was installed."; exit 4; }
+  if ! codesign --verify --deep --strict "$D/x/Vivaldi.app" 2>/dev/null || [[ "$(codesign -dv "$D/x/Vivaldi.app" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "$VT" ]]; then
+    echo "Vivaldi's download did not carry Vivaldi's signature. Nothing was installed."; exit 4
+  fi
+  ditto "$D/x/Vivaldi.app" "$APP" 2>/dev/null || { rm -rf "$APP"; echo "Vivaldi could not be put in your Applications folder (no permission)."; exit 4; }
+  echo "Vivaldi installed: $APP"
+  exit 0
+fi
 
 echo "== Bento OS $(cat "$PKG/VERSION" 2>/dev/null) installer =="
 [[ -f "$WIN" ]] || { echo "Vivaldi not found in /Applications."; [[ -t 0 ]] && read -r -p "Press Return to close."; exit 1; }

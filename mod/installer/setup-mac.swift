@@ -103,9 +103,9 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
       mode = "ready"; main.title = "Install Bento OS"; main.isEnabled = true; remove.isHidden = false
       status.stringValue = ""
     } else {
-      mode = "novivaldi"; main.title = "Get Vivaldi"; main.isEnabled = true; remove.isHidden = true
+      mode = "novivaldi"; main.title = "Install Vivaldi first"; main.isEnabled = true; remove.isHidden = true
       status.textColor = .labelColor
-      status.stringValue = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't in your Applications folder yet. Install it first (free), then come back to this window."
+      status.stringValue = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't in your Applications folder yet. This window can install it for you (free, from vivaldi.com)."
     }
   }
 
@@ -200,13 +200,52 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
     switch mode {
     case "done": NSApp.terminate(nil)
     case "novivaldi":
-      NSWorkspace.shared.open(URL(string: "https://vivaldi.com/download/")!)
-      status.stringValue = "Vivaldi's download page is open in your browser. Install Vivaldi (drag it into Applications), then press the button again."
-      main.title = "I installed Vivaldi"
-      showReady(); if mode == "novivaldi" { main.title = "I installed Vivaldi" }
+      if main.title == "I installed Vivaldi" { showReady(); if mode == "novivaldi" { main.title = "I installed Vivaldi" }; return }
+      getVivaldi()
     default: start("install")
     }
   }
+  // no Vivaldi yet: the installer's --get-vivaldi downloads the newest one from vivaldi.com (checked against Vivaldi's
+  // Apple signature) into /Applications - the Mac twin of winget on Windows. If that fails: Vivaldi's download page.
+  func getVivaldi() {
+    mode = "gettingvivaldi"
+    main.isEnabled = false; main.title = "Installing Vivaldi…"; close.isEnabled = false
+    status.textColor = .labelColor; status.stringValue = "Downloading Vivaldi from vivaldi.com. This takes a minute or two."
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/bin/bash")
+    p.arguments = [installer, "--get-vivaldi"]
+    p.standardOutput = pipe; p.standardError = pipe; p.standardInput = FileHandle.nullDevice
+    var said = ""
+    pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+      let d = h.availableData
+      guard !d.isEmpty, let s = String(data: d, encoding: .utf8) else { return }
+      DispatchQueue.main.async {
+        said += s
+        if s.contains("Unpacking Vivaldi") { self?.status.stringValue = "Checking Vivaldi's signature and putting it in your Applications folder…" }
+      }
+    }
+    p.terminationHandler = { [weak self] p in
+      let code = p.terminationStatus
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        pipe.fileHandleForReading.readabilityHandler = nil
+        guard let self = self else { return }
+        self.proc = nil; self.close.isEnabled = true
+        self.showReady()
+        if self.mode == "ready" {
+          self.status.textColor = .systemGreen
+          self.status.stringValue = "Vivaldi is installed. Now press Install Bento OS."
+        } else {
+          let why = said.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasSuffix("…") }.last ?? ""
+          NSWorkspace.shared.open(URL(string: "https://vivaldi.com/download/")!)
+          self.status.textColor = .labelColor
+          self.status.stringValue = "Vivaldi couldn't be installed automatically" + (why.isEmpty || code == 0 ? "." : " (\(why))") + " Its download page is open in your browser: install it (drag it into Applications), then press the button again."
+          self.main.title = "I installed Vivaldi"; self.main.isEnabled = true
+        }
+      }
+    }
+    do { try p.run(); proc = p } catch { proc = nil; close.isEnabled = true; showReady() }
+  }
+
   @objc func closeClick() { win.performClose(nil) }
   @objc func settingsClick() {
     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)

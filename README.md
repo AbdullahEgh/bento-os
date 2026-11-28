@@ -11,7 +11,7 @@ Download the installer for your computer from the [latest release](https://githu
 
 - **Mac:** [`BentoOS-Mac.zip`](https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Mac.zip). Open it and double-click
   **Install Bento OS**. A setup window opens: press **Install Bento OS**. The first time, macOS may say it can't check
-  the app: System Settings > Privacy & Security > **Open Anyway**. If macOS asks to let it change Vivaldi, allow it.
+  the app: System Settings > Privacy & Security > **Open Anyway**. If macOS asks to let it change Vivaldi, allow it. No Vivaldi yet? The same window installs it first.
 - **Windows:** [`BentoOS-Windows.zip`](https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Windows.zip).
   Extract it (right-click > Extract All) and double-click **Install Bento OS (Windows).cmd** (if SmartScreen warns
   you: More info > Run anyway). A setup window opens: press **Install Bento OS**. No Vivaldi yet? The same window

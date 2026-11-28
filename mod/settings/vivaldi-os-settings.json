@@ -95,6 +95,7 @@
     "vivaldi.panels.window_defaults": {
       "barVisible": false,
       "contentVisible": false,
+      "selectedPanel": "PanelDownloads",
       "width": 463
     },
     "vivaldi.startpage": {
