@@ -1611,7 +1611,7 @@ window.vosBeat = window.vosBeat || (() => {
       fresh = true;
       b?.remove(); b = document.createElement("div"); b.className = "vos-pin-badge";
       { const bb = b; bb.addEventListener("pointerenter", () => { bb.__vosHover = true; setStyle(bb, "z-index", "2147483000"); if (!bb.hasAttribute("data-bare")) pinShow(bb.dataset.for, null); });   // (1.0.312: a circle on show: its own hover brings its buttons, as before)
-        bb.addEventListener("pointerleave", () => { bb.__vosHover = false; }); }
+        bb.addEventListener("pointerleave", () => { bb.__vosHover = false; if (!bb.hasAttribute("data-show")) queueRender(); }); }   // (1.0.412: back to its own height)
       host.appendChild(b); pinBadges.set(id, b);
     }
     if (b.dataset.for !== id) b.dataset.for = id;
@@ -1650,7 +1650,8 @@ window.vosBeat = window.vosBeat || (() => {
     if (!moving && !b.__vosFollow) place(b, { x: Math.max(2, Math.min(s.width - S - 2, x)), y: Math.max(2, r.y), w: S, h: H }, s, o);
     // 1.0.309: over everything, always (never under a window) - 1.0.351: focus mode: under the blur with its app (unless its app is in focus)
     // 1.0.405: under the floating windows with its app (a window over the pinned apps covers their circles too)
-    setStyle(b, "z-index", focusSet.size && !focusSet.has(id) && !focusLeave.has(id) ? "998" : cover && !coverBeside() ? "2147483000" : isFront ? "1951" : PIN_BADGE_Z);
+    // 1.0.412: brought out from its corner (or hovered): over EVERY window - a full screen app beside the pinned apps too
+    setStyle(b, "z-index", b.hasAttribute("data-show") || b.__vosHover || badgeHeld === id ? "2147483000" : focusSet.size && !focusSet.has(id) && !focusLeave.has(id) ? "998" : cover && !coverBeside() ? "2147483000" : isFront ? "1951" : PIN_BADGE_Z);
   }
   addEventListener("pointerdown", e => {                          // 1.0.249: the circle is a handle - pressed, its app moves as if held itself
     const b = e.button === 0 && e.target?.closest?.("#webpage-stack > .vos-pin-badge"), id = b?.dataset.for;
@@ -3354,10 +3355,11 @@ window.vosBeat = window.vosBeat || (() => {
     const b = pinBadges.get(id); if (!b || badgeHeld === id) return;   // (held by its circle: no buttons)
     if (pinShown && pinShown !== b) pinShown.removeAttribute("data-show");
     pinShown = b; if (!b.hasAttribute("data-show")) b.setAttribute("data-show", "");
+    setStyle(b, "z-index", "2147483000");                            // 1.0.412: over every window while it is out (a full screen app beside it too)
     clearInterval(pinShowT);
     pinShowT = setInterval(() => {                                   // (kept while the pointer is on its corner, its circle or its buttons)
       if (b.matches(":hover") || bar?.matches(":hover") || b.__vosHover || badgeHeld === id) return;
-      b.removeAttribute("data-show"); if (pinShown === b) pinShown = null; clearInterval(pinShowT);
+      b.removeAttribute("data-show"); if (pinShown === b) pinShown = null; clearInterval(pinShowT); queueRender();   // (1.0.412: back to its own height)
     }, 200);
   }
   let wctlXY = null, wctlHeld = false;
