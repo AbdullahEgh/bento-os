@@ -3399,6 +3399,19 @@ window.vosBeat = window.vosBeat || (() => {
     const w = el.getBoundingClientRect(), [x, y] = wctlXY;
     return x >= w.left - 30 && x <= w.left + 100 && y >= w.top - 30 && y <= w.top + 4;
   }
+  /* 1.0.407: a finger held on a window's button (minimize held: the window goes to the corner, away from under the finger) -
+     the long press's right click then lands on whatever is under it now (the desktop: its menu). While a press that began on
+     a window's button lasts, and a moment after (Windows sends it on letting go), that right click is nobody's:
+     js/launchpad.js reads window.vosCtlPress */
+  const CTL_PRESS = ".ft-lights, .ft-titlebar button, .ft-inner button, .vos-fsctl .vos-pc, .vos-pin-ctl .vos-pc, .vos-wctl .vos-pc";
+  addEventListener("pointerdown", ev => {
+    if (ev.pointerType !== "mouse" && ev.target?.closest?.(CTL_PRESS)) { window.vosCtlPress = ev.pointerId; clearTimeout(window.vosCtlPressT); window.vosCtlPressT = setTimeout(() => { window.vosCtlPress = null; }, 6000); }   // (never left on: a release that never came)
+  }, true);
+  for (const ty of ["pointerup", "pointercancel"]) addEventListener(ty, ev => {
+    if (window.vosCtlPress == null || window.vosCtlPress !== ev.pointerId) return;
+    clearTimeout(window.vosCtlPressT); window.vosCtlPressT = setTimeout(() => { window.vosCtlPress = null; }, 700);
+  }, true);
+  addEventListener("contextmenu", e => { if (window.vosCtlPress != null) { e.preventDefault(); e.stopPropagation(); } }, true);
   addEventListener("pointerdown", ev => {
     btnHeldAt = 0;                                                   // a new press: the last hold's click is long gone
     if (btnHold) { clearTimeout(btnHold.t); btnHold.btn.removeAttribute("data-ft-holding"); btnHold = null; }

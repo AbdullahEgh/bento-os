@@ -3407,6 +3407,7 @@
   }
   addEventListener("contextmenu", ev => {
     const b = document.getElementById("browser"), t = ev.target;
+    if (window.vosCtlPress != null) { ev.preventDefault(); ev.stopPropagation(); return; }   // 1.0.407: a finger held on a window's button: its long press is not the desktop's menu (js/floating-tile.js)
     if (lp || !b?.hasAttribute("data-ft-desktop") || !t?.closest) return;     // the Launchpad has its own
     if (!t.closest("#webpage-stack") || t.closest("[data-ft-float], .ft-frame, .ft-lights, .ft-right, .lp-menu, .vos-tm-pop, input, textarea")) return;
     ev.preventDefault(); ev.stopPropagation();
