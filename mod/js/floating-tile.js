@@ -1878,14 +1878,19 @@ window.vosBeat = window.vosBeat || (() => {
   /* 1.0.361: an app's look = what its page really shows (read from the page), else its own look, else Vivaldi's - its circle,
      its tab's circle, its buttons and pinned circle all follow the page as it is */
   const vivLook = () => browserEl()?.classList.contains("theme-dark") ? "dark" : "light";
-  const appTone = id => { const k = String(id), t = pageOf(k)?.dataset.vosTone; return t === "dark" || t === "light" ? t : (lookWins.get(k) || vivLook()); };
-  const appToneAttr = id => { const t = appTone(id); return t !== vivLook() || lookWins.has(String(id)) ? t : ""; };
+  /* 1.0.408: VIVALDI'S OWN PAGES (Settings, Notes, Mail...) ARE ALWAYS IN BENTO'S LOOK: Vivaldi draws them with its theme, so they
+     are never given a look of their own - the page under them follows the Mac's light/dark, not Bento's (a dark Mac with Bento
+     in Light: Settings was read as dark and half-recoloured - a dark page with Light's dark text, a white gear on a white circle) */
+  const vivPage = id => !!pageOf(String(id))?.querySelector(":scope .internal-page");
+  const appTone = id => { const k = String(id); if (vivPage(k)) return vivLook(); const t = pageOf(k)?.dataset.vosTone; return t === "dark" || t === "light" ? t : (lookWins.get(k) || vivLook()); };
+  const appToneAttr = id => { if (vivPage(id)) return ""; const t = appTone(id); return t !== vivLook() || lookWins.has(String(id)) ? t : ""; };
   const splitTone = ids => { let l = 0, d = 0; for (const i of ids) appTone(i) === "light" ? l++ : d++; return l !== d ? (l > d ? "light" : "dark") : appTone(ids[0]); };   // 1.0.363: most of its apps (a tie: its first) - not the one in front or under the pointer
   const lookOfWin = w => { if (w == null) return ""; const mem = groupFloat.has(w) ? membersOf(pageOf(w)) : []; return mem.length > 1 ? splitTone(mem) : appToneAttr(lookPane(w)); };
   function fullPage(id) { const pg = pageOf(id); return !!pg && !floating.has(id) && !isTiled(pg) && !isStart(pg); }   // (1.0.324: a page full screen)
   function toggleDark(win) {                                          // (the grey button held)
     const pg0 = pageOf(win), splitFull = !!pg0 && isTiled(pg0) && membersOf(pg0).every(m => !floating.has(m) && !winOf(m));   // 1.0.357: a split full screen too
     if (!floating.has(win) && !fullPage(win) && !splitFull) return;
+    if (!(pg0 && isTiled(pg0)) && vivPage(lookPane(win))) return;     // 1.0.408: Vivaldi's own page (Settings) - always Bento's look
     const pane = lookPane(win), pg = pageOf(win);                       // 1.0.353: a split - every app in it changes together (by the one in front)
     const all = pg && isTiled(pg) ? membersOf(pg) : [], panes = all.length > 1 ? all : [pane];
     const viv = browserEl()?.classList.contains("theme-dark") ? "dark" : "light", now = panes.length > 1 ? splitTone(panes) : appTone(pane), next = now === "dark" ? "light" : "dark";   // (1.0.363: what it shows - a split: as a whole)
@@ -8387,6 +8392,11 @@ window.vosBeat = window.vosBeat || (() => {
     if (tb.style.getPropertyValue("--vos-strip-icon") !== ic) tb.style.setProperty("--vos-strip-icon", ic);
   }
   function readTone(page) {
+    if (page?.querySelector(".internal-page")) {                     // 1.0.408: Vivaldi's own page - Bento's look, never read from the page
+      const t = vivLook(); if (page.__vosTopBg) page.__vosTopBg = "";
+      if (page.dataset.vosTone !== t) { page.dataset.vosTone = t; toneFrames(); queueRender(); requestAnimationFrame(() => circlesSync()); }
+      stripSync(page); return;
+    }
     const wv = page?.querySelector("webview");
     if (!wv || typeof wv.executeScript !== "function") return;
     const tiledNow = page.classList.contains("tiled");
