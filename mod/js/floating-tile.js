@@ -112,6 +112,8 @@ window.vosBeat = window.vosBeat || (() => {
   const minKind = new Map();        // id -> "float" | "tile" | "max" (what was minimized)
   const origin = new Map();         // id -> { tiled, group } where it was when floated
   const frac = {};                  // id -> {x,y,w,h} as fractions of the desktop
+  const appPlaces = new Map();      // 1.0.413: app (its site) -> its last window's place and size (fractions) - kept across restarts
+  const tabUrl = new Map();         // 1.0.413: tab -> its page's address (still known once its page is gone)
   const noTitle = new Set();        // floating windows with the title bar hidden
   let cover = null;                 // the window held to full view (over the tab bar and Vivaldi's buttons)
   const pip = [];                   // windows held small in the bottom-left corner, oldest first
@@ -956,8 +958,9 @@ window.vosBeat = window.vosBeat || (() => {
     if (roomOn.has(id) && !bento.on && pinsLive(id)) return bArea(s, true);   // 1.0.259: filling the room beside the pinned apps
     if (bento.rects.has(id)) return bento.rects.get(id);           // Bento: its slot
     if (!frac[id]) {                                                    // cascade new windows
-      const n = floating.size % 6;
-      frac[id] = { x: 0.2 + n * 0.025, y: 0.14 + n * 0.03, w: 0.5, h: 0.6 };
+      const m = appPlaceFor(id);                                      // 1.0.413: an app opens where its last window was, at its size
+      if (m) frac[id] = m;
+      else { const n = floating.size % 6; frac[id] = { x: 0.2 + n * 0.025, y: 0.14 + n * 0.03, w: 0.5, h: 0.6 }; }
     }
     const f = frac[id];
     return clampRect({ x: f.x * s.width, y: f.y * s.height, w: f.w * s.width, h: f.h * s.height }, s);
@@ -1997,6 +2000,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* ---------------- state → DOM (only what changed) ---------------- */
   function forget(id) {
     const was = floating.has(id);
+    if (was) appPlaceSave(id);                                      // 1.0.413: its app opens here next time
     if (zoomOf[id]) { webviewsOf(id).forEach(wv => setWebZoom(wv, 1)); delete zoomOf[id]; }
     floating.delete(id); minimized.delete(id); minKind.delete(id); origin.delete(id); titles.delete(id);
     groupFloat.delete(id);
@@ -2022,6 +2026,28 @@ window.vosBeat = window.vosBeat || (() => {
     persist(to);
   }
   const pxFrac = id => { pxRect(id); return frac[id]; };
+
+  /* 1.0.413: AN APP REOPENS AS IT WAS - a window's place and size are remembered for its app (its site) when it closes,
+     and the app's next window opens there, at that size (another window of it already there: the next one steps down
+     and right, as new windows do). Pinned apps and splits keep their own ways. */
+  function appKey(id) {
+    const u = tabUrl.get(String(id)) || pageOf(id)?.querySelector("webview")?.getAttribute("src") || "";
+    try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.hostname.replace(/^www\./, "") : x.protocol + (x.hostname || x.pathname.split("/")[0]); } catch (e) { return ""; }
+  }
+  function appPlaceSave(id) {
+    const f = frac[id], k = appKey(id);
+    if (!f || !k || pip.includes(id) || groupFloat.has(id) || !(f.w > 0.05 && f.h > 0.05)) return;
+    const r4 = v => Math.round(v * 10000) / 10000;
+    appPlaces.delete(k); appPlaces.set(k, { x: r4(f.x), y: r4(f.y), w: r4(f.w), h: r4(f.h) });
+    while (appPlaces.size > 300) appPlaces.delete(appPlaces.keys().next().value);   // (the 300 apps used last)
+    vstore.set("vivaldiOsAppPlaces", JSON.stringify([...appPlaces]));
+  }
+  function appPlaceFor(id) {
+    const m = appPlaces.get(appKey(id)); if (!m) return null;
+    const f = { ...m }, at = o => o !== id && frac[o] && Math.abs(frac[o].x - f.x) < 0.01 && Math.abs(frac[o].y - f.y) < 0.01;
+    for (let i = 0; i < 6 && [...floating].some(at); i++) { f.x += 0.025; f.y += 0.03; }
+    return f;
+  }
 
   /* a page's own controls inside a floating split */
   const pageZoom = {};                              // page id -> its own scale (else the window's)
@@ -8982,6 +9008,7 @@ window.vosBeat = window.vosBeat || (() => {
       // this document, so it can't be floated here by mistake.
       const id = String(tab.id);
       floatOnLoad.add(id); floatOnLoadAt.set(id, Date.now());
+      if (tab.pendingUrl || tab.url) tabUrl.set(id, tab.pendingUrl || tab.url);   // (1.0.413: its app)
       const fromPage = tab.openerTabId != null && !/^chrome:\/\/vivaldi-webui\/startpage/.test(tab.pendingUrl || tab.url || "");   // a link opened from an app
       const u0 = tab.pendingUrl || tab.url || "";                       // 1.0.344: Vivaldi's own pages too (Settings...) - a window from its first frame
       if (fromPage || (u0 && !/^chrome:\/\/vivaldi-webui\/startpage|^about:blank|^chrome:\/\/newtab/i.test(u0))) siteReady.add(id);   // (a site: a floating window from its first frame - never full size first)
@@ -9001,6 +9028,8 @@ window.vosBeat = window.vosBeat || (() => {
         }
       }
       const wasWin = floating.has(id) && !awayWs(id);
+      if (floating.has(id)) appPlaceSave(id);                         // 1.0.413: closed - its app opens here next time
+      tabUrl.delete(id);
       floatOnLoadAt.delete(id); sawStart.delete(id);
       floatOnLoad.delete(id); siteReady.delete(id); inSplit.delete(id); delete frac[id]; noTitle.delete(id);
       groupMemory.delete(id); splitFocus.delete(id);
@@ -9046,6 +9075,7 @@ window.vosBeat = window.vosBeat || (() => {
     chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
       const id = String(tabId);
       const u = info.url || "";
+      if (u || tab?.url) tabUrl.set(id, u || tab.url);                // (1.0.413: its app)
       if (floatOnLoad.has(id) && !siteReady.has(id) && u && !/^chrome:\/\/vivaldi-webui\/startpage|^about:blank|^chrome:\/\/newtab/i.test(u)) { siteReady.add(id); render(); }   // (at once - not a frame later)
       if (info.title != null && titles.has(id)) { titles.set(id, info.title); queueRender(); }
       if (info.title != null && !titles.has(id) && [...splitFocus.values()].includes(id)) { titles.set(id, info.title); queueRender(); }
@@ -9063,6 +9093,8 @@ window.vosBeat = window.vosBeat || (() => {
     checkTabbarMove();
     render();
     restoreSession();
+    vstore.get("vivaldiOsAppPlaces").then(j => { try { for (const [k, v] of JSON.parse(j || "[]")) if (k && v && !appPlaces.has(k)) appPlaces.set(k, v); } catch (e) {} });   // 1.0.413
+    tabsQuery({}).then(ts => { for (const t of ts) if (t.url && !tabUrl.has(String(t.id))) tabUrl.set(String(t.id), t.url); });
     Promise.all([vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([on, layout]) => {
       try { const o = JSON.parse(on || "{}"); if (o && typeof o === "object") Object.assign(bentoOn, o); } catch (e) {}
       try { const l = JSON.parse(layout || "{}"); if (l && typeof l === "object" && !l.s && !l.w) Object.assign(bentoLayouts, l); } catch (e) {}
