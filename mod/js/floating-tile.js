@@ -1881,7 +1881,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* 1.0.408: VIVALDI'S OWN PAGES (Settings, Notes, Mail...) ARE ALWAYS IN BENTO'S LOOK: Vivaldi draws them with its theme, so they
      are never given a look of their own - the page under them follows the Mac's light/dark, not Bento's (a dark Mac with Bento
      in Light: Settings was read as dark and half-recoloured - a dark page with Light's dark text, a white gear on a white circle) */
-  const vivPage = id => !!pageOf(String(id))?.querySelector(":scope .internal-page");
+  const vivPage = id => { const pg = pageOf(String(id)); return !!pg && pg.classList.contains("webpageview") && pg.classList.contains("internal"); };   // (1.0.410: the page itself marked "internal" - every page holds an empty .internal-page, so 1.0.408 took every app for Settings: the dark button did nothing)
   const appTone = id => { const k = String(id); if (vivPage(k)) return vivLook(); const t = pageOf(k)?.dataset.vosTone; return t === "dark" || t === "light" ? t : (lookWins.get(k) || vivLook()); };
   const appToneAttr = id => { if (vivPage(id)) return ""; const t = appTone(id); return t !== vivLook() || lookWins.has(String(id)) ? t : ""; };
   const splitTone = ids => { let l = 0, d = 0; for (const i of ids) appTone(i) === "light" ? l++ : d++; return l !== d ? (l > d ? "light" : "dark") : appTone(ids[0]); };   // 1.0.363: most of its apps (a tie: its first) - not the one in front or under the pointer
@@ -2483,6 +2483,7 @@ window.vosBeat = window.vosBeat || (() => {
       for (const o of $$(".tab-position[data-vos-look]")) if (!want.has(o)) o.toggleAttribute("data-vos-look", false);
       for (const [tp, look] of want) if (tp.getAttribute("data-vos-look") !== look) tp.setAttribute("data-vos-look", look);
       const parts = new Map();                                       // 1.0.293: the window itself, its pinned circle and buttons - all that look
+      for (const w of floating) { const pb0 = pinBadges.get(w); if (pb0) { const vv = !groupFloat.has(w) && vivPage(w); if (pb0.hasAttribute("data-vos-viv") !== vv) pb0.toggleAttribute("data-vos-viv", vv); } }   // 1.0.410: Settings: no dark button
       for (const w of floating) { const look = lookOfWin(w); if (!look) continue; const el = targetOf(pageOf(w)); if (el) parts.set(el, look); const pb = pinBadges.get(w); if (pb) parts.set(pb, look); const sh = vsShells.get(w); if (sh) parts.set(sh, look); }   // (1.0.368: a split's stand-in frame too)
       /* 1.0.371: A SPLIT IN THE PAGE (not a window - Vivaldi's own, full size): its borders in its apps' look too (most of them;
          a tie: its first), fading with them - no longer Vivaldi's colour whatever its apps show */
@@ -3270,6 +3271,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!wctl) return; const mem = groupFloat.has(id) ? membersOf(pageOf(id)) : [];
     const lk = mem.length > 1 ? splitTone(mem) : appTone(lookPane(id));
     if (wctl.getAttribute("data-vos-look") !== lk) wctl.setAttribute("data-vos-look", lk);
+    { const vv = mem.length <= 1 && vivPage(lookPane(id)); if (wctl.hasAttribute("data-vos-viv") !== vv) wctl.toggleAttribute("data-vos-viv", vv); }   // 1.0.410: Settings: no dark button
     /* 1.0.383: THE WINDOW'S OWN TOP - its strip in its page's top colour (a split: the app in front) */
     const pg = pageOf(mem.length > 1 ? (splitFocus.get(id) || mem[0]) : id), c = pg?.__vosTopBg || "";
     if (wctl.style.getPropertyValue("--vos-tb-bg") !== c) { if (c) wctl.style.setProperty("--vos-tb-bg", c); else wctl.style.removeProperty("--vos-tb-bg"); }
@@ -7972,6 +7974,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     { const host = browserEl() || document.body; if (fsctl.parentElement !== host) host.appendChild(fsctl); }
     fsBarPlace(id);
+    { const vv = mem.length <= 1 && vivPage(id); if (fsctl.hasAttribute("data-vos-viv") !== vv) fsctl.toggleAttribute("data-vos-viv", vv); }   // 1.0.410: Settings: no dark button
     { const lk = mem.length > 1 ? (mem.some(m => appTone(m) === "dark") ? "dark" : "light") : appTone(id); if (fsctl.getAttribute("data-vos-look") !== lk) fsctl.setAttribute("data-vos-look", lk); }   // 1.0.398: the site's look, always (a split: dark if any app is)
     const key = mem.length > 1 ? "split:" + [...mem].sort().join(",") : id;   // (another app of the same split in front: the same buttons, not again)
     fsctl.dataset.ftPage = id;
@@ -8396,7 +8399,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (tb.style.getPropertyValue("--vos-strip-icon") !== ic) tb.style.setProperty("--vos-strip-icon", ic);
   }
   function readTone(page) {
-    if (page?.querySelector(".internal-page")) {                     // 1.0.408: Vivaldi's own page - Bento's look, never read from the page
+    if (page?.classList.contains("webpageview") && page.classList.contains("internal")) {   // 1.0.408: Vivaldi's own page - Bento's look, never read from the page
       const t = vivLook(); if (page.__vosTopBg) page.__vosTopBg = "";
       if (page.dataset.vosTone !== t) { page.dataset.vosTone = t; toneFrames(); queueRender(); requestAnimationFrame(() => circlesSync()); }
       stripSync(page); return;
