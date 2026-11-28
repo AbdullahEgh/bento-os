@@ -28,20 +28,20 @@ A Vivaldi update replaces Vivaldi's own files and with them the mod's scripts: r
 
 **Mac** (Terminal):
 ```
-curl -fsSL https://github.com/AbdullahEgh/vivaldi-os/releases/latest/download/BentoOS-Mac.command -o /tmp/bento-os.command && bash /tmp/bento-os.command
+curl -fsSL https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Mac.command -o /tmp/bento-os.command && bash /tmp/bento-os.command
 ```
 
 **Windows** (PowerShell):
 ```
-irm https://github.com/AbdullahEgh/vivaldi-os/releases/latest/download/BentoOS-Windows.cmd -OutFile $env:TEMP\bento-os.cmd; & $env:TEMP\bento-os.cmd
+irm https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Windows.cmd -OutFile $env:TEMP\bento-os.cmd; & $env:TEMP\bento-os.cmd
 ```
 
 **Windows without PowerShell** (Command Prompt):
 ```
-curl -L -o "%USERPROFILE%\Downloads\BentoOS-Windows-Manual.zip" https://github.com/AbdullahEgh/vivaldi-os/releases/latest/download/BentoOS-Windows-Manual.zip & (for /f "delims=" %Z in ('dir /b /o:d "%USERPROFILE%\Downloads\BentoOS*Manual*.zip"') do tar -xf "%USERPROFILE%\Downloads\%Z" -C "%USERPROFILE%\Documents") & (for /d %D in ("%LOCALAPPDATA%\Vivaldi\Application\*.*.*.*") do (copy /y "%USERPROFILE%\Documents\BentoOS\custom-vivaldi-os*.*" "%D\resources\vivaldi\" >nul & (if not exist "%D\resources\vivaldi\window.html.orig" copy "%D\resources\vivaldi\window.html" "%D\resources\vivaldi\window.html.orig" >nul) & (findstr /v /l /x /c:"</body>" /c:"</html>" "%D\resources\vivaldi\window.html.orig" & echo   ^<script src="custom-vivaldi-os.js"^>^</script^>& echo ^</body^>& echo ^</html^>) > "%D\resources\vivaldi\window.html" & echo Bento OS installed in %D)) & start "" "%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe" --restore-last-session
+curl -L -o "%USERPROFILE%\Downloads\BentoOS-Windows-Manual.zip" https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Windows-Manual.zip & (for /f "delims=" %Z in ('dir /b /o:d "%USERPROFILE%\Downloads\BentoOS*Manual*.zip"') do tar -xf "%USERPROFILE%\Downloads\%Z" -C "%USERPROFILE%\Documents") & (for /d %D in ("%LOCALAPPDATA%\Vivaldi\Application\*.*.*.*") do (copy /y "%USERPROFILE%\Documents\BentoOS\custom-vivaldi-os*.*" "%D\resources\vivaldi\" >nul & (if not exist "%D\resources\vivaldi\window.html.orig" copy "%D\resources\vivaldi\window.html" "%D\resources\vivaldi\window.html.orig" >nul) & (findstr /v /l /x /c:"</body>" /c:"</html>" "%D\resources\vivaldi\window.html.orig" & echo   ^<script src="custom-vivaldi-os.js"^>^</script^>& echo ^</body^>& echo ^</html^>) > "%D\resources\vivaldi\window.html" & echo Bento OS installed in %D)) & start "" "%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe" --restore-last-session
 ```
 
-(The update files live in [AbdullahEgh/vivaldi-os](https://github.com/AbdullahEgh/vivaldi-os/releases), Bento OS's update channel, so this page only shows the two installers.)
+**Beta:** try new versions early from [Bento OS Beta](https://github.com/AbdullahEgh/bento-os-beta/releases): an install from a beta gets the next betas, until the next public release brings it back to the public channel.
 
 ## What it changes
 - Scripts added to Vivaldi's own files (`custom-*.js`, loaded by `window.html`; the original is kept as `window.html.orig`).

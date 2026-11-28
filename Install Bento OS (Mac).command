@@ -89,7 +89,11 @@ osascript -l JavaScript "$PKG/installer/apply-settings-mac.js" "$PKG" "$USERDATA
 UPD="$HOME/Applications/Vivaldi OS Updater.app"
 if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
   mkdir -p "$HOME/Applications"; rm -rf "$UPD"
-  if osacompile -o "$UPD" "$PKG/installer/updater-mac.applescript" 2>/dev/null; then
+  # its channel: the one this build checks (js/version.js: bento-os, or bento-os-beta for a beta)
+  CH="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$PKG/js/version.js" 2>/dev/null)"; CH="${CH:-AbdullahEgh/bento-os}"
+  UPS="$(mktemp -d)/updater.applescript"
+  sed "s#github.com/AbdullahEgh/[A-Za-z0-9_.-]*/releases#github.com/$CH/releases#g; s#github.com/AbdullahEgh/[A-Za-z0-9_.-]* (Bento OS's update channel)#github.com/$CH#" "$PKG/installer/updater-mac.applescript" > "$UPS"
+  if osacompile -o "$UPD" "$UPS" 2>/dev/null; then
     PB=/usr/libexec/PlistBuddy; PL="$UPD/Contents/Info.plist"
     $PB -c "Set :CFBundleIdentifier com.vivaldios.updater" "$PL" 2>/dev/null || $PB -c "Add :CFBundleIdentifier string com.vivaldios.updater" "$PL"
     $PB -c "Add :CFBundleURLTypes array" "$PL"

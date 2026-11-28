@@ -49,18 +49,18 @@ function Add-Button($text, $x, $y, $w, $primary) {
   $form.Controls.Add($b); return $b
 }
 
-# the badge: four rounded tiles, a bento box
+# the badge: Bento's mark from the tab bar's Bento button (floating-tile.js BENTO_SLOTS, 18x18, radius 1.9): one tall
+# tile, two stacked, in one colour
 $logo = New-Object Windows.Forms.PictureBox
 $logo.Location = New-Object Drawing.Point(32, 28); $logo.Size = New-Object Drawing.Size(56, 56)
 $logo.Add_Paint({
   param($s, $e)
   $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
-  $cols = @([Drawing.Color]::FromArgb(255, 95, 87), [Drawing.Color]::FromArgb(254, 188, 46), [Drawing.Color]::FromArgb(40, 200, 64), $accent)
-  $k = $s.Width / 56.0; $i = 0
-  foreach ($r in @(@(2, 2, 24, 30), @(30, 2, 24, 18), @(30, 24, 24, 30), @(2, 36, 24, 18))) {
-    $p = New-Object Drawing.Drawing2D.GraphicsPath; $x = $r[0] * $k; $y = $r[1] * $k; $w = $r[2] * $k; $h = $r[3] * $k; $c = 7 * $k
+  $k = $s.Width / 18.0; $brush = New-Object Drawing.SolidBrush $ink
+  foreach ($r in @(@(1.5, 1.5, 6.6, 15), @(9.6, 1.5, 6.9, 6.75), @(9.6, 9.75, 6.9, 6.75))) {
+    $p = New-Object Drawing.Drawing2D.GraphicsPath; $x = $r[0] * $k; $y = $r[1] * $k; $w = $r[2] * $k; $h = $r[3] * $k; $c = 3.8 * $k
     $p.AddArc($x, $y, $c, $c, 180, 90); $p.AddArc($x + $w - $c, $y, $c, $c, 270, 90); $p.AddArc($x + $w - $c, $y + $h - $c, $c, $c, 0, 90); $p.AddArc($x, $y + $h - $c, $c, $c, 90, 90); $p.CloseFigure()
-    $g.FillPath((New-Object Drawing.SolidBrush $cols[$i]), $p); $i++
+    $g.FillPath($brush, $p)
   }
 })
 $form.Controls.Add($logo)

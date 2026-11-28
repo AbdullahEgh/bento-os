@@ -1,6 +1,6 @@
 -- Vivaldi OS Updater (macOS): opens vivaldios://update links from Bento OS's
 -- "Update Now" button. It takes nothing from the link: it only ever installs the
--- latest official release of github.com/AbdullahEgh/vivaldi-os (Bento OS's update channel), after you confirm,
+-- latest official release of its channel (github.com/AbdullahEgh/bento-os, or bento-os-beta - set by the installer), after you confirm,
 -- and only if it carries the signature of Bento OS's release key.
 on open location theURL
 	if theURL does not start with "vivaldios://update" then return
@@ -12,7 +12,7 @@ on open location theURL
 	do shell script "rm -f /tmp/vivaldi-os-updated"
 	tell application "Terminal"
 		activate
-		set u to "https://github.com/AbdullahEgh/vivaldi-os/releases/latest/download/BentoOS-Mac.command"
+		set u to "https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Mac.command"
 		set k to "vivaldi-os ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJJewhzxQTTIQOK45iTV0OoL3VTClELYcOCLU9GvmG3a"
 		-- a private folder (not /tmp), and the installer runs only if Bento OS's release key signed it
 		set t to do script "d=$(mktemp -d) && curl -fsSL " & u & " -o $d/v.command && curl -fsSL " & u & ".sig -o $d/v.sig && echo " & quoted form of k & " > $d/k && ssh-keygen -q -Y verify -f $d/k -I vivaldi-os -n vivaldi-os-release -s $d/v.sig < $d/v.command && bash $d/v.command && touch /tmp/vivaldi-os-updated || echo 'NOT INSTALLED: the update could not be downloaded or its signature did not check out.'"

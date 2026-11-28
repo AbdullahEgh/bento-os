@@ -7724,7 +7724,7 @@ window.vosBeat = window.vosBeat || (() => {
     /* 1.0.404: with a mouse too - pressed on the top edge and pulled down: out of full screen, the title bar never needed */
     if (t.closest?.(".vos-fsbar-hot")) { const fat = e.pointerType === "touch" || e.pointerType === "pen"; if (fat) fsctl?.setAttribute("data-reveal", ""); return startMaxDrag(e, fat ? 8 : 5); }   // (1.0.403: 8px - easier, still not a tap)
     { const cb = t.closest?.("[data-ft-float] > .ft-titlebar .ft-lights, [data-ft-float] > .ft-titlebar .ft-right, .webpageview > .ft-lights, .tiled[data-ft-float] .webpageview > .ft-inner");   // the window buttons: dragged out of the window, they are put away
-      if (cb && !mission) return ctrlDrag(e, cb); }                    // (from a button, or the gaps between them)
+      if (cb) return; }                                              // 1.0.406: the window buttons never drag - a press is only their click (no putting them away, no moving the window)
     if (t.closest?.(".ft-lights, .ft-right, .ft-inner")) return;
     { const ph = t.closest?.(".vos-pip-hdiv");                      // the line between two held windows: both
       if (ph) { e.preventDefault(); e.stopPropagation(); return pipRowResize(e, ph.dataset.a, ph.dataset.b, Number(ph.dataset.k) || 1); } }

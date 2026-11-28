@@ -9,20 +9,20 @@ let installer = res + "/Install Bento OS (Mac).command"
 let bentoVersion = ((try? String(contentsOfFile: res + "/mod/VERSION", encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 let vivaldiWindow = "/Applications/Vivaldi.app/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resources/vivaldi/window.html"
 
-// the badge: four rounded tiles, a bento box (the same as the Windows window)
-func drawBento(in r: NSRect) {
-  let k = r.width / 56.0
-  let cols = [NSColor(srgbRed: 1.0, green: 0.37, blue: 0.34, alpha: 1), NSColor(srgbRed: 1.0, green: 0.74, blue: 0.18, alpha: 1),
-              NSColor(srgbRed: 0.16, green: 0.78, blue: 0.25, alpha: 1), NSColor(srgbRed: 0.0, green: 0.44, blue: 0.89, alpha: 1)]
-  let tiles: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [(2, 2, 24, 30), (30, 2, 24, 18), (30, 24, 24, 30), (2, 36, 24, 18)]
-  for (i, t) in tiles.enumerated() {
-    // (y from the top, like the Windows drawing)
+// the badge: Bento's mark from the tab bar's Bento button (floating-tile.js BENTO_SLOTS, 18x18, radius 1.9): one tall
+// tile, two stacked, in one colour
+func drawBento(in r: NSRect, color: NSColor) {
+  let k = r.width / 18.0
+  let tiles: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [(1.5, 1.5, 6.6, 15), (9.6, 1.5, 6.9, 6.75), (9.6, 9.75, 6.9, 6.75)]
+  color.setFill()
+  for t in tiles {
+    // (y from the top, like the SVG)
     let rr = NSRect(x: r.minX + t.0 * k, y: r.maxY - (t.1 + t.3) * k, width: t.2 * k, height: t.3 * k)
-    cols[i].setFill(); NSBezierPath(roundedRect: rr, xRadius: 3.5 * k, yRadius: 3.5 * k).fill()
+    NSBezierPath(roundedRect: rr, xRadius: 1.9 * k, yRadius: 1.9 * k).fill()
   }
 }
 
-final class BentoView: NSView { override func draw(_ dirtyRect: NSRect) { drawBento(in: bounds) } }
+final class BentoView: NSView { override func draw(_ dirtyRect: NSRect) { drawBento(in: bounds, color: .labelColor) } }
 
 if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--render-icon" {
   // the app icon: the bento on a white rounded square (macOS icon grid: 824 of 1024, centred)
@@ -34,7 +34,7 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--render-ico
   NSGraphicsContext.saveGraphicsState(); sh.set()
   NSColor.white.setFill(); NSBezierPath(roundedRect: plate, xRadius: 185, yRadius: 185).fill()
   NSGraphicsContext.restoreGraphicsState()
-  drawBento(in: plate.insetBy(dx: 150, dy: 150))
+  drawBento(in: plate.insetBy(dx: 170, dy: 170), color: NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1))
   NSGraphicsContext.restoreGraphicsState()
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
   exit(0)
