@@ -41,10 +41,118 @@
     try { var D = document, h = D.documentElement, bd = D.body, c = getComputedStyle(h), cb = bd ? getComputedStyle(bd) : c;
       return c.backgroundColor + c.color + cb.backgroundColor + cb.color + h.className + (bd ? bd.className : "") + (h.getAttribute("data-theme") || "") + D.adoptedStyleSheets.length; } catch (e) { return ""; }
   };
+  /* 1.0.415: THE FRAMES IN A PAGE (iCloud's home puts its apps in frames, added after the page has loaded): each one
+     switches its own style rules to the tab's look as it starts - before, only the top page did, so the apps in it kept
+     their dark design in a light window. A frame of another site (its own storage, never told by the tab) asks the page
+     around it, and a page passes each change of look on to its frames. (The same code as floating-tile.js's vosLookPage.) */
+  function vosLookPage(target, on, live) {
+    var W = window, D = document, st = W.__vosLook || (W.__vosLook = { saved: [], added: [], disabled: [], attrs: [], done: new WeakSet(), obs: null, t: 0, target: null });
+    function undo() {
+      st.saved.forEach(function (x) { try { x[0].mediaText = x[1]; } catch (e) {} }); st.saved = [];
+      st.added.forEach(function (n) { n.remove(); }); st.added = [];
+      st.disabled.forEach(function (sh) { try { sh.disabled = false; } catch (e) {} }); st.disabled = [];
+      st.attrs.forEach(function (x) { x[0].setAttribute(x[1], x[2]); }); st.attrs = [];
+      st.done = new WeakSet(); if (st.obs) { st.obs.disconnect(); st.obs = null; }
+      var s0 = D.getElementById("vos-look"); if (s0) s0.remove();
+      var f0 = D.getElementById("vos-look-flip"); if (f0) f0.remove();
+      if (st.imgObs) { st.imgObs.disconnect(); st.imgObs = null; } st.flip = false;
+      st.target = null;
+    }
+    if (!on) { undo(); return "off"; }
+    if (st.target && st.target !== target) undo();
+    st.target = target;
+    var other = target === "light" ? "dark" : "light";
+    var reO = new RegExp("\\(\\s*prefers-color-scheme\\s*:\\s*" + other + "\\s*\\)", "gi"), reT = new RegExp("\\(\\s*prefers-color-scheme\\s*:\\s*" + target + "\\s*\\)", "gi");
+    var fix = function (t) { return t.replace(reO, "(max-width: 0px)").replace(reT, "(min-width: 0px)"); };   // never / always
+    var has = function (t) { return /prefers-color-scheme/i.test(t || ""); };
+    if (!D.getElementById("vos-look")) { var cs = D.createElement("style"); cs.id = "vos-look"; cs.textContent = ":root{color-scheme:" + target + " !important}"; (D.head || D.documentElement).appendChild(cs); }
+    if (!live && !W.__vosMM) {                                        // the page's own scripts ask too (their answer: this look; 1.0.276: only without the page-start file)
+      W.__vosMM = 1;
+      var sc = D.createElement("script");
+      sc.textContent = "(function(){if(window.__vosMMp)return;window.__vosMMp=1;var o=window.matchMedia;window.matchMedia=function(q){q=String(q).replace(/\\(\\s*prefers-color-scheme\\s*:\\s*" + other + "\\s*\\)/gi,'(max-width: 0px)').replace(/\\(\\s*prefers-color-scheme\\s*:\\s*" + target + "\\s*\\)/gi,'(min-width: 0px)');return o.call(window,q);};})();";
+      (D.head || D.documentElement).appendChild(sc); sc.remove();
+    }
+    function fixMedia(ml) { try { var t = ml.mediaText; if (has(t)) { st.saved.push([ml, t]); ml.mediaText = fix(t); } } catch (e) {} }
+    function walk(rules) { for (var i = 0; i < rules.length; i++) { var r = rules[i]; if (r.media) fixMedia(r.media); if (r.styleSheet) sheet(r.styleSheet); if (r.cssRules) walk(r.cssRules); } }
+    function far(sh) {                                                // another site's style sheet: read again, the same changes, in its place
+      if (!sh.href || sh.disabled) return;
+      fetch(sh.href, { credentials: "omit" }).then(function (r) { return r.ok ? r.text() : null; }).then(function (txt) {
+        if (!txt || !has(txt) || st.target !== target) return;
+        txt = txt.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (m, q, u) { if (/^(data:|https?:|\/\/|#|blob:)/i.test(u)) return m; try { return 'url("' + new URL(u, sh.href).href + '")'; } catch (e) { return m; } });
+        var s = D.createElement("style"); s.textContent = fix(txt); var own = sh.ownerNode;
+        if (own && own.parentNode) own.parentNode.insertBefore(s, own.nextSibling); else (D.head || D.documentElement).appendChild(s);
+        st.added.push(s); if (s.sheet) st.done.add(s.sheet); sh.disabled = true; st.disabled.push(sh);
+      }).catch(function () {});
+    }
+    function sheet(sh) { if (!sh || st.done.has(sh)) return; st.done.add(sh); try { if (sh.media) fixMedia(sh.media); walk(sh.cssRules); } catch (e) { far(sh); } }
+    function pass() {
+      for (var i = 0; i < D.styleSheets.length; i++) sheet(D.styleSheets[i]);
+      var els = D.querySelectorAll("link[media],style[media],source[media],meta[name='color-scheme']");
+      for (var j = 0; j < els.length; j++) {
+        var e = els[j], at = e.tagName === "META" ? "content" : "media", v = e.getAttribute(at) || "";
+        if (e.__vosLook) continue;
+        if (at === "content") { e.__vosLook = 1; st.attrs.push([e, at, v]); e.setAttribute(at, target); }
+        else if (has(v)) { e.__vosLook = 1; st.attrs.push([e, at, v]); e.setAttribute(at, fix(v)); }
+      }
+    }
+    pass();
+    // 1.0.274: a site that does not change with it (its look picked by its own script): its colours turned over instead,
+    // every picture (and a site's background picture) turned back once - never twice
+    function lum() {
+      var e = D.elementFromPoint(Math.round(innerWidth / 2), Math.round(innerHeight / 2));
+      for (; e; e = e.parentElement) { var c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+      var b = D.body && (getComputedStyle(D.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      return b && b.length >= 3 && (b.length < 4 || b[3] > 0.5) ? 0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2] : 255;
+    }
+    function flipOn() {
+      if (st.flip || st.target !== target) return; st.flip = true;
+      var M = "img,video,canvas,iframe,embed,object,svg image,[data-vos-img]";
+      var f = D.createElement("style"); f.id = "vos-look-flip";
+      f.textContent = "html{filter:invert(1) hue-rotate(180deg) !important} :is(" + M + "):not(:is(" + M + ") *){filter:invert(1) hue-rotate(180deg) !important} :is(" + M + ") :is(" + M + "){filter:none !important}";
+      (D.head || D.documentElement).appendChild(f);
+      var tint = function (v) { return v && v !== "none" && v.indexOf("url(") < 0 && !/rgba?\([^)]*,\s*0\)$/.test(v) ? v : null; };
+      var coloured = function (svg) {                               // 1.0.275: an icon with colours of its own (a logo): 2+ colours, not just the text's
+        var cols = {}, n = 0, txt = getComputedStyle(svg).color, parts = svg.querySelectorAll("path,circle,rect,polygon,ellipse,g,use,line,polyline");
+        for (var k = 0; k < parts.length && k < 60; k++) { var cs = getComputedStyle(parts[k]); [tint(cs.fill), tint(cs.stroke)].forEach(function (c) { if (c && c !== txt && c !== "rgb(0, 0, 0)" && c !== "rgb(255, 255, 255)" && !cols[c]) { cols[c] = 1; n++; } }); }
+        return n >= 2;
+      };
+      var mark = function () { var all = D.querySelectorAll("*"); for (var i = 0; i < all.length && i < 6000; i++) { var el = all[i]; if (el.hasAttribute("data-vos-img") || el.__vosSeen) continue;
+        if (el.tagName === "svg" || el.tagName === "SVG") { el.__vosSeen = 1; if (coloured(el)) el.setAttribute("data-vos-img", ""); continue; }
+        var bg = getComputedStyle(el).backgroundImage; if (bg && bg.indexOf("url(") >= 0) el.setAttribute("data-vos-img", ""); } };
+      mark();
+      var tt = 0; st.imgObs = new MutationObserver(function () { if (tt) return; tt = setTimeout(function () { tt = 0; if (st.flip) mark(); }, 400); });
+      st.imgObs.observe(D.documentElement, { childList: true, subtree: true });
+    }
+    function check() { if (!st.target || st.flip || !D.body) return; var L = lum(); if (target === "light" ? L < 110 : L > 150) flipOn(); }
+    // 1.0.276: no colour flip any more - only the site's own design for that look (check() kept unused)
+    if (!st.obs) {                                                   // what the page adds later (and the sheets still loading)
+      st.obs = new MutationObserver(function () { if (st.t) return; st.t = setTimeout(function () { st.t = 0; if (st.target) pass(); }, 250); });
+      st.obs.observe(D.documentElement, { childList: true, subtree: true });
+      D.addEventListener("DOMContentLoaded", pass); W.addEventListener("load", pass);
+    }
+    return "on " + target;
+  }
+  function styleLook() { try { vosLookPage(look || "light", !!look, true); } catch (e) {} }
+  function kids() { try { for (var i = 0; i < W.frames.length; i++) W.frames[i].postMessage({ __vosLookIs: look || "" }, "*"); } catch (e) {} }
+  addEventListener("message", function (e) {
+    var d = e.data; if (!d || typeof d !== "object") return;
+    if (d.__vosLookAsk === 1) {                                   // (a frame of ours asks: told, when this page has a look)
+      if (!look || !e.source) return;
+      for (var i = 0; i < W.frames.length; i++) if (W.frames[i] === e.source) { try { e.source.postMessage({ __vosLookIs: look }, "*"); } catch (x) {} return; }
+      return;
+    }
+    if (typeof d.__vosLookIs === "string" && W !== W.top && e.source === W.parent) {   // (only from the page around this frame)
+      var t = d.__vosLookIs === "light" || d.__vosLookIs === "dark" ? d.__vosLookIs : null;
+      if (t !== look) window.__vosLookSet(t, true);
+    }
+  });
+  if (look) styleLook();
+  else if (W !== W.top) try { W.parent.postMessage({ __vosLookAsk: 1 }, "*"); } catch (e) {}
   window.__vosLookSet = function (t, quiet) {                 // (called by Bento OS for this tab only)
     look = t === "light" || t === "dark" ? t : null;
     try { look ? sessionStorage.setItem(KEY, look) : sessionStorage.removeItem(KEY); } catch (e) {}
-    var go = function () { lists.forEach(function (f) { f(); }); };
+    var go = function () { styleLook(); lists.forEach(function (f) { f(); }); kids(); };
     var D = document;                                         // the old look dissolves into the new one (the browser's own cross-fade)
     if (!quiet && D.startViewTransition && D.visibilityState === "visible" && D.body && !D.fullscreenElement) {   // (1.0.405: never over a full-screen video - its picture froze for the fade)
       try {
