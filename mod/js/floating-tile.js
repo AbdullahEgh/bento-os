@@ -2744,8 +2744,8 @@ window.vosBeat = window.vosBeat || (() => {
     if (action === "res") {                        // more room for the site: the page renders smaller
       if (!floating.has(id) && (tiled || isStart(page))) return;      // (1.0.324: a page full screen too)
       if (pip.includes(id)) {                        // held small: its own scale steps (kept while it is small)
-        // 1.0.416: one step smaller each hold - 100, 90, 80 ... 40%, then 100% again (was 40 / 75 / 100: from 100% it went straight to the smallest)
-        const steps = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4], now = pinZoomFor(id);
+        // 1.0.417: the same three sizes, each hold the next smaller one - 100, 75, 40%, then 100% again (was: from 100% straight to 40%)
+        const steps = [1, 0.75, 0.4], now = pinZoomFor(id);
         const nx = steps.find(z => z < now - 0.02), z = nx === undefined ? 1 : nx;   // (any other scale: the next step below it)
         pipUserZoom.set(id, z);
         webviewsOf(id).forEach(wv => { zoomSet.delete(wv); setWebZoom(wv, z); });
