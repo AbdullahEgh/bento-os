@@ -1630,3 +1630,9 @@
 /* 1.0.331: the desktop being edited: its apps move down, under the buttons along its top (never under them) */
 #browser #webpage-stack > .lp-layer.lp-desktop { transition: padding-top 0.25s cubic-bezier(0.2, 0.9, 0.25, 1) !important; }   /* 1.0.401 perf: 0.34 -> 0.25 (a layout transition: fewer relayouts) */
 #browser #webpage-stack > .lp-layer.lp-desktop[data-editing] { padding-top: 96px !important; }
+
+/* 1.0.419: the tab bar's Timer and Clock & Calendar popups (and the timer's menu and alert) over everything -
+   every window, its buttons, the full-screen bar, the pinned apps' circles and the desktops strip (was 100001) */
+#browser#browser#browser .vos-tm-pop { z-index: 2147483500 !important; }
+#browser#browser#browser .vos-tm-menu { z-index: 2147483510 !important; }
+#browser#browser#browser .vos-alert { z-index: 2147483520 !important; }
