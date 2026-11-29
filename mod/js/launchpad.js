@@ -890,15 +890,15 @@
     lp.menu = m;
     lp.layer.setAttribute("data-raised", "");
   }
-  function editSheet(n) {                          // like Vivaldi's bookmark properties: name and address
-    closeSheet();
-    const folder = isFolder(n);
+  function editSheet(n, add) {                     // like Vivaldi's bookmark properties: name and address
+    closeSheet();                                    // (1.0.416: add - a custom link, new: the same sheet, Add instead of Save)
+    const folder = !add && isFolder(n);
     const sheet = document.createElement("div");
     sheet.className = "lp-sheet";
     const form = document.createElement("form");
     form.className = "lp-sheet-box";
     const h = document.createElement("div");
-    h.className = "lp-sheet-title"; h.textContent = folder ? "Rename Folder" : "Edit Bookmark";
+    h.className = "lp-sheet-title"; h.textContent = add ? "Add Custom Link" : folder ? "Rename Folder" : "Edit Bookmark";
     form.appendChild(h);
     const field = (label, value) => {
       const l = document.createElement("label"); l.className = "lp-field";
@@ -907,15 +907,41 @@
       l.append(t, i); form.appendChild(l);
       return i;
     };
+    const addr0 = add ? field("Address", n.url) : null;   // (a new link: its address first)
     const name = field("Name", n.title);
-    const addr = folder ? null : field("Address", n.url);
+    const addr = folder ? null : addr0 || field("Address", n.url);
+    if (add) { name.placeholder = "The website's name"; addr.placeholder = "example.com"; }
+    const addrNow = () => {                          // the address as typed, made whole ("example.com" -> https://example.com); null: not one
+      let u = addr.value.trim();
+      if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+      try { if (u) new URL(u); } catch (e) { return null; }
+      return u || null;
+    };
+    if (add) addr.addEventListener("input", () => { const u = addrNow(); name.placeholder = u ? host(u) : "The website's name"; });
     const row = document.createElement("div"); row.className = "lp-sheet-buttons";
+    let picked = null;                               // (1.0.416: an icon chosen here, for this address)
+    if (addr) {                                      // 1.0.416: its icon, from the same sheet (Change Icon...)
+      const ib = document.createElement("button"); ib.type = "button"; ib.textContent = "Icon…"; ib.className = "lp-btn lp-btn-icon";
+      ib.onclick = ev => {
+        ev.stopPropagation();
+        const u = addrNow(); if (!u) { addr.setCustomValidity("Type the website's address first"); addr.reportValidity(); return; }
+        iconPicker(u, name.value.trim() || host(u), () => { picked = u; });
+      };
+      row.appendChild(ib);
+    }
     const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Cancel"; cancel.className = "lp-btn";
-    const ok = document.createElement("button"); ok.type = "submit"; ok.textContent = "Save"; ok.className = "lp-btn lp-btn-main";
+    const ok = document.createElement("button"); ok.type = "submit"; ok.textContent = add ? "Add" : "Save"; ok.className = "lp-btn lp-btn-main";
     row.append(cancel, ok); form.appendChild(row);
     cancel.onclick = ev => { ev.stopPropagation(); closeSheet(); };
-    form.onsubmit = ev => {
+    form.onsubmit = async ev => {
       ev.preventDefault();
+      if (add) {                                     // 1.0.416: a custom link into the Launchpad (the folder it shows)
+        const u = addrNow();
+        if (!u) { addr.setCustomValidity("Not a web address"); addr.reportValidity(); return; }
+        if (inLaunchpad(u)) { addr.setCustomValidity("Already in the Launchpad"); addr.reportValidity(); return; }
+        await addToLaunchpad(u, name.value.trim() || host(u));
+        closeSheet(); return;
+      }
       const changes = {};
       const t = name.value.trim();
       if (t !== (n.title || "")) changes.title = t;
@@ -925,7 +951,7 @@
         try { if (u) new URL(u); } catch (e) { addr.setCustomValidity("Not a web address"); addr.reportValidity(); return; }
         if (u && u !== n.url) changes.url = u;
       }
-      if (changes.url) moveIcon(n.url, changes.url);                 // your icon goes with it
+      if (changes.url && picked !== changes.url) moveIcon(n.url, changes.url);   // your icon goes with it (1.0.416: unless one was chosen here for the new address)
       if (Object.keys(changes).length) chrome.bookmarks.update(n.id, changes, () => void chrome.runtime.lastError);
       closeSheet();
     };
@@ -936,7 +962,7 @@
     lp.layer.appendChild(sheet);
     form.animate([{ transform: "scale(0.92)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });   /* 1.0.401 perf: 200 -> 150 */
     lp.sheet = sheet; lp.layer.setAttribute("data-raised", "");
-    setTimeout(() => { name.focus(); name.select(); }, 30);
+    setTimeout(() => { const f = add ? addr : name; f.focus(); f.select(); }, 30);
   }
 
   function open(opts) {
@@ -1824,6 +1850,18 @@
       const l = document.createElement("div"); l.className = "lp-ios-label"; l.textContent = label; body.appendChild(l);
       const g = document.createElement("div"); g.className = "lp-ios-group"; body.appendChild(g); return g;
     };
+    { /* 1.0.416: a link of your own - any address, its name and icon (the same sheet as Edit) */
+      const g = document.createElement("div"); g.className = "lp-ios-group lp-custom-group"; body.appendChild(g);
+      const r = document.createElement("div"); r.className = "lp-ios-row lp-site-row lp-custom-row";
+      const ic = document.createElement("span"); ic.className = "lp-site-icon lp-custom-icon";
+      ic.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
+      const tx = document.createElement("span"); tx.className = "lp-row-text";
+      const t = document.createElement("span"); t.className = "lp-row-title"; t.textContent = "Custom Link…";
+      const sb = document.createElement("span"); sb.className = "lp-row-sub"; sb.textContent = "Any address, with its own name and icon";
+      tx.append(t, sb); r.append(ic, tx);
+      r.addEventListener("click", ev => { ev.stopPropagation(); editSheet({ title: "", url: "" }, true); });
+      g.appendChild(r);
+    }
     const row = (g, url, title, sub) => {
       const k = urlKey(url);
       if (seen.has(k)) return; seen.add(k);

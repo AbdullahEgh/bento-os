@@ -319,6 +319,9 @@
 }
 #browser .lp-field input:focus { box-shadow: inset 0 0 0 2px var(--colorHighlightBg, #0a84ff) !important; }
 #browser .lp-sheet-buttons { display: flex !important; justify-content: flex-end !important; gap: 8px !important; margin-top: 4px !important; }
+#browser .lp-sheet-buttons .lp-btn-icon { margin-right: auto !important; min-width: 0 !important; padding: 0 14px !important; }   /* 1.0.416: Icon... at the left */
+#browser .lp-custom-icon { display: grid !important; place-items: center !important; color: var(--colorHighlightBg, #0a84ff) !important; }
+#browser .lp-custom-row { cursor: pointer !important; }
 #browser .lp-btn {
   min-width: 76px !important;
   height: 28px !important;

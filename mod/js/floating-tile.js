@@ -2744,11 +2744,21 @@ window.vosBeat = window.vosBeat || (() => {
     if (action === "res") {                        // more room for the site: the page renders smaller
       if (!floating.has(id) && (tiled || isStart(page))) return;      // (1.0.324: a page full screen too)
       if (pip.includes(id)) {                        // held small: its own scale steps (kept while it is small)
-        const steps = [0.4, 0.75, 1], now = pinZoomFor(id);
-        const i = steps.findIndex(z => Math.abs(z - now) < 0.02), z = steps[(i + 1) % steps.length];
+        // 1.0.416: one step smaller each hold - 100, 90, 80 ... 40%, then 100% again (was 40 / 75 / 100: from 100% it went straight to the smallest)
+        const steps = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4], now = pinZoomFor(id);
+        const nx = steps.find(z => z < now - 0.02), z = nx === undefined ? 1 : nx;   // (any other scale: the next step below it)
         pipUserZoom.set(id, z);
         webviewsOf(id).forEach(wv => { zoomSet.delete(wv); setWebZoom(wv, z); });
         persist(id);                                                 // (kept after a restart too)
+        const w = targetOf(page);
+        if (w) {                                                     // the new scale, briefly in the middle (as a window's)
+          w.querySelector(":scope > .ft-res-label")?.remove();
+          const label = document.createElement("div"); label.className = "ft-zoom-label ft-res-label"; label.textContent = Math.round(z * 100) + "%";
+          w.appendChild(label);
+          label.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => label.remove());
+          setTimeout(() => label.remove(), 2500);
+        }
+        render();
         return;
       }
       const steps = [1, 0.85, 0.7], now = zoomOf[id] || 1;
