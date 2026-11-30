@@ -6586,21 +6586,39 @@ window.vosBeat = window.vosBeat || (() => {
      desktop that way (sideways, or up / down with a plain wheel: down / right = the next one), the same slide; keep
      scrolling and it steps on, one desktop at a time */
   const WHEEL_STEPS = !/Mac/i.test(navigator.platform || navigator.userAgent || "");
-  const STEP_AT = 40, STEP_REST = 450, STEP_GAP = 220;
-  let stepAcc = 0, stepLast = 0, stepLock = 0;
+  /* 1.0.420: ONE SCROLL, ONE DESKTOP - a touchpad swipe (or a quick spin of the wheel) sends its steps for a second or more;
+     it was one desktop, a short rest (450 ms), then the rest of the same scroll took the next one: 1 -> 2 -> 3. Now the
+     whole scroll is one desktop. A new one is: a pause in the steps, the other way, or the fingers pushing again after
+     the scroll faded. One made while the desktop is still sliding is kept (at most 2) and taken right after it. */
+  const STEP_AT = 40, STEP_GAP = 160, STEP_NEXT = 120;
+  let stepAcc = 0, stepLast = 0, stepDone = false, stepDir = 0, stepPeak = 0, stepMin = 0, stepPend = [], stepT = 0;
+  function stepRun() {
+    clearTimeout(stepT); stepT = 0;
+    if (!stepPend.length) return;
+    if (swiping || sw) { stepT = setTimeout(stepRun, 50); return; }
+    swipeDesk(stepPend.shift());
+    if (stepPend.length) stepT = setTimeout(stepRun, STEP_NEXT);
+  }
   function wheelStep(dx, dy, now) {
     const d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;               // the stronger way
     if (!d) return;
-    if (now - stepLast > STEP_GAP) stepAcc = 0;                      // a new scroll
+    const gap = now - stepLast, m = Math.abs(d), s = Math.sign(d);
     stepLast = now;
     swQuietUntil = Math.max(swQuietUntil, now + SW_QUIET_AFTER);     // (no hover opening the desktops meanwhile)
-    if (now < stepLock || swiping || sw) { stepAcc = 0; return; }    // the step just taken (its slide)
-    if (Math.sign(d) !== Math.sign(stepAcc)) stepAcc = 0;
+    let fresh = gap > STEP_GAP;                                      // a pause: a new scroll
+    if (!fresh && stepDone) {                                        // the same stream, after its step:
+      if (m > stepPeak) { stepPeak = m; stepMin = m; } else stepMin = Math.min(stepMin, m);
+      if (s === -stepDir && m >= 8) fresh = true;                    // the other way
+      else if (stepMin <= stepPeak * 0.35 && m >= Math.max(16, stepMin * 3)) fresh = true;   // faded, then pushed again
+    }
+    if (fresh) { stepAcc = 0; stepDone = false; }
+    if (stepDone) return;                                            // the rest of a scroll already taken
+    if (Math.sign(stepAcc) !== s) stepAcc = 0;
     stepAcc += d;
     if (Math.abs(stepAcc) < STEP_AT) return;
-    const dir = Math.sign(stepAcc);
-    stepAcc = 0; stepLock = now + STEP_REST;
-    swipeDesk(dir);
+    stepAcc = 0; stepDone = true; stepDir = s; stepPeak = m; stepMin = m;
+    if (swiping || sw || stepPend.length || stepT) { if (stepPend.length < 2) stepPend.push(s); if (!stepT) stepT = setTimeout(stepRun, 50); return; }
+    swipeDesk(s);
   }
   /* 1.0.405: THE DESKTOPS PANEL scrolls sideways with no bar - a plain wheel (up / down) moves it left / right when more
      desktops are there than fit; a sideways wheel or a trackpad does it by itself */
@@ -6616,7 +6634,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!ev.target?.closest?.(".vos-chain-vosmission") || document.querySelector("#browser.toolbar-edit-mode")) return;
     const k = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? innerWidth : 1, dx = ev.deltaX * k, dy = ev.deltaY * k;
     const now = performance.now();
-    if (window.__vosWheelSteps ?? WHEEL_STEPS) { ev.preventDefault(); ev.stopImmediatePropagation(); return wheelStep(dx, dy, now); }
+    if (window.__vosWheelSteps ?? WHEEL_STEPS) { ev.preventDefault(); ev.stopImmediatePropagation(); return wheelStep(dx, dy, ev.timeStamp || now); }
     // after a swipe: what the trackpad still sends (its momentum - only ever fading) is not a swipe; a NEW swipe is:
     // steps growing (fingers pushing again), the other way, or after a pause - so you can swipe on and on, at once
     const gap = now - swLastEvt; swLastEvt = now;
