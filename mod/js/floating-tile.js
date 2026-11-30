@@ -6580,7 +6580,22 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const SW_QUIET = 700, SW_HUSH = 220, SW_QUIET_AFTER = 280, SW_FLICK = 1.8;   // SW_FLICK: px per ms - faster than a hand guiding it
   let swQuietUntil = 0, swAfter = [], swLastDir = 0;            // swAfter: the last steps after a swipe; swLastDir: its way                                // a finger resting is not a release: only the lift (or a long stop) lets go
-  let swHushAt = 0, swHushLast = 0, swLastEvt = 0;
+  let swHushAt = 0, swHushLast = 0, swLastEvt = 0, swLastDx = 0;
+  /* 1.0.418: ONE SWIPE, ONE DESKTOP - and quick swipes one after another, each one desktop. A scroll step is timed by when
+     the trackpad sent it (ev.timeStamp), not when it is handled: while Vivaldi is busy switching, the trackpad's momentum
+     arrives bunched up - read by its handling time it looked like a pause, then a new swipe: one swipe went on two desktops.
+     A new swipe is the fingers again: a real pause in the trackpad's own stream (momentum never pauses), or the other way.
+     One made while a desktop is still sliding is kept (each swipe once, at most 3) and taken when that slide is done. */
+  const swQueue = []; let swGest = 0, swQGest = -1, swQT = 0;
+  function swQueueRun() {
+    clearTimeout(swQT); swQT = 0;
+    if (!swQueue.length) return;
+    if (swiping || sw) { swQT = setTimeout(swQueueRun, 60); return; }
+    const d = swQueue.shift();
+    swQuietUntil = Math.max(swQuietUntil, performance.now() + SW_QUIET_AFTER);
+    swipeDesk(d);
+    if (swQueue.length) swQT = setTimeout(swQueueRun, 120);
+  }
   /* WINDOWS (and Linux): a mouse wheel - notches, or a touch strip like the Arc Mouse's - and Windows touchpads send short
      scroll steps, never the long glide a Mac trackpad makes: there a scroll over the Desktops widget is a step - one
      desktop that way (sideways, or up / down with a plain wheel: down / right = the next one), the same slide; keep
@@ -6639,19 +6654,27 @@ window.vosBeat = window.vosBeat || (() => {
   addEventListener("wheel", ev => {
     if (!ev.target?.closest?.(".vos-chain-vosmission") || document.querySelector("#browser.toolbar-edit-mode")) return;
     const k = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? innerWidth : 1, dx = ev.deltaX * k, dy = ev.deltaY * k;
-    const now = performance.now();
+    const now = ev.timeStamp || performance.now();                  // (1.0.418: when the trackpad sent it - see swQueue)
     if (window.__vosWheelSteps ?? WHEEL_STEPS) { ev.preventDefault(); ev.stopImmediatePropagation(); return wheelStep(dx, dy, ev.timeStamp || now); }
     // after a swipe: what the trackpad still sends (its momentum - only ever fading) is not a swipe; a NEW swipe is:
     // steps growing (fingers pushing again), the other way, or after a pause - so you can swipe on and on, at once
     const gap = now - swLastEvt; swLastEvt = now;
-    if (swiping || (sw && sw.settling) || now < swQuietUntil) {
-      const h = swAfter; h.push(dx); if (h.length > 4) h.shift();
-      const growing = h.length >= 3 && Math.abs(h[h.length - 1]) >= 6 && Math.abs(h[h.length - 1]) > Math.abs(h[h.length - 2]) * 1.15 && Math.abs(h[h.length - 2]) > Math.abs(h[h.length - 3]) * 1.15 && Math.sign(h[h.length - 1]) === Math.sign(h[h.length - 2]);
+    const prev = swLastDx; if (dx) swLastDx = dx;
+    if (gap > 80) swGest++;                                          // (the trackpad's own stream paused: the fingers again)
+    const busy = swiping || (sw && sw.settling);
+    if (busy || now < swQuietUntil) {
+      const fading = prev && Math.sign(dx) === Math.sign(prev) && Math.abs(dx) <= Math.abs(prev) * 1.05;   // (momentum: each step smaller)
       const other = swLastDir && Math.sign(dx) === -swLastDir && Math.abs(dx) >= 4;
-      const fresh = !swiping && !(sw && sw.settling) && Math.abs(dx) > Math.abs(dy) && (growing || other || (gap > 150 && Math.abs(dx) >= 2));
+      const fresh = Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= 2 && (other || (gap > 80 && !(fading && gap < 160)));
+      if (fresh && busy) {                                           // a new swipe while one is still sliding: kept, taken after it
+        if (swQGest !== swGest && swQueue.length < 3) { swQGest = swGest; swQueue.push(Math.sign(dx)); if (!swQT) swQT = setTimeout(swQueueRun, 60); }
+        ev.preventDefault(); return;
+      }
       if (!fresh) { swQuietUntil = Math.max(swQuietUntil, now + SW_QUIET_AFTER); if (Math.abs(dx) >= Math.abs(dy)) ev.preventDefault(); return; }
+      if (swQueue.length) { ev.preventDefault(); if (swQGest !== swGest && swQueue.length < 3) { swQGest = swGest; swQueue.push(Math.sign(dx)); } if (!swQT) swQT = setTimeout(swQueueRun, 60); return; }   // (steps still to take: this one after them)
       swQuietUntil = 0; swAfter = [];
     }
+    if (swQGest === swGest) { ev.preventDefault(); return; }         // (the rest of a swipe already kept)
     if (sw && !dx && !dy) { ev.preventDefault(); return swRelease(); }   // the end of the gesture (macOS sends an empty one): the fingers let go
     if (!sw && Math.abs(dx) <= Math.abs(dy)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }   // up / down: nothing (no tab switching here)
     ev.preventDefault();                                             // not Vivaldi's back / forward swipe

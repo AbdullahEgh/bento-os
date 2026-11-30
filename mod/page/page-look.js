@@ -336,7 +336,7 @@
       if (x[2]) { swept.push([el, "color", el.style.getPropertyValue("color"), el.style.getPropertyPriority("color")]); el.style.setProperty("color", x[2], "important"); } });
   }
   var lT = 0;
-  function later() { if (lT) return; lT = setTimeout(function () { lT = 0; idle(function () { if (gen) { build(); inline(); sweep("input,textarea,select,button"); frames(); leftLight(); } }); }, 400); }
+  function later() { if (lT) return; lT = setTimeout(function () { lT = 0; idle(function () { if (gen) { build(); inline(); sweep("input,textarea,select,button"); frames(); leftLight(); mailRedo(); } }); }, 400); }
   function genOn() {
     if (gen) return;
     gen = new CSSStyleSheet(); sig = "";
@@ -451,7 +451,7 @@
   var swScrollT = 0, leftT = 0;
   function leftLight() {                                          // 1.0.318: after writing its dark: what still shows light (colours the page sets
     if (!gen || leftT) return;                                    // outside its style rules - old bgcolor / font colours, a script's) - made dark there
-    leftT = setTimeout(function () { leftT = 0; if (gen && want() && lightShare() > 0.12) sweep("body, body *"); }, 500);
+    leftT = setTimeout(function () { leftT = 0; if (gen && want() && lightShare() > 0.12) { sweep("body, body *"); mailRedo(); } }, 500);
   }
   addEventListener("scroll", function () { if (gen) leftLight(); }, { passive: true, capture: true });
   addEventListener("scroll", function () {                         // (scrolled on to a part its own dark design does not cover: written dark for it too)
@@ -462,7 +462,8 @@
     clearTimeout(genT); genT = 0;
     if (!/html/i.test(document.contentType || "")) return;
     if (W !== W.top && (innerWidth < 200 || innerHeight < 120)) return;   // 1.0.340: a tiny frame (an ad, a tracker): nothing to judge
-    if (!want()) { swOff(); swTried = false; return genOff(); }
+    if (!want()) { mailOff(); if (mObs) { mObs.disconnect(); mObs = null; } swOff(); swTried = false; return genOff(); }
+    mailWatch(); mailSoon();
     if (siteSw && gen) return;
     if (siteSw) return;                                            // (the site's own dark design is on - with written dark for what it leaves light)
     if (ownDark()) { if (gen) genOff(); return; }                    // 1.0.341: its own dark theme - its own setting decides
@@ -478,6 +479,64 @@
       }, 350); return; }
     }
     genOn();
+  }
+  /* 1.0.422: AN EMAIL'S OWN COLOURS IN DARK. A mail site's own dark theme (Outlook's) leaves the colours the sender wrote
+     inside a message as they are - dark blue or black text on the dark page, unreadable. Inside a message shown dark,
+     every colour gets its dark version: light boxes the sender made become deep ones (their hue kept), and any text that
+     does not read on what is behind it is lifted to a light version of its own colour (dark on a box left light). A
+     message the site shows light (Outlook's "light background" for one email) is left as it is. Undone with the light look. */
+  var MAILS = 'div[id^="UniqueMessageBody"],[aria-label^="Message body"],div[role="textbox"][contenteditable="true"],.a3s,.msg-body,[data-test-id="message-view-body-content"]';
+  var mfix = [], mT = 0, mObs = null, mSig = new WeakMap();
+  function relL(c) { var f = function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+  var ratio = function (a, b) { var x = relL(a), y = relL(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  function rgbHsl(h, s, l) { h /= 360; var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    var t = function (x) { x = x < 0 ? x + 1 : x > 1 ? x - 1 : x; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 0.5 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; };
+    return s ? [t(h + 1 / 3) * 255, t(h) * 255, t(h - 1 / 3) * 255] : [l * 255, l * 255, l * 255]; }
+  function readable(fg, bg) {                                    // fg's own hue, lightness moved away from bg until it reads (4.5 : 1)
+    var x = hsl(fg[0], fg[1], fg[2]), up = relL(bg) < 0.18, s = Math.min(x[1], 0.85);
+    var l = up ? Math.max(x[2], 0.92 - x[2] * 0.45) : Math.min(x[2], 0.3);   // (as Bento's own dark: black becomes the page's light text, navy a soft light blue)
+    for (var i = 0; i < 60; i++) { var c = rgbHsl(x[0], s, l); if (ratio(c, bg) >= (up ? 4.5 : 7) || l <= 0 || l >= 1) return css(x[0], s, l, fg[3]);
+      l = up ? Math.min(1, l + 0.02) : Math.max(0, l - 0.02); }
+    return null;
+  }
+  var mset = function (el, p, v) { mfix.push([el, p, el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]); el.style.setProperty(p, v, "important"); };
+  function mailOne(box) {
+    var all = box.getElementsByTagName("*"); if (mSig.get(box) === all.length) return; mSig.set(box, all.length);
+    var under = null;                                            // what is behind the message (its first box with a colour)
+    for (var e = box; e && !under; e = e.parentElement) { var c0 = rgbOf(getComputedStyle(e).backgroundColor); if (c0 && c0[3] > 0.5) under = c0; }
+    if (!under) under = [255, 255, 255, 1];
+    if (relL(under) > 0.18) return;                               // (a message shown light: as it is)
+    var els = [box].concat([].slice.call(all, 0, 4000)), bgs = [];
+    els.forEach(function (el) {                                  // 1. the sender's light boxes: their dark version
+      if (/^(IMG|VIDEO|CANVAS|PICTURE|SVG|IFRAME|svg)$/.test(el.tagName) || el === box) return;
+      var b = mapC(getComputedStyle(el).backgroundColor, "bg"); if (!b) return;
+      if (el.querySelector("img") && !/\S/.test([].map.call(el.childNodes, function (n) { return n.nodeType === 3 ? n.data : ""; }).join(""))) return;   // (a picture on its own white: kept)
+      bgs.push([el, b]); });
+    bgs.forEach(function (x) { mset(x[0], "background-color", x[1]); });
+    var bc = new Map(), todo = [];
+    var behind = function (el) { var path = [], b = null;
+      for (var e = el; e; e = e.parentElement) { if (bc.has(e)) { b = bc.get(e); break; } path.push(e);
+        var c = rgbOf(getComputedStyle(e).backgroundColor); if (c && c[3] > 0.5) { b = c; break; } if (e === box) { b = under; break; } }
+      b = b || under; path.forEach(function (p) { bc.set(p, b); }); return b; };
+    els.forEach(function (el) {                                  // 2. text that does not read on what is behind it
+      var t = false; for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && /\S/.test(n.data)) { t = true; break; }
+      if (!t) return;
+      var f = rgbOf(getComputedStyle(el).color); if (!f || f[3] === 0) return;
+      var b = behind(el); if (ratio(f, b) >= 4.5) return;
+      var v = readable(f, b); if (v) todo.push([el, v]); });
+    todo.forEach(function (x) { mset(x[0], "color", x[1]); });
+  }
+  function mailRun() { mT = 0; if (!want()) return;
+    var boxes = document.querySelectorAll(MAILS);
+    for (var i = 0; i < boxes.length && i < 30; i++) if (!boxes[i].parentElement || !boxes[i].parentElement.closest(MAILS)) try { mailOne(boxes[i]); } catch (e) {} }
+  function mailSoon() { if (!mT) mT = setTimeout(function () { idle(mailRun); }, 350); }
+  function mailRedo() { if (!mfix.length && !mObs) return; mSig = new WeakMap(); mailSoon(); }   // (written dark changed colours: looked at again)
+  function mailOff() { mfix.reverse().forEach(function (x) { try { x[0].style.setProperty(x[1], x[2], x[3]); } catch (e) {} }); mfix = []; mSig = new WeakMap(); }
+  function mailWatch() {
+    if (mObs || !document.body || !want()) return;
+    mObs = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { mailSoon(); return; } });
+    mObs.observe(document.body, { childList: true, subtree: true });
+    mailSoon();
   }
   function soon(ms) { clearTimeout(genT); genT = setTimeout(judge, ms || 600); }
   real.call(W, "(prefers-color-scheme: dark)").addEventListener("change", function () { soon(500); });
