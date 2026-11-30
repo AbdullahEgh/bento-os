@@ -6586,12 +6586,13 @@ window.vosBeat = window.vosBeat || (() => {
      desktop that way (sideways, or up / down with a plain wheel: down / right = the next one), the same slide; keep
      scrolling and it steps on, one desktop at a time */
   const WHEEL_STEPS = !/Mac/i.test(navigator.platform || navigator.userAgent || "");
-  /* 1.0.420: ONE SCROLL, ONE DESKTOP - a touchpad swipe (or a quick spin of the wheel) sends its steps for a second or more;
-     it was one desktop, a short rest (450 ms), then the rest of the same scroll took the next one: 1 -> 2 -> 3. Now the
-     whole scroll is one desktop. A new one is: a pause in the steps, the other way, or the fingers pushing again after
-     the scroll faded. One made while the desktop is still sliding is kept (at most 2) and taken right after it. */
-  const STEP_AT = 40, STEP_GAP = 160, STEP_NEXT = 120;
-  let stepAcc = 0, stepLast = 0, stepDone = false, stepDir = 0, stepPeak = 0, stepMin = 0, stepPend = [], stepT = 0;
+  /* 1.0.421: ONE SCROLL, ONE DESKTOP - strictly. A touchpad swipe (or a quick spin of the wheel) sends its steps for a second
+     or more. Once it has moved a desktop, nothing more of that scroll counts: not its glide, not a wobble up or down
+     (1.0.420 read a wobble as "the other way" and the rest of the swipe took one more desktop), not its uneven steps.
+     A new desktop needs a new scroll - a pause in the steps - or a whole swipe back the other way on the same axis.
+     One made while the desktop is still sliding is kept (at most 2) and taken right after it. */
+  const STEP_AT = 40, STEP_GAP = 160, STEP_NEXT = 120, STEP_TAIL = 600;
+  let stepSX = 0, stepSY = 0, stepLast = 0, stepDone = false, stepDir = 0, stepAxis = 0, stepRev = 0, stepPeak = 0, stepEnd = -1e9, stepPend = [], stepT = 0;
   function stepRun() {
     clearTimeout(stepT); stepT = 0;
     if (!stepPend.length) return;
@@ -6599,26 +6600,31 @@ window.vosBeat = window.vosBeat || (() => {
     swipeDesk(stepPend.shift());
     if (stepPend.length) stepT = setTimeout(stepRun, STEP_NEXT);
   }
-  function wheelStep(dx, dy, now) {
-    const d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;               // the stronger way
-    if (!d) return;
-    const gap = now - stepLast, m = Math.abs(d), s = Math.sign(d);
-    stepLast = now;
-    swQuietUntil = Math.max(swQuietUntil, now + SW_QUIET_AFTER);     // (no hover opening the desktops meanwhile)
-    let fresh = gap > STEP_GAP;                                      // a pause: a new scroll
-    if (!fresh && stepDone) {                                        // the same stream, after its step:
-      if (m > stepPeak) { stepPeak = m; stepMin = m; } else stepMin = Math.min(stepMin, m);
-      if (s === -stepDir && m >= 8) fresh = true;                    // the other way
-      else if (stepMin <= stepPeak * 0.35 && m >= Math.max(16, stepMin * 3)) fresh = true;   // faded, then pushed again
-    }
-    if (fresh) { stepAcc = 0; stepDone = false; }
-    if (stepDone) return;                                            // the rest of a scroll already taken
-    if (Math.sign(stepAcc) !== s) stepAcc = 0;
-    stepAcc += d;
-    if (Math.abs(stepAcc) < STEP_AT) return;
-    stepAcc = 0; stepDone = true; stepDir = s; stepPeak = m; stepMin = m;
+  function stepTake(s, ax) {
+    stepSX = 0; stepSY = 0; stepRev = 0; stepDone = true; stepDir = s; stepAxis = ax;
     if (swiping || sw || stepPend.length || stepT) { if (stepPend.length < 2) stepPend.push(s); if (!stepT) stepT = setTimeout(stepRun, 50); return; }
     swipeDesk(s);
+  }
+  function wheelStep(dx, dy, now) {
+    if (!dx && !dy) return;
+    const gap = now - stepLast;
+    if (gap > STEP_GAP) {                                            // a pause: a new scroll
+      if (stepDone) stepEnd = stepLast;                              // (when the scroll that moved ended)
+      stepSX = 0; stepSY = 0; stepPeak = 0; stepRev = 0; stepDone = false;
+    }
+    stepLast = now;
+    swQuietUntil = Math.max(swQuietUntil, now + SW_QUIET_AFTER);     // (no hover opening the desktops meanwhile)
+    if (stepDone) {                                                  // this scroll has moved already: only a whole swipe back counts
+      const v = stepAxis ? dy : dx, o = stepAxis ? dx : dy;
+      if (Math.sign(v) === -stepDir && Math.abs(v) >= 2 * Math.abs(o)) stepRev += Math.abs(v); else if (Math.abs(v) >= 2) stepRev = 0;   // (clearly back: not a wobble)
+      if (stepRev >= STEP_AT * 1.5) stepTake(-stepDir, stepAxis);
+      return;
+    }
+    stepSX += dx; stepSY += dy; stepPeak = Math.max(stepPeak, Math.abs(dx), Math.abs(dy));
+    const ax = Math.abs(stepSX) >= Math.abs(stepSY) ? 0 : 1, acc = ax ? stepSY : stepSX;   // the way of the whole scroll so far
+    if (Math.abs(acc) < STEP_AT || Math.abs(acc) < 1.5 * Math.abs(ax ? stepSX : stepSY)) return;   // (clearly one way: not a wobble)
+    if (now - stepEnd < STEP_TAIL && stepPeak < 8) return;           // the last faint steps of a glide, just after a pause: not a scroll
+    stepTake(Math.sign(acc), ax);
   }
   /* 1.0.405: THE DESKTOPS PANEL scrolls sideways with no bar - a plain wheel (up / down) moves it left / right when more
      desktops are there than fit; a sideways wheel or a trackpad does it by itself */
