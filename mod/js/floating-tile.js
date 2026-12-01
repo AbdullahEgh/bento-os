@@ -8218,17 +8218,19 @@ window.vosBeat = window.vosBeat || (() => {
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   }
-  /* WHATSAPP WEB: its chat list can be put away - a button at the start of the chat's header hides / shows it, the chat
-     then takes the whole width; in a narrow window it is away by itself (while a chat is open), until you show it */
+  /* WHATSAPP WEB: it follows its window's width - all of it when wide, the chats as a slim strip of their pictures when
+     narrower, only the chat when narrower still; a button at the start of the chat's header steps through them */
   const WA_CODE = `(() => {
     if (window.__vosWa) { window.__vosWa(); return "again"; }
     /* three levels, the button steps through them: 0 all, 1 the chats as their pictures only (every other left panel away),
-       2 only the chat. Kept for a narrow and a wide window apart; narrow starts at 2, wide at 0. */
-    const NARROW = 900, mem = {};
+       2 only the chat. 1.0.424: THEY FOLLOW THE WINDOW'S WIDTH - wide (900px and up): all; narrower: the slim picture strip;
+       narrower still (under 600px): only the chat. A click on the button changes it for that width only (kept). */
+    const SLIM = 900, CHAT = 600, mem = {};
     const get = k => { try { return localStorage.getItem(k); } catch (e) { return mem[k] ?? null; } };
     const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } };
-    const key = () => innerWidth < NARROW ? "vosWaLevel:narrow" : "vosWaLevel:wide";
-    const level = () => { const raw = get(key()), v = raw == null || raw === "" ? NaN : Number(raw); return v === 0 || v === 1 || v === 2 ? v : innerWidth < NARROW ? 2 : 0; };
+    const band = () => innerWidth < CHAT ? 2 : innerWidth < SLIM ? 1 : 0;
+    const key = () => "vosWaLevel2:" + ["wide", "slim", "chat"][band()];
+    const level = () => { const raw = get(key()), v = raw == null || raw === "" ? NaN : Number(raw); return v === 0 || v === 1 || v === 2 ? v : band(); };
     const st = document.createElement("style"); st.id = "vos-wa";
     st.textContent = [
       "[data-vos-wa-off]{display:none!important}",
@@ -8425,6 +8427,25 @@ window.vosBeat = window.vosBeat || (() => {
     run();
   }
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) if (!wv.__vosOwaHook) owaHook(wv); });
+  /* 1.0.424: A CLICK IN A WINDOW BEHIND ANOTHER brings it to the front - the page tells Bento of each real click (the
+     page-start file, one quiet console line), heard here on its page; before, only the focus moving there was heard, and a
+     click soon after the pointer arrived was taken for a hover and ignored (it took a second click) */
+  const CLICK_SIG = "\u2063vos:click";
+  function clickHook(wv) {
+    if (wv.__vosClickHook) return; wv.__vosClickHook = true;
+    wv.addEventListener("consolemessage", e => {
+      if (e.message !== CLICK_SIG || lpOn() || mission || swiping || sw) return;
+      const pid = wv.closest(".webpageview[data-id]")?.dataset.id; if (!pid) return;
+      const w = winOf(pid); if (!w || !floating.has(w) || minimized.has(w) || awayWs(w)) return;
+      const want = groupFloat.has(w) ? pid : w;
+      if (zOrder[zOrder.length - 1] === w && activePage()?.dataset.id === want) return;   // (already the front one)
+      hover = null; focusInAt = Date.now();
+      activate(want);
+      if (zOrder[zOrder.length - 1] !== w) raise(w);
+      render();
+    });
+  }
+  (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) if (!wv.__vosClickHook) clickHook(wv); });
   /* SMART GRABBERS: the colour at the top of each page, read from the page now and then (and when it loads):
      its grabbers are white on a dark page, dark on a light one (CSS: data-vos-tone) */
   const TONE_CODE = "(() => { if (document.getElementById('vos-dark')) return ['rgb(24, 24, 24)', '', 'dark']; const solid = c => { const m = /rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?/.exec(c || ''); return !!m && (m[4] == null || +m[4] >= 0.5); }; let e = document.elementFromPoint(innerWidth / 2, 6), fg = ''; while (e) { const cs = getComputedStyle(e); if (!fg) fg = cs.color; if (solid(cs.backgroundColor)) return [cs.backgroundColor, fg]; e = e.parentElement; } const r = getComputedStyle(document.documentElement), b = getComputedStyle(document.body || document.documentElement); const c = [b.backgroundColor, r.backgroundColor].find(solid) || ''; return [c, fg || b.color, r.colorScheme]; })()";   // see-through colours (a faint tint over the page) are skipped: the page's own colour counts
@@ -9059,6 +9080,26 @@ window.vosBeat = window.vosBeat || (() => {
       noRaise = null;
       queueRender();
     });
+    /* 1.0.424: A LINK OPENED FROM AN APP JOINS ITS WINDOW - a link that opens a new tab (a target=_blank link, Cmd/Ctrl+click,
+       a site's window.open) comes in as a split pane on the right of the app it was opened from, in that app's window,
+       not as one more window on the desktop. Up to 4 panes in one window; past that (or from a pinned, minimized or
+       Mission Control window) it opens as its own window, as before. Closing the pane gives the app its whole window back. */
+    const LINK_PANES = 4;
+    function linkSplit(id, op) {
+      const t0 = Date.now();
+      const go = async () => {
+        if (!pageOf(op)) return;                                       // (its app closed meanwhile)
+        const w = winOf(op);
+        if (!w || !floating.has(w) || minimized.has(w) || pip.includes(w) || pip.includes(op) || awayWs(w) || mission) return;
+        const g = splitOfTab.get(op), panes = g ? [...splitOfTab.values()].filter(v => v === g).length : 1;
+        if (panes >= LINK_PANES) return;
+        if (!pageOf(id) || isTiled(pageOf(id)) || !floating.has(id)) { if (Date.now() - t0 < 3000) setTimeout(go, 60); return; }   // (its own window first, as a dropped one)
+        await new Promise(r => setTimeout(r, 120));
+        const pane = isTiled(pageOf(op)) ? op : null;
+        for (let k = 0; k < 4; k++) { if (await splitInto(id, w, "right", pane)) return; await new Promise(r => setTimeout(r, 300)); if (isTiled(pageOf(id))) return; }
+      };
+      setTimeout(go, 60);
+    }
     chrome.tabs.onCreated.addListener(tab => {
       // every new site opens as a floating window (the default).
       // No window check here: a tab from another window never gets a page in
@@ -9071,6 +9112,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (fromPage || (u0 && !/^chrome:\/\/vivaldi-webui\/startpage|^about:blank|^chrome:\/\/newtab/i.test(u0))) siteReady.add(id);   // (a site: a floating window from its first frame - never full size first)
       else if (/^chrome:\/\/vivaldi-webui\/startpage/.test(tab.pendingUrl || tab.url || "") || !(tab.pendingUrl || tab.url)) startBorn.set(id, Date.now());
       droppedHere(tab);
+      if (fromPage && mine(tab.windowId) && !tab.pinned) linkSplit(id, String(tab.openerTabId));   // 1.0.424: a link opened from an app: beside it, in its window
       render();                                                     // float before it is ever drawn
     });
     const gone = tabId => {

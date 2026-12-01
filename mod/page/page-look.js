@@ -193,8 +193,17 @@
       var v = getComputedStyle(probe).color, m = v.match(/^rgba?\(([^)]+)\)/), k;
       if (m) { k = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); out = [k[0], k[1], k[2], k.length > 3 ? k[3] : 1]; }
       else if ((m = v.match(/^color\(srgb ([^)]+)\)/))) { k = m[1].split(/[\s\/]+/).filter(Boolean).map(Number); out = [k[0] * 255, k[1] * 255, k[2] * 255, k.length > 3 ? k[3] : 1]; }
+      else out = pixel(v);                                     // 1.0.424: oklch(), lab(), color-mix()... (Tailwind 4, today's shadcn): read as the screen shows it
     }
     return (pc[c] = out);
+  }
+  var cvx = null;
+  function pixel(v) {                                            // any colour the browser knows -> [r, g, b, a], through one canvas pixel
+    try {
+      if (!cvx) { var cv = document.createElement("canvas"); cv.width = cv.height = 1; cvx = cv.getContext("2d", { willReadFrequently: true }); }
+      cvx.clearRect(0, 0, 1, 1); cvx.fillStyle = "#000"; cvx.fillStyle = v; cvx.fillRect(0, 0, 1, 1);
+      var d = cvx.getImageData(0, 0, 1, 1).data; return d[3] ? [d[0], d[1], d[2], +(d[3] / 255).toFixed(3)] : null;
+    } catch (e) { return null; }
   }
   function hsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
@@ -203,14 +212,17 @@
     return [h, s, l];
   }
   var css = function (h, s, l, a) { return "hsla(" + h.toFixed(1) + "," + (s * 100).toFixed(1) + "%," + (l * 100).toFixed(1) + "%," + (+a).toFixed(3) + ")"; };
-  function mapC(c, kind) {                                       // kind: bg (a surface) / fg (text, icons drawn in a colour) / bd (a line)
-    var v = rgbOf(c); if (!v || v[3] === 0) return null;
+  function mapX(v, kind) {                                       // [r, g, b, a] -> its dark version [h, s, l, a] (null: kept as it is)
+    if (!v || v[3] === 0) return null;
     var x = hsl(v[0], v[1], v[2]), h = x[0], s = x[1], l = x[2];
-    if (kind === "bg") { if (l > 0.75 || (l > 0.35 && s < 0.22)) return css(h, s * 0.65, 0.075 + (1 - l) * 0.3, v[3]); return null; }
-    if (kind === "fg") { if (l < 0.55) return css(h, s, 0.92 - l * 0.45, v[3]); return null; }
-    if (l > 0.6) return css(h, s * 0.6, 0.2 + (1 - l) * 0.3, v[3]);
-    if (l < 0.3) return css(h, s, 0.42, v[3]);
+    if (kind === "bg") { if (l > 0.75 || (l > 0.35 && s < 0.22)) return [h, s * 0.65, 0.075 + (1 - l) * 0.3, v[3]]; return null; }
+    if (kind === "fg") { if (l < 0.55) return [h, s, 0.92 - l * 0.45, v[3]]; return null; }
+    if (l > 0.6) return [h, s * 0.6, 0.2 + (1 - l) * 0.3, v[3]];
+    if (l < 0.3) return [h, s, 0.42, v[3]];
     return null;
+  }
+  function mapC(c, kind) {                                       // kind: bg (a surface) / fg (text, icons drawn in a colour) / bd (a line)
+    var x = mapX(rgbOf(c), kind); return x ? css(x[0], x[1], x[2], x[3]) : null;
   }
   var TOK = /#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\b(?:white|black|whitesmoke|gainsboro|lightgr[ae]y|silver|gr[ae]y)\b/gi;
   var mapG = function (v) { return /gradient\(/i.test(v) ? v.replace(TOK, function (t) { return mapC(t, "bg") || t; }) : null; };
@@ -221,17 +233,83 @@
     if (p === "background-image") return "img";
     return null;
   };
-  var vuse = {}, vuseBg = {}, scan = false;                         // the site's own colour variables: where each is used
+  var vuse = {}, vuseBg = {}, vwrap = {}, scan = false;             // the site's own colour variables: where each is used (vwrap: hsl / rgb around it)
+  /* 1.0.424: TODAY'S SITES WRITE THEIR COLOURS IN PIECES, and none of these were turned dark before (the page kept dark
+     text on the dark page, white bars and buttons):
+     - shadcn / Radix / many themes: a variable holds bare numbers, "222 84% 5%" or "0, 0, 0", used as hsl(var(--x)) or
+       rgb(var(--x)) - the variable is read with what is around it where it is used, and written dark in the same numbers
+     - Tailwind 3: rgb(255 255 255 / var(--tw-bg-opacity)) - the colour is turned dark, its see-through part kept as it is
+     - Tailwind 4 / new shadcn: oklch() colours - read as the screen shows them (one canvas pixel) */
+  function alphaVar(v) {                                         // "rgb(r g b / var(--a))" -> { solid: "rgb(r g b)", alpha: "var(--a)" }
+    var m = v.match(/^(rgba?|hsla?)\((.*)\)$/i); if (!m) return null;
+    var inner = m[2], chan, alpha, i = inner.lastIndexOf("/");
+    if (i >= 0) { chan = inner.slice(0, i); alpha = inner.slice(i + 1); }
+    else { var parts = inner.split(","); if (parts.length !== 4) return null; alpha = parts.pop(); chan = parts.join(","); }
+    if (/var\(/.test(chan) || !/var\(/.test(alpha)) return null;
+    return { solid: m[1].replace(/a$/i, "") + "(" + chan + ")", alpha: alpha.trim() };
+  }
+  var rgbA = function (x, alpha) { var c = rgbHsl(x[0], x[1], x[2]); return "rgb(" + Math.round(c[0]) + " " + Math.round(c[1]) + " " + Math.round(c[2]) + " / " + alpha + ")"; };
+  function chanOut(w, x, like) {                                 // a dark colour back in the numbers its variable holds
+    var comma = /,/.test(like);
+    if (w === "hsl") return comma ? x[0].toFixed(1) + ", " + (x[1] * 100).toFixed(1) + "%, " + (x[2] * 100).toFixed(1) + "%" : x[0].toFixed(1) + " " + (x[1] * 100).toFixed(1) + "% " + (x[2] * 100).toFixed(1) + "%";
+    var c = rgbHsl(x[0], x[1], x[2]).map(Math.round); return comma ? c.join(", ") : c.join(" ");
+  }
+  /* 1.0.424: A VARIABLE'S JOB comes from all its uses, not the first one: a dark one used for text is text (it turns light),
+     a light one used as a surface is a surface (it turns deep) - and a use for the other job gets a colour of its own
+     there (a near-black "ink" that is both the text and a button's fill: the text turns light, the button stays dark).
+     Variables used in a shorthand (background: var(--x), border: 1px solid var(--x)) are counted too. */
+  var vcnt = {}, vdef = {};
+  var SHORT = { background: "bg", border: "bd", "border-top": "bd", "border-right": "bd", "border-bottom": "bd", "border-left": "bd", "border-color": "bd", outline: "bd" };
+  function useVar(n, k) { var c = vcnt[n] || (vcnt[n] = {}); c[k] = (c[k] || 0) + 1; if (k === "bg") vuseBg[n] = 1; if (!vuse[n]) vuse[n] = k; }
+  function kindFor(n, rgb) {
+    var c = vcnt[n] || {}, l = hsl(rgb[0], rgb[1], rgb[2])[2];
+    if (c.fg && l < 0.5) return "fg";                              // (dark, and some text uses it: text)
+    if (c.bg && l > 0.6) return "bg";                              // (light, and a surface uses it: a surface)
+    var best = vuse[n] || "fg", bn = -1; for (var k in c) if (c[k] > bn) { bn = c[k]; best = k; } return best;
+  }
+  var names = function (v) { return (v.match(/var\(\s*--[\w-]+/g) || []).map(function (x) { return x.replace(/var\(\s*/, ""); }); };
   function decls(st, out) {                                      // one rule's colours, written dark (its own order kept)
+    if (scan) for (var sp in SHORT) { var sv = st.getPropertyValue(sp); if (sv && /var\(/.test(sv)) names(sv).forEach(function (n) { useVar(n, SHORT[sp]); }); }
+    else {                                                         // background: var(--x) - a fill given by one variable, kept with its text
+      var bs = st.getPropertyValue("background").trim(), b1 = bs.match(/^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/);
+      if (b1) { var bd = vdef[b1[1]], br = bd && rgbOf(bd);
+        if (br && kindFor(b1[1], br) !== "bg") { var bx = mapX(br, "bg"); out.push("background-color:" + (bx ? css(bx[0], bx[1], bx[2], bx[3]) : bd) + (st.getPropertyPriority("background") ? " !important" : "")); } }
+    }
     for (var i = 0; i < st.length; i++) {
       var p = st[i], v = st.getPropertyValue(p), imp = st.getPropertyPriority(p) ? " !important" : "";
       if (p.indexOf("--") === 0) {                                // a colour variable: written dark where it is defined, for what it is used for
-        if (scan) continue;
-        var vv = v.trim(), rgb = rgbOf(vv), u = vuse[p]; if (!u || (!rgb && !/gradient\(/i.test(vv))) continue;
-        if (u === "fg" && rgb && hsl(rgb[0], rgb[1], rgb[2])[2] > 0.75 && vuseBg[p]) u = "bg";   // (used for both: the white is a surface)
-        var mv = /gradient\(/i.test(vv) ? mapG(vv) : mapC(vv, u); if (mv) out.push(p + ":" + mv + imp); continue; }
+        var vv = v.trim();
+        if (scan) { if (!(p in vdef) && vv) vdef[p] = vv; continue; }
+        if (!vcnt[p]) continue;
+        if (/gradient\(/i.test(vv)) { var gm = mapG(vv); if (gm) out.push(p + ":" + gm + imp); continue; }
+        var rgb = rgbOf(vv), w = vwrap[p];
+        if (!rgb && w && /^[\d.\s,%deg-]+$/.test(vv)) {          // bare numbers, used inside hsl() / rgb()
+          var cr = rgbOf(w + "(" + vv + ")"), cx = cr && mapX(cr, kindFor(p, cr));
+          if (cx) out.push(p + ":" + chanOut(w, cx, vv) + imp);
+          continue; }
+        var mx = rgb && mapX(rgb, kindFor(p, rgb)); if (mx) out.push(p + ":" + css(mx[0], mx[1], mx[2], mx[3]) + imp);
+        continue; }
       var k = KIND(p); if (!k) continue;
-      if (/var\(/.test(v)) { if (!scan) continue; var mm = v.match(/var\(\s*(--[\w-]+)/g); if (mm) mm.forEach(function (x) { var n = x.replace(/var\(\s*/, ""); if (!vuse[n]) vuse[n] = k === "img" ? "bg" : k; if (k === "bg" || k === "img") vuseBg[n] = 1; }); continue; }
+      if (/var\(/.test(v)) {
+        var vt = v.trim();
+        if (scan) {
+          names(vt).forEach(function (n) { useVar(n, k === "img" ? "bg" : k); });
+          var wr = /(rgba?|hsla?)\(\s*var\(\s*(--[\w-]+)/gi, wm; while ((wm = wr.exec(vt))) vwrap[wm[2]] = wm[1].toLowerCase().replace(/a$/, "");
+          continue; }
+        if (k === "img") continue;
+        var one = vt.match(/^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/);
+        if (one) {                                                 // a use for the other job: a colour of its own here
+          var d1 = vdef[one[1]], r1 = d1 && rgbOf(d1);
+          if (r1 && kindFor(one[1], r1) !== k) { var x1 = mapX(r1, k); out.push(p + ":" + (x1 ? css(x1[0], x1[1], x1[2], x1[3]) : d1) + imp); }
+          continue; }
+        var cw = vt.match(/^(rgba?|hsla?)\(\s*var\(\s*(--[\w-]+)\s*\)\s*(?:\/\s*([^)]+))?\)$/i);
+        if (cw) {                                                  // (the same, for hsl(var(--x) / .5))
+          var fn = cw[1].toLowerCase().replace(/a$/, ""), d2 = vdef[cw[2]], r2 = d2 && rgbOf(fn + "(" + d2 + ")");
+          if (r2 && kindFor(cw[2], r2) !== k) { var x2 = mapX(r2, k) || hsl(r2[0], r2[1], r2[2]).concat([1]); out.push(p + ":" + (cw[3] ? rgbA(x2, cw[3].trim()) : css(x2[0], x2[1], x2[2], 1)) + imp); }
+          continue; }
+        var av = alphaVar(vt), ax = av && mapX(rgbOf(av.solid), k);   // a colour with only its see-through part in a variable
+        if (ax) out.push(p + ":" + rgbA(ax, av.alpha) + imp);
+        continue; }
       if (scan) continue;
       var m = k === "img" ? mapG(v) : mapC(v.trim(), k);
       if (m) out.push(p + ":" + m + imp);
@@ -303,7 +381,7 @@
     var D = document, list = [].slice.call(D.styleSheets).concat((D.adoptedStyleSheets || []).filter(function (x) { return x !== gen; }));
     var now = list.map(function (x) { var n = 0; try { n = x.cssRules.length; } catch (e) { n = far[x.href] ? -far[x.href].cssRules.length : 0; } return (x.href || "") + n; }).join("|") + "#" + unread;
     if (now === sig) return; sig = now;                          // (nothing new: nothing to do)
-    vuse = {}; vuseBg = {}; var out = [];
+    vuse = {}; vuseBg = {}; vwrap = {}; vcnt = {}; vdef = {}; var out = [];
     var all = function (o) { list.forEach(function (x) { sheet(x, o); }); };
     scan = true; all([]); scan = false;
     all(out);
@@ -312,7 +390,7 @@
     if (unread) sweep();
   }
   function inlineOne(el) {                                       // colours written on one element itself
-    var st = el.style; if (!st || el.__vosInl === st.cssText || el.closest("[data-vos-keep]")) return;
+    var st = el.style; if (!st || el.__vosInl === st.cssText || el.__vosMail || el.closest("[data-vos-keep]")) return;   // (1.0.424: an email's colour set by its own pass: left to it)
     var done = [];
     for (var j = 0; j < st.length; j++) {
       var p = st[j], k = KIND(p); if (!k || k === "img" && !/gradient/i.test(st.getPropertyValue(p))) continue;
@@ -499,14 +577,14 @@
       l = up ? Math.min(1, l + 0.02) : Math.max(0, l - 0.02); }
     return null;
   }
-  var mset = function (el, p, v, box) { mfix.push([el, p, el.style.getPropertyValue(p), el.style.getPropertyPriority(p), box]); el.style.setProperty(p, v, "important"); };
+  var mset = function (el, p, v, box) { mfix.push([el, p, el.style.getPropertyValue(p), el.style.getPropertyPriority(p), box]); el.__vosMail = 1; el.style.setProperty(p, v, "important"); };
   /* 1.0.423: THE SITE'S OWN SWITCH IS FOLLOWED. Outlook's own dark / light toggle (and its "light background" for one
      email) turns a message light while Vivaldi stays dark - the colours given to it are then handed back at once, and
      given again when it turns dark (before, they stayed on, and the toggle looked as if it did nothing) */
   function mailUndo(box) {
     var keep = [];
     for (var i = mfix.length - 1; i >= 0; i--) { var x = mfix[i]; if (box && x[4] !== box) { keep.unshift(x); continue; }
-      try { x[0].style.setProperty(x[1], x[2], x[3]); } catch (e) {} }
+      try { x[0].__vosMail = 0; x[0].style.setProperty(x[1], x[2], x[3]); } catch (e) {} }
     mfix = keep; if (box) mSig.delete(box); else mSig = new WeakMap();
   }
   function mailOne(box) {
@@ -630,4 +708,18 @@
   }
   function show(el) { tgt = el; if (!raf) raf = requestAnimationFrame(paintBars); }
   addEventListener("scroll", function (e) { show(e.target); }, { capture: true, passive: true });
+})();
+
+/* Bento OS 1.0.424 - a click in a page is told to Bento (a page's clicks never reach it otherwise), so a window behind
+   another comes to the front from a click anywhere in it, at once. One quiet line in the page's console (debug level,
+   hidden there by default), the browser's own console taken before the site's scripts can change it. */
+(function () {
+  if (window.__vosClickSig) return;
+  window.__vosClickSig = 1;
+  var dbg = console.debug.bind(console), last = 0;
+  addEventListener("pointerdown", function (e) {
+    if (!e.isTrusted) return;
+    var n = Date.now(); if (n - last < 250) return; last = n;
+    try { dbg("\u2063vos:click"); } catch (x) {}
+  }, true);
 })();
