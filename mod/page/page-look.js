@@ -1,9 +1,25 @@
+/* Bento OS 1.0.425 - A CLICK IN A PAGE IS TOLD TO BENTO, so a window behind another comes to the front from a click
+   anywhere in it, at once (a page's clicks never reach Bento by themselves). This same file also runs in the extension's
+   own side of each page (its isolated world - nothing the site can see or change): there it does only this - each real
+   click (one per 250 ms at most) is a message to Bento, which knows the tab it came from. */
+(function () {
+  if (!(typeof chrome === "object" && chrome && chrome.runtime && chrome.runtime.id)) return;   // (the page's own world: the rest of this file)
+  window.__vosIso = 1;
+  if (window.__vosClickIso) return; window.__vosClickIso = 1;
+  var last = 0;
+  addEventListener("pointerdown", function (e) {
+    if (!e.isTrusted) return;
+    var n = Date.now(); if (n - last < 250) return; last = n;
+    try { chrome.runtime.sendMessage({ vosClick: 1 }, function () { void chrome.runtime.lastError; }); } catch (x) {}
+  }, true);
+})();
+
 /* Bento OS - one tab's own look (light / dark), page side. Runs at the start of every page, in the page's own world.
    Without this tab's flag it does nothing but hand back the browser's own answers. With it, the page's "which look do
    you prefer?" question (matchMedia prefers-color-scheme) answers this tab's look, and when the look changes the page
    is told at once - the same signal a site gets when the Mac itself turns light or dark - so it redraws without a reload. */
 (function () {
-  if (window.__vosLookSet) return;
+  if (window.__vosIso || window.__vosLookSet) return;   // (1.0.425: the extension's side of the page: only the click above)
   var KEY = "__vosLook", real = window.matchMedia, W = window, late = document.readyState !== "loading";   // (1.0.303: late - loaded into a page already running)
   var look = null; try { look = sessionStorage.getItem(KEY); } catch (e) {}
   if (look !== "light" && look !== "dark") look = null;
@@ -650,7 +666,7 @@
    rounded bar shows only while a page (or a box in it) is scrolling, then fades. */
 (function () {
   var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
-  if (!/^win/i.test(plat) || window.__vosBars) return;
+  if (window.__vosIso || !/^win/i.test(plat) || window.__vosBars) return;
   window.__vosBars = 1;
   var D = document;
   try {
@@ -708,18 +724,4 @@
   }
   function show(el) { tgt = el; if (!raf) raf = requestAnimationFrame(paintBars); }
   addEventListener("scroll", function (e) { show(e.target); }, { capture: true, passive: true });
-})();
-
-/* Bento OS 1.0.424 - a click in a page is told to Bento (a page's clicks never reach it otherwise), so a window behind
-   another comes to the front from a click anywhere in it, at once. One quiet line in the page's console (debug level,
-   hidden there by default), the browser's own console taken before the site's scripts can change it. */
-(function () {
-  if (window.__vosClickSig) return;
-  window.__vosClickSig = 1;
-  var dbg = console.debug.bind(console), last = 0;
-  addEventListener("pointerdown", function (e) {
-    if (!e.isTrusted) return;
-    var n = Date.now(); if (n - last < 250) return; last = n;
-    try { dbg("\u2063vos:click"); } catch (x) {}
-  }, true);
 })();

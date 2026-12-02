@@ -4,6 +4,7 @@
   const go = () => {
     const b = document.getElementById("browser"); if (!b) return setTimeout(go, 30);
     if (b.classList.contains("popup")) { document.querySelectorAll('link[href*="css-mods"]').forEach(l => { l.disabled = true; }); return; }
+    if (window.__vosRan_ft) return; window.__vosRan_ft = 1;   // 1.0.425: loaded twice (an older install's all-in-one file left beside the separate ones): the second copy does nothing - two timers, a Bento click undone by its twin
     vosRun();
   };
   go();
@@ -1464,10 +1465,13 @@ window.vosBeat = window.vosBeat || (() => {
     if (!stopped) stopAnims(el);
     const end = kind === "minimize" ? toTabFrame(el, id)
       : { transformOrigin: "50% 60%", transform: "translateY(3%) scale(0.82)" };
+    /* 1.0.425: minimize gathers speed into its tab (as macOS) and is quicker - it started fast and then crept the last part
+       into the tab, which read as slow */
+    const MIN = { duration: 230, easing: "cubic-bezier(0.5, 0, 0.75, 0.35)" };
     const move = el.animate([{ transformOrigin: end.transformOrigin, transform: "none" },
                              { transformOrigin: end.transformOrigin, transform: end.transform }],
-                            { ...SPR_SHUT, fill: "forwards" });
-    const fade = kind === "minimize" ? fadeTo(el, 1, 0, SPR_SHUT.duration * 0.35, SPR_SHUT.duration * 0.6)
+                            { ...(kind === "minimize" ? MIN : SPR_SHUT), fill: "forwards" });
+    const fade = kind === "minimize" ? fadeTo(el, 1, 0, MIN.duration * 0.4, MIN.duration * 0.6)
                                      : fadeTo(el, 1, 0, 130);
     // 1.0.405 fix: the handle cancels BOTH (the fade's fill held filter:opacity(0) - a close that did not happen left the window invisible)
     return Promise.all([move.finished, fade.finished]).catch(() => {}).then(() => ({ cancel() { move.cancel(); fade.cancel(); } }));
@@ -1827,11 +1831,15 @@ window.vosBeat = window.vosBeat || (() => {
     try {
       const has = await S.getRegisteredContentScripts({ ids: ["vos-look"] }).catch(() => []);
       if (!has.length) await S.registerContentScripts([{ id: "vos-look", matches: ["<all_urls>"], js: [file], runAt: "document_start", world: "MAIN", allFrames: true, persistAcrossSessions: true }]);
+      // 1.0.425: the same file on the extension's side of each page too - there it only tells Bento of a click (a window behind comes up)
+      const hasC = await S.getRegisteredContentScripts({ ids: ["vos-click"] }).catch(() => []);
+      if (!hasC.length) await S.registerContentScripts([{ id: "vos-click", matches: ["<all_urls>"], js: [file], runAt: "document_start", world: "ISOLATED", allFrames: true, persistAcrossSessions: true }]).catch(() => {});
       lookLive = true;
       // 1.0.303: pages Vivaldi restored before the page-start script was in place (right after a start) get it: one in a
       // window with a look of its own is opened again once (its app picks its look as it starts); any other gets it loaded in
       const fill = () => chrome.tabs.query({}, tabs => { for (const t of tabs || []) {
         if (!/^https?:/.test(t.url || "") || t.discarded) continue;
+        chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, world: "ISOLATED", files: [file] }).catch(() => {});   // 1.0.425: its click messages (pages open before the start; once per page - it checks itself)
         chrome.scripting.executeScript({ target: { tabId: t.id }, world: "MAIN", func: () => !!window.__vosLookSet }).then(r => {
           if (!r || !r[0] || r[0].result !== false) return;
           const w = winOf(String(t.id)) || String(t.id);
@@ -8427,25 +8435,22 @@ window.vosBeat = window.vosBeat || (() => {
     run();
   }
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) if (!wv.__vosOwaHook) owaHook(wv); });
-  /* 1.0.424: A CLICK IN A WINDOW BEHIND ANOTHER brings it to the front - the page tells Bento of each real click (the
-     page-start file, one quiet console line), heard here on its page; before, only the focus moving there was heard, and a
-     click soon after the pointer arrived was taken for a hover and ignored (it took a second click) */
-  const CLICK_SIG = "\u2063vos:click";
-  function clickHook(wv) {
-    if (wv.__vosClickHook) return; wv.__vosClickHook = true;
-    wv.addEventListener("consolemessage", e => {
-      if (e.message !== CLICK_SIG || lpOn() || mission || swiping || sw) return;
-      const pid = wv.closest(".webpageview[data-id]")?.dataset.id; if (!pid) return;
-      const w = winOf(pid); if (!w || !floating.has(w) || minimized.has(w) || awayWs(w)) return;
-      const want = groupFloat.has(w) ? pid : w;
-      if (zOrder[zOrder.length - 1] === w && activePage()?.dataset.id === want) return;   // (already the front one)
-      hover = null; focusInAt = Date.now();
-      activate(want);
-      if (zOrder[zOrder.length - 1] !== w) raise(w);
-      render();
-    });
-  }
-  (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) if (!wv.__vosClickHook) clickHook(wv); });
+  /* 1.0.425: A CLICK IN A WINDOW BEHIND ANOTHER brings it to the front - the page-start file, on the extension's own side of
+     each page, sends each real click here as a message (with the tab it came from); before, only the keyboard focus moving
+     there was heard, and a click soon after the pointer arrived was taken for a hover and ignored (it took a second click) */
+  chrome.runtime?.onMessage?.addListener((m, sender) => {
+    if (!m || m.vosClick !== 1 || !sender?.tab || sender.id !== chrome.runtime.id) return;
+    if (myWindowId != null && sender.tab.windowId !== myWindowId) return;   // (a tab of another Vivaldi window)
+    if (lpOn() || mission || swiping || sw) return;
+    const pid = String(sender.tab.id);
+    const w = winOf(pid); if (!w || !floating.has(w) || minimized.has(w) || awayWs(w)) return;
+    const want = groupFloat.has(w) ? pid : w;
+    if (zOrder[zOrder.length - 1] === w && activePage()?.dataset.id === want) return;   // (already the front one)
+    hover = null; focusInAt = Date.now();
+    activate(want);
+    if (zOrder[zOrder.length - 1] !== w) raise(w);
+    render();
+  });
   /* SMART GRABBERS: the colour at the top of each page, read from the page now and then (and when it loads):
      its grabbers are white on a dark page, dark on a light one (CSS: data-vos-tone) */
   const TONE_CODE = "(() => { if (document.getElementById('vos-dark')) return ['rgb(24, 24, 24)', '', 'dark']; const solid = c => { const m = /rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?/.exec(c || ''); return !!m && (m[4] == null || +m[4] >= 0.5); }; let e = document.elementFromPoint(innerWidth / 2, 6), fg = ''; while (e) { const cs = getComputedStyle(e); if (!fg) fg = cs.color; if (solid(cs.backgroundColor)) return [cs.backgroundColor, fg]; e = e.parentElement; } const r = getComputedStyle(document.documentElement), b = getComputedStyle(document.body || document.documentElement); const c = [b.backgroundColor, r.backgroundColor].find(solid) || ''; return [c, fg || b.color, r.colorScheme]; })()";   // see-through colours (a faint tint over the page) are skipped: the page's own colour counts
@@ -9084,8 +9089,14 @@ window.vosBeat = window.vosBeat || (() => {
        a site's window.open) comes in as a split pane on the right of the app it was opened from, in that app's window,
        not as one more window on the desktop. Up to 4 panes in one window; past that (or from a pinned, minimized or
        Mission Control window) it opens as its own window, as before. Closing the pane gives the app its whole window back. */
-    const LINK_PANES = 4;
+    const LINK_PANES = 4, linkDone = new Set();
+    // 1.0.425: Vivaldi gives a new tab no "opened from" - the browser's own navigation event names the page a link came from
+    chrome.webNavigation?.onCreatedNavigationTarget?.addListener(d => {
+      if (d?.sourceTabId == null || d.tabId == null || d.sourceTabId === d.tabId) return;
+      chrome.tabs.get(d.tabId, t => { if (chrome.runtime.lastError || !t || !mine(t.windowId) || t.pinned) return; linkSplit(String(d.tabId), String(d.sourceTabId)); });
+    });
     function linkSplit(id, op) {
+      if (linkDone.has(id)) return; linkDone.add(id); setTimeout(() => linkDone.delete(id), 10000);
       const t0 = Date.now();
       const go = async () => {
         if (!pageOf(op)) return;                                       // (its app closed meanwhile)
@@ -9113,6 +9124,9 @@ window.vosBeat = window.vosBeat || (() => {
       else if (/^chrome:\/\/vivaldi-webui\/startpage/.test(tab.pendingUrl || tab.url || "") || !(tab.pendingUrl || tab.url)) startBorn.set(id, Date.now());
       droppedHere(tab);
       if (fromPage && mine(tab.windowId) && !tab.pinned) linkSplit(id, String(tab.openerTabId));   // 1.0.424: a link opened from an app: beside it, in its window
+      else if (tab.openerTabId == null && mine(tab.windowId) && !tab.pinned) setTimeout(() => chrome.tabs.get(tab.id, t => {   // 1.0.425: Vivaldi names the opener later (or never)
+        if (chrome.runtime.lastError || !t || t.openerTabId == null) return;
+        if (!/^chrome:\/\/vivaldi-webui\/startpage/.test(t.pendingUrl || t.url || "")) linkSplit(id, String(t.openerTabId)); }), 150);
       render();                                                     // float before it is ever drawn
     });
     const gone = tabId => {

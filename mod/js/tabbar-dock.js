@@ -4,6 +4,7 @@
   const go = () => {
     const b = document.getElementById("browser"); if (!b) return setTimeout(go, 30);
     if (b.classList.contains("popup")) { document.querySelectorAll('link[href*="css-mods"]').forEach(l => { l.disabled = true; }); return; }
+    if (window.__vosRan_dock) return; window.__vosRan_dock = 1;   // 1.0.425: loaded twice (an older install's all-in-one file left beside the separate ones): the second copy does nothing - two timers, a Bento click undone by its twin
     vosRun();
   };
   go();
