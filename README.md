@@ -17,7 +17,7 @@ Download the installer for your computer from the [latest release](https://githu
   you: More info > Run anyway). A setup window opens: press **Install Bento OS**. No Vivaldi yet? The same window
   installs it first.
 
-The setup window says what Bento OS changes and ticks off each step. Vivaldi closes for a moment and opens again
+The setup window says what Bento OS changes and ticks off each step. Vivaldi may close for a moment and open again
 with your tabs. **Remove Bento OS** in the same window takes it out again.
 
 ## Update, or put it back after a Vivaldi update

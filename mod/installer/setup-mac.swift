@@ -67,7 +67,7 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
     what = label("•  Adds Bento OS to Vivaldi (Vivaldi's own files are backed up)\n" +
                  "•  Sets its look: themes, wallpaper and tab bar\n" +
                  "•  Keeps your tabs, bookmarks, passwords and history\n" +
-                 "•  Vivaldi closes for a moment and opens again with your tabs\n" +
+                 "•  Vivaldi may close for a moment; it opens again with your tabs\n" +
                  "•  After a Vivaldi update, run this again", 32, 182, 456, 110, .systemFont(ofSize: 13), .secondaryLabelColor)
     for i in 0..<5 { let l = label("○   " + stepNames[i], 40, 176 + CGFloat(i) * 30, 440, 22, .systemFont(ofSize: 13.5), .secondaryLabelColor); l.isHidden = true; steps.append(l) }
     status = label("", 32, 336, 456, 64, .systemFont(ofSize: 13), .labelColor)
@@ -174,7 +174,7 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
       for i in 0...4 { setStep(i, "done") }
       status.textColor = .systemGreen
       status.stringValue = job == "install"
-        ? "Bento OS is installed. Vivaldi is opening now.\nTip: right-click the desktop for its menu. Run this again after a Vivaldi update."
+        ? (ls.contains("Vivaldi stays open.") ? "Bento OS is updated. Vivaldi stayed open." : "Bento OS is installed. Vivaldi is opening now.") + "\nTip: right-click the desktop for its menu. Run this again after a Vivaldi update."
         : "Bento OS is removed. Vivaldi is opening as it was."
       main.title = "Done"; main.isEnabled = true; close.isEnabled = true
       return

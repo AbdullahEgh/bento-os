@@ -73,7 +73,7 @@ $whatTitle = Add-Label 'What it changes' 32 158 456 22 (& $font 10.5 'Bold') $in
 $what = Add-Label ("•  Adds Bento OS to Vivaldi (Vivaldi's own files are backed up)`n" +
   "•  Sets its look: themes, wallpaper and tab bar`n" +
   "•  Keeps your tabs, bookmarks, passwords and history`n" +
-  "•  Vivaldi closes for a moment and opens again with your tabs`n" +
+  "•  Vivaldi may close for a moment; it opens again with your tabs`n" +
   "•  After a Vivaldi update, run this again") 32 182 456 112 (& $font 10) $soft
 
 # the steps (shown once it starts)
@@ -147,7 +147,7 @@ $timer.Add_Tick({
       $script:mode = 'done'
       0..4 | ForEach-Object { Set-Step $_ 'done' }
       $status.ForeColor = $good
-      $status.Text = if ($script:job -eq 'install') { "Bento OS is installed. Vivaldi is opening now.`nTip: right-click the desktop for its menu. Run this again after a Vivaldi update." } else { "Bento OS is removed. Vivaldi is opening as it was." }
+      $status.Text = if ($script:job -eq 'install') { "$(if ($lines -contains 'Vivaldi stays open.') { 'Bento OS is updated. Vivaldi stayed open.' } else { 'Bento OS is installed. Vivaldi is opening now.' })`nTip: right-click the desktop for its menu. Run this again after a Vivaldi update." } else { "Bento OS is removed. Vivaldi is opening as it was." }
       $main.Text = 'Done'; $main.Enabled = $true; $close.Enabled = $true
     } else {
       $script:mode = 'failed'

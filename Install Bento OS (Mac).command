@@ -44,8 +44,26 @@ if ! { touch "$RES/.bento-os-write-test" && rm -f "$RES/.bento-os-write-test"; }
   exit 3
 fi
 
+# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js/0-live.js), and only scripts and styles are new: the files are
+# put in place and every open window takes the new version over by itself - Vivaldi never closes. Anything else (a new
+# loader, other settings, a script more or less, a Vivaldi without Bento OS): the normal way, with a restart
+settings_sum() { { grep -vE '"(last_change|vivaldi.themes.current)"' "$PKG/settings/vivaldi-os-settings.json"; cat "$PKG/settings/wallpaper.jpg"; } 2>/dev/null | shasum | cut -c1-20; }   # (without a counter of Vivaldi's, and the theme a first install starts in)
+SUM="$(settings_sum)"
+can_live() {
+  local pid start js n old
+  [[ "$MODE" == "install" && -f "$PKG/js/0-live.js" && -d "$USERDATA/VivaldiOS/css" ]] || return 1
+  [[ "$(cat "$USERDATA/VivaldiOS/settings.sum" 2>/dev/null)" == "$SUM" ]] || return 1
+  cmp -s "$PKG/js/0-live.js" "$RES/custom-0-live.js" || return 1
+  pid="$(pgrep -f "^$APP/Contents/MacOS/Vivaldi" | head -1)"; [[ -n "$pid" ]] || return 1
+  start="$(LC_ALL=C date -j -f '%a %b %e %T %Y' "$(LC_ALL=C ps -o lstart= -p "$pid" | xargs)" +%s 2>/dev/null)" || return 1
+  (( start > $(stat -f %m "$RES/custom-0-live.js") && start > $(stat -f %m "$WIN") )) || return 1      # (it started with the loader)
+  for js in "$PKG"/js/*.js; do n="custom-$(basename "$js")"; [[ -f "$RES/$n" ]] && grep -q "src=\"$n\"" "$WIN" || return 1; done
+  for old in "$RES"/custom-*.js; do n="$(basename "$old")"; [[ "$n" == custom-vivaldi-os-page-look.js || -f "$PKG/js/${n#custom-}" ]] || return 1; done
+}
+LIVE=0; if can_live; then LIVE=1; echo "Vivaldi stays open."; fi
+
 # 1. quit Vivaldi (it saves the open tabs and brings them back)
-if pgrep -x Vivaldi >/dev/null; then
+if (( ! LIVE )) && pgrep -x Vivaldi >/dev/null; then
   echo "Closing Vivaldi…"
   osascript -e 'quit app "Vivaldi"' || true
   for _ in $(seq 1 60); do pgrep -x Vivaldi >/dev/null || break; sleep 0.5; done
@@ -71,15 +89,22 @@ fi
 # 1b. on the Mac that built the package, its own latest look goes into the
 #     package first, so installing never undoes a change made since the build
 PERS="$(cd "$(dirname "$0")" && pwd)/personal"                 # your own data: only on your machines, never in a release
-if [[ "$(cat "$PERS/built-on" 2>/dev/null)" == "$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F\" '/IOPlatformUUID/{print $4}' | shasum | cut -c1-12)" ]]; then
+if (( ! LIVE )) && [[ "$(cat "$PERS/built-on" 2>/dev/null)" == "$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F\" '/IOPlatformUUID/{print $4}' | shasum | cut -c1-12)" ]]; then
   python3 -I "$PKG/installer/sync-settings-from-mac.py" "$PKG" >/dev/null && echo "kept this Mac's current look"
 fi
 
 # 2. JS mods into Vivaldi.app
-[[ -f "$WIN.orig" ]] || cp "$WIN" "$WIN.orig"
+if (( LIVE )); then
+  rsync -a --delete "$PKG/css/" "$USERDATA/VivaldiOS/css/"
+else
+  [[ -f "$WIN.orig" ]] || cp "$WIN" "$WIN.orig"
+  # Bento OS's script lines: put in again below, in their order (0-live.js is the first)
+  /usr/bin/perl -0pi -e 's#[ \t]*<script src="custom-[^"]*"></script>\n?##g' "$WIN"
+fi
 for js in "$PKG"/js/*.js; do
   [[ -f "$js" ]] || continue
   name="custom-$(basename "$js")"
+  (( LIVE )) && [[ "$name" == custom-version.js || "$name" == custom-0-live.js ]] && continue      # (the version: last, see below)
   cp "$js" "$RES/$name"
   if ! grep -q "src=\"$name\"" "$WIN"; then
     NAME="$name" /usr/bin/perl -0pi -e 's#</body>#  <script src="$ENV{NAME}"></script>\n</body>#' "$WIN"
@@ -90,6 +115,7 @@ done
 if [[ -f "$PKG/page/page-look.js" ]]; then cp "$PKG/page/page-look.js" "$RES/custom-vivaldi-os-page-look.js"; echo "installed: custom-vivaldi-os-page-look.js"; fi
 # your own Launchpad apps instead of the starter set, when personal/ is here
 if [[ -f "$PERS/launchpad-seed.js" ]]; then cp "$PERS/launchpad-seed.js" "$RES/custom-launchpad-seed.js"; echo "installed: your Launchpad apps (personal)"; fi
+if (( LIVE )); then cp "$PKG/js/version.js" "$RES/custom-version.js"; echo "installed: custom-version.js"; fi      # (what the open windows look for: everything else is in place)
 # scripts no longer in the package (e.g. a mod that was removed): out of Vivaldi too
 for old in "$RES"/custom-*.js; do
   [[ -f "$old" ]] || continue
@@ -102,7 +128,11 @@ for old in "$RES"/custom-*.js; do
 done
 
 # 3. settings: themes + wallpaper, tab bar, CSS folder, CSS experiment
-osascript -l JavaScript "$PKG/installer/apply-settings-mac.js" "$PKG" "$USERDATA" "$PERS"
+if (( LIVE )); then echo "settings applied (no change)"
+else
+  osascript -l JavaScript "$PKG/installer/apply-settings-mac.js" "$PKG" "$USERDATA" "$PERS"
+  settings_sum > "$USERDATA/VivaldiOS/settings.sum"
+fi
 
 # the updater: Bento OS's "Update Now" opens vivaldios://update, and this small app
 # (in your Applications folder) asks you, then runs the update in Terminal.
@@ -130,5 +160,5 @@ if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
 fi
 
 # 4. start Vivaldi again
-open -a Vivaldi --args --restore-last-session      # your windows and tabs, as they were
+(( LIVE )) || open -a Vivaldi --args --restore-last-session      # your windows and tabs, as they were
 echo "Done. Vivaldi is now an OS."

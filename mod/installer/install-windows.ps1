@@ -135,6 +135,58 @@ if ($newProfile) {
   if (-not (Test-Path $fr)) { New-Item -ItemType File $fr | Out-Null }
 }
 
+# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js\0-live.js), and only scripts and styles are new: the files are
+# put in place and every open window takes the new version over by itself - Vivaldi never closes. Anything else (or any
+# doubt): the normal way below, with a restart
+$sumFile = Join-Path (Join-Path $userData 'VivaldiOS') 'settings.sum'
+function Get-SettingsSum {                                          # (without a counter of Vivaldi's, and the theme a first install starts in)
+  $text = [IO.File]::ReadAllText((Join-Path $pkg 'settings\vivaldi-os-settings.json')) -replace '"(last_change|vivaldi\.themes\.current)": *[^\r\n]*', ''
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-', '')
+  return $hash + (Get-FileHash -LiteralPath (Join-Path $pkg 'settings\wallpaper.jpg')).Hash
+}
+function Test-Live {
+  try {
+    if ($Uninstall -or $SettingsOnly -or $TestProfile -or $newProfile) { return $false }
+    $loader = Join-Path $res 'custom-0-live.js'; $page = Join-Path $res 'window.html'
+    if (-not (Test-Path $loader) -or -not (Test-Path $sumFile) -or -not (Test-Path (Join-Path $userData 'VivaldiOS\css'))) { return $false }
+    if ((Get-Content $sumFile -Raw).Trim() -ne (Get-SettingsSum)) { return $false }
+    if ((Get-FileHash -LiteralPath $loader).Hash -ne (Get-FileHash -LiteralPath (Join-Path $pkg 'js\0-live.js')).Hash) { return $false }
+    $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+    if (-not $first) { return $false }
+    $mark = (Get-Item (Join-Path $userData 'VivaldiOS\settings.sum')).LastWriteTime
+    if ($first.StartTime -le $mark) { return $false }                 # (it started with the loader)
+    if ($first.Path -and -not $first.Path.StartsWith($app, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $text = [IO.File]::ReadAllText($page)
+    $names = @(Get-ChildItem (Join-Path $pkg 'js') -Filter *.js | ForEach-Object { "custom-$($_.Name)" })
+    foreach ($n in $names) { if (-not (Test-Path (Join-Path $res $n)) -or -not $text.Contains("src=`"$n`"")) { return $false } }
+    foreach ($o in Get-ChildItem $res -Filter 'custom-*.js') { if ($o.Name -ne 'custom-vivaldi-os-page-look.js' -and $names -notcontains $o.Name) { return $false } }
+    foreach ($f in Get-ChildItem $pkg -Recurse -Include *.js, *.css) { if ($f.Length -eq 0) { return $false } }
+    return $true
+  } catch { return $false }
+}
+if (Test-Live) {
+  Write-Host 'Vivaldi stays open.'
+  $cssTo = Join-Path $userData 'VivaldiOS\css'
+  foreach ($c in Get-ChildItem (Join-Path $pkg 'css') -Filter *.css) { Copy-Item $c.FullName (Join-Path $cssTo $c.Name) -Force }
+  foreach ($c in Get-ChildItem $cssTo -Filter *.css) { if (-not (Test-Path (Join-Path (Join-Path $pkg 'css') $c.Name))) { Remove-Item $c.FullName -Force } }
+  $look = Join-Path $pkg 'page\page-look.js'
+  if (Test-Path $look) { Copy-Item $look (Join-Path $res 'custom-vivaldi-os-page-look.js') -Force }
+  $seed = Join-Path (Split-Path $pkg -Parent) 'personal\launchpad-seed.js'
+  foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js) {
+    if ($js.Name -eq 'version.js' -or $js.Name -eq '0-live.js') { continue }
+    $from = $js.FullName
+    if ($js.Name -eq 'launchpad-seed.js' -and (Test-Path $seed)) { $from = $seed }
+    Copy-Item $from (Join-Path $res "custom-$($js.Name)") -Force
+    Write-Host "installed: custom-$($js.Name)"
+  }
+  Copy-Item (Join-Path $pkg 'js\version.js') (Join-Path $res 'custom-version.js') -Force      # (last: what the open windows look for)
+  Write-Host 'installed: custom-version.js'
+  Write-Host 'settings applied (no change)'
+  Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
+  exit 0
+}
+
 # 1. close Vivaldi (it saves the open tabs and brings them back)
 if (Get-ProfileVivaldi) { Write-Host 'Closing Vivaldi...'; Close-ProfileVivaldi }
 
@@ -166,7 +218,9 @@ $html = [IO.File]::ReadAllText($win)
 # the CSS now comes from the CSS mods folder; drop the copy older installers added
 $html = $html -replace '\s*<link rel="stylesheet" href="custom-vivaldi-os.css">', ''
 Remove-Item (Join-Path $res 'custom-vivaldi-os.css') -ErrorAction SilentlyContinue
-foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js) {
+# Bento OS's script lines: put in again below, in their order (0-live.js is the first)
+$html = $html -replace '[ \t]*<script src="custom-[^"]*"></script>\r?\n?', ''
+foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js | Sort-Object { $_.Name -ne '0-live.js' }, Name) {
   if ($js.Length -eq 0) { throw "$($js.FullName) is empty - wait for iCloud to finish syncing, then run again." }
   $name = "custom-$($js.Name)"
   Copy-Item $js.FullName (Join-Path $res $name) -Force
@@ -322,6 +376,7 @@ if ($ls['browser'].ContainsKey('enabled_labs_experiments')) { $labs.AddRange(@($
 if (-not $labs.Contains('vivaldi-css-mods@1')) { [void]$labs.Add('vivaldi-css-mods@1') }
 $ls['browser']['enabled_labs_experiments'] = $labs.ToArray()
 Write-Json $lsPath $ls
+if (-not $TestProfile) { try { Set-Content -Path $sumFile -Value (Get-SettingsSum) } catch {} }      # (the next update can tell whether the settings are new)
 Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experiment)'
 
 # 4. start Vivaldi again

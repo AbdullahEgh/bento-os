@@ -5,7 +5,7 @@
 on open location theURL
 	if theURL does not start with "vivaldios://update" then return
 	try
-		display dialog "Update Bento OS now?" & return & return & "Vivaldi will close, update and reopen with your tabs." buttons {"Cancel", "Update"} default button "Update" cancel button "Cancel" with title "Bento OS" with icon note
+		display dialog "Update Bento OS now?" & return & return & "Vivaldi stays open. If this update needs a restart, it comes back with your tabs." buttons {"Cancel", "Update"} default button "Update" cancel button "Cancel" with title "Bento OS" with icon note
 	on error
 		return
 	end try

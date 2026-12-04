@@ -3327,7 +3327,7 @@
         if (d.state.current === "complete") {
           chrome.downloads.onChanged.removeListener(on); URL.revokeObjectURL(url);
           b.textContent = "Opening…";
-          try { chrome.downloads.open(id); msg.textContent = "The installer is starting: Vivaldi will close and come back with your tabs."; }
+          try { chrome.downloads.open(id); msg.textContent = "The installer is starting: press Install Bento OS in its window."; }
           catch (e) { chrome.downloads.show?.(id); msg.textContent = "Double-click BentoOS-Update.cmd (shown in its folder) to update."; }
         } else if (d.state.current === "interrupted") { chrome.downloads.onChanged.removeListener(on); URL.revokeObjectURL(url); fail("The download was stopped. Use Copy for PowerShell instead."); }
       };
@@ -3344,8 +3344,8 @@
     head.textContent = title || `Bento OS ${tag} is available`;
     const p = document.createElement("div"); p.className = "vos-upd-sub";
     p.textContent = sub || (isMac
-      ? `You have ${window.vosVersion}. Update Now asks once more, then runs the update in Terminal. Vivaldi restarts with your tabs.`
-      : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi restarts with your tabs.`);
+      ? `You have ${window.vosVersion}. Update Now asks once more, then runs the update in Terminal. Vivaldi stays open, unless the update needs a restart.`
+      : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
     n.append(head, p);
     const row = document.createElement("div"); row.className = "vos-upd-btns";
     const btn = (label, fn, cls) => {
@@ -3396,6 +3396,12 @@
               { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });   /* 1.0.401 perf: 320 -> 240 */
     updEl = n;
   }
+  /* 1.0.429: a live update just took over in this window (js/0-live.js): said once, briefly */
+  { const u = window.__vosLive?.updated;
+    if (u && Date.now() - u.at < 8000 && u.from && u.from !== window.vosVersion && document.hasFocus()) setTimeout(() => {
+      updateNotice(null, "Bento OS is updated", "Version " + window.vosVersion + ". Vivaldi stayed open.");
+      const n = updEl; setTimeout(() => { if (n && updEl === n) n.querySelector(".vos-upd-main")?.click(); }, 5000);
+    }, 900); }
   /* the desktop's right-click menu also with floating windows on it: a right-click on
      the wallpaper between them (not on a window) shows it; Launchpad items open it first */
   let deskEl = null;

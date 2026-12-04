@@ -170,6 +170,23 @@ window.vosBeat = window.vosBeat || (() => {
   const splitFocus = new Map();     // floating split -> its selected tile (for the title)
   let lastGroup = new Map();        // split page id -> its split, as of the last render
   const tabsQuery = q => new Promise(r => chrome.tabs.query(q, t => r(t || [])));
+  /* 1.0.429: LIVE UPDATE (js/0-live.js) - the old version's windows handed to the new one exactly as they are: their place
+     and order, full screen, pinned, minimized, splits, Bento. Only plain data (Sets, Maps, objects) */
+  const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, bareWins, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
+    pipCorner, pipW, pipH, focusSet, zoomOf, titles, siteReady, sawStart, inSplit, groupFloat, groupMemory, splitFocus, lastGroup, startBorn, handStart, deskShown, raisedAt, splitOfTab, tileMeta,
+    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento });
+  function takeOver() {
+    const k = window.__vosLive?.kept?.windows; if (!k) return false;
+    delete window.__vosLive.kept.windows;
+    const mine = KEEP();
+    for (const n in mine) { const a = mine[n], b = k.sets[n]; if (!b) continue;
+      if (a instanceof Set) for (const x of b) a.add(x); else if (a instanceof Map) for (const [x, y] of b) a.set(x, y); else if (Array.isArray(a)) a.push(...b); else Object.assign(a, b); }
+    ({ cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk } = k.one);
+    Object.assign(bento, k.bento, { gesture: null, handles: [], handlesKey: "", pendingFlip: null });
+    return true;
+  }
+  if (window.__vosLive) window.__vosLive.keep.windows = () => ({ sets: KEEP(), bento: { ...bento },
+    one: { cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk } });
 
   /* ---------------- DOM helpers ---------------- */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -1642,6 +1659,7 @@ window.vosBeat = window.vosBeat || (() => {
       bar.className = "ft-titlebar";
       bar.innerHTML = `<div class="ft-lights">${LIGHTS_HTML}<button class="ft-light ft-gray ft-res" data-act="res"></button></div><div class="ft-title"></div>` +
         `<div class="ft-right"></div>`;                                // 1.0.267: the scale button joins the traffic lights
+      bar.setAttribute("data-vos-strip-look", barLook(groupFloat.has(id) ? (splitFocus.get(id) || id) : id));   // 1.0.429: in its look before it is drawn
       el.appendChild(bar);
     }
     if (bar.dataset.ftPage !== id) bar.dataset.ftPage = id;
@@ -1955,6 +1973,9 @@ window.vosBeat = window.vosBeat || (() => {
      in Light: Settings was read as dark and half-recoloured - a dark page with Light's dark text, a white gear on a white circle) */
   const vivPage = id => { const pg = pageOf(String(id)); return !!pg && pg.classList.contains("webpageview") && pg.classList.contains("internal"); };   // (1.0.410: the page itself marked "internal" - every page holds an empty .internal-page, so 1.0.408 took every app for Settings: the dark button did nothing)
   const appTone = id => { const k = String(id); if (vivPage(k)) return vivLook(); const t = pageOf(k)?.dataset.vosTone; return t === "dark" || t === "light" ? t : (lookWins.get(k) || vivLook()); };
+  /* 1.0.429: A TITLE BAR IS ITS APPEARANCE'S - dark in Dark, light in Light (or the look you gave that app), from its first
+     frame: never read from the page, so it never changes while a page loads (it started light and faded to dark) */
+  const barLook = id => vivPage(id) ? vivLook() : (lookWins.get(String(id)) || vivLook());
   const appToneAttr = id => { if (vivPage(id)) return ""; const t = appTone(id); return t !== vivLook() || lookWins.has(String(id)) ? t : ""; };
   const splitTone = ids => { let l = 0, d = 0; for (const i of ids) appTone(i) === "light" ? l++ : d++; return l !== d ? (l > d ? "light" : "dark") : appTone(ids[0]); };   // 1.0.363: most of its apps (a tie: its first) - not the one in front or under the pointer
   const lookOfWin = w => { if (w == null) return ""; const mem = groupFloat.has(w) ? membersOf(pageOf(w)) : []; return mem.length > 1 ? splitTone(mem) : appToneAttr(lookPane(w)); };
@@ -8413,7 +8434,7 @@ window.vosBeat = window.vosBeat || (() => {
     { const host = browserEl() || document.body; if (fsctl.parentElement !== host) host.appendChild(fsctl); }
     fsBarPlace(id);
     { const vv = mem.length <= 1 && vivPage(id); if (fsctl.hasAttribute("data-vos-viv") !== vv) fsctl.toggleAttribute("data-vos-viv", vv); }   // 1.0.410: Settings: no dark button
-    { const lk = mem.length > 1 ? (mem.some(m => appTone(m) === "dark") ? "dark" : "light") : appTone(id); if (fsctl.getAttribute("data-vos-look") !== lk) fsctl.setAttribute("data-vos-look", lk); }   // 1.0.398: the site's look, always (a split: dark if any app is)
+    { const lk = mem.length > 1 ? (mem.some(m => barLook(m) === "dark") ? "dark" : "light") : barLook(id); if (fsctl.getAttribute("data-vos-look") !== lk) fsctl.setAttribute("data-vos-look", lk); }   // 1.0.398: the site's look, always (a split: dark if any app is)
     const key = mem.length > 1 ? "split:" + [...mem].sort().join(",") : id;   // (another app of the same split in front: the same buttons, not again)
     fsctl.dataset.ftPage = id;
     if (fsctl.dataset.ftKey !== key) { fsctl.dataset.ftKey = key; fsctl.removeAttribute("data-on"); }
@@ -8822,7 +8843,7 @@ window.vosBeat = window.vosBeat || (() => {
     for (const x of panes) { const at = x.r.top < 40; if (!paneMin.has(x.id) && x.p.hasAttribute("data-vos-under-bar") !== at) x.p.toggleAttribute("data-vos-under-bar", at); }   // 1.0.427: its top meets the title bar - square there
     panePlaces(panes, PW, PH);                                        // 1.0.426: a minimized pane's icon stays where it was
     const top = panes.filter(x => x.r.top - rr.top < 40).sort((a, b) => a.r.left - b.r.left);
-    const lk = (top.length ? top : panes).filter(x => !paneMin.has(x.id)).some(x => (x.p.dataset.vosTone === "dark" || x.p.dataset.vosTone === "light" ? x.p.dataset.vosTone : appTone(x.id)) === "dark") ? "dark" : "light";
+    const lk = (top.length ? top : panes).filter(x => !paneMin.has(x.id)).some(x => barLook(x.id) === "dark") ? "dark" : "light";
     if (tb.getAttribute("data-vos-strip-look") !== lk) tb.setAttribute("data-vos-strip-look", lk);
     if (pg.getAttribute("data-vos-frame") !== lk) pg.setAttribute("data-vos-frame", lk);   // 1.0.427: the frame in the title bar's look
     if (!tb.hasAttribute("data-vos-split")) tb.setAttribute("data-vos-split", "");
@@ -8854,7 +8875,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!pg.classList.contains("webpageview") && pg.classList.contains("tiled") && splitStrip(pg, tb)) return;
     if (tb.hasAttribute("data-vos-split")) { tb.removeAttribute("data-vos-split"); tb.querySelector(":scope > .vos-st-row")?.remove(); tb.__vosSplitKey = ""; }
     const sid = pg.dataset.id || (pg.dataset.ftFloat && (splitFocus.get(pg.dataset.ftFloat) || pg.dataset.ftFloat));   // (1.0.392: a split window: the app in front)
-    const t = pg.dataset.vosTone, lk = t === "dark" || t === "light" ? t : sid ? appTone(sid) : vivLook();
+    const lk = sid ? barLook(sid) : vivLook();
     if (tb.getAttribute("data-vos-strip-look") !== lk) tb.setAttribute("data-vos-strip-look", lk);
     const v = sid ? appPic(sid) : "", ic = v ? `url("${v}")` : "none";
     if (tb.style.getPropertyValue("--vos-strip-icon") !== ic) tb.style.setProperty("--vos-strip-icon", ic);
@@ -9347,6 +9368,7 @@ window.vosBeat = window.vosBeat || (() => {
     const b = browserEl();
     const area = $("#main") || b;
     if (!b || !window.chrome?.tabs) return setTimeout(start, 50);
+    const handed = takeOver();                                        // 1.0.429: a live update: the windows as they are
 
     // Home opens the Launchpad (js/launchpad.js); without it, Home shows the
     // desktop in full view (it never loads the Start Page inside a floating window)
@@ -9558,13 +9580,13 @@ window.vosBeat = window.vosBeat || (() => {
 
     checkTabbarMove();
     render();
-    restoreSession();
+    if (!handed) restoreSession();
     vstore.get("vivaldiOsAppPlaces").then(j => { try { for (const [k, v] of JSON.parse(j || "[]")) if (k && v && !appPlaces.has(k)) appPlaces.set(k, v); } catch (e) {} });   // 1.0.413
     tabsQuery({}).then(ts => { for (const t of ts) if (t.url && !tabUrl.has(String(t.id))) tabUrl.set(String(t.id), t.url); });
     Promise.all([vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([on, layout]) => {
       try { const o = JSON.parse(on || "{}"); if (o && typeof o === "object") Object.assign(bentoOn, o); } catch (e) {}
       try { const l = JSON.parse(layout || "{}"); if (l && typeof l === "object" && !l.s && !l.w) Object.assign(bentoLayouts, l); } catch (e) {}
-      setTimeout(() => { bento.ws = null; bentoWs.clear(); queueRender(); }, 1500);   // this desktop's own Bento
+      if (!handed) setTimeout(() => { bento.ws = null; bentoWs.clear(); queueRender(); }, 1500);   // this desktop's own Bento
     });
     document.addEventListener("pointermove", bentoHover, { capture: true, passive: true });
     document.addEventListener("keydown", ev => {                     // Bento undo / redo
@@ -9680,14 +9702,20 @@ window.vosBeat = window.vosBeat || (() => {
     if (!f) {
       f = document.createElement("webview"); f.className = "vos-hosted";
       f.setAttribute("src", `chrome-extension://${h.ext}/${HOSTED[h.ext]}?tabId=${tab}`);
-      f.addEventListener("close", () => { frames.delete(tab); f.remove(); sync(); });   // (its own close: window.close() in it)
-      f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
-      f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
+      hook(f, tab);
       h.slot.appendChild(f);
     }
     frames.delete(tab); frames.set(tab, f);
     while (frames.size > KEEP) { const [old, of] = frames.entries().next().value; if (old === tab) break; of.remove(); frames.delete(old); }
     return f;
+  }
+  function hook(f, tab) {
+      f.addEventListener("close", () => { frames.delete(tab); f.remove(); sync(); });   // (its own close: window.close() in it)
+      f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
+      f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
+  }
+  for (const f of document.querySelectorAll("webview.vos-hosted")) {   // 1.0.429: a live update: the open ones go on
+    const tab = Number(/tabId=(\d+)/.exec(f.getAttribute("src") || "")?.[1]); if (tab) { hook(f, tab); frames.set(tab, f); }
   }
   function sync() {
     const h = slotOf();
