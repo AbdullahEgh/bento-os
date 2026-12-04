@@ -2760,7 +2760,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser #main #webpage-stack .vos-pane-ctl > [data-pa="close"] { background-color: #ff5f57 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.6 3.6l4.8 4.8M8.4 3.6l-4.8 4.8' stroke='%234d0000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") !important; }
 #browser #main #webpage-stack .vos-pane-ctl > [data-pa="minimize"] { background-color: #febc2e !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.2 6h5.6' stroke='%23985700' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") !important; }
 #browser #main #webpage-stack .vos-pane-ctl > [data-pa="full"] { background-color: #28c840 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3h4.4L3 7.4z M9 9H4.6L9 4.6z' fill='%23005a00'/%3E%3C/svg%3E") !important; }
-#browser #main #webpage-stack .vos-pane-ctl > [data-pa="look"] { background-color: #a5a5aa !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.7' fill='none' stroke='%232c2c2e' stroke-width='1'/%3E%3Cpath d='M6 3.3a2.7 2.7 0 0 1 0 5.4z' fill='%232c2c2e'/%3E%3C/svg%3E") !important; }
+#browser #main #webpage-stack .vos-pane-ctl > [data-pa="look"] { background-color: #a5a5aa !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.6' fill='none' stroke='%232c2c2e' stroke-width='1.2'/%3E%3C/svg%3E") !important; }
 #browser #main #webpage-stack .vos-pane-ctl > [data-pa="full"][data-back] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M5.6 5.6V2.2L2.2 5.6z M6.4 6.4v3.4l3.4-3.4z' fill='%23005a00'/%3E%3C/svg%3E") !important; }
 #browser[data-vos-mission] #webpage-stack .vos-pane-ctl { display: none !important; }
 /* the room of a pane that is away goes to the others */
@@ -2777,3 +2777,31 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]::before { content: "" !important; position: absolute !important; inset: 3px -8px !important; border-radius: 7px !important; background: rgba(128, 128, 128, 0.22) !important; transition: background 0.14s ease !important; }   /* a tab */
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]:hover::before { background: rgba(128, 128, 128, 0.4) !important; }
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]:hover { opacity: 1 !important; }
+/* 1.0.427: A PANE'S TOP CORNERS - square where its top meets the window's title bar (a curve there left a notch of the frame), rounded everywhere else */
+#browser#browser#browser #webpage-stack .tiled[data-ft-float]:not(.webpageview):not([data-ft-pip]) .webpageview.tiled[data-vos-under-bar] { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; clip-path: inset(0 round 0 0 calc(var(--ft-radius) - var(--ft-frame)) calc(var(--ft-radius) - var(--ft-frame))) !important; }
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="light"]:not(.webpageview):not([data-ft-pip]) { background-color: #ffffff !important; }   /* (its frame: the title bar's look - they are one shape) */
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="dark"]:not(.webpageview):not([data-ft-pip]) { background-color: #1c1c1e !important; }
+#browser #webpage-stack .webpageview > .vos-join-photo { position: absolute !important; inset: 0 !important; z-index: 30 !important; pointer-events: none !important; }   /* 1.0.427: its page's photo while Vivaldi moves the page into a new split */
+
+/* 1.0.428: FULL SCREEN, IN AND OUT (floating-tile.js zoomMove) - the wallpaper and the other windows stay behind the window while it
+   grows; its picture as it was lies over it and fades */
+#browser[data-vos-zoom]:not([data-ft-desktop]) #webpage-stack { background-color: var(--browserBackgroundColor) !important; background-image: var(--browserBackgroundImage) !important; background-position: var(--browserBackgroundPosition) !important; background-repeat: var(--browserBackgroundRepeat) !important; background-size: var(--browserBackgroundSize) !important; background-attachment: fixed !important; }
+#browser[data-vos-zoom]:not([data-ft-desktop]) #webpage-stack [data-ft-chain] { opacity: 1 !important; z-index: auto !important; }
+#browser[data-vos-zoom]:not([data-ft-desktop]) #webpage-stack [data-ft-float]:not([data-ft-min], [data-ft-away]),
+#browser[data-vos-zoom]:not([data-ft-desktop]) #webpage-stack [data-ft-float]:not([data-ft-min], [data-ft-away]) .webpageview { visibility: visible !important; opacity: 1 !important; filter: none !important; transform: none !important; transition: none !important; }
+#browser #main #webpage-stack [data-vos-zooming][data-vos-zooming] { z-index: 9000 !important; will-change: transform !important; clip-path: none !important; transition: none !important; }
+#browser #webpage-stack .vos-zoom-photo { position: absolute !important; max-width: none !important; max-height: none !important; margin: 0 !important; border: 0 !important; border-radius: inherit !important; object-fit: fill !important; z-index: 9999 !important; pointer-events: none !important; will-change: opacity !important; }
+
+/* 1.0.428: A SPLIT'S GRABBERS, EASIER TO GET (floating and full screen; nothing drawn changes) - the gap between two apps: 20px
+   wide (was 12), and 36px around its pill. It reaches into the app on its right / above it, not over the scroll bar on its left.
+   An app's own grabber: from its very top edge, and 26px deep around its pill. */
+#browser #webpage-stack .tile > .SlideBar--FullHeight { width: 20px !important; right: calc(var(--tileGap, 6px) / -2 - 14px) !important; }
+#browser #webpage-stack .tile > .SlideBar--FullHeight::after { left: calc(50% - 4px) !important; }
+#browser #webpage-stack .tile > .SlideBar--FullWidth { height: 20px !important; }
+#browser #webpage-stack .tile > .SlideBar--FullWidth::after { top: calc(50% + 4px) !important; }
+#browser #webpage-stack .tile > .SlideBar::before { content: "" !important; position: absolute !important; background: transparent !important; }
+#browser #webpage-stack .tile > .SlideBar--FullHeight::before { left: -6px !important; right: -10px !important; top: calc(50% - 90px) !important; height: 180px !important; }
+#browser #webpage-stack .tile > .SlideBar--FullWidth::before { top: -10px !important; bottom: -2px !important; left: calc(50% - 90px) !important; width: 180px !important; }
+#browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile { top: 0 !important; height: 15px !important; }
+#browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile::after { top: 7px !important; }
+#browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile::before { content: "" !important; position: absolute !important; display: block !important; background: transparent !important; top: 0 !important; height: 26px !important; left: calc(50% - min(90px, 25%)) !important; width: min(180px, 50%) !important; }

@@ -1394,7 +1394,7 @@ window.vosBeat = window.vosBeat || (() => {
     const T = Math.min(1.2, Math.max(0.25, -Math.log(0.002) / (z * w)));
     const pts = [];
     for (let i = 0; i <= 48; i++) pts.push(+x(T * i / 48).toFixed(4));
-    pts[48] = 1;
+    for (let i = 0, e = pts[48] || 1; i <= 48; i++) pts[i] = +(pts[i] / e).toFixed(4);   // 1.0.428: it arrives exactly (the last frame used to jump the ~1.5% left - 10px on a full screen window)
     return { easing: `linear(${pts.join(", ")})`, duration: Math.round(T * 1000) };
   }
   const SPR_OPEN = spring(0.27, 0.88);   // open, close and minimize all take ~0.3 s   // a window zooms out of its icon, a hint of bounce
@@ -1449,6 +1449,64 @@ window.vosBeat = window.vosBeat || (() => {
       }
       a.finished.catch(() => {}).then(() => { e.style.removeProperty("clip-path"); if (!e.getAnimations().length) e.style.removeProperty("will-change"); });
     });
+  }
+  /* 1.0.428: FULL SCREEN, IN AND OUT, AS MACOS - the window's picture as it was lies over it, stretches with it and fades into
+     the page at its new size. Nothing is trimmed each frame (slow on a big window, a split most of all), no half-drawn page shows,
+     and the wallpaper and the other windows stay behind it until it lands. The motion starts once the pages are drawn at their new
+     size (the screen waits for them: those frames used to be lost from the motion). No picture: the plain move. */
+  let zooming = false;
+  const zoomShot = r => new Promise(done => {
+    const cap = window.vivaldi?.thumbnails?.captureUI;
+    if (!cap || document.hidden || r.width < 40 || r.height < 40) return done(null);
+    const t = setTimeout(() => done(null), 160);
+    const x = Math.max(0, Math.round(r.left)), y = Math.max(0, Math.round(r.top)), w = Math.round(Math.min(innerWidth, r.right)) - x, h = Math.round(Math.min(innerHeight, r.bottom)) - y;
+    if (w < r.width / 3 || h < r.height / 3) return done(null);       // (mostly off the screen)
+    const at = { left: (x - r.left) / r.width, top: (y - r.top) / r.height, width: w / r.width, height: h / r.height };   // (partly off it: the picture is of the part seen)
+    try {
+      cap.call(vivaldi.thumbnails, { windowId: window.vivaldiWindowId, posX: x, posY: y, width: w, height: h, encodeFormat: "jpg", encodeQuality: 90, saveToDisk: false, copyToClipboard: false }, (ok, url) => {
+        void chrome.runtime.lastError;
+        if (!ok || !/^data:image/.test(url || "")) return done(null);
+        const im = new Image(); im.src = url;
+        im.decode().then(() => { clearTimeout(t); for (const k in at) im.style.setProperty(k, (at[k] * 100).toFixed(3) + "%", "important"); done(im); }, () => done(null));
+      });
+    } catch (e) { done(null); }
+  });
+  async function zoomMove(el, change) {
+    if (zooming) return;
+    zooming = true;
+    const b = browserEl(), anims = [];
+    let im = null, frame = null;
+    const drawn = async () => {                       // two frames, then the first that comes on time (0.1 s at most)
+      const t0 = performance.now();
+      for (let i = 0, p = t0; i < 9; i++) {
+        await Promise.race([new Promise(requestAnimationFrame), new Promise(r => setTimeout(r, 100))]);
+        const n = performance.now(), dt = n - p; p = n;
+        if ((i >= 1 && dt < 25) || n - t0 > 90) return;
+      }
+    };
+    try {
+      im = calm.matches ? null : await zoomShot(el.getBoundingClientRect());
+      if (!im || !el.isConnected) { flip([el], change); await new Promise(r => setTimeout(r, SPR_GROW.duration)); return; }
+      stopAnims(el);
+      const f = el.getBoundingClientRect();
+      b.setAttribute("data-vos-zoom", "");
+      change();
+      const l = el.getBoundingClientRect();
+      if (!el.isConnected || !l.width || !l.height) return;
+      im.className = "vos-zoom-photo"; im.alt = ""; el.appendChild(im);
+      el.setAttribute("data-vos-zooming", "");
+      const o = { ...SPR_GROW, fill: "both" };
+      anims.push(el.animate([{ transformOrigin: "0 0", transform: `translate(${f.left - l.left}px, ${f.top - l.top}px) scale(${f.width / l.width}, ${f.height / l.height})` }, { transformOrigin: "0 0", transform: "none" }], o),
+                 im.animate([{ opacity: 1 }, { opacity: 1, offset: 0.08 }, { opacity: 0, offset: 0.42 }, { opacity: 0 }], { duration: SPR_GROW.duration, easing: "linear", fill: "both" }));
+      for (const a of anims) { a.pause(); a.currentTime = 0; }
+      await drawn();
+      for (const a of anims) a.play();
+      await Promise.race([Promise.allSettled(anims.map(a => a.finished)), new Promise(r => setTimeout(r, SPR_GROW.duration + 300))]);
+    } finally {
+      zooming = false;
+      for (const a of anims) a.cancel();
+      im?.remove(); el.removeAttribute("data-vos-zooming"); b.removeAttribute("data-vos-zoom");
+    }
   }
   const barTop = () => !browserEl()?.classList.contains("tabs-bottom");   // 1.0.261: the tab bar at the top: the icon's bounce goes up
   function toTabFrame(el, id) {                     // the window shrunk into its tab icon
@@ -2169,7 +2227,7 @@ window.vosBeat = window.vosBeat || (() => {
      while its edge uncovers or covers it: nothing stretches, no hole opens beside it, and its page is laid out once -
      at the start if it grows (under the pane leaving), at the end if it shrinks. */
   const CLIP = ["t", "r", "b", "l"].map(k => "--vos-pc" + k);
-  for (const name of [...CLIP, "--vos-pcq"]) try { CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" }); } catch (e) {}
+  for (const name of [...CLIP, "--vos-pcq", "--vos-pcqt"]) try { CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" }); } catch (e) {}
   const paneMoving = new Map();                     // page -> what puts it back at rest
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let paneTurn = 0;
@@ -2187,7 +2245,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* o.out / o.in: panes flying into / out of their icons; o.under: panes simply covered until the end; o.over: the pane on top */
   function paneMove(root, mutate, o = {}) {
-    const turn = ++paneTurn, pages = $$(".webpageview[data-id]", root), was = new Map();
+    const turn = ++paneTurn, pages = $$(".webpageview[data-id]", root), was = new Map(), tops = new Map(pages.map(p => [p, parseFloat(getComputedStyle(p).borderTopLeftRadius) || 0]));
     for (const p of pages) if (!paneMin.has(p.dataset.id) || paneMoving.has(p)) was.set(p.dataset.id, paneSeen(p));
     const fade0 = new Map(pages.filter(p => paneMoving.has(p)).map(p => [p.dataset.id, Number(getComputedStyle(p).opacity)]));
     for (const p of pages) paneMoving.get(p)?.();
@@ -2200,10 +2258,10 @@ window.vosBeat = window.vosBeat || (() => {
       const id = p.dataset.id, t = tileOf(p); if (!t) continue;
       const b = t.getBoundingClientRect(), L = { x: b.left, y: b.top, w: b.width, h: b.height };
       const kind = o.out?.includes(id) ? "out" : o.in?.includes(id) ? "in" : o.under?.includes(id) ? "under" : paneMin.has(id) ? "" : "stay";
-      if (kind) jobs.push({ p, id, L, kind, F: was.get(id), tiles: kind === "stay" ? (o.over === id ? chain(p) : []) : chain(p), ic: kind === "out" || kind === "in" ? paneIcon(id) : null, q: parseFloat(getComputedStyle(p).borderTopLeftRadius) || 0 });
+      if (kind) jobs.push({ p, id, L, kind, F: was.get(id), tiles: kind === "stay" ? (o.over === id ? chain(p) : []) : chain(p), ic: kind === "out" || kind === "in" ? paneIcon(id) : null, q: parseFloat(getComputedStyle(p).borderBottomLeftRadius) || 0, qt: parseFloat(getComputedStyle(p).borderTopLeftRadius) || 0 });
     }
     const ends = [];
-    for (const { p, id, L, kind, F, tiles, ic, q } of jobs) {         // ...then write
+    for (const { p, id, L, kind, F, tiles, ic, q, qt } of jobs) {         // ...then write
       const lift = kind === "under" ? "under" : tiles.length ? "over" : "";
       if (lift) for (const t of tiles) t.setAttribute("data-vos-pane-lift", lift);
       const anims = []; let held = false;
@@ -2215,7 +2273,7 @@ window.vosBeat = window.vosBeat || (() => {
         for (const n of ["width", "height", "clip-path", "will-change", "transform-origin"]) p.style.removeProperty(n);
       };
       const go = (frames, t) => { const a = p.animate(frames, { fill: "both", ...t }); anims.push(a); return a; };
-      const clip = (t, r, b, l, rad) => ({ "--vos-pct": t + "px", "--vos-pcr": r + "px", "--vos-pcb": b + "px", "--vos-pcl": l + "px", "--vos-pcq": rad + "px" });
+      const clip = (t, r, b, l, rad, radT = rad) => ({ "--vos-pct": t + "px", "--vos-pcr": r + "px", "--vos-pcb": b + "px", "--vos-pcl": l + "px", "--vos-pcq": rad + "px", "--vos-pcqt": radT + "px" });   // (its top corners: square under the title bar)
       if (kind === "under") { paneMoving.set(p, rest); ends.push(rest); continue; }
       const W = L.w / k, H = L.h / k;
       if (kind === "stay") {
@@ -2223,7 +2281,7 @@ window.vosBeat = window.vosBeat || (() => {
         const fw = F.w / k, fh = F.h / k, hw = Math.max(fw, W), hh = Math.max(fh, H);
         if (hw > W + 0.5) p.style.setProperty("width", hw + "px", "important");
         if (hh > H + 0.5) p.style.setProperty("height", hh + "px", "important");
-        go([{ transform: `translate(${(F.x - L.x) / k}px, ${(F.y - L.y) / k}px)`, ...clip(0, hw - fw, hh - fh, 0, q) }, { transform: "translate(0px, 0px)", ...clip(0, hw - W, hh - H, 0, q) }],
+        go([{ transform: `translate(${(F.x - L.x) / k}px, ${(F.y - L.y) / k}px)`, ...clip(0, hw - fw, hh - fh, 0, q, tops.get(p)) }, { transform: "translate(0px, 0px)", ...clip(0, hw - W, hh - H, 0, q, qt) }],
            o.over !== id && (fw > W + 1 || fh > H + 1) ? { duration: SPR_GROW.duration, easing: "cubic-bezier(0.75, 0, 0.25, 1)" } : SPR_GROW);   // (it gives its room up a little after the pane that comes takes it: no hole between them)
       } else {
         /* into its icon: it closes to a square on the way (an icon's shape), and the icon takes it */
@@ -2231,8 +2289,8 @@ window.vosBeat = window.vosBeat || (() => {
         const at = ic ? { transform: `translate(${(ic.x - L.x) / k - cx * s}px, ${(ic.y - L.y) / k}px) scale(${s})` } : { transform: `translate(${W * 0.35}px, ${H * 0.35}px) scale(0.3)` };
         const small = { ...at, ...clip(0, cx, H - m, cx, m * 0.24) };
         const full = F && kind === "out" || F && fade0.has(id)         // (turned around half way: from where it is)
-          ? { transform: `translate(${(F.x - L.x) / k}px, ${(F.y - L.y) / k}px) scale(${F.w / L.w || 1})`, ...clip(0, 0, 0, 0, q) } : null;
-        const home = { transform: "translate(0px, 0px) scale(1)", ...clip(0, 0, 0, 0, q) };
+          ? { transform: `translate(${(F.x - L.x) / k}px, ${(F.y - L.y) / k}px) scale(${F.w / L.w || 1})`, ...clip(0, 0, 0, 0, q, qt) } : null;
+        const home = { transform: "translate(0px, 0px) scale(1)", ...clip(0, 0, 0, 0, q, qt) };
         if (kind === "out") {
           go([full || home, small], { duration: 270, easing: "cubic-bezier(0.45, 0, 0.6, 0.6)" });
           go([{ opacity: fade0.get(id) ?? 1 }, { opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: 270, easing: "linear" });
@@ -2242,7 +2300,7 @@ window.vosBeat = window.vosBeat || (() => {
           go([{ opacity: fade0.get(id) ?? 0 }, { opacity: 1 }], { duration: 70, easing: "linear" });
         }
       }
-      p.style.setProperty("clip-path", "inset(var(--vos-pct) var(--vos-pcr) var(--vos-pcb) var(--vos-pcl) round var(--vos-pcq))", "important");
+      p.style.setProperty("clip-path", "inset(var(--vos-pct) var(--vos-pcr) var(--vos-pcb) var(--vos-pcl) round var(--vos-pcqt) var(--vos-pcqt) var(--vos-pcq) var(--vos-pcq))", "important");
       p.style.setProperty("transform-origin", "0 0", "important");
       p.style.setProperty("will-change", "transform", "important");
       paneMoving.set(p, rest); ends.push(rest);
@@ -2323,6 +2381,59 @@ window.vosBeat = window.vosBeat || (() => {
   }
   addEventListener("pointerdown", e => { if (paneCtl && !e.target.closest?.(".vos-pane-ctl, .mosaic-tile")) paneCtlHide(); }, true);
   addEventListener("keydown", e => { if (paneCtl && e.key === "Escape") paneCtlHide(); }, true);
+  /* 1.0.427: STRAIGHT INTO THE SPLIT - an app that opens into a split (a link's new tab, a pane dropped on another window) is never
+     seen as a window of its own first: unseen until Vivaldi has it in the split, then the pane beside it draws back and it is there */
+  const joining = new Map();                        // tab id -> { w: the window it joins, off: shows it again }
+  function joinHide(id, w) {
+    if (joining.has(id)) return;
+    const s = document.createElement("style"), k = CSS.escape(id);
+    s.textContent = `#browser#browser#browser#browser #webpage-stack .webpageview[data-id="${k}"], #browser .ft-frame[data-ft-for="${k}"] { opacity: 0 !important; pointer-events: none !important; }`;
+    document.head.appendChild(s);
+    const t = setTimeout(() => joinShow(id), 6000);                  // (never left unseen)
+    joining.set(id, { w, off: () => { clearTimeout(t); s.remove(); } });
+  }
+  function joinShow(id) { const j = joining.get(id); if (j) { joining.delete(id); j.off(); } }
+  const joinPhoto = id => new Promise(done => {     // the app it opens beside: Vivaldi moves its page into the new split, empty for a moment
+    const cap = vivaldi?.thumbnails?.captureTab, r = pageOf(id)?.querySelector("webview")?.getBoundingClientRect();
+    if (!cap || !r || r.width < 40) return done(null);
+    const k = Math.min(2, devicePixelRatio || 1), W = Math.round(Math.min(2200, r.width * k)), H = Math.round(W * r.height / r.width);
+    const got = d => { void chrome.runtime.lastError; const url = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; done(url ? { url, w: r.width, h: r.height } : null); };
+    setTimeout(() => done(null), 120);
+    try { const q = cap.call(vivaldi.thumbnails, Number(id), { encodeFormat: "jpg", encodeQuality: 90, fullPage: false, width: W, height: H }, got); if (q && typeof q.then === "function") q.then(got, () => done(null)); } catch (e) { done(null); }
+  });
+  function joinLand(id, ref, was) {                      // Vivaldi has just put it in: before anything is painted
+    const rp = pageOf(ref), np = pageOf(id);
+    if (was.tone && rp && !rp.dataset.vosTone) rp.dataset.vosTone = was.tone;   // (a new element: the look it had, not a light title bar until its page is read)
+    if (was.tone && np && !np.dataset.vosTone) np.dataset.vosTone = was.tone;
+    if (was.photo && rp) {
+      const c = document.createElement("div"); c.className = "vos-join-photo";
+      c.style.setProperty("background", `url("${was.photo.url}") 0 0 / ${was.photo.w}px ${was.photo.h}px no-repeat`, "important");
+      rp.appendChild(c);
+      setTimeout(() => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: "forwards" }), 260);
+      setTimeout(() => c.remove(), 420);
+    }
+    render();                                                        // the split has its window's place at once
+    const root = rootOf(pageOf(id));
+    if (root?.hasAttribute("data-ft-float") && pageOf(ref) && rootOf(pageOf(ref)) === root) {
+      paneTabGone = 0; paneMin.set(id, Date.now()); paneSync();      // as it was: the others in all of the room...
+      paneMove(root, () => paneMin.delete(id), { over: ref });       // ...and the one it opens beside draws back off it
+    }
+    for (const t of root?.querySelector(":scope > .ft-titlebar")?.getAnimations({ subtree: true }) || []) if (t instanceof CSSTransition) t.finish();   // (its new title bar: in its look at once)
+    joinShow(id);
+  }
+  async function joinInto(id, w, side, pane) {
+    joinHide(id, w);
+    const ref = pane || w, one = !isTiled(pageOf(ref)), was = { tone: pageOf(ref)?.dataset.vosTone || "", photo: one ? await joinPhoto(ref) : null };
+    const landed = new Promise(done => {
+      const look = () => { if (!isTiled(pageOf(id))) return; mo.disconnect(); clearTimeout(t); joinLand(id, ref, was); done(); };
+      const mo = new MutationObserver(look), t = setTimeout(() => { mo.disconnect(); done(); }, 4000);
+      mo.observe(stack(), { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    });
+    let ok = false;
+    for (let k = 0; k < 8 && !ok && !isTiled(pageOf(id)); k++) { ok = await splitInto(id, w, side, pane); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
+    if (ok || isTiled(pageOf(id))) await landed;
+    joinShow(id);
+  }
 
   /* a tab/tile dropped onto window `target`: once Vivaldi has merged them, the
      target window holds the split and keeps its place */
@@ -2366,7 +2477,7 @@ window.vosBeat = window.vosBeat || (() => {
       floatOnLoad.delete(id); floatOnLoadAt.delete(id); siteReady.delete(id); sawStart.delete(id);
       if (isTiled(page) || floating.has(id)) continue;
       floatNow(id, page);
-      requestAnimationFrame(() => popIn(targetOf(pageOf(id))));
+      if (!joining.has(id)) requestAnimationFrame(() => popIn(targetOf(pageOf(id))));   // (1.0.427: not one on its way into a split)
     }
     const prevGroup = lastGroup;
     applyDrop(prevGroup);
@@ -2386,7 +2497,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (floating.has(id) || isStart(page)) continue;
       minKind.delete(id);
       floatNow(id, page);                                          // also clears a minimized tile
-      requestAnimationFrame(() => popIn(targetOf(pageOf(id))));
+      if (!joining.has(id)) requestAnimationFrame(() => popIn(targetOf(pageOf(id))));   // (1.0.427: not one on its way into a split)
     }
     for (const id of new Set([...floating, ...minimized])) {
       const page = pageOf(id);
@@ -2493,7 +2604,7 @@ window.vosBeat = window.vosBeat || (() => {
       want.get(el)[attr] = val;
     };
 
-    const front = topWindow(null);
+    const front0 = topWindow(null), front = joining.get(front0)?.w ?? front0;   // (1.0.427: one on its way into a window: that window stays the front one)
     if (cover && (!floating.has(cover) || minimized.has(cover) || (front !== cover && !pip.includes(front)))) cover = null;   // another window came up: full view ends (1.0.405: a pinned app clicked: it stays)
     for (const p of [...pip]) if (!floating.has(p)) pipOff(p);   // (closed. One not drawn yet - a restart loads it a moment later - or on another desktop keeps its place)
     if (cover) coverWas = cover;
@@ -2955,13 +3066,15 @@ window.vosBeat = window.vosBeat || (() => {
         });
         return;
       }
+      if (zooming) return;
       if (win && floating.has(win)) {                               // back to its place
         if (bento.on && bento.root && bWins(bento.root).some(l => l.win === win)) bento.memo.set(win, bento.root);   // Bento: its layout, kept for its return
         quiet();                                                    // only this window animates
         const wEl = targetOf(pageOf(win));
         if (groupFloat.has(win)) groupMemory.set(win, new Set(membersOf(pageOf(win))));
-        activate(id);
-        flip([wEl, wEl?.classList.contains("tile") ? siblingOf(wEl) : null], () => { forget(win); render(); });
+        const sib = wEl?.classList.contains("tile") ? siblingOf(wEl) : null;
+        if (sib) { activate(id); flip([wEl, sib], () => { forget(win); render(); }); }
+        else await zoomMove(wEl, () => { quiet(); activate(id); forget(win); render(); });
       } else {
         // a split that was a floating window before: the whole split floats again
         const mem = tiled && [...groupMemory].find(([a, ids]) => ids.has(id) && pageOf(a) && rootOf(pageOf(a)) === rootOf(page));
@@ -2969,11 +3082,9 @@ window.vosBeat = window.vosBeat || (() => {
           const a = mem[0];
           groupMemory.delete(a);
           const root = rootOf(page);
-          activate(id);
-          flip([root], () => { groupFloat.add(a); floatNow(a, pageOf(a)); origin.set(a, { tiled: true, group: groupOf(page) }); render(); });
+          await zoomMove(root, () => { activate(id); groupFloat.add(a); floatNow(a, pageOf(a)); origin.set(a, { tiled: true, group: groupOf(page) }); render(); });
         } else {                                                    // float onto the desktop
-          activate(id);
-          flip([el], () => { floatNow(id, page); render(); });
+          await zoomMove(el, () => { activate(id); floatNow(id, page); render(); });
         }
       }
       return;
@@ -3331,7 +3442,7 @@ window.vosBeat = window.vosBeat || (() => {
     const page = pageOf(id);
     if (!page || floating.has(id)) return;
     await act("zoom", page);                                         // a window on this desktop (the green button's way back)
-    await new Promise(r => setTimeout(r, 300));                     // 1.0.401 perf: was 380 - the window's own grow (SPR_GROW, ~297ms) is done by then
+    await new Promise(r => setTimeout(r, 20));                      // (1.0.428: the window has its size by then - act waits for the motion)
     if (floating.has(id) && !pip.includes(id)) holdAct("minimize", id);
   }
   /* hold the green button: a new desktop, the window moves there and fills it (a full-screen app, as in macOS) */
@@ -3344,7 +3455,7 @@ window.vosBeat = window.vosBeat || (() => {
       // 1. it grows to fill the screen, here (the green button's own animation: a full-screen page now)
       const ids = [...new Set([String(page.dataset.id), ...(isTiled(page) && groupFloat.has(win) ? membersOf(page) : [])])];
       await act("zoom", page);
-      await new Promise(r => setTimeout(r, 320));                     // (it has grown)   1.0.401 perf: x0.75 rounded up (was 420; SPR_GROW ~297ms)
+      await new Promise(r => setTimeout(r, 20));                      // (it has grown - 1.0.428: act waits for the motion)
       // 3. a new desktop, the page moves into it, and you go with it (it stays on the screen all the way)
       const list = (await prefGet("vivaldi.workspaces.list")) || [];
       const ws = await newDesk(list, true);
@@ -8444,12 +8555,12 @@ window.vosBeat = window.vosBeat || (() => {
       if (pane && side) { rearrange(src || id, id, pane.dataset.id, side, full); return; }   // within its window: on that side of that pane
       if (full) return;                                              // a full-screen split: nothing else
       if (tgt && side) {                                            // onto another window: it joins it on that side
-        tileToDesktop({ id, src }, x, y);
+        joinHide(id, tgt); tileToDesktop({ id, src }, x, y);
         const t1 = Date.now(), to = tgt, sd = side, tp = tgtPane;
         const wait = async () => {                                   // out of its split and a window of its own first, then into the other
-          if (isTiled(pageOf(id)) || !floating.has(id)) { if (Date.now() - t1 < 3000) setTimeout(wait, 60); return; }
-          await new Promise(r => setTimeout(r, 150));
-          for (let k = 0; k < 4; k++) { if (await splitInto(id, to, sd, tp)) return; await new Promise(r => setTimeout(r, 300)); if (isTiled(pageOf(id))) return; }
+          if (isTiled(pageOf(id)) || !floating.has(id)) { if (Date.now() - t1 < 3000) setTimeout(wait, 30); else joinShow(id); return; }
+          await new Promise(r => setTimeout(r, 60));
+          await joinInto(id, to, sd, tp);                            // 1.0.427
         };
         setTimeout(wait, 120);
         return;
@@ -8708,10 +8819,12 @@ window.vosBeat = window.vosBeat || (() => {
     const rr = { left: 0, top: 0, width: PW, height: PH };
     const panes = $$(".webpageview[data-id]", pg).map(p => ({ p, id: p.dataset.id, r: unscale((tileOf(p) || p).getBoundingClientRect()) })).filter(x => x.r.width > 4);
     if (!panes.length) return false;
+    for (const x of panes) { const at = x.r.top < 40; if (!paneMin.has(x.id) && x.p.hasAttribute("data-vos-under-bar") !== at) x.p.toggleAttribute("data-vos-under-bar", at); }   // 1.0.427: its top meets the title bar - square there
     panePlaces(panes, PW, PH);                                        // 1.0.426: a minimized pane's icon stays where it was
     const top = panes.filter(x => x.r.top - rr.top < 40).sort((a, b) => a.r.left - b.r.left);
     const lk = (top.length ? top : panes).filter(x => !paneMin.has(x.id)).some(x => (x.p.dataset.vosTone === "dark" || x.p.dataset.vosTone === "light" ? x.p.dataset.vosTone : appTone(x.id)) === "dark") ? "dark" : "light";
     if (tb.getAttribute("data-vos-strip-look") !== lk) tb.setAttribute("data-vos-strip-look", lk);
+    if (pg.getAttribute("data-vos-frame") !== lk) pg.setAttribute("data-vos-frame", lk);   // 1.0.427: the frame in the title bar's look
     if (!tb.hasAttribute("data-vos-split")) tb.setAttribute("data-vos-split", "");
     const cols = top.map(c => ({ c, apps: panes.filter(x => { const cx = x.r.left + x.r.width / 2; return cx >= c.r.left && cx <= c.r.right; }).sort((a, b) => a.r.top - b.r.top) }));
     for (const x of panes) if (!cols.some(k => k.apps.includes(x))) cols[0]?.apps.push(x);   // (none left out)
@@ -9335,18 +9448,21 @@ window.vosBeat = window.vosBeat || (() => {
     function linkSplit(id, op) {
       if (linkDone.has(id)) return; linkDone.add(id); setTimeout(() => linkDone.delete(id), 10000);
       const t0 = Date.now();
-      const go = async () => {
-        if (!pageOf(op)) return;                                       // (its app closed meanwhile)
+      const into = () => {                                             // the window it joins (none: its own window)
+        if (!pageOf(op)) return null;                                  // (its app closed meanwhile)
         const w = winOf(op);
-        if (!w || !floating.has(w) || minimized.has(w) || pip.includes(w) || pip.includes(op) || awayWs(w) || mission) return;
+        if (!w || !floating.has(w) || minimized.has(w) || pip.includes(w) || pip.includes(op) || awayWs(w) || mission) return null;
         const g = splitOfTab.get(op), panes = g ? [...splitOfTab.values()].filter(v => v === g).length : 1;
-        if (panes >= LINK_PANES) return;
-        if (!pageOf(id) || isTiled(pageOf(id)) || !floating.has(id)) { if (Date.now() - t0 < 3000) setTimeout(go, 60); return; }   // (its own window first, as a dropped one)
-        await new Promise(r => setTimeout(r, 120));
-        const pane = isTiled(pageOf(op)) ? op : null;
-        for (let k = 0; k < 4; k++) { if (await splitInto(id, w, "right", pane)) return; await new Promise(r => setTimeout(r, 300)); if (isTiled(pageOf(id))) return; }
+        return panes >= LINK_PANES ? null : w;
       };
-      setTimeout(go, 60);
+      { const w = into(); if (w) joinHide(id, w); }                                        // 1.0.427: straight into the split - never seen as a window first
+      const go = async () => {
+        const w = into(); if (!w) return joinShow(id);
+        if (isTiled(pageOf(id))) return joinShow(id);
+        if (!pageOf(id) || !floating.has(id)) { if (Date.now() - t0 < 3000) setTimeout(go, 12); else joinShow(id); return; }   // (a window of its own for a moment, unseen: Vivaldi has its page then)
+        await joinInto(id, w, "right", isTiled(pageOf(op)) ? op : null);
+      };
+      setTimeout(go, 0);
     }
     chrome.tabs.onCreated.addListener(tab => {
       // every new site opens as a floating window (the default).
