@@ -12,10 +12,13 @@ on open location theURL
 	do shell script "rm -f /tmp/vivaldi-os-updated"
 	tell application "Terminal"
 		activate
-		set u to "https://github.com/AbdullahEgh/bento-os/releases/latest/download/BentoOS-Mac.command"
+		-- the newest version of its channel (the installer sets which)...
+		set c to "https://github.com/AbdullahEgh/bento-os/releases/latest"
+		-- ...its update files are on the beta repo, which has every release (the public page shows only the two installers)
+		set u to "https://github.com/" & "AbdullahEgh/bento-os-beta" & "/releases/download/$v/BentoOS-Mac.command"
 		set k to "vivaldi-os ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJJewhzxQTTIQOK45iTV0OoL3VTClELYcOCLU9GvmG3a"
 		-- a private folder (not /tmp), and the installer runs only if Bento OS's release key signed it
-		set t to do script "d=$(mktemp -d) && curl -fsSL " & u & " -o $d/v.command && curl -fsSL " & u & ".sig -o $d/v.sig && echo " & quoted form of k & " > $d/k && ssh-keygen -q -Y verify -f $d/k -I vivaldi-os -n vivaldi-os-release -s $d/v.sig < $d/v.command && bash $d/v.command && touch /tmp/vivaldi-os-updated || echo 'NOT INSTALLED: the update could not be downloaded or its signature did not check out.'"
+		set t to do script "d=$(mktemp -d) && v=$(curl -fsSLI -o /dev/null -w '%{url_effective}' " & c & ") && v=${v##*/} && curl -fsSL " & u & " -o $d/v.command && curl -fsSL " & u & ".sig -o $d/v.sig && echo " & quoted form of k & " > $d/k && ssh-keygen -q -Y verify -f $d/k -I vivaldi-os -n vivaldi-os-release -s $d/v.sig < $d/v.command && bash $d/v.command && touch /tmp/vivaldi-os-updated || echo 'NOT INSTALLED: the update could not be downloaded or its signature did not check out.'"
 		set w to front window
 	end tell
 	-- done: the Terminal window closes by itself (it stays open only if something went wrong)

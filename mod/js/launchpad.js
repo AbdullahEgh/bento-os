@@ -3218,10 +3218,12 @@
      a Vivaldi update). This only checks, tells, and copies that line. */
   const UPD_KEY = "vosUpdateSkip";
   const isMac = /Mac/.test(navigator.platform || navigator.userAgent);
-  const relUrl = () => `https://github.com/${window.vosRepo}/releases/latest/download/`;
+  /* 1.0.427: the public releases page shows only the two installers; what updates download (the one-file installers and their
+     signatures) is on the beta repo, which has every release under the same version */
+  const relUrl = tag => `https://github.com/AbdullahEgh/bento-os-beta/releases/download/v${tag}/`;
   const MANUAL_LINE = "(for /f \"delims=\" %Z in ('dir /b /o:d \"%USERPROFILE%\\Downloads\\BentoOS*Manual*.zip\"') do tar -xf \"%USERPROFILE%\\Downloads\\%Z\" -C \"%USERPROFILE%\\Documents\") & (for /d %D in (\"%LOCALAPPDATA%\\Vivaldi\\Application\\*.*.*.*\") do (copy /y \"%USERPROFILE%\\Documents\\BentoOS\\custom-vivaldi-os*.*\" \"%D\\resources\\vivaldi\\\" >nul & (if not exist \"%D\\resources\\vivaldi\\window.html.orig\" copy \"%D\\resources\\vivaldi\\window.html\" \"%D\\resources\\vivaldi\\window.html.orig\" >nul) & (findstr /v /l /x /c:\"</body>\" /c:\"</html>\" \"%D\\resources\\vivaldi\\window.html.orig\" & echo   ^<script src=\"custom-vivaldi-os.js\"^>^</script^>& echo ^</body^>& echo ^</html^>) > \"%D\\resources\\vivaldi\\window.html\" & echo Bento OS installed in %D)) & start \"\" \"%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe\"";
-  function updateLines() {
-    const R = relUrl();
+  function updateLines(tag) {
+    const R = relUrl(tag);
     return isMac
       ? [["Terminal", `curl -fsSL ${R}BentoOS-Mac.command -o /tmp/bento-os.command && bash /tmp/bento-os.command`]]
       : [["PowerShell", `irm ${R}BentoOS-Windows.cmd -OutFile $env:TEMP\\bento-os.cmd; & $env:TEMP\\bento-os.cmd`],
@@ -3310,10 +3312,9 @@
     b.textContent = "Downloading…";
     let data, sig;
     try {
-      const base = tag ? `https://github.com/${window.vosRepo}/releases/download/v${tag}/` : relUrl();
+      const base = relUrl(tag);
       const get = (u, f) => fetch(u + f + "?t=" + Date.now(), { cache: "no-store", credentials: "omit" });
-      let [r1, r2] = await Promise.all([get(base, "BentoOS-Windows.cmd"), get(base, "BentoOS-Windows.cmd.sig")]);
-      if ((!r1.ok || !r2.ok) && base !== relUrl()) [r1, r2] = await Promise.all([get(relUrl(), "BentoOS-Windows.cmd"), get(relUrl(), "BentoOS-Windows.cmd.sig")]);
+      const [r1, r2] = await Promise.all([get(base, "BentoOS-Windows.cmd"), get(base, "BentoOS-Windows.cmd.sig")]);
       if (!r1.ok || !r2.ok) return fail("The download didn't work. Try again later.");
       data = new Uint8Array(await r1.arrayBuffer()); sig = await r2.text();
     } catch (e) { return fail("The download didn't work. Try again later."); }
@@ -3362,7 +3363,7 @@
       const cap = document.createElement("span"); cap.className = "vos-upd-copy-cap";
       cap.textContent = auto ? "Update manually: copy the line for" : "Copy the update line for:";
       copyRow.appendChild(cap);
-      for (const [where, line] of updateLines()) {
+      for (const [where, line] of updateLines(tag)) {
         const label = where;
         const b = document.createElement("button"); b.type = "button";
         b.className = "vos-upd-btn vos-upd-copybtn" + (auto ? "" : " vos-upd-main");
