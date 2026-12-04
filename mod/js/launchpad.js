@@ -854,8 +854,10 @@
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
     lp.layer.appendChild(m);
     const w = m.offsetWidth, h = m.offsetHeight;
-    m.style.left = Math.min(x, innerWidth - w - 8) + "px";
-    m.style.top = Math.min(y, innerHeight - h - 8) + "px";
+    const mx = Math.min(x, innerWidth - w - 8), my = Math.min(y, innerHeight - h - 8);
+    m.style.left = mx + "px"; m.style.top = my + "px";
+    { const at = m.getBoundingClientRect(), k = m.offsetWidth ? at.width / m.offsetWidth : 1;   // 1.0.430: on the desktop the layer starts under the tab bar - the menu was that much too low, its end cut off
+      if (Math.abs(k - 1) < 0.01) { m.style.left = 2 * mx - at.left + "px"; m.style.top = 2 * my - at.top + "px"; } }
     lp.menu = m;
     lp.layer.setAttribute("data-raised", "");
   }
@@ -881,13 +883,16 @@
     isDarkNow().then(d => { const b = [...m.querySelectorAll(".lp-menu-item")].find(e => /^Dark Mode$/.test(e.textContent.trim())); b?.classList.toggle("lp-menu-on", d); });
     sep();
     add("Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), () => checkUpdate(true));
-    add("Settings…", openSettings);
+    add("Bento OS Settings…", () => sheetOnly(settingsSheet));
+    add("Vivaldi Settings…", openSettings);
     m.addEventListener("click", ev => ev.stopPropagation());
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
     lp.layer.appendChild(m);
     const w = m.offsetWidth, h = m.offsetHeight, r = lp.layer.getBoundingClientRect();
-    m.style.left = Math.min(x, innerWidth - w - 8) + "px";
-    m.style.top = Math.min(y, innerHeight - h - 8) + "px";
+    const mx = Math.min(x, innerWidth - w - 8), my = Math.min(y, innerHeight - h - 8);
+    m.style.left = mx + "px"; m.style.top = my + "px";
+    { const at = m.getBoundingClientRect(), k = m.offsetWidth ? at.width / m.offsetWidth : 1;   // 1.0.430: on the desktop the layer starts under the tab bar - the menu was that much too low, its end cut off
+      if (Math.abs(k - 1) < 0.01) { m.style.left = 2 * mx - at.left + "px"; m.style.top = 2 * my - at.top + "px"; } }
     lp.menu = m;
     lp.layer.setAttribute("data-raised", "");
   }
@@ -2591,7 +2596,7 @@
     galHead(body, "Tab Bar", "Tap one to show or hide it in the tab bar");
     const g = document.createElement("div"); g.className = "lp-gal-row lp-tb-tiles";
     body.append(g);
-    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"]];
+    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]];
     tbw.get().then(st => {
       for (const [k, name] of items) {
         const row = document.createElement("button"); row.type = "button"; row.className = "lp-tb-tile";
@@ -3160,8 +3165,8 @@
   try { vivaldi.prefs.onChanged.addListener(p => { if (/desktop_theme_color/.test(String(p?.path ?? p ?? ""))) setTimeout(followOs, 30); }); } catch (e) {}
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setTimeout(followOs, 60)); } catch (e) {}
   window.vosAppearance = { isDark: isDarkNow, set: on => dissolve(() => setDark(on)), async toggle() { const d = await isDarkNow(); await dissolve(() => setDark(!d)); } };
-  async function changeWallpaper(mode = "both") {
-    if (lp && !lp.desktop) close(true, true); else close();
+  async function changeWallpaper(mode = "both", stay) {   // (stay: Bento OS Settings, which stays open)
+    if (stay) {} else if (lp && !lp.desktop) close(true, true); else close();
     try {
       const t = await modeThemes();
       if (mode !== "both" && !t.sys && t.light !== t.dark) {       // a wallpaper per mode: Vivaldi follows the system's appearance (once)
@@ -3186,6 +3191,81 @@
       wallpaperSettings();
     }
   }
+  /* 1.0.430: BENTO OS SETTINGS - a sheet of cards of their own heights, in columns (as Pinterest). From the desktop's menu, or
+     the tab bar's Settings widget (off until you turn it on) */
+  function settingsSheet() {
+    if (!lp) return;
+    const body = sheetBox("lp-settings", "Bento OS Settings");
+    const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
+    const card = (col, title, sub) => { const c = el("section", "lp-set-card"); c.append(el("h3", "", title)); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
+    const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
+    const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
+      const g = el("div", cls); g.setAttribute("role", "radiogroup");
+      const paint = v => { for (const b of g.children) { const on = b.__v === v; b.toggleAttribute("data-on", on); b.setAttribute("aria-checked", String(on)); } };
+      for (const [v, label, pic] of items) {
+        const b = el("button"); b.__v = v; b.setAttribute("role", "radio");
+        if (pic) b.insertAdjacentHTML("beforeend", pic);
+        b.append(el("span", "", label)); tap(b, () => { paint(v); pick(v); }); g.append(b);
+      }
+      paint(now); host.append(g);
+      return paint;
+    };
+    { // the wallpaper: a picture per appearance, dim and blur
+      const c = card(0, "Wallpaper", "Click a picture to change it.");
+      const row = el("div", "lp-set-walls"), pics = {};
+      const paint = async () => {
+        const t = await modeThemes();
+        for (const m of ["light", "dark"]) {
+          const th = await themeBg(t[m]), s = pics[m].style;
+          s.setProperty("background-color", th?.colorBg || "transparent", "important");
+          s.setProperty("background-image", th?.backgroundImage ? `url("${th.backgroundImage.replace(/["\\]/g, "\\$&")}")` : "none", "important");
+        }
+      };
+      for (const [m, label] of [["light", "Light"], ["dark", "Dark"]]) {
+        const b = el("button"); b.title = `Change the ${label} Mode wallpaper`;
+        b.append(pics[m] = el("i"), el("span", "", label)); tap(b, () => changeWallpaper(m, true).then(paint)); row.append(b);
+      }
+      c.append(row);
+      const both = el("button", "lp-set-btn", "Same Picture for Both…"); tap(both, () => changeWallpaper("both", true).then(paint)); c.append(both);
+      for (const [k, label] of [["dim", "Dim"], ["blur", "Blur"]]) {
+        const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label + " the wallpaper");
+        const on = () => sw.setAttribute("aria-checked", String(!!wallFx[k]));
+        on(); tap(sw, () => { wallToggle(k); on(); wallBusy.then(paint); });
+        r.append(el("span", "", label), sw); c.append(r);
+      }
+      paint().catch(() => {});
+    }
+    if (window.vosSleepMin) {
+      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time.");
+      choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
+    }
+    {
+      const win = inner => `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="1" y="1" width="62" height="42" rx="7" fill="currentColor" opacity="0.13"/>${inner}</svg>`;
+      const c = card(1, "Title Bar Double Click", "Hold a window's red button for focus mode.");
+      const paint = choice(c, "lp-set-tiles", [
+        ["zoom", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.75"/>')],
+        ["minimize", "Minimize", win('<rect x="14" y="8" width="36" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>')]],
+        "zoom", v => vstore.set("vosTitleDbl", v));
+      vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
+    }
+    if (window.vosVersion) {
+      const c = card(0, "Update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
+      let tag = tagFor && newer(tagFor, window.vosVersion) ? tagFor : "";
+      const say = text => { line.textContent = text; b.textContent = tag ? "Update…" : "Check for Updates"; b.toggleAttribute("data-main", !!tag); };
+      say(tag ? `Version ${tag} is available. You have ${window.vosVersion}.` : "Version " + window.vosVersion);
+      tap(b, async () => {
+        if (b.disabled) return;
+        if (tag) { closeSheet(); return updateNotice(tag); }
+        b.disabled = true; b.textContent = "Checking…";
+        const t = await latestTag(); b.disabled = false;
+        if (t && newer(t, window.vosVersion)) { tag = t; updTag(t); say(`Version ${t} is available. You have ${window.vosVersion}.`); }
+        else say(t ? `Version ${window.vosVersion} is the newest.` : "Couldn't reach GitHub. Try again later.");
+      });
+      c.append(line, b);
+    }
+  }
+  window.vosSettings = () => { if (lp?.sheet?.querySelector(".lp-settings")) closeSheet(); else sheetOnly(settingsSheet); };   // the tab bar's widget
   function openSettings() {                        // Vivaldi's Settings
     if (lp && !lp.desktop) close(true, true); else if (lp) close();
     chrome.tabs.create({ url: "vivaldi://settings/" }, () => void chrome.runtime.lastError);
@@ -3436,7 +3516,8 @@
     isDarkNow().then(d => { const b = [...m.querySelectorAll(".lp-menu-item")].find(e => /^Dark Mode$/.test(e.textContent.trim())); b?.classList.toggle("lp-menu-on", d); });
     sep();
     add("Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), () => checkUpdate(true));
-    add("Settings…", openSettings);
+    add("Bento OS Settings…", () => sheetOnly(settingsSheet));
+    add("Vivaldi Settings…", openSettings);
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
     (document.getElementById("browser") || document.body).appendChild(m);
     m.style.position = "fixed";

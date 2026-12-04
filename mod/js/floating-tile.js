@@ -751,11 +751,11 @@ window.vosBeat = window.vosBeat || (() => {
     chrome.tabs.update(t, { active: true }, () => void chrome.runtime.lastError);
   }
 
-  /* focus mode: double-click a title bar. The windows in focus stay sharp and
+  /* focus mode: hold a window's red button (1.0.430). The windows in focus stay sharp and
      where they are; everything else (wallpaper, other windows, the panel) is
      blurred and slightly dimmed. The tab bar
      stays sharp: a click on a window's tab icon adds it to the focus, another
-     click takes it out. Double-click a title bar or click the blur: it ends. */
+     click takes it out. Hold the red button again or click the blur: it ends. */
   function toggleFocus(pageId) {
     if (focusSet.size) return endFocus();
     const id = winOf(pageId);
@@ -1641,7 +1641,7 @@ window.vosBeat = window.vosBeat || (() => {
      top left corner) */
   const CTL = {
     pin: { dir: "v", buttons: [["gray", "res", "Light / dark - hold: page size"], ["yellow", "unpin", "Back to the canvas"], ["red", "close", "Close"]] },   // (1.0.333: no green; yellow an arrow toward the canvas)   // (1.0.326: green back; yellow its minus - both as full screen's: out of it)
-    win: { dir: "h", buttons: [["red", "close", "Close"], ["yellow", "minimize", "Minimize"], ["green", "zoom", "Full screen"], ["gray", "res", ""]] },
+    win: { dir: "h", buttons: [["red", "close", "Close - hold: focus mode"], ["yellow", "minimize", "Minimize"], ["green", "zoom", "Full screen"], ["gray", "res", ""]] },
   };
   const ctlHtml = type => `<div class="vos-pin-ctl" data-dir="${CTL[type].dir}">` + CTL[type].buttons.map(([c, a, t]) => type === "pin"
     ? `<button class="vos-pc vos-pc-${c}" data-pc="${a}" title="${t}"></button>`
@@ -1657,7 +1657,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "ft-titlebar";
-      bar.innerHTML = `<div class="ft-lights">${LIGHTS_HTML}<button class="ft-light ft-gray ft-res" data-act="res"></button></div><div class="ft-title"></div>` +
+      bar.innerHTML = `<div class="ft-lights">${LIGHTS_HTML.replace('"Close"', '"Close - hold: focus mode"')}<button class="ft-light ft-gray ft-res" data-act="res"></button></div><div class="ft-title"></div>` +
         `<div class="ft-right"></div>`;                                // 1.0.267: the scale button joins the traffic lights
       bar.setAttribute("data-vos-strip-look", barLook(groupFloat.has(id) ? (splitFocus.get(id) || id) : id));   // 1.0.429: in its look before it is drawn
       el.appendChild(bar);
@@ -3498,6 +3498,7 @@ window.vosBeat = window.vosBeat || (() => {
     finally { fullOnNewDesk.busy = false; }
   }
   function holdAct(what, win) {
+    if (what === "close") return toggleFocus(splitFocus.get(win) || win);   // 1.0.430: the red one held: focus mode (again: it ends)
     if (what === "res") { const pg = pageOf(win); if (pg) act("res", pg); return; }   // 1.0.349: the grey one held: its page size (a click: light <-> dark)
     const el = targetOf(pageOf(win));
     if (!el || !floating.has(win)) return;
@@ -3831,10 +3832,11 @@ window.vosBeat = window.vosBeat || (() => {
     btnHeldAt = 0;                                                   // a new press: the last hold's click is long gone
     if (btnHold) { clearTimeout(btnHold.t); btnHold.btn.removeAttribute("data-ft-holding"); btnHold = null; }
     if (ev.button !== 0) return;
-    const btn = ev.target?.closest?.('.ft-titlebar .ft-light[data-act="zoom"], .ft-titlebar .ft-light[data-act="minimize"], .ft-lights .ft-light[data-act="minimize"], .ft-titlebar .ft-light[data-act="res"]');
+    const btn = ev.target?.closest?.('.ft-titlebar .ft-light[data-act="zoom"], .ft-titlebar .ft-light[data-act="minimize"], .ft-lights .ft-light[data-act="minimize"], .ft-titlebar .ft-light[data-act="res"], .ft-titlebar .ft-light[data-act="close"]');
     let win = btn && winOf(btn.closest(".ft-titlebar")?.dataset.ftPage);
     const fsb = !win && btn?.closest(".vos-fsctl");                // 1.0.324: the full-screen buttons in the toolbar
     const maxPg = fsb ? pageOf(fsb.dataset.ftPage) : !win && btn?.closest(".ft-lights") ? btn.closest(".webpageview[data-id]") : null;   // a full-screen page's own buttons
+    if (maxPg && btn.dataset.act === "close") return;                // (focus mode is for windows)
     if (maxPg) { if (winOf(maxPg.dataset.id) || isTiled(maxPg) || isStart(maxPg)) return; win = maxPg.dataset.id; }
     else if (!win || !floating.has(win) || minimized.has(win)) return;
     const hold = { btn, x: ev.clientX, y: ev.clientY, pid: ev.pointerId };
@@ -4909,6 +4911,7 @@ window.vosBeat = window.vosBeat || (() => {
     { key: "vostimer", label: "OS · Timer" },
     { key: "vosdate", label: "OS · Date" },
     { key: "vosdark", label: "OS · Dark Mode" },
+    { key: "vossettings", label: "OS · Settings", late: true },        // 1.0.430: off by default - its chain is made when it is turned on
   ];
   const chainName = c => "COMMAND_" + c.key;
   const editingToolbar = () => !!document.querySelector("#browser.toolbar-edit-mode");   // Vivaldi's toolbar editor is open
@@ -4929,7 +4932,8 @@ window.vosBeat = window.vosBeat || (() => {
         if (o && c.label !== o.label) { changed = true; return { ...c, label: o.label }; }
         return c;
       });
-      for (const o of OS_CHAINS) if (!list.some(c => c?.name === chainName(o))) {
+      const onBar = (await Promise.all(["navigation", "panel", "status", "tabbar_after", "tabbar_before"].map(b => prefGet("vivaldi.toolbars." + b)))).flat();
+      for (const o of OS_CHAINS) if ((!o.late || onBar.includes(chainName(o))) && !list.some(c => c?.name === chainName(o))) {
         list = [...list, { category: "CATEGORY_COMMAND_CHAIN", chain: [], key: o.key, label: o.label, name: chainName(o) }];
         changed = true;
       }
@@ -4995,6 +4999,7 @@ window.vosBeat = window.vosBeat || (() => {
   const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
   const TIMER_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke="currentColor" opacity="0.3"/><path d="M10 2.5a7.5 7.5 0 1 1-7.13 5.18" stroke="#ff9f0a"/></svg>';   // only the ring
   const DARK_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 0 1 0-15zM9 3.8a5.2 5.2 0 0 1 0 10.4z"/></svg>';   // Ubuntu style: solid - a thick ring, its left half filled
+  const GEAR_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="9" r="4.1" stroke-width="2.6"/><path stroke-width="2.6" d="M9 2.9v.6M9 14.5v.6M2.9 9h.6M14.5 9h.6M4.69 4.69l.42.42M12.89 12.89l.42.42M4.69 13.31l.42-.42M12.89 5.11l.42-.42"/></svg>';
   const DATE_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4.6 3h8.8A2.6 2.6 0 0 1 16 5.6v7.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 13.4V5.6A2.6 2.6 0 0 1 4.6 3zM4.9 7.4a1 1 0 0 0-1 1v4.7a1 1 0 0 0 1 1h8.2a1 1 0 0 0 1-1V8.4a1 1 0 0 0-1-1z"/><rect x="4.9" y="1.2" width="2" height="3.4" rx="1"/><rect x="11.1" y="1.2" width="2" height="3.4" rx="1"/><rect x="10.2" y="10.2" width="2.6" height="2.6" rx="0.7"/></svg>';   // Ubuntu style: a solid calendar
   /* THE DATE by the tab bar clock: Fri / Fri 20 / Fri 20 Nov */
   let dateFmt = "dd";
@@ -5056,11 +5061,11 @@ window.vosBeat = window.vosBeat || (() => {
     return prefSet("vivaldi.chained_commands.command_list", [...list, { category: "CATEGORY_COMMAND_CHAIN", chain: [], key: o.key, label: o.label, name }]);
   }
   /* THE TAB BAR WIDGETS - Desktops, Bento, Timer - on or off from the Launchpad's widget gallery */
-  const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark" };
+  const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings" };
   const TB_BARS = ["navigation", "panel", "status", "tabbar_after", "tabbar_before"];
   const tbBars = async () => Object.fromEntries(await Promise.all(TB_BARS.map(async b => [b, await prefGet("vivaldi.toolbars." + b)])));
   window.vosTabbarWidgets = {
-    icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON },
+    icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON },
     dateFmt: () => dateFmt,
     dateText: f => dateText(f),
     setDateFmt(f) { if (!["d", "dd", "ddm"].includes(f)) return; dateFmt = f; vstore.set("vosDateFmt", f); paintDate(); },
@@ -5080,10 +5085,11 @@ window.vosBeat = window.vosBeat || (() => {
       }
       if (Object.values(bars).some(v => Array.isArray(v) && v.includes(name))) return true;
       if (!(await ensureChain(name))) return false;
-      if (key === "timer" || key === "date" || key === "dark") {   // by the clock, at its left (the date right next to it; Dark Mode first)
+      if (key === "timer" || key === "date" || key === "dark" || key === "settings") {   // by the clock, at its left (the date right next to it; Dark Mode first)
         const ta = Array.isArray(bars.tabbar_after) ? [...bars.tabbar_after] : [];
         const first = n => ta.indexOf(n) >= 0 ? ta.indexOf(n) : null;
-        const at = key === "dark" ? (first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+        const at = key === "settings" ? (first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "dark" ? (first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "timer" && ta.includes(TB_WIDGETS.date) ? ta.indexOf(TB_WIDGETS.date) : ta.indexOf("Clock");
         ta.splice(at >= 0 ? at : ta.length, 0, name);
         const ok = await prefSet("vivaldi.toolbars.tabbar_after", ta);
@@ -5105,7 +5111,8 @@ window.vosBeat = window.vosBeat || (() => {
     // (1.0.405: Desktops - open, its layer over the button took the press and closed it; the click after it opened it again)
     for (const [key, icon, act] of [["vosmission", MC_ICON, () => { if (!wsStrip && Date.now() - wsClosedAt < 450) return; openWsStrip(); }], ["vostimer", TIMER_ICON, b => window.vosTimer?.toggle(b)],
                                     ["vosdate", '<span class="vos-date-tx"></span>', b => window.vosClockPop?.(b)],
-                                    ["vosdark", DARK_ICON, () => window.vosAppearance?.toggle()]]) {
+                                    ["vosdark", DARK_ICON, () => window.vosAppearance?.toggle()],
+                                    ["vossettings", GEAR_ICON, () => window.vosSettings?.()]]) {
       const btn = found[key];
       if (!btn) continue;
       const wrap = btn.closest(".button-toolbar") || btn;
@@ -8153,7 +8160,16 @@ window.vosBeat = window.vosBeat || (() => {
     e.preventDefault(); e.stopPropagation();
     const w = winOf(key);
     if (w && pip.includes(w)) { holdAct("minimize", w); return true; }   // held small: back as it was
-    toggleFocus(key);
+    /* 1.0.430: a double click: full screen - or minimize (Bento OS Settings: vstore "vosTitleDbl", read now: every window has the
+       same choice). Once let go: the window leaves from under a released pointer. Focus mode: its red button held */
+    const up = async ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
+      if (ev.type !== "pointerup") return;
+      const how = await vstore.get("vosTitleDbl"), pg = pageOf(key);
+      if (pg) act(how === "minimize" ? "minimize" : "zoom", pg);
+    };
+    addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
     return true;
   }
 
@@ -9397,7 +9413,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (box && !box.hasAttribute("data-ft-shown")) return reveal(box);
         hideShown();
       }
-      if (btnHeldAt && Date.now() - btnHeldAt < 1500 && btn.matches('[data-act="zoom"], [data-act="minimize"], [data-act="res"]')) { btnHeldAt = 0; return; }   // it was held
+      if (btnHeldAt && btn.matches('[data-act="zoom"], [data-act="minimize"], [data-act="res"], [data-act="close"]')) { btnHeldAt = 0; return; }   // it was held (1.0.430: however long - every new press clears it: a long hold of the red one never closes)
       const barId = btn.closest(".ft-titlebar")?.dataset.ftPage;
       const page = barId ? pageOf(barId) : btn.closest(".webpageview");
       if (page && btn.closest(".vos-fsctl[data-split]") && /^(zoom|minimize)$/.test(btn.dataset.act) && isTiled(page)) {   // 1.0.339: a split full screen - yellow / green: the whole split a window again

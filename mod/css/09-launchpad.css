@@ -1636,3 +1636,29 @@
 #browser#browser#browser .vos-tm-pop { z-index: 2147483500 !important; }
 #browser#browser#browser .vos-tm-menu { z-index: 2147483510 !important; }
 #browser#browser#browser .vos-alert { z-index: 2147483520 !important; }
+
+/* 1.0.430 ---------- Bento OS Settings: cards of their own heights, in two columns (one when narrow) ---------- */
+#browser .lp-ios.lp-settings { width: min(680px, 94vw) !important; max-height: 84vh !important; }
+#browser .lp-settings .lp-ios-body { display: flex !important; flex-wrap: wrap !important; align-items: flex-start !important; gap: 14px !important; padding: 16px !important; }
+#browser .lp-set-col { flex: 1 1 270px !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; gap: 14px !important; }
+#browser .lp-set-card { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 16px !important; border-radius: 20px !important; background: var(--lp-ios-group) !important; color: var(--lp-text) !important; }
+#browser .lp-set-card h3 { margin: 0 !important; font: 600 16px/1.25 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: inherit !important; }
+#browser .lp-set-card p { margin: -5px 0 2px !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-ios-sub) !important; }
+#browser .lp-set-card button { border: 0 !important; color: inherit !important; cursor: pointer !important; font: 500 13px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif !important; }
+#browser .lp-set-card button:focus-visible { outline: 2px solid var(--lp-blue) !important; outline-offset: 2px !important; }
+#browser .lp-set-walls { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+#browser .lp-set-walls button { padding: 0 !important; background: transparent !important; display: grid !important; gap: 7px !important; justify-items: center !important; }
+#browser .lp-set-walls i { display: block !important; width: 100% !important; aspect-ratio: 4 / 3 !important; border-radius: 12px !important; background-size: cover !important; background-position: center !important; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25) !important; }
+#browser .lp-set-walls button:hover i { filter: brightness(1.08) !important; }
+#browser .lp-set-btn { height: 34px !important; padding: 0 14px !important; border-radius: 10px !important; background: rgba(127, 127, 127, 0.16) !important; }
+#browser .lp-set-btn:hover { background: rgba(127, 127, 127, 0.24) !important; }
+#browser .lp-set-card .lp-set-btn[data-main] { background: var(--lp-blue) !important; color: #fff !important; }
+#browser .lp-set-row { display: flex !important; align-items: center !important; justify-content: space-between !important; min-height: 34px !important; font: 400 14px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif !important; }
+#browser .lp-set-chips { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+#browser .lp-set-chips button { height: 34px !important; padding: 0 14px !important; border-radius: 17px !important; background: rgba(127, 127, 127, 0.16) !important; }
+#browser .lp-set-card .lp-set-chips button[data-on] { background: var(--lp-blue) !important; color: #fff !important; }
+#browser .lp-set-tiles { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+#browser .lp-set-tiles button { display: grid !important; gap: 9px !important; justify-items: center !important; padding: 14px 8px 12px !important; border-radius: 14px !important; background: rgba(127, 127, 127, 0.1) !important; }
+#browser .lp-set-tiles svg { width: 74px !important; height: auto !important; fill: none !important; }
+#browser#browser#browser .lp-set-card .lp-set-tiles button { border: 2px solid transparent !important; }
+#browser#browser#browser .lp-set-card .lp-set-tiles button[data-on] { color: var(--lp-blue) !important; border-color: var(--lp-blue) !important; }
