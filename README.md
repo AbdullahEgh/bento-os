@@ -25,6 +25,13 @@ with your tabs. **Remove Bento OS** in the same window takes it out again.
 Bento OS checks for new versions itself and shows a notice with **Update Now** (desktop right-click menu:
 Check for Updates). A Vivaldi update replaces Vivaldi's own files and with them the mod's scripts: run the installer again.
 
+**Update by hand:** download the newest installer above and run it, the same as the first time. It updates what is there and keeps your tabs and settings.
+
+**Windows PC that blocks the installer:** close Vivaldi, paste this line into Command Prompt, press Enter:
+```
+curl -L -o "%USERPROFILE%\Downloads\BentoOS-Windows-Manual.zip" https://github.com/AbdullahEgh/bento-os-beta/releases/latest/download/BentoOS-Windows-Manual.zip & (for /f "delims=" %Z in ('dir /b /o:d "%USERPROFILE%\Downloads\BentoOS*Manual*.zip"') do tar -xf "%USERPROFILE%\Downloads\%Z" -C "%USERPROFILE%\Documents") & (for /d %D in ("%LOCALAPPDATA%\Vivaldi\Application\*.*.*.*") do (copy /y "%USERPROFILE%\Documents\BentoOS\custom-vivaldi-os*.*" "%D\resources\vivaldi\" >nul & (if not exist "%D\resources\vivaldi\window.html.orig" copy "%D\resources\vivaldi\window.html" "%D\resources\vivaldi\window.html.orig" >nul) & (findstr /v /l /x /c:"</body>" /c:"</html>" "%D\resources\vivaldi\window.html.orig" & echo   ^<script src="custom-vivaldi-os.js"^>^</script^>& echo ^</body^>& echo ^</html^>) > "%D\resources\vivaldi\window.html" & echo Bento OS installed in %D)) & start "" "%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe" --restore-last-session
+```
+
 **Beta:** try new versions early from [Bento OS Beta](https://github.com/AbdullahEgh/bento-os-beta/releases): an install from a beta gets the next betas, until the next public release brings it back to the public channel.
 
 ## What it changes
