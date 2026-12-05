@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.462 (2026-12-05) — One Icon
+- One icon: Vivaldi itself wears the Bento OS icon - white in Light mode, black in Dark - in the Dock, Finder and while it runs. The separate Bento OS app is out of the Dock (Vivaldi's tile is back in its place), so there is no second icon any more.
+- Vivaldi's program and settings file stay untouched: it is the custom icon macOS keeps for any app. After a Vivaldi update, Bento OS puts it back together with itself.
+- After a Vivaldi update while Vivaldi is open, Bento OS comes back by itself and asks once whether to restart Vivaldi now to show it.
+- Claude for Vivaldi: added once with Load Unpacked (Set Up shows the steps), then it stays with every start - no special start needed.
+
 ## 1.0.461 (2026-12-05)
 - WhatsApp: with the chats folded (pictures only, or only the chat), what opens on the chat's right - search in the chat, contact info, media, starred - shows again, at its own width. Folding the chats no longer touches the right side.
 

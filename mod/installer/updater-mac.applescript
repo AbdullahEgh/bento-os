@@ -30,6 +30,19 @@ on open location theURL
 end open location
 
 on run
+	-- 1.0.462: Light / Dark changed - Vivaldi's Bento OS icon follows (only the two icons the installer put in VivaldiOS/icons)
+	set vo to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/"
+	set iconGo to false
+	try
+		do shell script "test -f " & quoted form of (vo & "icon.go") & " && rm -f " & quoted form of (vo & "icon.go")
+		set iconGo to true
+	end try
+	if iconGo then
+		try
+			do shell script "d=" & quoted form of (vo & "icons") & "; m=light; [ \"$(defaults read -g AppleInterfaceStyle 2>/dev/null)\" = Dark ] && m=dark; [ \"$(osascript -l JavaScript \"$d/set-icon.js\" \"$d/bento-$m.icns\" /Applications/Vivaldi.app)\" = ok ] && echo $m > \"$d/mode\""
+		end try
+		return
+	end if
 	set f to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/auto-update.go"
 	try
 		do shell script "test -f " & quoted form of f & " && rm -f " & quoted form of f

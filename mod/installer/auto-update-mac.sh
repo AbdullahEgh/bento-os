@@ -10,12 +10,32 @@ UPD="$HOME/Applications/Vivaldi OS Updater.app"
 flag() { plutil -extract "vivaldi.context_dialogs.seen.$1" raw -o - "$P" 2>/dev/null; }
 [[ "$(flag bento-os-auto-update)" == false ]] && exit 0
 [[ -d "$UPD" ]] || exit 0
-# 1.0.459: no Bento OS in Vivaldi (Vivaldi updated itself) and Vivaldi closed: put it back now (at most every 30 minutes),
-# so the next start has it however Vivaldi is opened. Vivaldi open: the Bento OS app does it at the next start
+# 1.0.459: no Bento OS in Vivaldi (Vivaldi updated itself): put it back now (at most every 30 minutes), so the next start has
+# it. 1.0.462: also while Vivaldi is open (you start Vivaldi from its own icon now) - then, once it is back, one question:
+# restart Vivaldi now to see it (Later: it shows at your next start)
 if [[ ! -f "$RES/custom-version.js" ]]; then
-  pgrep -x Vivaldi >/dev/null && exit 0
   S="$VO/auto-update.tried"; (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < 1800 )) && exit 0
-  mkdir -p "$VO"; echo "repair $(date +%s)" > "$S"; : > "$VO/auto-update.go"; open -g -j "$UPD"; exit 0
+  mkdir -p "$VO"; echo "repair $(date +%s)" > "$S"; pgrep -x Vivaldi >/dev/null && : > "$VO/repaired-while-open"
+  : > "$VO/auto-update.go"; open -g -j "$UPD"; exit 0
+fi
+if [[ -f "$VO/repaired-while-open" ]]; then
+  rm -f "$VO/repaired-while-open"
+  if pgrep -x Vivaldi >/dev/null; then
+    a="$(osascript -e 'display dialog "Vivaldi updated itself. Bento OS is back in it - restart Vivaldi to see it (your tabs come back)." with title "Bento OS" buttons {"Later", "Restart Vivaldi"} default button "Restart Vivaldi" giving up after 900' 2>/dev/null)"
+    if [[ "$a" == *"Restart Vivaldi"* && -x "$VO/launch-mac.sh" ]]; then "$VO/launch-mac.sh" restart >/dev/null 2>&1 & fi
+  fi
+  exit 0
+fi
+# 1.0.462: Light / Dark changed: Vivaldi's Bento OS icon follows (Vivaldi OS Updater changes it - macOS lets only it change
+# Vivaldi). Tried at most every 30 minutes for the same look
+if [[ -f "$VO/icons/mode" ]]; then
+  m=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && m=dark
+  if [[ "$(cat "$VO/icons/mode")" != "$m" ]]; then
+    T="$VO/icons/tried"
+    if ! [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] || (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) >= 1800 )); then
+      echo "$m $(date +%s)" > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"; exit 0
+    fi
+  fi
 fi
 have="$(sed -n 's/.*vosVersion = "\([0-9.]*\)".*/\1/p' "$RES/custom-version.js")"
 repo="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$RES/custom-version.js")"; repo="${repo:-AbdullahEgh/bento-os}"

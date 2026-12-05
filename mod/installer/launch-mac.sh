@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bento OS - the launcher (macOS, 1.0.459). The "Bento OS" app (~/Applications, in the Dock in Vivaldi's place) runs this:
+# Bento OS - the launcher (macOS, 1.0.459). The "Bento OS" app (~/Applications; 1.0.462: not in the Dock - Vivaldi's own icon is) runs this:
 #  * Vivaldi updated itself (and so lost Bento OS): Vivaldi OS Updater puts Bento OS back first (macOS lets only it change
 #    Vivaldi), then Vivaldi starts - with Bento OS
 #  * Vivaldi starts with Claude for Vivaldi in it (--load-extension: no Developer mode, nothing to add by hand)
@@ -27,4 +27,6 @@ if ! has_bento && [[ -d "$UPD" ]]; then
   sleep 2; for i in $(seq 240); do has_bento && break; (( i > 8 )) && ! pgrep -f "$UPD" >/dev/null && break; sleep 0.5; done; sleep 1
   has_bento && echo "Bento OS back" || echo "Bento OS not back (see auto-update.log)"
 fi
-if [[ -f "$CL/manifest.json" ]]; then open -a "$APP" --args ${EXTRA[@]+"${EXTRA[@]}"} "--load-extension=$CL"; else open -a "$APP" ${EXTRA[@]+--args "${EXTRA[@]}"}; fi
+# 1.0.462: Vivaldi as it is (no --load-extension: Claude for Vivaldi is added once with Load Unpacked - a flag would make it
+# one that goes at the next start from Vivaldi's own icon). BENTO_CLAUDE_FLAG=1: the old way (tests)
+if [[ "${BENTO_CLAUDE_FLAG:-}" == 1 && -f "$CL/manifest.json" ]]; then open -a "$APP" --args ${EXTRA[@]+"${EXTRA[@]}"} "--load-extension=$CL"; else open -a "$APP" ${EXTRA[@]+--args "${EXTRA[@]}"}; fi

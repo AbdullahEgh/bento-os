@@ -3282,8 +3282,7 @@
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
         if (x) steps.push("Set Up removes the Web Store Claude first (Vivaldi asks; you sign in again after).");
-        if (window.vosLauncher) steps.push("Set Up starts Vivaldi again through the Bento OS app - Claude for Vivaldi comes in by itself.");
-        else steps.push("Turn on Developer mode, click Load Unpacked and paste the folder (Set Up copies it).");
+        steps.push("Turn on Developer mode, click Load Unpacked and paste the folder (Set Up copies it).");
         for (const t of steps) how.append(el("li", "", t));
         // 1.0.454: Set Up does it all in one go (Web Store Claude out, folder copied, Extensions opened, the steps shown)
         if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(); }, true);
@@ -3812,15 +3811,7 @@
     let x = await get();
     if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
     if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "Bento OS makes it with its next update (it downloads Claude by itself). Then Set Up again."); return "later"; }
-    // 1.0.459: the Bento OS app is there - Vivaldi started by it has Claude for Vivaldi in, by itself: just start again
-    if (window.vosLauncher) {
-      updateNotice(null, "Add Claude for Vivaldi", "Vivaldi starts again through the Bento OS app, with Claude for Vivaldi in - nothing to copy or click. Your tabs come back.", false, []);
-      const n = updEl; n?.querySelector(".vos-upd-steps")?.remove(); if (n) { const row = document.createElement("div"); row.className = "vos-upd-btns";
-        const b = document.createElement("button"); b.type = "button"; b.className = "vos-upd-btn vos-upd-main"; b.textContent = "Restart Vivaldi";
-        b.addEventListener("click", ev => { ev.stopPropagation(); b.textContent = "Restarting\u2026"; window.vosBentoRestart(); });
-        row.append(b); n.append(row); }
-      return "restart";
-    }
+    // (1.0.462: no more restart through the Bento OS app - you keep Vivaldi's own Dock icon; added once, it stays)
     let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)
     if (x) {                                                          // the Web Store Claude: out first (Vivaldi asks; you sign in again after)
       const gone = await new Promise(r => { try { chrome.management.uninstall(CID, { showConfirmDialog: true }, () => r(!chrome.runtime.lastError)); } catch (e) { r(false); } });

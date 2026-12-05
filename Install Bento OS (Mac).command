@@ -266,30 +266,47 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
     { [[ -n "$SID" ]] && codesign --force --deep -s "$SID" "$LAUNCH" 2>/dev/null; } || codesign --force --deep -s - "$LAUNCH" 2>/dev/null || true
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$LAUNCH" 2>/dev/null || true
     touch "$LAUNCH"
-    # (a new icon on a Bento OS already in the Dock: the Dock shows it after it starts again - a blink, only when the icon changed)
-    [[ -f "$USERDATA/VivaldiOS/launcher.docked" ]] && killall Dock 2>/dev/null || true
   fi
-  # the Dock: Bento OS in Vivaldi's place (once - put Vivaldi back yourself if you like; Bento OS doesn't do it again)
-  if [[ -d "$LAUNCH" && ! -f "$USERDATA/VivaldiOS/launcher.docked" ]]; then
+  # 1.0.462: Vivaldi wears the Bento OS icon (white in Light mode, black in Dark) - in the Dock, Finder, Launchpad, while it runs.
+  # It is the custom icon macOS keeps for any app (as Finder's Get Info > paste): Vivaldi's program and Info.plist stay as they
+  # are. A Vivaldi update brings Vivaldi's icon back with it: Bento OS puts its own back as it puts itself back.
+  # Automatic Updates follows Light / Dark (VivaldiOS/icon.go -> Vivaldi OS Updater)
+  VIC="$USERDATA/VivaldiOS/icons"; mkdir -p "$VIC"
+  if [[ -f "$PKG/installer/launcher-icon/bento-light.icns" && -f "$PKG/installer/launcher-icon/set-icon.js" ]]; then
+    cp "$PKG/installer/launcher-icon/bento-light.icns" "$PKG/installer/launcher-icon/bento-dark.icns" "$PKG/installer/launcher-icon/set-icon.js" "$VIC/"
+    MODE=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && MODE=dark
+    if [[ "$(cat "$VIC/mode" 2>/dev/null)" != "$MODE" || ! -e "/Applications/Vivaldi.app/Icon"$'\r' ]]; then
+      if [[ "$(osascript -l JavaScript "$VIC/set-icon.js" "$VIC/bento-$MODE.icns" /Applications/Vivaldi.app 2>/dev/null)" == ok ]]; then
+        echo "$MODE" > "$VIC/mode"; echo "Vivaldi: the Bento OS icon ($MODE)"
+      else echo "Vivaldi: its icon stays (macOS did not let it change)"; fi
+    fi
+  fi
+  # 1.0.462: ONE icon - Vivaldi's own in the Dock again (a running Vivaldi always shows its own icon, so the Bento OS app's tile
+  # made two). Where 1.0.459 put the Bento OS app in Vivaldi's place, Vivaldi goes back there (once). The app stays in
+  # ~/Applications, out of sight: it puts Bento OS back after a Vivaldi update and restarts Vivaldi when asked
+  if [[ -f "$USERDATA/VivaldiOS/launcher.docked" ]]; then
     if python3 -I - "$LAUNCH" <<'PYD'
 import plistlib, subprocess, sys, urllib.parse
 app = sys.argv[1]; url = "file://" + urllib.parse.quote(app.rstrip("/") + "/")
 raw = subprocess.run(["defaults", "export", "com.apple.dock", "-"], capture_output=True, check=True).stdout
 d = plistlib.loads(raw); apps = d.get("persistent-apps", [])
-if any(t.get("tile-data", {}).get("file-data", {}).get("_CFURLString") == url for t in apps): sys.exit(0)
-tile = {"tile-type": "file-tile", "tile-data": {"file-label": "Bento OS", "file-type": 41, "file-data": {"_CFURLString": url, "_CFURLStringType": 15}}}
-i = next((k for k, t in enumerate(apps) if t.get("tile-data", {}).get("file-data", {}).get("_CFURLString", "").rstrip("/").endswith("/Vivaldi.app")), None)
-if i is None: apps.append(tile)
-else: apps[i] = tile
+u = lambda t: t.get("tile-data", {}).get("file-data", {}).get("_CFURLString", "")
+i = next((k for k, t in enumerate(apps) if u(t) == url), None)
+if i is None: sys.exit(0)
+viv = {"tile-type": "file-tile", "tile-data": {"file-label": "Vivaldi", "file-type": 41, "file-data": {"_CFURLString": "file:///Applications/Vivaldi.app/", "_CFURLStringType": 15}}}
+if any(u(t).rstrip("/").endswith("/Vivaldi.app") for t in apps): del apps[i]
+else: apps[i] = viv
 d["persistent-apps"] = apps
 subprocess.run(["defaults", "import", "com.apple.dock", "-"], input=plistlib.dumps(d), check=True)
+sys.exit(3)
 PYD
-    then killall Dock 2>/dev/null || true; : > "$USERDATA/VivaldiOS/launcher.docked"; echo "Bento OS app: in the Dock (in Vivaldi's place)"; fi
+    then :; elif [[ $? == 3 ]]; then killall Dock 2>/dev/null || true; echo "Dock: Vivaldi's own icon is back (one icon)"; fi
+    rm -f "$USERDATA/VivaldiOS/launcher.docked"
   fi
   echo "Bento OS app: ready"
 fi
 
 # 4. start Vivaldi again
-CLX=(); [[ -f "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" ]] && CLX=("--load-extension=$HOME/Library/Application Support/Claude for Vivaldi")   # 1.0.459: Claude for Vivaldi in, by itself
+CLX=()   # 1.0.462: no --load-extension any more (Claude for Vivaldi is added once with Load Unpacked and stays; started by flag it would be one that goes at the next plain start)
 if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session ${CLX[@]+"${CLX[@]}"}; fi      # your windows and tabs, as they were
 echo "Done. Vivaldi is now an OS."
