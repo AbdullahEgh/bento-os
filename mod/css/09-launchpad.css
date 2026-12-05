@@ -1919,3 +1919,28 @@
 
 /* 1.0.457: Settings' minimize button is off (grey, no sign, no click), as in a Mac settings window */
 #browser > .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-yellow[disabled] { background-color: rgba(128, 128, 128, 0.32) !important; background-image: none !important; filter: none !important; cursor: default !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12) !important; }
+
+/* 1.0.458: Settings - sized from any edge or corner (data-sized: its own size), and behind the windows when another is used */
+#browser > .vos-setwin[data-sized] > .lp-ios.lp-settings { width: var(--vos-sw-w) !important; height: var(--vos-sw-h) !important; max-width: none !important; max-height: none !important; transition: none !important; display: flex !important; flex-direction: column !important; }
+#browser > .vos-setwin[data-sized] > .lp-ios.lp-settings > .lp-ios-body { flex: 1 1 auto !important; min-height: 0 !important; overflow: auto !important; }
+#browser > .vos-setwin[data-back] { z-index: 129 !important; }
+#browser > .vos-setwin > .vos-setwin-grip { position: absolute !important; z-index: 5 !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="n"], #browser > .vos-setwin > .vos-setwin-grip[data-edge="s"] { left: 10px !important; right: 10px !important; height: 8px !important; cursor: ns-resize !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="e"], #browser > .vos-setwin > .vos-setwin-grip[data-edge="w"] { top: 10px !important; bottom: 10px !important; width: 8px !important; cursor: ew-resize !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="n"] { top: -4px !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="s"] { bottom: -4px !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="e"] { right: -4px !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="w"] { left: -4px !important; }
+#browser > .vos-setwin > .vos-setwin-grip:is([data-edge="nw"], [data-edge="ne"], [data-edge="sw"], [data-edge="se"]) { width: 14px !important; height: 14px !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="nw"] { top: -4px !important; left: -4px !important; cursor: nwse-resize !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="se"] { bottom: -4px !important; right: -4px !important; cursor: nwse-resize !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="ne"] { top: -4px !important; right: -4px !important; cursor: nesw-resize !important; }
+#browser > .vos-setwin > .vos-setwin-grip[data-edge="sw"] { bottom: -4px !important; left: -4px !important; cursor: nesw-resize !important; }
+
+/* 1.0.458: the Claude card - one card, two parts (In Vivaldi / Claude App) */
+#browser .lp-settings .lp-set-part { display: flex !important; flex-direction: column !important; gap: 6px !important; }
+#browser .lp-settings .lp-set-part + .lp-set-part { margin-top: 12px !important; padding-top: 12px !important; border-top: 0.5px solid var(--lp-ios-sep) !important; }
+#browser .lp-settings .lp-set-sub { margin: 0 !important; font: 600 12px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif !important; opacity: 0.6 !important; text-transform: none !important; }
+#browser .lp-settings .lp-set-part[data-ok] .lp-set-ver::before { content: "\2713  " !important; color: #30b14c !important; font-weight: 700 !important; }
+#browser .lp-set-ic .lp-set-claude-logo { display: block !important; width: 20px !important; height: 20px !important; margin: 0 !important; background: #fff !important;
+  -webkit-mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/64/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/64/1") center / contain no-repeat !important; }

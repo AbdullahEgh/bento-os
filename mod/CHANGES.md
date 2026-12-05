@@ -3,6 +3,11 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.458 (2026-12-05)
+- Settings: Claude is one card now, in two parts - In Vivaldi (Claude for Vivaldi) and Claude App (the connector) - with Claude's own logo.
+- Settings window: resize it from any edge or corner, like a window; it keeps its size. The green button goes back to the normal size.
+- Settings window: no longer always on top - click another window, a page or the desktop and it goes behind the windows. Click it, or the Settings widget, to bring it back.
+
 ## 1.0.457 (2026-12-05)
 - Settings window: the minimize button is off (grey), as in a Mac settings window. Close and bigger work as before.
 

@@ -3200,7 +3200,9 @@
       update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"] };
     const card = (col, title, sub, icon) => {
       const c = el("section", "lp-set-card"), h = el("h3");
-      if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i); }
+      if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i);
+        // 1.0.458: Claude's own logo (its shape from the Claude extension in this Vivaldi, at run time); none there: the drawn one
+        if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>'; }); } catch (e) {} }
       h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
@@ -3265,14 +3267,17 @@
       const c = card(0, "Claude", "", "claude"), line = el("p", "lp-set-ver"), how = el("ol", "lp-set-steps"), btns = el("div", "lp-set-btnrow");
       const open = url => chrome.tabs.create({ url, active: true }, () => { void chrome.runtime.lastError; closeSettings(); });
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      cols[0].prepend(c); c.append(line);                             // (1.0.441: first in Settings)
+      // 1.0.458: one card, two parts - Claude in Vivaldi (the extension) and the Claude app (the connector)
+      const part = (title) => { const d = el("div", "lp-set-part"); d.append(el("h4", "lp-set-sub", title)); c.append(d); return d; };
+      const p1 = part("In Vivaldi");
+      cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
       // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
       // Vivaldi, like Chrome, lets no program add an extension from a folder - Developer mode and a drag, or Load Unpacked
       const built = window.vosClaudeBuilt;
       const show = x => {
-        line.textContent = ""; how.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
-        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); c.setAttribute("data-ok", ""); return; }
-        if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); c.append(btns); return; }
+        line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); p1.setAttribute("data-ok", ""); return; }
+        if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
         if (!built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }   // (1.0.451: Windows too)
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
@@ -3284,7 +3289,7 @@
         else btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
         btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
-        c.append(how, btns);
+        p1.append(how, btns);
       };
       const recheck = () => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) {} };
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
@@ -3300,10 +3305,10 @@
           const st = window.vosBridgeState || {}, on = st.connected && Date.now() - st.at < 60000;
           app.textContent = on ? "Connected. Ask Claude to open apps, make desktops, split windows or switch desktops in Bento OS."
             : "Add Bento OS to the Claude app once - open \u201cBento OS.mcpb\u201d (Show Connector) with the Claude app and choose Install. Then keep the Claude app open.";
-          row.hidden = on;
+          row.hidden = on; app.parentElement?.toggleAttribute("data-ok", on);
         };
         const b = el("button", "lp-set-btn", "Show Connector"); tap(b, () => { try { vivaldi.utilities.openFolder(vo); } catch (e) {} }); row.append(b);
-        const c2 = card(0, "Claude App", "", "claude"); c.after(c2); c2.append(app, row); paint(); tm = setInterval(paint, 5000);
+        part("Claude App").append(app, row); paint(); tm = setInterval(paint, 5000);
       }
     }
     if (window.vosVersion) {
@@ -3401,8 +3406,11 @@
   /* 1.0.437: SETTINGS, A WINDOW OF ITS OWN - not a sheet over the desktop: it stays open while you use the desktop and
      your windows, moves by its title bar, and closes with its red button (or Escape). Built as before, then lifted out */
   let setWin = null, setWinAt = null;
-  function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true);
+  function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true); removeEventListener("pointerdown", setWinOut, true);
     w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => w.remove()); setTimeout(() => w.remove(), 600); return true; }
+  const setFront = on => { if (setWin && setWin.hasAttribute("data-back") === on) setWin.toggleAttribute("data-back", !on); };   // 1.0.458
+  let setBackAt = 0; const setWinOut = ev => { if (setWin && !setWin.contains(ev.target) && !setWin.hasAttribute("data-back")) { setFront(false); setBackAt = Date.now(); } };
+  try { chrome.tabs.onActivated.addListener(() => setFront(false)); } catch (e) {}
   const setWinKey = ev => { if (ev.key === "Escape" && setWin && setWin.contains(document.activeElement || null)) { ev.stopPropagation(); closeSettings(); } };
   function settingsWindow() {
     if (setWin) {                                                     // open already: to the front (the log, when asked)
@@ -3423,7 +3431,7 @@
       '<button type="button" class="vos-sl vos-sl-green" title="Bigger"></button><button type="button" class="vos-sl vos-sl-gray" title="Light / dark"></button>';
     const [bRed, bYel, bGrn, bGry] = lights.children;
     bYel.disabled = true; bYel.title = ""; bYel.setAttribute("aria-hidden", "true");   // 1.0.457: Settings doesn't minimize (as a Mac settings window)
-    const zoomIt = () => { const W0 = w.getBoundingClientRect(); w.toggleAttribute("data-big"); const W1 = w.getBoundingClientRect();
+    const zoomIt = () => { const W0 = w.getBoundingClientRect(); if (w.hasAttribute("data-sized")) { w.removeAttribute("data-sized"); vstore.set("vosSetSize", null); w.removeAttribute("data-big"); } else w.toggleAttribute("data-big"); const W1 = w.getBoundingClientRect();
       place(W0.left + (W0.width - W1.width) / 2, Math.max(8, W0.top + (W0.height - W1.height) / 2));
       w.animate([{ transform: `scale(${W0.width / W1.width}, ${W0.height / W1.height})` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };
     const look = v => { if (v) w.dataset.look = v; else delete w.dataset.look; bGry.title = "Light / dark (now " + (v || "as Bento OS") + ")"; };
@@ -3449,12 +3457,38 @@
       const up = e => { if (e.pointerId !== pid) return; head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); };
       head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
     });
+    // 1.0.458: SIZED FROM ANY EDGE OR CORNER, as a window (the size is kept); and NOT ALWAYS ON TOP: a click on another
+    // window, a page or the desktop puts it behind the windows; a click on it (or the Settings widget) brings it back
+    const size = (wd, ht) => { wd = Math.max(380, Math.min(innerWidth - 16, wd)); ht = Math.max(260, Math.min(innerHeight - 16, ht));
+      w.style.setProperty("--vos-sw-w", wd + "px"); w.style.setProperty("--vos-sw-h", ht + "px"); w.setAttribute("data-sized", ""); w.removeAttribute("data-big"); return [wd, ht]; };
+    vstore.get("vosSetSize").then(v => { if (v && v.w && v.h && setWin === w) { size(v.w, v.h); place(parseFloat(w.style.left), parseFloat(w.style.top)); } });
+    for (const k of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+      const g = document.createElement("div"); g.className = "vos-setwin-grip"; g.dataset.edge = k; w.append(g);
+      g.addEventListener("pointerdown", ev => {
+        if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
+        const r = w.getBoundingClientRect(), x0 = ev.clientX, y0 = ev.clientY, pid = ev.pointerId; try { g.setPointerCapture(pid); } catch (e) {}
+        let last = [r.width, r.height];
+        const mv = e => { if (e.pointerId !== pid) return; const dx = e.clientX - x0, dy = e.clientY - y0;
+          const wd = r.width + (k.includes("e") ? dx : k.includes("w") ? -dx : 0), ht = r.height + (k.includes("s") ? dy : k.includes("n") ? -dy : 0);
+          last = size(wd, ht);
+          w.style.left = (k.includes("w") ? r.right - last[0] : r.left) + "px"; w.style.top = (k.includes("n") ? r.bottom - last[1] : r.top) + "px";
+          setWinAt = { x: parseFloat(w.style.left), y: parseFloat(w.style.top) }; };
+        const up = e => { if (e.pointerId !== pid) return; g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); vstore.set("vosSetSize", { w: last[0], h: last[1] }); };
+        g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+      });
+    }
+    w.addEventListener("pointerdown", () => setFront(true), true);
+    w.addEventListener("focusin", () => setFront(true));
+    w.addEventListener("focusout", ev => { if (!ev.relatedTarget || !w.contains(ev.relatedTarget)) setFront(false); });
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) w.addEventListener(t, ev => ev.stopPropagation());
+    addEventListener("pointerdown", setWinOut, true);
     addEventListener("keydown", setWinKey, true);
     w.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
     setWin = w; w.focus({ preventScroll: true });
   }
-  window.vosSettings = () => { if (setWin) closeSettings(); else settingsWindow(); };   // the tab bar's widget
+  window.vosSettings = () => {   // the tab bar's widget (1.0.458: behind the windows: to the front; put behind by this very click: it was in front - close)
+    if (setWin && setWin.hasAttribute("data-back") && Date.now() - setBackAt > 400) { setFront(true); setWin.focus({ preventScroll: true }); setWin.animate([{ transform: "scale(0.985)" }, { transform: "none" }], { duration: 160 }); }
+    else if (setWin) closeSettings(); else settingsWindow(); };
   function openSettings() {                        // Vivaldi's Settings
     if (lp && !lp.desktop) close(true, true); else if (lp) close();
     chrome.tabs.create({ url: "vivaldi://settings/" }, () => void chrome.runtime.lastError);
