@@ -8,7 +8,21 @@ UD="$HOME/Library/Application Support/Vivaldi"; VO="$UD/VivaldiOS"; P="$UD/Defau
 RES="/Applications/Vivaldi.app/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resources/vivaldi"
 UPD="$HOME/Applications/Vivaldi OS Updater.app"
 flag() { plutil -extract "vivaldi.context_dialogs.seen.$1" raw -o - "$P" 2>/dev/null; }
-[[ "$(flag bento-os-auto-update)" == false ]] && exit 0
+# 1.0.462/463: VIVALDI'S BENTO OS ICON FOLLOWS BENTO OS'S LOOK - Bento OS's own Light / Dark (it notes it in Vivaldi's Preferences
+# as bento-os-dark; it follows the Mac unless you chose the other look), else the Mac's. Vivaldi OS Updater changes it (macOS
+# lets only it change Vivaldi). "icon": only this - run by com.vivaldios.icon each time Vivaldi's Preferences change (seconds)
+icon_check() {
+  [[ -f "$VO/icons/mode" && -d "$UPD" ]] || return 0
+  local m f; f="$(flag bento-os-dark)"
+  if [[ "$f" == true ]]; then m=dark; elif [[ "$f" == false ]]; then m=light
+  else m=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && m=dark; fi
+  [[ "$(cat "$VO/icons/mode")" == "$m" ]] && return 0
+  local T="$VO/icons/tried"                                          # (the same look tried in the last 2 minutes: not again yet)
+  [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) < 120 )) && return 0
+  echo "$m $(date +%s)" > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"
+}
+if [[ "${1:-}" == icon ]]; then icon_check; exit 0; fi
+[[ "$(flag bento-os-auto-update)" == false ]] && { icon_check; exit 0; }
 [[ -d "$UPD" ]] || exit 0
 # 1.0.459: no Bento OS in Vivaldi (Vivaldi updated itself): put it back now (at most every 30 minutes), so the next start has
 # it. 1.0.462: also while Vivaldi is open (you start Vivaldi from its own icon now) - then, once it is back, one question:
@@ -26,17 +40,7 @@ if [[ -f "$VO/repaired-while-open" ]]; then
   fi
   exit 0
 fi
-# 1.0.462: Light / Dark changed: Vivaldi's Bento OS icon follows (Vivaldi OS Updater changes it - macOS lets only it change
-# Vivaldi). Tried at most every 30 minutes for the same look
-if [[ -f "$VO/icons/mode" ]]; then
-  m=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && m=dark
-  if [[ "$(cat "$VO/icons/mode")" != "$m" ]]; then
-    T="$VO/icons/tried"
-    if ! [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] || (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) >= 1800 )); then
-      echo "$m $(date +%s)" > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"; exit 0
-    fi
-  fi
-fi
+icon_check
 have="$(sed -n 's/.*vosVersion = "\([0-9.]*\)".*/\1/p' "$RES/custom-version.js")"
 repo="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$RES/custom-version.js")"; repo="${repo:-AbdullahEgh/bento-os}"
 [[ "$(flag bento-os-beta)" == true ]] && repo="AbdullahEgh/bento-os-beta"

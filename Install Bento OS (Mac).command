@@ -91,6 +91,7 @@ if [[ "$MODE" == "--uninstall" ]]; then
   P="$USERDATA/Default/Preferences"
   [[ -f "$P" ]] && osascript -l JavaScript -e 'ObjC.import("Foundation"); function run(a) { const p = a[0], s = $.NSString.stringWithContentsOfFileEncodingError(p, 4, null).js, o = JSON.parse(s); if (o.vivaldi?.appearance) delete o.vivaldi.appearance.css_ui_mods_directory; $(JSON.stringify(o)).writeToFileAtomicallyEncodingError(p, true, 4, null); return "ok"; }' "$P" >/dev/null
   launchctl bootout "gui/$(id -u)/com.vivaldios.autoupdate" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.autoupdate.plist"
+  launchctl bootout "gui/$(id -u)/com.vivaldios.icon" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.icon.plist"
   rm -rf "$USERDATA/VivaldiOS/css" "$HOME/Applications/Vivaldi OS Updater.app" "$USERDATA/VivaldiOS/auto-update-mac.sh"
   echo "settings applied (CSS mods off)"
   open -a Vivaldi --args --restore-last-session
@@ -236,6 +237,23 @@ PL
       launchctl bootstrap "gui/$(id -u)" "$LA" 2>/dev/null || true
     else rm -f "$NEW"; fi
     echo "automatic updates: checking every 2 minutes"
+    # 1.0.463: Vivaldi's Bento OS icon follows Bento OS's Light / Dark within seconds: looked at when Vivaldi's Preferences change
+    LI="$HOME/Library/LaunchAgents/com.vivaldios.icon.plist"; NEW="$(mktemp)"
+    cat > "$NEW" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.vivaldios.icon</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$AU</string><string>icon</string></array>
+  <key>WatchPaths</key><array><string>$USERDATA/Default/Preferences</string></array>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+</dict></plist>
+PL
+    if ! cmp -s "$NEW" "$LI" || ! launchctl print "gui/$(id -u)/com.vivaldios.icon" >/dev/null 2>&1; then
+      mv "$NEW" "$LI"; launchctl bootout "gui/$(id -u)/com.vivaldios.icon" 2>/dev/null || true; launchctl bootstrap "gui/$(id -u)" "$LI" 2>/dev/null || true
+    else rm -f "$NEW"; fi
   fi
 fi
 
@@ -274,7 +292,8 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
   VIC="$USERDATA/VivaldiOS/icons"; mkdir -p "$VIC"
   if [[ -f "$PKG/installer/launcher-icon/bento-light.icns" && -f "$PKG/installer/launcher-icon/set-icon.js" ]]; then
     cp "$PKG/installer/launcher-icon/bento-light.icns" "$PKG/installer/launcher-icon/bento-dark.icns" "$PKG/installer/launcher-icon/set-icon.js" "$VIC/"
-    MODE=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && MODE=dark
+    MODE=light; F="$(plutil -extract vivaldi.context_dialogs.seen.bento-os-dark raw -o - "$USERDATA/Default/Preferences" 2>/dev/null)"   # (1.0.463: Bento OS's look, else the Mac's)
+    if [[ "$F" == true ]]; then MODE=dark; elif [[ "$F" != false && "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]]; then MODE=dark; fi
     if [[ "$(cat "$VIC/mode" 2>/dev/null)" != "$MODE" || ! -e "/Applications/Vivaldi.app/Icon"$'\r' ]]; then
       if [[ "$(osascript -l JavaScript "$VIC/set-icon.js" "$VIC/bento-$MODE.icns" /Applications/Vivaldi.app 2>/dev/null)" == ok ]]; then
         echo "$MODE" > "$VIC/mode"; echo "Vivaldi: the Bento OS icon ($MODE)"

@@ -813,6 +813,12 @@
     document.getElementById("browser")?.removeAttribute("data-launchpad");
     fn();
   }
+  // 1.0.463: A RIGHT-CLICK MENU IS ALWAYS ON TOP - put in Vivaldi's window itself, not in the desktop's / Launchpad's layer
+  // (that layer is under the Claude popup and the windows: no z-index of a menu in it could get over them)
+  function menuOnTop(m) {
+    m.classList.add("vos-vars"); m.style.position = "fixed";
+    (document.getElementById("browser") || document.body).appendChild(m);
+  }
   function showMenu(n, x, y) {
     closeMenu();
     const m = document.createElement("div");
@@ -852,7 +858,7 @@
     }, "lp-danger");
     m.addEventListener("click", ev => ev.stopPropagation());
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
-    lp.layer.appendChild(m);
+    menuOnTop(m);
     const w = m.offsetWidth, h = m.offsetHeight;
     const mx = Math.min(x, innerWidth - w - 8), my = Math.min(y, innerHeight - h - 8);
     m.style.left = mx + "px"; m.style.top = my + "px";
@@ -882,7 +888,7 @@
     add("Check for Updates…", () => checkUpdate(true));   // 1.0.435: back in the desktop menu
     m.addEventListener("click", ev => ev.stopPropagation());
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
-    lp.layer.appendChild(m);
+    menuOnTop(m);
     const w = m.offsetWidth, h = m.offsetHeight, r = lp.layer.getBoundingClientRect();
     const mx = Math.min(x, innerWidth - w - 8), my = Math.min(y, innerHeight - h - 8);
     m.style.left = mx + "px"; m.style.top = my + "px";
@@ -3553,6 +3559,20 @@
     const d = { ...((await pref(UPD_PREF)) || {}) }; d[k] = !!v;
     return prefPut(UPD_PREF, d);
   }
+  // 1.0.463: Bento OS's look (its own Light / Dark, or the Mac's when it follows it) noted in Vivaldi's Preferences as
+  // bento-os-dark: Vivaldi's Bento OS icon (Dock, Finder) follows it - read outside Vivaldi (installer/auto-update-mac.sh)
+  let lookNoted = null, lookNoteT = 0;
+  const noteLook = async () => {
+    let d; try { d = await isDarkNow(); } catch (e) { return; }
+    if (typeof d !== "boolean" || d === lookNoted) return;
+    lookNoted = d;
+    if (((await pref(UPD_PREF)) || {})["bento-os-dark"] !== d) await setUpdOpt("bento-os-dark", d);
+  };
+  setTimeout(noteLook, 4000);
+  (function watchLook() {
+    const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000);
+    new MutationObserver(() => { clearTimeout(lookNoteT); lookNoteT = setTimeout(noteLook, 900); }).observe(b, { attributes: true, attributeFilter: ["class"] });
+  })();
   const chanRepo = async () => ((await updOpts()).beta ? BETA_REPO : window.vosRepo);
   async function latestTag(repo) {
     repo = repo || (await chanRepo());

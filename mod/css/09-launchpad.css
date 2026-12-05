@@ -1952,3 +1952,6 @@
 #browser .lp-settings .lp-set-part[data-ok] .lp-set-ver::before { content: "\2713  " !important; color: #30b14c !important; font-weight: 700 !important; }
 #browser .lp-set-ic .lp-set-claude-logo { display: block !important; width: 20px !important; height: 20px !important; margin: 0 !important; background: #fff !important;
   -webkit-mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/64/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/64/1") center / contain no-repeat !important; }
+/* 1.0.463: A RIGHT-CLICK MENU IS ALWAYS ON TOP - over the Claude popup (2147482000) and every window: Launchpad's, the tab
+   bar's and its widgets' menus (the desktop's, the window's and the timer's were already higher) */
+#browser > .lp-menu, #browser .lp-menu.lp-tb-fmt { z-index: 2147483300 !important; }

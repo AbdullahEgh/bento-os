@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.464 (2026-12-06)
+- Right-click menus are always on top: an app's menu on the desktop or in Launchpad, the desktop's and the tab bar's - never under the Claude popup or a window.
+- Vivaldi's Bento OS icon follows Bento OS's own Light / Dark (the Dark Mode switch too), not only the Mac's - and changes within seconds.
+
 ## 1.0.463 (2026-12-05)
 - Claude popup: the gray circle button, as a split pane has - it sets the chat's page size (100%, 85%, 70%; hold it for 100%), kept for next time.
 - Mac: where the Bento OS app's Dock tile was already gone, Vivaldi's tile comes back too.

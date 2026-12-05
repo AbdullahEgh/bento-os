@@ -39,7 +39,7 @@ on run
 	end try
 	if iconGo then
 		try
-			do shell script "d=" & quoted form of (vo & "icons") & "; m=light; [ \"$(defaults read -g AppleInterfaceStyle 2>/dev/null)\" = Dark ] && m=dark; [ \"$(osascript -l JavaScript \"$d/set-icon.js\" \"$d/bento-$m.icns\" /Applications/Vivaldi.app)\" = ok ] && echo $m > \"$d/mode\""
+			do shell script "d=" & quoted form of (vo & "icons") & "; f=$(plutil -extract vivaldi.context_dialogs.seen.bento-os-dark raw -o - \"$HOME/Library/Application Support/Vivaldi/Default/Preferences\" 2>/dev/null); m=light; if [ \"$f\" = true ]; then m=dark; elif [ \"$f\" != false ] && [ \"$(defaults read -g AppleInterfaceStyle 2>/dev/null)\" = Dark ]; then m=dark; fi; [ \"$(osascript -l JavaScript \"$d/set-icon.js\" \"$d/bento-$m.icns\" /Applications/Vivaldi.app)\" = ok ] && echo $m > \"$d/mode\""
 		end try
 		return
 	end if
