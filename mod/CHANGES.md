@@ -3,7 +3,11 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.441
+## 1.0.442
+- Settings' title bar is now the same as every app's: the same height, colours and buttons, its title in the middle with an icon, and it dims when you use another window
+- The light / dark button of Settings is on the right, where it is on the apps
+
+## 1.0.441 (2026-12-05)
 - Settings > Claude shows the real Claude for Vivaldi folder on your computer, ready to paste (no more %LOCALAPPDATA%)
 - Settings has a window title bar like other apps: close, put away, bigger, and a light / dark switch for the window
 - Claude is now first in Settings

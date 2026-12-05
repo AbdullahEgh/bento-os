@@ -3391,7 +3391,7 @@
     closeSheet();                                                     // (the sheet's own place goes - and the Launchpad, if it came for it)
     const head = box.querySelector(".lp-ios-head"), done = head?.querySelector(".lp-ios-done");
     if (done) done.remove();
-    // 1.0.441: a title bar as every window's - close, minimize, full size, and the grey one: light / dark (this window)
+    // 1.0.441: a title bar as every window's - close, minimize, full size, and (1.0.442: on the right, as on the apps) the grey one: light / dark
     const lights = document.createElement("div"); lights.className = "vos-setwin-lights";
     lights.innerHTML = '<button type="button" class="vos-sl vos-sl-red" title="Close"></button><button type="button" class="vos-sl vos-sl-yellow" title="Minimize"></button>' +
       '<button type="button" class="vos-sl vos-sl-green" title="Bigger"></button><button type="button" class="vos-sl vos-sl-gray" title="Light / dark"></button>';
