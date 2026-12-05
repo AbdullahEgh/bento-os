@@ -1510,6 +1510,61 @@ window.vosBeat = window.vosBeat || (() => {
       setTimeout(done, 2500);
     });
   }
+  /* 1.0.440: A NEW SPLIT, NO BLINK - Vivaldi draws every pane of a split anew when one joins (blank for ~0.1 s: it looked
+     like a reload). A picture of each page just before (its own, ~15 ms): each pane shows it until it is drawn again, and
+     the app that joins glides from where it was into its place. */
+  const pageShot = wv => new Promise(done => {                       // one page's own picture (windows over it are not in it)
+    if (!wv?.captureVisibleRegion || document.hidden || calm.matches) return done(null);
+    const t = setTimeout(() => done(null), 70);
+    try { wv.captureVisibleRegion({ format: "jpeg", quality: 85 }, url => { void chrome.runtime.lastError; clearTimeout(t); done(/^data:image/.test(url || "") ? url : null); }); }
+    catch (e) { clearTimeout(t); done(null); }
+  });
+  async function splitCover(src, target) {
+    const ids = [...new Set([String(src), ...(isTiled(pageOf(target)) ? membersOf(pageOf(target)) : [String(target)])])].filter(m => pageOf(m));
+    const wvOf = m => pageOf(m)?.querySelector("webview");
+    const box = m => { const pg = pageOf(m); return (pg?.querySelector("webview") || pg)?.getBoundingClientRect(); };   // (the page itself, not its title bar)
+    const olds = new Map(ids.map(m => [m, box(m)]));
+    const shots = new Map();
+    for (const m of ids) {                                            // (Vivaldi allows a couple a second: the ones that join first)
+      const f = olds.get(m); if (!f || f.width < 40 || f.height < 40) continue;
+      const u = await pageShot(wvOf(m)); if (u) shots.set(m, u);
+    }
+    if (!shots.size) return null;
+    return () => {
+      const t0 = performance.now(), covers = new Map();
+      const key = () => ids.map(m => { const r = box(m); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ""; }).join(";");
+      const start = key(); let prev = start, calmN = 0, done = false;
+      const fit = (c, l) => Object.assign(c.style, { left: l.left + "px", top: l.top + "px", width: l.width + "px", height: l.height + "px" });
+      const end = () => { if (done) return; done = true;
+        setTimeout(() => covers.forEach(c => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => c.remove())), 110);
+        setTimeout(() => covers.forEach(c => c.remove()), 1200); };
+      const step = () => {                                            // from the first frame the panes moved: each covered by its own
+        const now = key(), moved = now !== start, pgs = ids.map(pageOf);    //  page, following it until it is still (Vivaldi first lays a
+        if (moved && pgs.every(pg => pg && isTiled(pg))) {                  //  new split out over the whole screen, then it goes in its window)
+          const b = browserEl();
+          ids.forEach(m => {
+            const u = shots.get(m), f = olds.get(m), l = box(m); if (!u || !l || l.width < 40 || l.height < 40) return;
+            let c = covers.get(m);
+            if (!c) {
+              c = document.createElement("div"); c.className = "vos-split-cover";
+              c.style.cssText = `position:fixed;z-index:2147479000;pointer-events:none;overflow:hidden;background:#fff url("${u}") 0 0 / ${f.width}px ${f.height}px no-repeat;`;
+              b.appendChild(c); covers.set(m, c);
+              if (m === String(src)) {                                 // the one that joins: a short glide in, from the side it came from
+                const dx = f.left + f.width / 2 - (l.left + l.width / 2), dy = f.top + f.height / 2 - (l.top + l.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(36, d) / d;
+                c.animate([{ transform: `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px) scale(0.97)`, opacity: 0.6 }, { transform: "none", opacity: 1 }], { ...SPR_MOVE, fill: "none" });
+              }
+            }
+            fit(c, l);
+          });
+          calmN = now === prev ? calmN + 1 : 0;
+        }
+        prev = now;
+        if (calmN >= 2 || performance.now() - t0 > 900) return end();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+  }
   let zooming = false;
   const zoomShot = r => new Promise(done => {
     const cap = window.vivaldi?.thumbnails?.captureUI;
@@ -6062,6 +6117,7 @@ window.vosBeat = window.vosBeat || (() => {
   async function splitInto(src, target, side, pane, full) {   // full (1.0.434): a full-screen app's split - it stays full screen, no window
     const api = vivTile();
     if (!api) { LOG("tile: Vivaldi's split not found"); render(); return false; }
+    const land = await splitCover(src, target);                       // 1.0.440: no blank panes while Vivaldi draws them anew
     try {
       const wid = await winId(), all = api.store.getPages(wid);
       const tp = pageOf(target), refId = pane || (isTiled(tp) ? (splitFocus.get(String(target)) || target) : null);
@@ -6072,7 +6128,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (!ref || !g || !adds?.size) { render(); return false; }
         if (!full) { dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the split window keeps its place
           lastOver = { id: String(target), t: Date.now() }; raise(target); }
-        render();
+        render(); land?.();
         await api.addTo(g, adds, ref, side);                          // Vivaldi's own add: beside that pane, nested as Vivaldi does it
         setTimeout(readTiling, 400);
         queueRender();
@@ -6083,7 +6139,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (!list || list.size !== 2) { render(); return false; }
       if (!full) { dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the target keeps its place
         lastOver = { id: String(target), t: Date.now() }; raise(target); }
-        render();
+        render(); land?.();
       await api.tile(list, side === "left" || side === "right" ? "row" : "column");
       queueRender();
       return true;

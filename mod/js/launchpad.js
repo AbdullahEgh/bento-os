@@ -3601,6 +3601,35 @@
       : '<svg viewBox="0 0 20 20"><circle cx="10" cy="6" r="1.3" fill="currentColor"/><path d="M10 9.2v5.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
     n.classList.add("vos-has-ico"); n.prepend(i);
   }
+  /* 1.0.440: notifications, alive - the icon pops in, the points follow one by one, a swipe up puts it away, and one
+     that was due to go while you read it goes a moment after the pointer leaves it */
+  function noteMotion(n, close) {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      n.querySelector(".vos-note-ico")?.animate([{ transform: "scale(0.5)", opacity: 0 }, { transform: "scale(1.08)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }],
+        { duration: 380, delay: 90, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)", fill: "backwards" });
+      [...n.querySelectorAll("li")].slice(0, 6).forEach((li, i) => li.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+        { duration: 220, delay: 140 + i * 45, easing: "ease-out", fill: "backwards" }));
+    }
+    let y0 = null, pid = null, dy = 0;
+    n.addEventListener("pointerdown", ev => { if (ev.button !== 0 || ev.target.closest("button, a, input")) return; y0 = ev.clientY; pid = ev.pointerId; dy = 0; });
+    n.addEventListener("pointermove", ev => {
+      if (ev.pointerId !== pid || y0 == null) return;
+      dy = Math.min(0, ev.clientY - y0) + Math.max(0, ev.clientY - y0) * 0.15;   // (up follows the pointer; down only a little)
+      if (Math.abs(dy) > 3) { try { n.setPointerCapture(pid); } catch (e) {} n.style.setProperty("transform", `translate(-50%, ${dy}px)`); n.style.setProperty("opacity", String(Math.max(0.3, 1 + dy / 120))); }
+    });
+    const up = ev => {
+      if (ev.pointerId !== pid || y0 == null) return; y0 = null;
+      if (dy < -28) { n.animate([{ transform: `translate(-50%, ${dy}px)`, opacity: n.style.opacity || 1 }, { transform: `translate(-50%, ${dy - 40}px)`, opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()); close.swiped = true; return; }
+      if (dy) n.animate([{ transform: `translate(-50%, ${dy}px)` }, { transform: "translate(-50%, 0)" }], { duration: 260, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.15)" });
+      n.style.removeProperty("transform"); n.style.removeProperty("opacity"); dy = 0;
+    };
+    n.addEventListener("pointerup", up); n.addEventListener("pointercancel", up);
+    return ms => setTimeout(() => {                                   // its time is up: now, or once the pointer has left it
+      if (!n.isConnected) return;
+      if (!n.matches(":hover")) return close();
+      n.addEventListener("mouseleave", () => setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 1500), { once: true });
+    }, ms);
+  }
   function noteX(n, close) {
     const x = document.createElement("button"); x.type = "button"; x.className = "vos-note-x"; x.title = "Close"; x.setAttribute("aria-label", "Close");
     x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -3657,7 +3686,7 @@
         man.addEventListener("click", ev => { ev.stopPropagation(); copyRow.hidden = !copyRow.hidden; man.toggleAttribute("data-on", !copyRow.hidden); });
         n.appendChild(man);
       }
-    } else setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 8000);   // (a message: it goes by itself)
+    } else n.__later = 8000;                                         // (a message: it goes by itself)
     if (row.childElementCount) n.appendChild(row);
     if (n.__copy) n.appendChild(n.__copy);                          // copying: the last row, apart from Update Now
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
@@ -3667,6 +3696,7 @@
     (document.getElementById("browser") || document.body).appendChild(n);
     n.animate([{ opacity: 0, transform: "translate(-50%, -12px) scale(0.97)" }, { opacity: 1, transform: "translate(-50%, 0)" }],
               { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });   /* 1.0.401 perf: 320 -> 240 */
+    { const later = noteMotion(n, close); if (n.__later) later(n.__later); }
     updEl = n;
   }
   /* 1.0.429: a live update just took over in this window (js/0-live.js): said once, briefly */
@@ -3863,7 +3893,7 @@
     noteTop(n);
     (document.getElementById("browser") || document.body).appendChild(n);
     n.animate([{ opacity: 0, transform: "translate(-50%, -12px) scale(0.97)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });
-    setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 20000);
+    noteMotion(n, close)(20000);
   }
   setTimeout(whatsNew, window.__vosLive?.updated ? 900 : 4000);
   window.vosWhatsNew = whatsNew;

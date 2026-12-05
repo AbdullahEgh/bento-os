@@ -3,7 +3,12 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.439 — Claude for Vivaldi
+## 1.0.440
+- Making a split: the other apps keep showing their page (no blank, reload-like moment), and the app that joins glides in
+- Notifications: the icon pops in, the points follow one by one, swipe one up to put it away
+- A notification you are reading goes a moment after you move the pointer off it
+
+## 1.0.439 (2026-12-05) — Claude for Vivaldi
 - Claude can read and use your Vivaldi tabs: Bento OS makes Claude for Vivaldi from your own Claude extension
 - Settings > Claude: whether it is on, and how to switch to it
 

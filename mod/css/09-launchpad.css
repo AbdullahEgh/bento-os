@@ -1766,3 +1766,8 @@
 #browser .lp-settings .lp-set-steps li { display: list-item !important; list-style: decimal outside !important; }
 #browser .lp-settings .lp-set-btnrow { display: flex !important; gap: 8px !important; flex-wrap: wrap !important; }
 #browser .lp-settings .lp-set-card[data-ok] .lp-set-ver::before { content: "\2713  " !important; color: #30b14c !important; font-weight: 700 !important; }
+
+/* 1.0.440: a notification can be swiped up (it follows the pointer) */
+#browser .vos-upd { touch-action: none !important; user-select: none !important; }
+#browser .vos-upd .vos-upd-btn, #browser .vos-upd .vos-note-x { transition: transform 0.12s ease, background-color 0.12s ease, opacity 0.12s ease !important; }
+#browser .vos-upd .vos-upd-btn:active { transform: scale(0.96) !important; }
