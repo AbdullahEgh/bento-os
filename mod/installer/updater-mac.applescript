@@ -1,10 +1,10 @@
 -- Vivaldi OS Updater (macOS). Two ways in, one rule: it only ever installs the latest official release of its channel
 -- (the channel of the installed build, set by the installer as __CHANNEL__, or AbdullahEgh/bento-os-beta with Beta Updates
 -- on in Bento OS's Settings), and only if it carries the signature of Bento OS's release key. It takes nothing from a link.
---  * vivaldios://update links: Bento OS's "Update" - installs in the background, no question (Terminal only without App Management)
+--  * vivaldios://update links: Bento OS's "Update" - installs in the background, no question, no window (1.0.448: never Terminal)
 --  * started by the background updater (auto-update-mac.sh, Automatic Updates): no question, no window. Vivaldi stays
 --    open; an update that would need a restart is left for Update Now. macOS lets it change Vivaldi only once it is allowed
---    in System Settings > Privacy & Security > App Management - until then it uses Terminal (a window that closes by itself)
+--    in System Settings > Privacy & Security > App Management - until then nothing is installed (Bento OS says how to allow it)
 
 on updateLine()
 	set p to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/Default/Preferences"
@@ -17,40 +17,15 @@ on updateLine()
 	return c & "d=$(mktemp -d) && v=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/$r/releases/latest) && v=${v##*/} && curl -fsSL " & u & " -o $d/v.command && curl -fsSL " & u & ".sig -o $d/v.sig && echo " & quoted form of k & " > $d/k && ssh-keygen -q -Y verify -f $d/k -I vivaldi-os -n vivaldi-os-release -s $d/v.sig < $d/v.command"
 end updateLine
 
-on inTerminal(cmd)
-	do shell script "rm -f /tmp/vivaldi-os-updated"
-	tell application "Terminal"
-		set t to do script cmd & " && touch /tmp/vivaldi-os-updated || echo 'NOT INSTALLED: the update could not be downloaded or its signature did not check out.'"
-		set w to front window
-	end tell
-	-- done: the Terminal window closes by itself (it stays open only if something went wrong)
-	repeat 600 times
-		delay 1
-		try
-			tell application "Terminal" to if not (busy of t) then exit repeat
-		on error
-			exit repeat
-		end try
-	end repeat
-	try
-		do shell script "test -e /tmp/vivaldi-os-updated"
-		tell application "Terminal" to close w saving no
-	end try
-end inTerminal
-
 on open location theURL
 	if theURL does not start with "vivaldios://update" then return
 	-- 1.0.434: Update in Bento OS's notification - no question, no window (it installs only the latest signed release);
 	-- Vivaldi stays open, or comes back with your tabs if this update needs a restart
 	set lg to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/auto-update.log"
+	-- 1.0.448: never a Terminal window - if macOS has not (yet) let this app change Vivaldi (App Management), the log says
+	-- so and Bento OS's notification, in Vivaldi, says how to allow it
 	try
 		do shell script updateLine() & " && bash $d/v.command > " & quoted form of lg & " 2>&1"
-	on error errText number n
-		-- 3: macOS has not (yet) let this app change Vivaldi (App Management): Terminal does it
-		if n is 3 then
-			tell application "Terminal" to activate
-			inTerminal(updateLine() & " && bash $d/v.command")
-		end if
 	end try
 end open location
 
@@ -67,8 +42,5 @@ on run
 	set lg to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/auto-update.log"
 	try
 		do shell script updateLine() & " && BENTO_AUTO=1 bash $d/v.command > " & quoted form of lg & " 2>&1"
-	on error errText number n
-		-- 3: macOS has not (yet) let this app change Vivaldi (App Management): Terminal does it, as for Update Now
-		if n is 3 then inTerminal(updateLine() & " && BENTO_AUTO=1 bash $d/v.command")
 	end try
 end run

@@ -3,6 +3,11 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.448 (2026-12-05)
+- Update (Mac) installs inside Vivaldi, in the background: no Terminal window any more. Its progress is in Bento OS's notification, and What's New says when it is in
+- If macOS hasn't yet let Vivaldi OS Updater change Vivaldi, the notification says so, with a button to that one setting (App Management)
+- The Claude widget and the Claude window show Claude's own icon
+
 ## 1.0.447 (2026-12-05)
 - WhatsApp: with the chats as pictures (or only the chat), its icon bar stays - Status, Channels, Communities, Settings and you can be clicked, and what you open shows; the pictures come back once you pick a chat or click in the chat
 

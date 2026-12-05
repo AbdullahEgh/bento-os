@@ -3534,9 +3534,23 @@
       // 1.0.434: no question and no Terminal - Vivaldi OS Updater installs it in the background, and What's New says when it is in
       const n = msg.closest(".vos-upd"), h = n?.querySelector(".vos-upd-title");
       if (h) h.textContent = "Updating Bento OS…";
-      msg.textContent = "Your tabs stay open. The first time, Vivaldi asks to open Vivaldi OS Updater: choose Open (tick Always allow).";
+      msg.textContent = "In the background - keep working, your tabs stay open. What's New shows when it is in. (The first time only, Vivaldi asks to open Vivaldi OS Updater: tick Always allow, then Open.)";
       n?.querySelector(".vos-upd-btns")?.remove();
       if (n && !n.querySelector(".vos-upd-prog")) { const pr = document.createElement("div"); pr.className = "vos-upd-prog"; pr.appendChild(document.createElement("i")); n.appendChild(pr); }
+      // 1.0.448: no Terminal window any more - if it is not in after a while, macOS stopped Vivaldi OS Updater (App Management,
+      // allowed once): said here, with the button to that setting
+      const was = window.vosVersion;
+      setTimeout(() => {
+        if (!n?.isConnected || window.vosVersion !== was) return;
+        if (h) h.textContent = "One step: allow Vivaldi OS Updater";
+        msg.textContent = "macOS asks you once to let Vivaldi OS Updater change Vivaldi: System Settings › Privacy & Security › App Management › turn on Vivaldi OS Updater. Then press Update again - from then on updates install by themselves.";
+        n.querySelector(".vos-upd-prog")?.remove();
+        const row = document.createElement("div"); row.className = "vos-upd-btns";
+        const mk = (label, fn, main) => { const x = document.createElement("button"); x.type = "button"; x.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); x.textContent = label; x.addEventListener("click", ev => { ev.stopPropagation(); fn(x); }); row.appendChild(x); };
+        mk("Open App Management", () => chrome.tabs.create({ url: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles", active: true }, () => void chrome.runtime.lastError), true);
+        mk("Update", x => macUpdate(x, msg));
+        n.appendChild(row);
+      }, 75000);
     });
   }
   /* RELEASE SIGNATURE: Update Now installs only a release signed with Bento OS's release key
@@ -3659,7 +3673,7 @@
     head.textContent = title || `Bento OS ${tag} is available`;
     const p = document.createElement("div"); p.className = "vos-upd-sub";
     p.textContent = sub || (isMac
-      ? `You have ${window.vosVersion}. Update Now asks once more, then runs the update in Terminal. Vivaldi stays open, unless the update needs a restart.`
+      ? `You have ${window.vosVersion}. Update installs it here, in the background - Vivaldi stays open, unless the update needs a restart.`
       : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
     n.append(head, p); noteIcon(n, tag ? "upd" : "note");
     const row = document.createElement("div"); row.className = "vos-upd-btns";
