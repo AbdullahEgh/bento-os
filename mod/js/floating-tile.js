@@ -9991,7 +9991,8 @@ window.vosBeat = window.vosBeat || (() => {
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
   function tellLook() { for (const f of frames.values()) lookFrame(f); grayMark(); }
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
-  const setChatLook = () => { chatLook = lookNow() === "dark" ? "light" : "dark"; store.set("vosChatLook", chatLook); tellLook(); };
+  const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
+    chatLook = v === os ? "" : v; store.set("vosChatLook", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
   const setChatZoom = z => { zoom = z; store.set("vosChatZoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };
   store.get("vosChatAt").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
@@ -10036,9 +10037,18 @@ window.vosBeat = window.vosBeat || (() => {
       const t = tabs?.[0]; if (chrome.runtime.lastError || !t) return;
       const panelTab = (() => { try { return JSON.parse(t.vivExtData || "{}").panelId != null; } catch (e) { return false; } })();
       if (panelTab || /^(chrome-extension|vivaldi|chrome|devtools):/.test(t.url || "")) return;   // (not a page Claude works on)
-      activeTab = t.id; show();
+      // 1.0.467: ONE CHAT PER DESKTOP. Claude's group holds every tab of the desktop (1.0.466), and Claude's page opened
+      // for a tab of another tab's group shows only "secondary tab" (the popup looked blank): so every tab of a desktop
+      // gets the chat its desktop already has
+      let ws = null; try { ws = JSON.parse(t.vivExtData || "{}").workspaceId ?? null; } catch (e) {}
+      let id = t.id;
+      if (!frames.has(id)) for (const [k, d] of frameDesk) if (frames.has(k) && d.win === t.windowId && d.ws === ws) { id = k; break; }
+      if (!frameDesk.has(id)) frameDesk.set(id, { win: t.windowId, ws });
+      activeTab = id; show();
     });
   }
+  const frameDesk = new Map();                                        // chat's tab -> its desktop {win, ws}
+  try { chrome.tabs.onRemoved.addListener(id => { frameDesk.delete(id); const f = frames.get(id); if (f) { frames.delete(id); f.remove(); if (activeTab === id) { activeTab = null; setActive(); } } }); } catch (e) {}
   // 1.0.451: a popup, not a window: no title bar or buttons, pinned to the widget - under it (above it when the tab bar is
   // at the bottom), its edges pull to size it (kept). The widget brings it out and puts it away; the chat goes on.
   const MIN_W = 320, MIN_H = 360, GAP = 8;

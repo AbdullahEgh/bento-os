@@ -3156,7 +3156,12 @@
   let lastOs = null;
   async function followOs() {
     const d = await osDark();
-    if (lastOs === null) { lastOs = d; return; }
+    if (lastOs === null) {                           // 1.0.467: Bento OS starts as the system is - a look held with the Dark
+      lastOs = d;                                    // Mode switch lasted until the system changed, so it could stay Light
+      if ((await isDarkNow()) !== d) window.vosAppearance.set(d);   // on a Dark Mac (or Dark on a Light one) for days
+      else if ((await modeThemes()).os?.light === (await modeThemes()).os?.dark) setDark(d).catch(() => {});   // (same look, but held: it follows again)
+      return;
+    }
     if (d === lastOs) return;
     lastOs = d;
     // the system changed: Vivaldi follows it again (your held look ends) - with the smooth switch when the look changes
