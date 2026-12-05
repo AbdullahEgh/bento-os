@@ -9953,12 +9953,13 @@ window.vosBeat = window.vosBeat || (() => {
 (() => {
   const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", PAGE = "sidepanel.html", KEEP = 3;
   const frames = new Map();                                           // app tab id -> its frame (most recent last)
-  let win = null, body = null, activeTab = null, size = { w: 400, h: 600 };
+  let win = null, body = null, activeTab = null, size = { w: 400, h: 600 }, at = null;   // at: where it was moved to ({cx, y}), or pinned (null)
   const store = {                                                     // (Vivaldi's window has no localStorage)
     get: k => new Promise(r => { try { chrome.storage.local.get(k, o => { void chrome.runtime.lastError; r(o ? o[k] : undefined); }); } catch (e) { r(undefined); } }),
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
+  store.get("vosChatAt").then(v => { if (v && typeof v.cx === "number" && typeof v.y === "number") at = v; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
@@ -9968,6 +9969,7 @@ window.vosBeat = window.vosBeat || (() => {
       f = document.createElement("webview"); f.className = "vos-chat-frame";
       f.setAttribute("src", `chrome-extension://${CID}/${PAGE}?tabId=${tab}`);
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
+      f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); setTimeout(show, 300); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
       f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
       body.appendChild(f);
@@ -9993,8 +9995,17 @@ window.vosBeat = window.vosBeat || (() => {
   // at the bottom), its edges pull to size it (kept). The widget brings it out and puts it away; the chat goes on.
   const MIN_W = 320, MIN_H = 360, GAP = 8;
   const below = () => !document.getElementById("browser")?.classList.contains("tabs-bottom");
-  function place() {                                                   // stick to the widget
+  function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
+    win.toggleAttribute("data-free", !!at);
+    if (at) {
+      const W = Math.min(size.w, innerWidth - 16), H = Math.max(200, Math.min(size.h, innerHeight - 16));
+      win.style.width = W + "px"; win.style.height = H + "px";
+      win.style.left = Math.min(Math.max(8, at.cx - W / 2), innerWidth - W - 8) + "px";
+      win.style.top = Math.min(Math.max(8, at.y), innerHeight - H - 8) + "px"; win.style.bottom = "";
+      win.dataset.side = "below"; win.style.setProperty("--vos-caret", W / 2 + "px");
+      return;
+    }
     const b = widget()?.getBoundingClientRect(), dn = below();
     const W = Math.min(size.w, innerWidth - 16), H = Math.min(size.h, innerHeight - 16 - (b?.height ? (dn ? b.bottom : innerHeight - b.top) + GAP : 0));
     win.style.width = W + "px"; win.style.height = Math.max(200, H) + "px";
@@ -10023,10 +10034,29 @@ window.vosBeat = window.vosBeat || (() => {
     const box = document.createElement("div"); box.className = "vos-chat-box";
     body = document.createElement("div"); body.className = "vos-chat-body";
     box.append(body); win.appendChild(box);
+    // 1.0.453: its handle (the top edge) moves it anywhere; double-click: back under the widget
+    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - double-click to put it back by the Claude widget";
+    hd.addEventListener("pointerdown", ev => {
+      if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
+      const r = win.getBoundingClientRect(), dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - r.top, pid = ev.pointerId;
+      try { hd.setPointerCapture(pid); } catch (e) {}
+      win.setAttribute("data-sizing", "");
+      const mv = e => { if (e.pointerId !== pid) return; at = { cx: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
+      const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
+        win?.removeAttribute("data-sizing"); if (at) store.set("vosChatAt", at); };
+      hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
+    });
+    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set("vosChatAt", null); place(); });
+    win.appendChild(hd);
+    // 1.0.453: the Chrome Web Store Claude (not Claude for Vivaldi) can't open or use tabs in Vivaldi: say so, and how
+    const note = document.createElement("div"); note.className = "vos-chat-note";
+    note.innerHTML = '<span>Claude can chat, but can\'t open or use your tabs yet: Vivaldi has the Chrome Web Store Claude. Add Claude for Vivaldi once.</span><button type="button">Set Up</button>';
+    note.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); minimize(); setTimeout(() => window.vosSettings?.(), 200); });
+    box.prepend(note);
     // the edges away from the widget size it: left, right, and the far one (and its two corners)
     for (const [k, ex, ey] of [["l", -1, 0], ["r", 1, 0], ["far", 0, 1], ["far-l", -1, 1], ["far-r", 1, 1]]) {
       const g = document.createElement("div"); g.className = "vos-chat-grip"; g.dataset.edge = k;
-      g.addEventListener("pointerdown", ev => grow(ev, ex, ey * (below() ? 1 : -1)));
+      g.addEventListener("pointerdown", ev => grow(ev, ex, ey * (at || below() ? 1 : -1)));
       g.addEventListener("dblclick", ev => { ev.stopPropagation(); size = { w: 400, h: 600 }; store.set("vosChatSize", size); place(); });
       win.appendChild(g);
     }
@@ -10045,7 +10075,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     if (!win) build();
     win.removeAttribute("data-min"); place();
-    setActive(); mark();
+    setActive(); mark(); checkKind();
     motion(true);
     win.focus({ preventScroll: true });
   }
@@ -10055,6 +10085,13 @@ window.vosBeat = window.vosBeat || (() => {
     a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); };
     win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 160); mark();
   }
+  function checkKind() {                                              // Claude for Vivaldi (has Bento OS's tab fix) or the store one
+    try { chrome.management.get(CID, x => { void chrome.runtime.lastError; win?.toggleAttribute("data-store", !!x && x.installType !== "development"); }); } catch (e) {}
+  }
+  try {                                                               // Claude turned off / on, removed, added: its pages start again
+    const again = id => { if ((id?.id || id) !== CID || !win) return; for (const f of frames.values()) f.remove(); frames.clear(); checkKind(); if (!win.hasAttribute("data-min")) setTimeout(show, 600); };
+    for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(again);
+  } catch (e) {}
   function close() {
     if (!win) return;
     const w = win; win = null; body = null; frames.clear(); mark();

@@ -3,6 +3,11 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.453 (2026-12-05)
+- Claude popup: drag its top edge (a small bar shows on hover) to move it anywhere; it stays there. Double-click the bar to pin it back by the Claude widget.
+- Claude popup: when Vivaldi has the Chrome Web Store Claude (it can chat but can't open or use your tabs), the popup says so, with Set Up (Settings > Claude: add Claude for Vivaldi once).
+- Claude popup: when Claude is reloaded or updated, its chat page starts again by itself - it stayed blank.
+
 ## 1.0.452 (2026-12-05)
 - Claude for Vivaldi can work on your tabs again: it stopped with "anchor tab group not established" before every browser action (open a tab, go to a site, read a page). Vivaldi kept its own empty tab groups in Claude's background part, so Claude could not set up the group it works in.
 - Claude for Vivaldi reloads by itself when only Bento OS's fix in it changed, not only when Claude itself is newer.

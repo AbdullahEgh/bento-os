@@ -92,9 +92,12 @@
       }
     ],
     "vivaldi.panels.position": 1,
-    "vivaldi.panels.window_defaults.barVisible": true,
-    "vivaldi.panels.window_defaults.contentVisible": true,
-    "vivaldi.panels.window_defaults.width": 463,
+    "vivaldi.panels.window_defaults": {
+      "barVisible": true,
+      "contentVisible": false,
+      "selectedPanel": "PanelWindow",
+      "width": 463
+    },
     "vivaldi.startpage": {
       "navigation": 2,
       "speed_dial": {
@@ -125,19 +128,7 @@
       "stacking": {
         "mode": 3,
         "open_accordions": [
-          "29629775-f563-4f78-bb19-f50846ce4cc0",
-          "9f175b9a-bdcb-4cde-9c34-693b2ecccc3f",
-          "fc58d534-6d7f-4e6f-9cfa-02eb412569ea",
-          "4b57fc17-f9a5-4dda-9507-ce9e21cf7f4b",
-          "56e6a475-ce7c-467d-9970-3d479a8f5065",
-          "7d5b3ad0-45b0-48e7-8611-8c5a55a31701",
-          "cd629e6b-8759-4020-a267-2054ab4496b4",
-          "bd57dd17-322c-48f1-926b-0faa1c040110",
-          "be08d3cb-af78-4093-92b7-8e5da5e0c358",
-          "94595ece-2389-435e-8521-5f9f9236a3a2",
-          "aac91030-9fa1-4eea-ac3c-4fcec74e5cc3",
-          "69213ef3-b60d-4bea-8980-1607150750cb",
-          "2aa0636f-32c0-4737-94d1-ec30724f52ed"
+          "b977fc16-2abc-4e66-9373-9377b16d02fb"
         ]
       },
       "visible": true

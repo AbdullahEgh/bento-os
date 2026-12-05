@@ -1844,7 +1844,21 @@
 #browser > .vos-chatwin > .vos-chat-box { position: relative !important; width: 100% !important; height: 100% !important; border-radius: 14px !important; overflow: hidden !important;
   background: #fff !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 22px rgba(0, 0, 0, 0.2), 0 22px 60px rgba(0, 0, 0, 0.16) !important; }
 #browser.theme-dark > .vos-chatwin > .vos-chat-box { background: #1f1f21 !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
-#browser > .vos-chatwin .vos-chat-body { position: absolute !important; inset: 0 !important; }
+#browser > .vos-chatwin > .vos-chat-box { display: flex !important; flex-direction: column !important; }
+#browser > .vos-chatwin .vos-chat-body { position: relative !important; flex: 1 1 auto !important; min-height: 0 !important; }
+/* 1.0.453: the store Claude can't use Vivaldi's tabs: a line above the chat says so (Set Up: Settings > Claude) */
+#browser > .vos-chatwin .vos-chat-note { display: none !important; flex: none !important; align-items: center !important; gap: 10px !important; padding: 16px 12px 10px 14px !important;
+  font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #6b4a14 !important; background: #fdf1dc !important; border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important; }
+#browser.theme-dark > .vos-chatwin .vos-chat-note { color: #f3d6a4 !important; background: #3a2f1e !important; border-bottom-color: rgba(255, 255, 255, 0.08) !important; }
+#browser > .vos-chatwin[data-store] .vos-chat-note { display: flex !important; }
+#browser > .vos-chatwin .vos-chat-note > span { flex: 1 1 auto !important; }
+#browser > .vos-chatwin .vos-chat-note > button { flex: none !important; border: 0 !important; border-radius: 7px !important; padding: 5px 11px !important; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #fff !important; background: #d97757 !important; cursor: pointer !important; }
+/* 1.0.453: its handle - the top edge, a small bar shows on hover: drag to move it, double-click to pin it back to the widget */
+#browser > .vos-chatwin > .vos-chat-handle { position: absolute !important; z-index: 3 !important; top: 3px !important; left: 50% !important; width: 120px !important; height: 12px !important; margin-left: -60px !important; cursor: grab !important; }
+#browser > .vos-chatwin[data-sizing] > .vos-chat-handle { cursor: grabbing !important; }
+#browser > .vos-chatwin > .vos-chat-handle::after { content: "" !important; position: absolute !important; left: 42px !important; right: 42px !important; top: 3px !important; height: 5px !important; border-radius: 3px !important;
+  background: rgba(127, 127, 127, 0.55) !important; opacity: 0 !important; transition: opacity 0.15s ease !important; }
+#browser > .vos-chatwin:hover > .vos-chat-handle::after, #browser > .vos-chatwin[data-sizing] > .vos-chat-handle::after { opacity: 1 !important; }
 #browser > .vos-chatwin .vos-chat-frame { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; border: 0 !important; visibility: hidden; }
 #browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
 #browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
