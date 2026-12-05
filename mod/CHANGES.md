@@ -3,7 +3,10 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.437
+## 1.0.438
+- Closing a pane of a full-screen split: the app that stays opens out smoothly into the space, with no blank moment
+
+## 1.0.437 (2026-12-05)
 - Bento OS Settings is a window: move it by its title bar, keep it open while you work
 - Smaller switches in Settings
 - Notifications have an icon: updated, available or a note

@@ -1471,6 +1471,45 @@ window.vosBeat = window.vosBeat || (() => {
      the page at its new size. Nothing is trimmed each frame (slow on a big window, a split most of all), no half-drawn page shows,
      and the wallpaper and the other windows stay behind it until it lands. The motion starts once the pages are drawn at their new
      size (the screen waits for them: those frames used to be lost from the motion). No picture: the plain move. */
+  /* 1.0.438: A PANE OF A FULL-SCREEN SPLIT CLOSES, THE OTHERS GROW INTO ITS PLACE - Vivaldi draws the app that stays anew
+     (blank for a moment, then all at once at its new size). Now its picture, taken just before, stays where it was, and the
+     app at its new size opens out from there into the space that came free, as the picture fades into it. */
+  function paneGrow(id, page) {
+    if (calm.matches) return null;
+    const stay = membersOf(page).filter(m => m !== id && pageOf(m)), olds = stay.map(m => pageOf(m).getBoundingClientRect());
+    if (!stay.length) return null;
+    return Promise.all(olds.map(r => zoomShot(r))).then(ims => () => {
+      const b = browserEl(), cover = [];
+      ims.forEach((im, i) => { if (!im) return; const r = olds[i], c = document.createElement("div"); c.className = "vos-grow-photo";
+        c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:2147480000;overflow:hidden;pointer-events:none;`;
+        im.style.cssText = "position:absolute;width:100%;height:100%;left:0;top:0;"; c.appendChild(im); b.appendChild(c); cover[i] = c; });
+      const t0 = performance.now();
+      const done = () => cover.forEach(c => c?.remove());
+      const wait = () => {                                            // its new page: drawn at its new size (1 s at most)
+        const pgs = stay.map(pageOf), moved = pgs.every((pg, i) => !pg || Math.abs(pg.getBoundingClientRect().width - olds[i].width) > 2 || Math.abs(pg.getBoundingClientRect().height - olds[i].height) > 2);
+        if (!moved && performance.now() - t0 < 1000) return requestAnimationFrame(wait);
+        let n = 0; const settle = () => (++n < 4 ? requestAnimationFrame(settle) : setTimeout(go, 60, pgs)); requestAnimationFrame(settle);
+      };
+      const go = pgs => {
+        pgs.forEach((pg, i) => {
+          const c = cover[i]; if (!pg || !pg.isConnected) return c?.remove();
+          const f = olds[i], l = pg.getBoundingClientRect();
+          const ins = [f.top - l.top, l.right - f.right, l.bottom - f.bottom, f.left - l.left].map(v => Math.max(0, v)), D = SPR_MOVE.duration, s0 = performance.now();
+          const step = () => {                                        // (inline: Bento's own pages say no clip, and win over an animation)
+            const k = Math.min(1, (performance.now() - s0) / D), e = 1 - Math.pow(1 - k, 3);
+            if (k >= 1 || !pg.isConnected) return pg.style.removeProperty("clip-path");
+            pg.style.setProperty("clip-path", `inset(${ins.map(v => (v * (1 - e)).toFixed(1) + "px").join(" ")} round ${(10 * (1 - e)).toFixed(1)}px)`, "important");
+            requestAnimationFrame(step);
+          };
+          step();
+          c?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SPR_MOVE.duration * 0.55, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => c.remove());
+        });
+        setTimeout(done, SPR_MOVE.duration + 200);
+      };
+      requestAnimationFrame(wait);
+      setTimeout(done, 2500);
+    });
+  }
   let zooming = false;
   const zoomShot = r => new Promise(done => {
     const cap = window.vivaldi?.thumbnails?.captureUI;
@@ -3167,6 +3206,7 @@ window.vosBeat = window.vosBeat || (() => {
     try {
       if (action === "close") {
         const wasFloating = floating.has(id);
+        const grow = tiled && !winOf(id) ? paneGrow(id, page) : null;   // 1.0.438: a full-screen split's pane: the others grow into its place
         fade = await animateOut(el, "close");                       // stays invisible (fill) until removed
         if (closingPip) { const w = closingPip; closingPip = null; const ps = pip.filter(p => p !== w).map(p => targetOf(pageOf(p))); if (pipOff(w)) flip(ps, () => render()); }   // gone: the others close up
         if (wasFloating) {
@@ -3195,7 +3235,7 @@ window.vosBeat = window.vosBeat || (() => {
         }
         const group = groupFloat.has(id) ? membersOf(page).map(tabIdOf).filter(Boolean) : null;
         if (group && group.length) removeTabs(group);               // a floating split: all its tabs
-        else if (tiled) vivaldiClose(page)?.click();
+        else if (tiled) { const g = grow && await grow; vivaldiClose(page)?.click(); g?.(); }
         else if (tabIdOf(id)) removeTabs([tabIdOf(id)]);
         const f = fade;
         setTimeout(() => { if (pageOf(id)) f?.cancel(); }, 1500);   // not closed after all: show again
