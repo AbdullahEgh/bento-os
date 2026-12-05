@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "bento-os",
   "display_name": "Bento OS",
-  "version": "1.0.454",
+  "version": "1.0.456",
   "description": "Lets Claude use Bento OS in Vivaldi: open apps and pages, organise desktops (sets of apps), split view, tabs.",
   "author": { "name": "Bento OS" },
   "server": {
