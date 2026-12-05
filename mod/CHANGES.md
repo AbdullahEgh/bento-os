@@ -3,6 +3,9 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.457 (2026-12-05)
+- Settings window: the minimize button is off (grey), as in a Mac settings window. Close and bigger work as before.
+
 ## 1.0.456 (2026-12-05) — Claude can use Bento OS
 - New: the Bento OS connector for the Claude app. Claude can open your apps, make desktops with a set of apps, move tabs between desktops, put windows side by side in a split, switch desktops, show the desktop, notify you and switch light/dark. Install adds it: the Claude app asks once (Install). Settings > Claude App shows whether it is connected.
 - Only Bento OS can answer the connector: it uses a key made on your computer, and web pages can't reach it.

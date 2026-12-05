@@ -3422,6 +3422,7 @@
     lights.innerHTML = '<button type="button" class="vos-sl vos-sl-red" title="Close"></button><button type="button" class="vos-sl vos-sl-yellow" title="Minimize"></button>' +
       '<button type="button" class="vos-sl vos-sl-green" title="Bigger"></button><button type="button" class="vos-sl vos-sl-gray" title="Light / dark"></button>';
     const [bRed, bYel, bGrn, bGry] = lights.children;
+    bYel.disabled = true; bYel.title = ""; bYel.setAttribute("aria-hidden", "true");   // 1.0.457: Settings doesn't minimize (as a Mac settings window)
     const zoomIt = () => { const W0 = w.getBoundingClientRect(); w.toggleAttribute("data-big"); const W1 = w.getBoundingClientRect();
       place(W0.left + (W0.width - W1.width) / 2, Math.max(8, W0.top + (W0.height - W1.height) / 2));
       w.animate([{ transform: `scale(${W0.width / W1.width}, ${W0.height / W1.height})` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };

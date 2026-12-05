@@ -1916,3 +1916,6 @@
 /* 1.0.454: a notice with steps (Set Up Claude for Vivaldi) */
 #browser .vos-upd-steps { margin: 8px 0 2px !important; padding-left: 20px !important; font: 400 12.5px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif !important; text-align: left !important; }
 #browser .vos-upd-steps li { margin: 3px 0 !important; }
+
+/* 1.0.457: Settings' minimize button is off (grey, no sign, no click), as in a Mac settings window */
+#browser > .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-yellow[disabled] { background-color: rgba(128, 128, 128, 0.32) !important; background-image: none !important; filter: none !important; cursor: default !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12) !important; }
