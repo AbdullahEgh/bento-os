@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.461 (2026-12-05)
+- WhatsApp: with the chats folded (pictures only, or only the chat), what opens on the chat's right - search in the chat, contact info, media, starred - shows again, at its own width. Folding the chats no longer touches the right side.
+
 ## 1.0.460 (2026-12-05)
 - Claude popup: a click on its grabber shows the same window buttons as a split pane's grabber - a bar that comes out of the grabber, under it, and goes back in after the pointer leaves it.
 - The Claude widget in the tab bar: no dot under its icon anymore (it turns Claude's colour while the chat is open).

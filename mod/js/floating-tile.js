@@ -8751,7 +8751,14 @@ window.vosBeat = window.vosBeat || (() => {
       "[data-vos-wa-thin]{position:relative!important;padding-top:54px!important}",
       "[data-vos-wa-thin]>#vos-wa-find{display:grid!important;place-items:center;position:absolute;top:9px;left:50%;transform:translateX(-50%);width:38px;height:38px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(127,127,127,.16);color:inherit;cursor:pointer;z-index:6;visibility:visible!important}",
       "[data-vos-wa-thin]>#vos-wa-find:hover{background:rgba(127,127,127,.28)}",
-      "#vos-wa-find svg{width:19px;height:19px;visibility:visible!important}"
+      "#vos-wa-find svg{width:19px;height:19px;visibility:visible!important}",
+      // 1.0.461: the chats folded (pictures or away) never touch what opens on the chat's right (search in the chat, contact info,
+      // media...): the row is laid out by Bento OS - the strip, the chat, then each right panel at its own width (WhatsApp's grid
+      // would otherwise move the panels into the slots of the hidden left ones, where they got no room)
+      "[data-vos-wa-row]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important}",
+      "[data-vos-wa-row]>[data-vos-wa-pane]{flex:0 0 var(--vos-wa-pw)!important;width:var(--vos-wa-pw)!important;max-width:var(--vos-wa-pw)!important;min-width:0!important;grid-column:auto!important;position:relative!important;left:auto!important;right:auto!important}",
+      "[data-vos-wa-row]>[data-vos-wa-wide]{grid-column:auto!important}",
+      "[data-vos-wa-wide][data-vos-wa-fit]{width:auto!important;max-width:none!important}"
     ].join("");
     (document.head || document.documentElement).appendChild(st);
     const ICONS = [
@@ -8763,7 +8770,8 @@ window.vosBeat = window.vosBeat || (() => {
       for (let e = from; e && e !== document.documentElement; e = e.parentElement)
         if (!e.hasAttribute("data-vos-wa-fit") && parseFloat(getComputedStyle(e).minWidth) >= 300) e.setAttribute("data-vos-wa-fit", "");
     };
-    const clear = () => document.querySelectorAll("[data-vos-wa-off],[data-vos-wa-wide],[data-vos-wa-thin],[data-vos-wa-host],[data-vos-wa-rail]").forEach(e => { e.removeAttribute("data-vos-wa-off"); e.removeAttribute("data-vos-wa-wide"); e.removeAttribute("data-vos-wa-thin"); e.removeAttribute("data-vos-wa-host"); e.removeAttribute("data-vos-wa-rail"); });
+    const WA_ATTRS = ["data-vos-wa-off", "data-vos-wa-wide", "data-vos-wa-thin", "data-vos-wa-host", "data-vos-wa-rail", "data-vos-wa-row", "data-vos-wa-pane"];
+    const clear = () => document.querySelectorAll(WA_ATTRS.map(a => "[" + a + "]").join(",")).forEach(e => { for (const a of WA_ATTRS) e.removeAttribute(a); });
     const button = (host, float) => {
       let b = document.getElementById("vos-wa-btn");
       if (b && b.parentElement !== host) { b.remove(); b = null; }
@@ -8792,22 +8800,32 @@ window.vosBeat = window.vosBeat || (() => {
       if (!colChat || colChat.parentElement !== row) colChat = [...row.children].filter(x => x !== colList && x.getBoundingClientRect().width > 120).sort((p, q) => q.getBoundingClientRect().left - p.getBoundingClientRect().left)[0] || null;   // the empty panel: the right-most wide one
       if (!colChat) return;
       let lv = level(); if (!main && lv === 2) lv = 1;               // no chat open: the chats stay (as pictures at least)
-      const cl = colChat.getBoundingClientRect().left;
+      const cl = colChat.getBoundingClientRect().left, cr = colChat.getBoundingClientRect().right;
+      // 1.0.461: the panels open on the chat's right, measured as WhatsApp lays them out (before anything is folded)
+      const panes = lv >= 1 ? [...row.children].filter(x => x !== colList && x !== colChat && getComputedStyle(x).display !== "none" && x.getBoundingClientRect().width > 40 && x.getBoundingClientRect().left >= cr - 4) : [];
+      const paneW = panes.map(x => Math.round(x.getBoundingClientRect().width));
       if (lv >= 1) {
         // every other left panel away (the drawer in that row) - 1.0.447: but never WhatsApp's icon bar (Chats, Status, Channels,
         // Communities, Settings, you): it stays, and a click on it shows the whole side for a moment (as the search button does)
-        for (const x of row.children) if (x !== colList && x !== colChat && x.getBoundingClientRect().left < cl + 4) x.setAttribute("data-vos-wa-off", "");
+        // 1.0.461: all measured first, then folded (hiding one moved the others in WhatsApp's grid: a panel on the chat's
+        // right slid left and was taken for a left one - so search in the chat, contact info... never showed)
+        const offs = [], rails = [];
+        for (const x of row.children) if (x !== colList && x !== colChat && !panes.includes(x) && x.getBoundingClientRect().left < cl + 4) offs.push(x);
         for (let e = row; e && e.id !== "app"; e = e.parentElement) {
           const par = e.parentElement; if (!par) break;
           for (const x of par.children) {
             if (x === e || x.contains(colChat)) continue;
             const r = x.getBoundingClientRect();
-            if (r.right > colChat.getBoundingClientRect().left + 4 || r.height <= 200) continue;
-            if (r.width > 0 && r.width <= 110 && x.querySelector("button, [role=button]")) x.setAttribute("data-vos-wa-rail", "");   // (the icon bar)
-            else x.setAttribute("data-vos-wa-off", "");
+            if (r.right > cl + 4 || r.height <= 200) continue;
+            if (r.width > 0 && r.width <= 110 && x.querySelector("button, [role=button]")) rails.push(x);   // (the icon bar)
+            else offs.push(x);
           }
         }
+        for (const x of offs) x.setAttribute("data-vos-wa-off", "");
+        for (const x of rails) x.setAttribute("data-vos-wa-rail", "");
         colChat.setAttribute("data-vos-wa-wide", "");
+        row.setAttribute("data-vos-wa-row", "");
+        panes.forEach((x, i) => { x.setAttribute("data-vos-wa-pane", ""); const w = Math.min(paneW[i], Math.max(260, Math.round(innerWidth * 0.45))) + "px"; if (x.style.getPropertyValue("--vos-wa-pw") !== w) x.style.setProperty("--vos-wa-pw", w); });
         if (lv === 2) colList.setAttribute("data-vos-wa-off", "");
         else {                                                       // the chats as their pictures: only the list, a narrow strip
           colList.setAttribute("data-vos-wa-thin", "");
