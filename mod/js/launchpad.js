@@ -879,6 +879,7 @@
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => sheetOnly(settingsSheet));
     add("Vivaldi Settings…", openSettings);
+    add("Check for Updates…", () => checkUpdate(true));   // 1.0.435: back in the desktop menu
     m.addEventListener("click", ev => ev.stopPropagation());
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
     lp.layer.appendChild(m);
@@ -3483,6 +3484,11 @@
   let updEl = null;
   /* 1.0.434: NOTIFICATIONS - at the top centre, in the row of the window buttons; an X on hover closes them (as the
      Desktops panel's), no OK / Later buttons */
+  function noteTop(n) {                              // 1.0.435: under the tab bar when it is at the top (in the row of the window buttons when it is not)
+    const tb = document.querySelector("#tabs-tabbar-container, #tabs-container"), r = tb?.getBoundingClientRect();
+    const top = r && r.height > 0 && r.width > innerWidth / 3 && r.top < 60 ? Math.round(r.bottom + 8) : 6;
+    n.style.setProperty("--vos-note-top", top + "px");
+  }
   function noteX(n, close) {
     const x = document.createElement("button"); x.type = "button"; x.className = "vos-note-x"; x.title = "Close"; x.setAttribute("aria-label", "Close");
     x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -3545,6 +3551,7 @@
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
     // from the "New Update" button: go straight on (Windows: download and run; Mac: copy the line)
     if (install && tag) n.querySelector(".vos-upd-main")?.click();     // still inside your click: the clipboard allows it
+    noteTop(n);
     (document.getElementById("browser") || document.body).appendChild(n);
     n.animate([{ opacity: 0, transform: "translate(-50%, -12px) scale(0.97)" }, { opacity: 1, transform: "translate(-50%, 0)" }],
               { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });   /* 1.0.401 perf: 320 -> 240 */
@@ -3582,6 +3589,7 @@
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => sheetOnly(settingsSheet));
     add("Vivaldi Settings…", openSettings);
+    add("Check for Updates…", () => checkUpdate(true));   // 1.0.435: back in the desktop menu
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
     (document.getElementById("browser") || document.body).appendChild(m);
     m.style.position = "fixed";
@@ -3740,6 +3748,7 @@
     n.append(row);
     noteX(n, close);
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
+    noteTop(n);
     (document.getElementById("browser") || document.body).appendChild(n);
     n.animate([{ opacity: 0, transform: "translate(-50%, -12px) scale(0.97)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });
     setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 20000);

@@ -1408,16 +1408,16 @@ window.vosBeat = window.vosBeat || (() => {
     const w = 2 * Math.PI / response, z = damping, wd = w * Math.sqrt(Math.max(1e-6, 1 - z * z));
     const x = t => z >= 1 ? 1 - Math.exp(-w * t) * (1 + w * t)
       : 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
-    const T = Math.min(1.2, Math.max(0.25, -Math.log(0.002) / (z * w)));
+    const T = Math.min(1.2, Math.max(0.15, -Math.log(0.002) / (z * w)));   // (1.0.435: down to 0.15 s)
     const pts = [];
     for (let i = 0; i <= 48; i++) pts.push(+x(T * i / 48).toFixed(4));
     for (let i = 0, e = pts[48] || 1; i <= 48; i++) pts[i] = +(pts[i] / e).toFixed(4);   // 1.0.428: it arrives exactly (the last frame used to jump the ~1.5% left - 10px on a full screen window)
     return { easing: `linear(${pts.join(", ")})`, duration: Math.round(T * 1000) };
   }
-  const SPR_OPEN = spring(0.27, 0.88);   // open, close and minimize all take ~0.3 s   // a window zooms out of its icon, a hint of bounce
-  const SPR_MOVE = spring(0.255, 1.00);   // 1.0.401 perf: x0.75 (0.34 -> 0.255: ~336 -> ~252ms, the same curve)   // move / resize / place changes, Bento (1.0.321: a touch quicker than full screen's - still no bounce)
-  const SPR_SHUT = spring(0.30, 1.00);   // close / minimize: quick, no bounce
-  const SPR_GROW = spring(0.30, 1.00);   // (1.0.398: quicker - it was 0.4 s)   // 1.0.278: full screen in / out (a big size change): no bounce
+  const SPR_OPEN = spring(0.22, 0.88);   // 1.0.435: quicker (0.27 -> 0.22)   // open, close and minimize all take ~0.3 s   // a window zooms out of its icon, a hint of bounce
+  const SPR_MOVE = spring(0.20, 1.00);   // 1.0.435: quicker (0.255 -> 0.20, ~200 ms)   // 1.0.401 perf: x0.75 (0.34 -> 0.255: ~336 -> ~252ms, the same curve)   // move / resize / place changes, Bento (1.0.321: a touch quicker than full screen's - still no bounce)
+  const SPR_SHUT = spring(0.22, 1.00);   // 1.0.435: quicker (0.30 -> 0.22)   // close / minimize: quick, no bounce
+  const SPR_GROW = spring(0.20, 1.00);   // 1.0.435: full screen quicker (0.30 -> 0.20, ~300 -> ~200 ms)   // (1.0.398: quicker - it was 0.4 s)   // 1.0.278: full screen in / out (a big size change): no bounce
   const fadeTo = (el, from, to, ms, delay = 0) =>
     el.animate([{ filter: `opacity(${from})` }, { filter: `opacity(${to})` }],
                { duration: ms, delay, easing: "linear", fill: "both" });
@@ -2516,6 +2516,8 @@ window.vosBeat = window.vosBeat || (() => {
       }
       inSplit.delete(id);
       if (floating.has(id) || isStart(page)) continue;
+      { const was = (prevGroup.get(id) || "").split(",").filter(Boolean);   // 1.0.435: the last pane of a FULL-SCREEN split (the others closed):
+        if (was.length > 1 && !was.some(m => floating.has(m) || groupFloat.has(m) || minimized.has(m)) && was.every(m => m === id || !pageOf(m))) { queueRender(); continue; } }   // it stays full screen
       minKind.delete(id);
       floatNow(id, page);                                          // also clears a minimized tile
       if (!joining.has(id)) requestAnimationFrame(() => popIn(targetOf(pageOf(id))));   // (1.0.427: not one on its way into a split)
@@ -8187,6 +8189,10 @@ window.vosBeat = window.vosBeat || (() => {
     if (divider) return bridgeDivider(e, divider);
     { const st = t.closest?.(".vos-st-app[data-vos-pane-min]");       // 1.0.426: a minimized pane's icon on the title bar: a tab - it comes back
       if (st) { e.preventDefault(); e.stopPropagation(); return paneShow([st.dataset.id]); } }
+    { const x = e.clientX, y = e.clientY;                             // 1.0.435: a pane's icon and name on a split's title bar: a click (not a drag)
+      const st = [...document.querySelectorAll(".vos-st-app:not([data-vos-pane-min])")].find(a => { const r = a.getBoundingClientRect(); return r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; });
+      const pg = st && pageOf(st.dataset.id);                         // shows that pane's own buttons, as its strip does
+      if (pg && isTiled(pg)) addEventListener("pointerup", u => { if (Math.hypot(u.clientX - x, u.clientY - y) < 5) setTimeout(() => { activate(pg.dataset.id); render(); paneCtlToggle(pg); }, 0); }, { capture: true, once: true }); }
     const tabId = tabIdAt(t);                                       // a click on a tab in the tab bar
     if (tabId) {
       if (paneMin.has(String(tabId))) addEventListener("pointerup", () => setTimeout(() => { paneShow([String(tabId)]); if (activePage()?.dataset.id !== String(tabId)) activate(String(tabId)); }, 30), { capture: true, once: true });   // (after Vivaldi's own click: on a tab already active it goes to the one before)

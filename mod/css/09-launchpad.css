@@ -1246,7 +1246,7 @@
 /* the update notice (top centre, like an iOS / macOS notification) */
 #browser .vos-upd {
   position: fixed !important;
-  top: 6px !important;               /* 1.0.434: in the row of the window buttons */
+  top: var(--vos-note-top, 6px) !important;   /* 1.0.435: under a top tab bar (js: noteTop), else in the row of the window buttons */
   left: 50% !important;
   translate: none !important;
   transform: translate(-50%, 0);
@@ -1699,3 +1699,6 @@
 #browser .vos-upd > .vos-upd-prog { height: 4px !important; margin-top: 10px !important; border-radius: 2px !important; overflow: hidden !important; background: rgba(127, 127, 127, 0.2) !important; }
 #browser .vos-upd > .vos-upd-prog > i { display: block !important; width: 35% !important; height: 100% !important; border-radius: 2px !important; background: var(--lp-blue, #007aff) !important; animation: vos-upd-run 1.3s ease-in-out infinite !important; }
 @keyframes vos-upd-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+/* 1.0.435: Vivaldi's tab preview (hovering a tab in the tab bar) over every window and its title bar */
+#browser #vivaldi-tooltip .tooltip { z-index: 2147483200 !important; }

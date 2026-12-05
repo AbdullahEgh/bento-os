@@ -3,6 +3,14 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.435
+- Closing a pane of a full-screen split keeps the other app full screen
+- The tab preview shows above windows and their title bars
+- Check for Updates is back in the desktop menu
+- Windows open, move and go full screen faster
+- Click a pane's icon or name on a split's title bar for its buttons
+- Notifications sit under the tab bar when it is at the top
+
 ## 1.0.434
 - Notifications sit at the top, next to the window buttons
 - Close a notification with the X that shows on hover
