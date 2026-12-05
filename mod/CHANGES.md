@@ -3,6 +3,13 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.434
+- Notifications sit at the top, next to the window buttons
+- Close a notification with the X that shows on hover
+- Update installs in the background: no Terminal, no extra question
+- A link from a full-screen app opens beside it in the split
+- Apps you open yourself still get their own window
+
 ## 1.0.433
 - Updates install by themselves: no Update button to press (Settings > Update > Automatic Updates)
 - Vivaldi's own settings in an update are applied without closing Vivaldi

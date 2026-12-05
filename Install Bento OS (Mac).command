@@ -58,7 +58,7 @@ can_live() {
   cmp -s "$PKG/js/0-live.js" "$RES/custom-0-live.js" || return 1
   pid="$(pgrep -f "^$APP/Contents/MacOS/Vivaldi" | head -1)"; [[ -n "$pid" ]] || return 1
   start="$(LC_ALL=C date -j -f '%a %b %e %T %Y' "$(LC_ALL=C ps -o lstart= -p "$pid" | xargs)" +%s 2>/dev/null)" || return 1
-  (( start > $(stat -f %m "$RES/custom-0-live.js") && start > $(stat -f %m "$WIN") )) || return 1      # (it started with the loader)
+  (( start >= $(stat -f %m "$RES/custom-0-live.js") && start >= $(stat -f %m "$WIN") )) || return 1      # (it started with the loader)
   for js in "$PKG"/js/*.js; do n="custom-$(basename "$js")"; [[ -f "$RES/$n" ]] && grep -q "src=\"$n\"" "$WIN" || return 1; done
   for old in "$RES"/custom-*.js; do n="$(basename "$old")"; [[ "$n" == custom-vivaldi-os-page-look.js || -f "$PKG/js/${n#custom-}" ]] || return 1; done
 }

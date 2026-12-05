@@ -3411,7 +3411,12 @@
       const go = () => void chrome.runtime.lastError;
       if (t) chrome.tabs.update(t.id, { url: "vivaldios://update" }, go);
       else chrome.tabs.create({ url: "vivaldios://update", active: true }, go);
-      msg.textContent = "If Vivaldi asks, choose Open Vivaldi OS Updater (tick Always allow). Then press Update. If nothing opens, use Terminal below.";
+      // 1.0.434: no question and no Terminal - Vivaldi OS Updater installs it in the background, and What's New says when it is in
+      const n = msg.closest(".vos-upd"), h = n?.querySelector(".vos-upd-title");
+      if (h) h.textContent = "Updating Bento OS…";
+      msg.textContent = "Your tabs stay open. The first time, Vivaldi asks to open Vivaldi OS Updater: choose Open (tick Always allow).";
+      n?.querySelector(".vos-upd-btns")?.remove();
+      if (n && !n.querySelector(".vos-upd-prog")) { const pr = document.createElement("div"); pr.className = "vos-upd-prog"; pr.appendChild(document.createElement("i")); n.appendChild(pr); }
     });
   }
   /* RELEASE SIGNATURE: Update Now installs only a release signed with Bento OS's release key
@@ -3476,6 +3481,15 @@
   }
   try { Object.defineProperty(window, "__vosSignedOk", { configurable: true, value: signedOk }); } catch (e) {}
   let updEl = null;
+  /* 1.0.434: NOTIFICATIONS - at the top centre, in the row of the window buttons; an X on hover closes them (as the
+     Desktops panel's), no OK / Later buttons */
+  function noteX(n, close) {
+    const x = document.createElement("button"); x.type = "button"; x.className = "vos-note-x"; x.title = "Close"; x.setAttribute("aria-label", "Close");
+    x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    x.addEventListener("pointerdown", ev => ev.stopPropagation());
+    x.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); close(); });
+    n.appendChild(x);
+  }
   function updateNotice(tag, title, sub, install) {
     updEl?.remove();
     const n = document.createElement("div");
@@ -3494,10 +3508,10 @@
       row.appendChild(b); return b;
     };
     const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%, -8px)" }], { duration: 130, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()) && setTimeout(() => n.remove(), 2500); if (updEl === n) updEl = null; };
+ noteX(n, () => { if (tag) vstore.set(UPD_KEY, tag); close(); });   // (an update: not again until a newer one - as Later was)
     if (tag) {
-      btn("Later", () => { vstore.set(UPD_KEY, tag); close(); });
       const auto = isMac || chrome.downloads?.download;
-      if (auto) btn("Update Now", b => (isMac ? macUpdate(b, p) : winUpdate(b, p, tag)), "vos-upd-main");
+      if (auto) btn("Update", b => (isMac ? macUpdate(b, p) : winUpdate(b, p, tag)), "vos-upd-main");
       // copying the line: a row of its own, apart from Update Now
       const copyRow = document.createElement("div"); copyRow.className = "vos-upd-copy";
       const cap = document.createElement("span"); cap.className = "vos-upd-copy-cap";
@@ -3525,8 +3539,8 @@
         man.addEventListener("click", ev => { ev.stopPropagation(); copyRow.hidden = !copyRow.hidden; man.toggleAttribute("data-on", !copyRow.hidden); });
         n.appendChild(man);
       }
-    } else btn("OK", close, "vos-upd-main");
-    n.appendChild(row);
+    } else setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 8000);   // (a message: it goes by itself)
+    if (row.childElementCount) n.appendChild(row);
     if (n.__copy) n.appendChild(n.__copy);                          // copying: the last row, apart from Update Now
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
     // from the "New Update" button: go straight on (Windows: download and run; Mac: copy the line)
@@ -3537,11 +3551,7 @@
     updEl = n;
   }
   /* 1.0.429: a live update just took over in this window (js/0-live.js): said once, briefly */
-  { const u = window.__vosLive?.updated;
-    if (u && Date.now() - u.at < 8000 && u.from && u.from !== window.vosVersion && document.hasFocus()) setTimeout(() => {
-      updateNotice(null, "Bento OS is updated", "Version " + window.vosVersion + ". Vivaldi stayed open.");
-      const n = updEl; setTimeout(() => { if (n && updEl === n) n.querySelector(".vos-upd-main")?.click(); }, 5000);
-    }, 900); }
+  /* (1.0.434: What's New says it now - one notification) */
   /* the desktop's right-click menu also with floating windows on it: a right-click on
      the wallpaper between them (not on a window) shows it; Launchpad items open it first */
   let deskEl = null;
@@ -3713,25 +3723,25 @@
     const notes = (Array.isArray(window.vosNotes) ? window.vosNotes : []).filter(n => newer(n.v, seen) && !newer(n.v, v));
     const items = notes.flatMap(n => n.items || []);
     document.querySelector(".vos-new")?.remove();
-    const n = document.createElement("div"); n.className = "vos-new vos-vars"; n.setAttribute("role", "status");
-    const h = document.createElement("div"); h.className = "vos-new-title"; h.textContent = "Bento OS " + v;
-    const sub = document.createElement("div"); sub.className = "vos-new-sub"; sub.textContent = "Updated · What's new";
+    updEl?.remove(); updEl = null;
+    const n = document.createElement("div"); n.className = "vos-new vos-upd vos-vars"; n.setAttribute("role", "status");
+    const h = document.createElement("div"); h.className = "vos-new-title vos-upd-title"; h.textContent = "Updated to " + v;
+    const sub = document.createElement("div"); sub.className = "vos-new-sub vos-upd-sub"; sub.textContent = "What's new";
     n.append(h, sub);
     if (items.length) {
       const ul = document.createElement("ul");
       for (const it of items.slice(0, 5)) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
       n.append(ul);
     }
-    const row = document.createElement("div"); row.className = "vos-new-btns";
-    const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(8px)" }], { duration: 160, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()); };
-    for (const [label, fn, main] of [["Update Log", () => { close(); settingsSheet.open = "log"; sheetOnly(settingsSheet); }], ["OK", close, 1]]) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "vos-new-btn" + (main ? " vos-new-main" : ""); b.textContent = label;
-      b.addEventListener("click", ev => { ev.stopPropagation(); fn(); }); row.append(b);
-    }
+    const row = document.createElement("div"); row.className = "vos-new-btns vos-upd-btns";
+    const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%, -8px)" }], { duration: 140, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()); };
+    { const b = document.createElement("button"); b.type = "button"; b.className = "vos-new-btn vos-upd-btn"; b.textContent = "Update Log";
+      b.addEventListener("click", ev => { ev.stopPropagation(); close(); settingsSheet.open = "log"; sheetOnly(settingsSheet); }); row.append(b); }
     n.append(row);
+    noteX(n, close);
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(n);
-    n.animate([{ opacity: 0, transform: "translateY(10px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    n.animate([{ opacity: 0, transform: "translate(-50%, -12px) scale(0.97)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.05)" });
     setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 20000);
   }
   setTimeout(whatsNew, window.__vosLive?.updated ? 900 : 4000);

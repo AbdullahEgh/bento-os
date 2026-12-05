@@ -1,7 +1,7 @@
 -- Vivaldi OS Updater (macOS). Two ways in, one rule: it only ever installs the latest official release of its channel
 -- (the channel of the installed build, set by the installer as __CHANNEL__, or AbdullahEgh/bento-os-beta with Beta Updates
 -- on in Bento OS's Settings), and only if it carries the signature of Bento OS's release key. It takes nothing from a link.
---  * vivaldios://update links: Bento OS's "Update Now" - it asks, then installs in Terminal
+--  * vivaldios://update links: Bento OS's "Update" - installs in the background, no question (Terminal only without App Management)
 --  * started by the background updater (auto-update-mac.sh, Automatic Updates): no question, no window. Vivaldi stays
 --    open; an update that would need a restart is left for Update Now. macOS lets it change Vivaldi only once it is allowed
 --    in System Settings > Privacy & Security > App Management - until then it uses Terminal (a window that closes by itself)
@@ -40,14 +40,18 @@ end inTerminal
 
 on open location theURL
 	if theURL does not start with "vivaldios://update" then return
-	activate
+	-- 1.0.434: Update in Bento OS's notification - no question, no window (it installs only the latest signed release);
+	-- Vivaldi stays open, or comes back with your tabs if this update needs a restart
+	set lg to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/auto-update.log"
 	try
-		display dialog "Update Bento OS now?" & return & return & "Vivaldi stays open. If this update needs a restart, it comes back with your tabs." buttons {"Cancel", "Update"} default button "Update" cancel button "Cancel" with title "Bento OS" with icon note
-	on error
-		return
+		do shell script updateLine() & " && bash $d/v.command > " & quoted form of lg & " 2>&1"
+	on error errText number n
+		-- 3: macOS has not (yet) let this app change Vivaldi (App Management): Terminal does it
+		if n is 3 then
+			tell application "Terminal" to activate
+			inTerminal(updateLine() & " && bash $d/v.command")
+		end if
 	end try
-	tell application "Terminal" to activate
-	inTerminal(updateLine() & " && bash $d/v.command")
 end open location
 
 on run

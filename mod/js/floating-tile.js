@@ -6017,7 +6017,7 @@ window.vosBeat = window.vosBeat || (() => {
       return false;                                                  // (never a flat re-split: the layout stays as it is)
     } catch (e) { LOG("rearrange", e); dropInfo = null; render(); return false; }
   }
-  async function splitInto(src, target, side, pane) {
+  async function splitInto(src, target, side, pane, full) {   // full (1.0.434): a full-screen app's split - it stays full screen, no window
     const api = vivTile();
     if (!api) { LOG("tile: Vivaldi's split not found"); render(); return false; }
     try {
@@ -6028,9 +6028,9 @@ window.vosBeat = window.vosBeat || (() => {
         const ref = all?.find?.(pg => pg.id === Number(refId)), g = ref?.vivExtData?.tiling?.id;
         const adds = all?.filter?.(pg => pg.id === Number(src));
         if (!ref || !g || !adds?.size) { render(); return false; }
-        dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the split window keeps its place
-        lastOver = { id: String(target), t: Date.now() };
-        raise(target); render();
+        if (!full) { dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the split window keeps its place
+          lastOver = { id: String(target), t: Date.now() }; raise(target); }
+        render();
         await api.addTo(g, adds, ref, side);                          // Vivaldi's own add: beside that pane, nested as Vivaldi does it
         setTimeout(readTiling, 400);
         queueRender();
@@ -6039,9 +6039,9 @@ window.vosBeat = window.vosBeat || (() => {
       const order = side === "left" || side === "top" ? [Number(src), Number(target)] : [Number(target), Number(src)];
       const list = all?.filter?.(pg => order.includes(pg.id))?.sortBy?.(pg => order.indexOf(pg.id));
       if (!list || list.size !== 2) { render(); return false; }
-      dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the target keeps its place
-      lastOver = { id: String(target), t: Date.now() };
-      raise(target); render();
+      if (!full) { dropInfo = { target: String(target), dragged: String(src), src: String(src), kind: "window", t: Date.now() };   // the target keeps its place
+        lastOver = { id: String(target), t: Date.now() }; raise(target); }
+        render();
       await api.tile(list, side === "left" || side === "right" ? "row" : "column");
       queueRender();
       return true;
@@ -9477,7 +9477,15 @@ window.vosBeat = window.vosBeat || (() => {
        a site's window.open) comes in as a split pane on the right of the app it was opened from, in that app's window,
        not as one more window on the desktop. Up to 4 panes in one window; past that (or from a pinned, minimized or
        Mission Control window) it opens as its own window, as before. Closing the pane gives the app its whole window back. */
-    const LINK_PANES = 4, linkDone = new Set();
+    const LINK_PANES = 4, LINK_FULL = "full", linkDone = new Set();
+    // 1.0.434: a link from a full-screen app: a full-screen split - the new tab on the right, never a window on the desktop
+    async function joinFull(id, op) {
+      let ok = false;
+      for (let k = 0; k < 8 && !ok && !isTiled(pageOf(id)); k++) { ok = await splitInto(id, op, "right", isTiled(pageOf(op)) ? op : null, true); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
+      for (let k = 0; k < 60 && !isTiled(pageOf(id)); k++) await new Promise(r => setTimeout(r, 50));
+      if (isTiled(pageOf(id))) { forget(id); inSplit.add(id); activate(id); render(); }
+      joinShow(id);
+    }
     // 1.0.425: Vivaldi gives a new tab no "opened from" - the browser's own navigation event names the page a link came from
     chrome.webNavigation?.onCreatedNavigationTarget?.addListener(d => {
       if (d?.sourceTabId == null || d.tabId == null || d.sourceTabId === d.tabId) return;
@@ -9487,17 +9495,22 @@ window.vosBeat = window.vosBeat || (() => {
       if (linkDone.has(id)) return; linkDone.add(id); setTimeout(() => linkDone.delete(id), 10000);
       const t0 = Date.now();
       const into = () => {                                             // the window it joins (none: its own window)
-        if (!pageOf(op)) return null;                                  // (its app closed meanwhile)
-        const w = winOf(op);
-        if (!w || !floating.has(w) || minimized.has(w) || pip.includes(w) || pip.includes(op) || awayWs(w) || mission) return null;
-        const g = splitOfTab.get(op), panes = g ? [...splitOfTab.values()].filter(v => v === g).length : 1;
-        return panes >= LINK_PANES ? null : w;
+        const pg = pageOf(op);
+        if (!pg) return null;                                          // (its app closed meanwhile)
+        const w = winOf(op), g = splitOfTab.get(op), panes = g ? [...splitOfTab.values()].filter(v => v === g).length : 1;
+        if (panes >= LINK_PANES || mission || pip.includes(op) || awayWs(op)) return null;
+        if (!w) {                                                      // 1.0.434: a FULL-SCREEN app (or a full-screen split): the link opens
+          return fullPage(op) || (isTiled(pg) && membersOf(pg).every(m => !floating.has(m))) ? LINK_FULL : null;   // beside it, full screen too (on this desktop)
+        }
+        if (!floating.has(w) || minimized.has(w) || pip.includes(w) || awayWs(w)) return null;
+        return w;
       };
-      { const w = into(); if (w) joinHide(id, w); }                                        // 1.0.427: straight into the split - never seen as a window first
+      { const w = into(); if (w) joinHide(id, w === LINK_FULL ? op : w); }                                        // 1.0.427: straight into the split - never seen as a window first
       const go = async () => {
         const w = into(); if (!w) return joinShow(id);
         if (isTiled(pageOf(id))) return joinShow(id);
         if (!pageOf(id) || !floating.has(id)) { if (Date.now() - t0 < 3000) setTimeout(go, 12); else joinShow(id); return; }   // (a window of its own for a moment, unseen: Vivaldi has its page then)
+        if (w === LINK_FULL) return joinFull(id, op);
         await joinInto(id, w, "right", isTiled(pageOf(op)) ? op : null);
       };
       setTimeout(go, 0);

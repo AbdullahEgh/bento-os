@@ -157,7 +157,7 @@ function Test-Live {
     $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
     if (-not $first) { return $false }
     $mark = @((Get-Item $loader).LastWriteTime, (Get-Item $page).LastWriteTime) | Sort-Object -Descending | Select-Object -First 1
-    if ($first.StartTime -le $mark) { return $false }                 # (it started with the loader)
+    if ($first.StartTime.AddSeconds(1) -lt $mark) { return $false }                 # (it started with the loader)
     if ($first.Path -and -not $first.Path.StartsWith($app, [StringComparison]::OrdinalIgnoreCase)) { return $false }
     $text = [IO.File]::ReadAllText($page)
     $names = @(Get-ChildItem (Join-Path $pkg 'js') -Filter *.js | ForEach-Object { "custom-$($_.Name)" })
