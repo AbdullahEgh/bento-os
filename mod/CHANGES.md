@@ -3,6 +3,9 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.436
+- WhatsApp: search your chats while the chat list is only pictures (the search button at its top)
+
 ## 1.0.435
 - Closing a pane of a full-screen split keeps the other app full screen
 - The tab preview shows above windows and their title bars

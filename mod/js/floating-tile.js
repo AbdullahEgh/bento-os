@@ -8627,7 +8627,8 @@ window.vosBeat = window.vosBeat || (() => {
     const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } };
     const band = () => innerWidth < CHAT ? 2 : innerWidth < SLIM ? 1 : 0;
     const key = () => "vosWaLevel2:" + ["wide", "slim", "chat"][band()];
-    const level = () => { const raw = get(key()), v = raw == null || raw === "" ? NaN : Number(raw); return v === 0 || v === 1 || v === 2 ? v : band(); };
+    let peek = false;                                  // 1.0.436: SEARCH with the chats as pictures - the whole list for a moment
+    const level = () => { if (peek) return 0; const raw = get(key()), v = raw == null || raw === "" ? NaN : Number(raw); return v === 0 || v === 1 || v === 2 ? v : band(); };
     const st = document.createElement("style"); st.id = "vos-wa";
     st.textContent = [
       "[data-vos-wa-off]{display:none!important}",
@@ -8644,7 +8645,12 @@ window.vosBeat = window.vosBeat || (() => {
       "#vos-wa-btn:hover{opacity:1;background:rgba(127,127,127,.18)}",
       "#vos-wa-btn svg{width:20px;height:20px}",
       "#vos-wa-btn.vos-wa-float{position:absolute;top:12px;left:12px;margin:0;z-index:50}",
-      "[data-vos-wa-host]{position:relative!important}"
+      "[data-vos-wa-host]{position:relative!important}",
+      "#vos-wa-find{display:none}",
+      "[data-vos-wa-thin]{position:relative!important;padding-top:54px!important}",
+      "[data-vos-wa-thin]>#vos-wa-find{display:grid!important;place-items:center;position:absolute;top:9px;left:50%;transform:translateX(-50%);width:38px;height:38px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(127,127,127,.16);color:inherit;cursor:pointer;z-index:6;visibility:visible!important}",
+      "[data-vos-wa-thin]>#vos-wa-find:hover{background:rgba(127,127,127,.28)}",
+      "#vos-wa-find svg{width:19px;height:19px;visibility:visible!important}"
     ].join("");
     (document.head || document.documentElement).appendChild(st);
     const ICONS = [
@@ -8697,6 +8703,14 @@ window.vosBeat = window.vosBeat || (() => {
         if (lv === 2) colList.setAttribute("data-vos-wa-off", "");
         else {                                                       // the chats as their pictures: only the list, a narrow strip
           colList.setAttribute("data-vos-wa-thin", "");
+          let fb = document.getElementById("vos-wa-find");                // the search button at the top of the strip
+          if (fb && fb.parentElement !== colList) { fb.remove(); fb = null; }
+          if (!fb) {
+            fb = document.createElement("button"); fb.id = "vos-wa-find"; fb.type = "button"; fb.title = "Search chats";
+            fb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>';
+            fb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); find(); }, true);
+            colList.appendChild(fb);
+          }
           const list = side.querySelector("[role=grid],[role=listbox]");
           if (list) for (const x of side.children) if (!x.contains(list)) x.setAttribute("data-vos-wa-off", "");
           // as wide as a picture with the same room on both sides (its own left gap, again on its right)
@@ -8741,9 +8755,24 @@ window.vosBeat = window.vosBeat || (() => {
       if (!b.firstChild) b.innerHTML = ICONS[0];                     // one icon at every level
       b.title = TITLES[lv];
     };
+    // the search button: the whole list with its search field ready; the pictures again once you pick a chat or leave it
+    const find = () => {
+      peek = true; apply();
+      setTimeout(() => {
+        const box = document.querySelector('#side [contenteditable="true"], #side input[type="text"], #side input:not([type]), #side [role="textbox"]');
+        if (!box) return;
+        box.click?.(); box.focus();
+        const done = () => setTimeout(() => {
+          const a = document.activeElement;
+          if (a && document.getElementById("side")?.contains(a) && (a.isContentEditable || a.tagName === "INPUT")) return box.addEventListener("blur", done, { once: true });   // (still searching)
+          peek = false; apply();
+        }, 300);
+        box.addEventListener("blur", done, { once: true });
+      }, 60);
+    };
     addEventListener("resize", () => apply());
     // (WhatsApp changes all the time - messages, typing, its list while scrolling: looked at once soon, then at most ~7 times a second)
-    let q = 0, lastWa = 0; new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.id === "vos-wa-btn"))) return; if (q) return; const wait = Math.max(0, 150 - (performance.now() - lastWa)); q = setTimeout(() => requestAnimationFrame(() => { q = 0; lastWa = performance.now(); apply(); }), wait); }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+    let q = 0, lastWa = 0; new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.id === "vos-wa-btn" || n.id === "vos-wa-find"))) return; if (q) return; const wait = Math.max(0, 150 - (performance.now() - lastWa)); q = setTimeout(() => requestAnimationFrame(() => { q = 0; lastWa = performance.now(); apply(); }), wait); }).observe(document.body || document.documentElement, { childList: true, subtree: true });
     window.__vosWa = apply; apply(); return "set";
   })()`;
   function waHook(wv) {
