@@ -3,6 +3,14 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+
+## 1.0.459 (2026-12-05) — The Bento OS App
+- New: the Bento OS app (in the Dock, in Vivaldi's place). It opens Vivaldi with Bento OS and with Claude for Vivaldi in it - no Developer mode, nothing to copy or click.
+- After a Vivaldi update, Bento OS comes back by itself: the Bento OS app puts it back before Vivaldi starts, and Automatic Updates does it as soon as Vivaldi is closed.
+- Claude for Vivaldi: Set Up now just restarts Vivaldi through the Bento OS app (your tabs come back).
+- Windows: your Vivaldi shortcuts start Vivaldi with Claude for Vivaldi in, and Bento OS comes back after a Vivaldi update.
+- Update Log: the whole history, from the first CSS mods (October 2025) and Vivaldi OS to today.
+
 ## 1.0.458 (2026-12-05)
 - Settings: Claude is one card now, in two parts - In Vivaldi (Claude for Vivaldi) and Claude App (the connector) - with Claude's own logo.
 - Settings window: resize it from any edge or corner, like a window; it keeps its size. The green button goes back to the normal size.
@@ -17,6 +25,9 @@
 - Claude for Vivaldi: Set Up does it in one go - it removes the Chrome Web Store Claude (Vivaldi asks), copies the folder, opens Extensions and shows the two clicks left (Developer mode, Load Unpacked). When it is in, Bento OS says so and opens Claude.
 - Claude popup: click the bar at its top for the window buttons (close, minimize into the widget, bigger). Drag the bar to move it.
 - Claude popup: resize it from any edge or corner, like a window.
+
+## 1.0.455 (2026-12-05)
+- Published without its notes; see 1.0.456
 
 ## 1.0.453 (2026-12-05)
 - Claude popup: drag its top edge (a small bar shows on hover) to move it anywhere; it stays there. Double-click the bar to pin it back by the Claude widget.
@@ -163,12 +174,19 @@
 ## 1.0.421 (2026-11-30)
 - One scroll now moves exactly one desktop
 
+## 1.0.420 (2026-11-30)
+- Windows: one touchpad swipe or wheel spin over the Desktops button moves one desktop - its glide no longer takes you two or three desktops on
+- Quick swipes one after another each move one desktop
+
 ## 1.0.419 (2026-11-29)
 - Timer and Clock popups appear above everything
 
 ## 1.0.418 (2026-11-29) — One Swipe, One Desktop
 - One swipe moves one desktop, even with quick swipes
 - Zoom steps go 100, 75, 50%, then back to 100%
+
+## 1.0.417 (2026-11-29)
+- Holding a pinned app's grey button steps the zoom 100%, 75%, 40%, then back to 100%
 
 ## 1.0.416 (2026-11-29) — Custom Links
 - Add your own link to the Launchpad with any address, name and icon
@@ -177,12 +195,20 @@
 ## 1.0.415 (2026-11-29)
 - Apps that load their content in frames, like iCloud, now work properly
 
+## 1.0.414 (2026-11-29)
+- Windows: the Command Prompt update line from older versions works again - it was stuck on 1.0.392 since the zip's folder became BentoOS
+
 ## 1.0.413 (2026-11-28) — Apps Reopen As Left
 - An app reopens where its last window was, at the same size
 - Window places are remembered across restarts
 
 ## 1.0.412 (2026-11-28)
 - Brought-out window buttons appear above every window
+
+## 1.0.411 (2026-11-28) — Mac Setup Installs Vivaldi
+- Mac: the setup window downloads and installs Vivaldi when it is missing, after checking Vivaldi's own Apple signature
+- Mac: works on a brand-new Vivaldi - the installer makes the profile and skips Vivaldi's welcome steps
+- Mac: double-clicking BentoOS-Mac.command opens the setup window; Update Now still installs without one
 
 ## 1.0.410 (2026-11-28)
 - Settings no longer shows a dark button, as it always uses Bento's look
@@ -252,6 +278,17 @@
 
 ## 1.0.391 (2026-11-26)
 - Every window gets a macOS-style title bar in its own look
+
+## 1.0.390 (2026-11-26)
+- The title bar takes the colours along the page's top edge, so it continues the site's header and sidebar shades
+
+## 1.0.389 (2026-11-26)
+- The page moves down a little, and the window buttons sit in the strip above it, so they cover nothing on the site
+- The strip is coloured with the page's background and drags the window
+
+## 1.0.388 (2026-11-26)
+- No title strip: the window buttons sit on the page's top corners, lit in front and grey behind
+- The window's top edge still drags it
 
 ## 1.0.386 (2026-11-26)
 - Pop-up windows from sites stay as plain Vivaldi windows
@@ -858,5 +895,468 @@
 ## 1.0.120 (2026-11-20)
 - Top buttons shrink to icons when space is short, never over the search field
 
-## 1.0.1 (2026-11-19) — The First Bento OS
-- Versions 1.0.1 to 1.0.119: the first Bento OS builds - the desktop, the Launchpad and windows for your web apps
+## 1.0.119 (2026-11-20) — Now Called Bento OS
+- The name reads Bento OS in update popups, installer messages and release titles
+- On the first desktop, swiping left turns Bento on as its own space; swiping right turns it off
+- Hold a dragged window still over another one and both become one split in its place
+- Launchpad > Add Widget > Tab Bar shows or hides Desktops, Bento and Timer in the tab bar
+
+## 1.0.118 (2026-11-20)
+- The panel button's filled part is a slim strip
+
+## 1.0.117 (2026-11-20)
+- App circles in the tab bar have no shadow and line up with the address field
+- Back and + are bolder
+
+## 1.0.116 (2026-11-20)
+- The panel button is flipped to match the side the panel is on
+- Back and + are a little bolder
+
+## 1.0.115 (2026-11-20)
+- The panel button fills the half where the panel is
+
+## 1.0.114 (2026-11-20)
+- The panel button reads Vivaldi's own panel setting, so it shows the right side
+- The idle timer shows its plain empty ring
+
+## 1.0.113 (2026-11-20)
+- One thin line style for every icon of the mod, close to Vivaldi's own
+- The timer icon is a simple dial; Bento off is thin outlines, on is solid and lit
+
+## 1.0.112 (2026-11-20)
+- The desktops shown on the Workspaces button are bigger; the hover dots pill is gone
+- Back, +, the panel button, Bento and the timer use filled icons
+
+## 1.0.111 (2026-11-20)
+- The Workspaces button shows a dot for each desktop, with this one a short line, updated live
+- Filled icons in the right-click menus, the Launchpad buttons and the desktops panel
+
+## 1.0.110 (2026-11-20)
+- Scrolling between desktops stays under your fingers until you let go; a short pause no longer pushes it
+- A window held in Mission Control moves exactly with the pointer
+- The Workspaces button shows desktops side by side instead of Vivaldi's layers
+
+## 1.0.109 (2026-11-20)
+- Hold-minimized windows stay above everything, full pages included
+- The Focus blur slides with its desktop
+- Full view and other resizes scale evenly, with no stretched page
+
+## 1.0.108 (2026-11-20)
+- Each desktop keeps its own Focus
+- Moving a window to another desktop takes it out of Focus
+- In Mission Control a dragged window's app icon hides until you let go
+
+## 1.0.107 (2026-11-20)
+- Hover a desktop in the panel for an X to delete it; the panel stays open
+- The menu item reads "Update v1.0.107"
+
+## 1.0.106 (2026-11-20)
+- Arriving on a desktop with windows brings its top window forward instead of its Launchpad page
+- A quick flick switches desktops at once
+- No leftover tab bar tint on a desktop with no app
+
+## 1.0.105 (2026-11-20)
+- Swiping between desktops follows your fingers and settles when you let go
+- Hold-minimized windows keep their corner and size when moved to another desktop and after a restart
+
+## 1.0.104 (2026-11-20)
+- Every desktop has its Launchpad page again, as before 1.0.98
+- A small manual-update button at the top right of the update popup
+
+## 1.0.103 (2026-11-20)
+- Desktop scrolling rebuilt: one gesture moves one desktop, and leftover momentum is ignored
+
+## 1.0.102 (2026-11-20)
+- Tab icons no longer go missing after an empty desktop
+
+## 1.0.101 (2026-11-20)
+- The tab bar of an empty desktop stays centred, with no gap before +
+- One flick no longer scrolls an extra desktop
+
+## 1.0.100 (2026-11-20)
+- Side panels are no longer taken for windows or shown as an extra desktop
+- The whole desktop slides, wallpaper and windows together, with a thin black line between desktops
+- Launchpad search shows one list: your apps first, then tabs, bookmarks, history and web search
+
+## 1.0.99 (2026-11-20) — Signed Updates
+- Update Now installs only a release signed by Bento's own key
+- Deleting a desktop no longer makes a new one
+- The tab bar colour no longer asks an outside icon service about the sites you visit
+
+## 1.0.98 (2026-11-20)
+- Dropping a window on New makes the desktop, moves the window and takes you there in one go
+- Faster desktop switches; the Launchpad slides with the desktop
+- A window dragged to another Vivaldi window keeps its page without reloading
+
+## 1.0.97 (2026-11-19)
+- Windows really move to another desktop - in Vivaldi 8.3 they used to come back to the old one
+- Dropping a window on a desktop always completes, even when Vivaldi is not drawing
+
+## 1.0.96 (2026-11-19)
+- Bento leaves room for hold-minimized windows
+- The desktop dots follow the tab bar's colours
+- Swiping on the Desktops button only ends when you lift your fingers
+
+## 1.0.94 (2026-11-19)
+- The Launchpad on an empty desktop shows your latest bookmarks
+- An emptied corner stack takes the width of the next window
+- Full view: the title bar moves the Vivaldi window
+
+## 1.0.93 (2026-11-19)
+- Corner stack: windows held small sit in any corner without overlapping; side edges set the width of the whole stack
+- The Launchpad on an empty desktop appears at once
+- Bento ignores corner windows
+
+## 1.0.92 (2026-11-19)
+- Fixes for quick back-and-forth swipes, Mission Control dragging and the green button after a hold
+
+## 1.0.91 (2026-11-19) — Full View and Corner Stack
+- Hold green: the window covers the whole Vivaldi window
+- Hold yellow: the window shrinks into the bottom-left corner and stays above the others
+- New in the desktops panel adds a desktop and keeps you in the panel
+- A flick over the Workspaces button turns the desktop at your finger's speed
+
+## 1.0.90 (2026-11-19)
+- Dragging a window onto New makes the desktop with the window in it, then opens it
+- Fixes for picking desktops, swiping and deleting found in a full review
+
+## 1.0.89 (2026-11-19)
+- No double slide at the end of a swipe
+- With Bento on, holding a window at the top edge opens the desktops panel too
+
+## 1.0.88 (2026-11-19)
+- Moving a window to a new desktop waits until Vivaldi has saved the desktop, and checks the window arrived
+
+## 1.0.87 (2026-11-19)
+- No "Workspaces" label over the desktop dots
+- A swipe switches as soon as it is far or fast enough, with a shorter slide
+
+## 1.0.86 (2026-11-19)
+- A swipe over the Workspaces button works on the first try, and needs a shorter swipe
+
+## 1.0.85 (2026-11-19)
+- Update windows close by themselves when the update is done
+- Hovering the Workspaces button shows a dot for each desktop
+- A two-finger swipe over it moves the windows with your fingers to the next desktop
+
+## 1.0.84 (2026-11-19)
+- Folders open out of their own icon and shrink back into it, like iOS
+
+## 1.0.83 (2026-11-19)
+- OS · Bento, OS · Mission Control and OS · Timer buttons for Vivaldi's toolbar editor
+- A two-finger swipe over the Workspaces button switches desktops
+- Finger-sized window edges and dragging on touch screens
+
+## 1.0.82 (2026-11-19)
+- The wallpaper no longer grows during a desktop switch
+- A window moved to a new desktop is no longer hidden behind an empty page
+- An app opened from the empty desktop takes over its page instead of adding a tab
+
+## 1.0.81 (2026-11-19)
+- New Update sits after the icons on the left of the tab bar
+
+## 1.0.80 (2026-11-19)
+- The Bento button always comes back, even after the Windows installer resets the tab bar
+- Dropping a window on New works without waiting
+- The desktops panel no longer flickers as it slides
+
+## 1.0.79 (2026-11-19)
+- The screen can no longer stay frozen after a drag that never finished
+
+## 1.0.78 (2026-11-19)
+- Windows: the tab bar no longer freezes Vivaldi when the Bento button is missing
+
+## 1.0.76 (2026-11-19)
+- Windows: the one-file installer works again ("Cannot find an overload for FromBase64String")
+- Mission Control: windows glide, dropped windows shrink into their desktop, and only one panel opens
+
+## 1.0.75 (2026-11-19)
+- Clicking a window behind brings it to the front
+- Mission Control shows each window's app icon; desktop swipes move only the windows
+- The Bento button is a real Vivaldi toolbar button you can move in the toolbar editor
+- Pinned tab icons are no longer cut off
+
+## 1.0.74 (2026-11-19)
+- First try at the Bento toolbar button (finished in 1.0.75)
+
+## 1.0.73 (2026-11-19)
+- Lighter: the clock's second hand runs on the graphics card, one heartbeat replaces eight timers, and dragged windows slide without repainting
+
+## 1.0.72 (2026-11-19)
+- Desktop previews show windows at their real size and place
+- No flash or jump when switching desktops or leaving Mission Control
+- A softer shadow on the active window
+
+## 1.0.71 (2026-11-19)
+- A lighter desktop swipe: windows slide out and in without taking pictures of pages
+
+## 1.0.70 (2026-11-19)
+- Picking a desktop slides the whole desktop toward it, like macOS Spaces
+- A floating window's tab brings it in front of a full-screen page
+
+## 1.0.69 (2026-11-19)
+- The small previews in the desktops panel are for looking only; dragging one reorders desktops
+
+## 1.0.68 (2026-11-19)
+- Deleting a desktop no longer makes new "Desktop N" desktops
+- Leftover empty "Desktop N" desktops are removed once
+
+## 1.0.67 (2026-11-19)
+- Moving a window to another desktop keeps you where you are
+- Mission Control lays windows out in a grid with no overlap
+- Deleting a desktop with windows offers Move to, Close and delete, or Cancel
+- Site permission and password prompts open under the address field
+
+## 1.0.66 (2026-11-19)
+- Mission Control shrinks windows like a picture, so pages don't reflow
+- The window you hold at the top edge stays full size
+
+## 1.0.65 (2026-11-19)
+- Faster start, and clocks and timers do less work every second
+
+## 1.0.64 (2026-11-19)
+- Opening the desktops panel shrinks your windows below it, as in Mission Control
+- Drag a window onto a desktop or onto New; click one to bring it to the front
+
+## 1.0.63 (2026-11-19)
+- No more black window on a new desktop
+
+## 1.0.62 (2026-11-19)
+- Dropping a window on New makes a desktop with that window in it
+
+## 1.0.61 (2026-11-19)
+- Launchpad widgets at the left or right edge keep their place at any window width
+- Each Vivaldi window's panel shows only its own desktops
+
+## 1.0.60 (2026-11-19)
+- Hold a window at the top edge a little longer to open the desktops panel, then drop it on a desktop
+- Desktops in the panel show only their names
+
+## 1.0.59 (2026-11-19)
+- The compact desktops panel is back, blurring only what is behind it
+- Drag a small window preview onto another desktop to move it
+
+## 1.0.58 (2026-11-19)
+- The desktops panel stays open while you use a desktop's right-click menu
+
+## 1.0.57 (2026-11-19)
+- Right-click a desktop to Rename or Delete it
+- Drag desktops sideways to reorder them
+
+## 1.0.56 (2026-11-19)
+- Moving a window to another Vivaldi window is more reliable
+- Smoother dragging
+
+## 1.0.55 (2026-11-19)
+- The desktop strip shows real pictures of the pages in its mini windows
+
+## 1.0.54 (2026-11-19)
+- A window dragged to another Vivaldi window shows a live preview there and lands where you let go
+
+## 1.0.53 (2026-11-19)
+- The desktop panel slides out from under the tab bar and back
+
+## 1.0.52 (2026-11-19)
+- New Update checks GitHub again when you click it
+
+## 1.0.51 (2026-11-19)
+- Drag a floating window into another Vivaldi window, or onto the empty desktop for a new one
+- The desktop strip no longer shows how many sites each desktop has
+
+## 1.0.50 (2026-11-19)
+- Bento works per desktop: each desktop has its own on/off and layout, off by default
+
+## 1.0.49 (2026-11-19)
+- The desktop strip's New, switching and renaming work
+- Every desktop uses Vivaldi's default workspace icon
+- Windows snap only when the pointer touches the edge
+
+## 1.0.47 (2026-11-19)
+- New in the desktop strip makes "Desktop 2", "Desktop 3" and so on
+- Click a desktop's name in the strip to rename it
+
+## 1.0.46 (2026-11-19)
+- Side snapping needs the pointer right at the edge
+- Clicking a card in the desktop strip switches to it
+
+## 1.0.45 (2026-11-19) — Desktops
+- The Workspaces button opens a strip of mini desktops under the tab bar, like Spaces in Mission Control
+- Each card shows that desktop's windows where they are; click one to switch
+
+## 1.0.44 (2026-11-19)
+- A Bento window back from full screen returns to its exact spot, and the others slide back
+
+## 1.0.43 (2026-11-19)
+- No empty slots in Bento after a restart: windows join when their page loads
+
+## 1.0.42 (2026-11-19)
+- With Bento on, a full-screen window dragged out lifts right under your pointer
+
+## 1.0.41 (2026-11-19) — Update Now
+- Mac: Update Now runs the update for you through the small Vivaldi OS Updater app
+
+## 1.0.40 (2026-11-19)
+- New Update copies the address field's look, with no border, and follows the theme
+
+## 1.0.39 (2026-11-19)
+- New Update has no outline
+
+## 1.0.38 (2026-11-19)
+- A new release shows up about 2 minutes after it is published
+
+## 1.0.37 (2026-11-19)
+- New Update sits after the Bento button and looks like the Search field
+
+## 1.0.36 (2026-11-19)
+- Update checks are tiny and run only while you use Vivaldi
+
+## 1.0.35 (2026-11-19)
+- Checks for updates every 30 minutes
+- Keeps its own list of your open sites and reopens any missing after an update
+
+## 1.0.34 (2026-11-19)
+- Full screen snaps only at the very top
+- A New Update button stays at the left of the tab bar until you update; on Windows one click downloads and opens the installer
+
+## 1.0.33 (2026-11-19)
+- Every installer reopens your last session; Windows gives Vivaldi time to close by itself
+
+## 1.0.32 (2026-11-19)
+- Snapping follows the window's edges, not the mouse
+
+## 1.0.31 (2026-11-19)
+- Your open sites come back after an update: the installer sets Vivaldi to continue where you left off
+
+## 1.0.30 (2026-11-19)
+- A bigger handle on a full-screen page's top edge; the page lifts out sooner
+- A New Update tag in the tab bar when a newer release exists
+
+## 1.0.29 (2026-11-19)
+- Check for updates from the Launchpad's editing mode or the desktop's right-click menu
+- Every release includes the Windows Manual zip for PCs that block .cmd and PowerShell
+
+## 1.0.28 (2026-11-19)
+- Floating windows never show a title bar; the traffic lights show when you hover the top-left corner
+- In Bento, dragging a window to the top makes it full screen
+
+## 1.0.27 (2026-11-19)
+- The update notice has its buttons: Later and Copy Update Line
+
+## 1.0.26 (2026-11-19) — Updates From GitHub
+- The first release published on GitHub
+- Vivaldi checks for a newer release and shows a notice with the one line that installs it
+
+## 1.0.25 (2026-11-19)
+- Floating windows get their title bar back after a restart
+
+## 1.0.24 (2026-11-19) — Window Snapping
+- Hold a window at the top edge for full screen, or at the left or right for half the screen with Bento
+- Drag a full-screen page down by its handle to make it a floating window again
+- Releases carry no personal data; a fresh install gets a starter Launchpad
+
+## 1.0.21 (2026-11-19)
+- Clock & Calendar has 16 px on every side, in the popup and the medium widget
+
+## 1.0.20 (2026-11-19)
+- The timer ring changes colour together with the address field
+- Clock & Calendar: even margins, a fuller clock and a narrower popup
+
+## 1.0.19 (2026-11-19)
+- Rebuilt release for reinstalling after a Vivaldi update on Windows
+
+## 1.0.18 (2026-11-18)
+- Today's date is centred in its red circle in every calendar
+
+## 1.0.15 (2026-11-18)
+- Today's date sits higher in its circle, which is a little bigger
+
+## 1.0.14 (2026-11-18)
+- The timer ring changes colour with the theme at once
+
+## 1.0.13 (2026-11-18)
+- The empty timer ring has the address field's colour
+
+## 1.0.12 (2026-11-18)
+- The empty timer ring takes its colour from the tab bar
+
+## 1.0.11 (2026-11-18)
+- Desktop folders blur everything behind them
+- Folders are dark in dark mode
+- The desktop search bar follows light and dark
+
+## 1.0.9 (2026-11-18)
+- The Pills clock matches Apple's: twelve equal pills and new hands
+- App icons are as dark as the widgets in dark mode
+- The medium Calendar has even padding and a larger date
+
+## 1.0.8 (2026-11-18)
+- The Square clock uses the Pills clock's hands
+- Widgets are rounder, app icons a little less
+
+## 1.0.7 (2026-11-18)
+- The Square clock's face is the widget itself, in the Calendar's colour
+
+## 1.0.6 (2026-11-18)
+- The Square clock's marks follow the widget's corners
+
+## 1.0.5 (2026-11-18)
+- The Square clock redrawn from Apple's face
+
+## 1.0.4 (2026-11-18)
+- The Square clock's marks run along the square's edges
+
+## 1.0.3 (2026-11-18)
+- The small Square clock is a true square tile
+
+## 1.0.2 (2026-11-18)
+- The Launchpad search no longer has a "Search the web" tile
+- The Square clock face has 60 marks and bold 12, 3, 6 and 9
+
+## 1.0.1 (2026-11-18) — Numbered Versions
+- Builds get version numbers (1.0.x), still under the name Vivaldi OS (Bento OS from 1.0.119)
+
+## 0.9.0 (2026-11-18) — Widgets
+- Launchpad widgets that fit the icon grid: clocks, calendar and timer
+- A timer ring by the tab bar clock; clicking the clock shows Clock & Calendar
+- The desktop is a Launchpad on your wallpaper, with Change Wallpaper
+- Windows slide when you switch workspace; builds get version numbers (1.0.0)
+
+## 0.8.0 (2026-11-17) — Bento and Launchpad
+- Bento: a tab bar button arranges your floating windows into tiles
+- Focus: double-click a window's top to blur and dim the others
+- The Launchpad: a macOS-style grid of your bookmarks, with folders
+- One-file installers for Mac and Windows, and a single Command Prompt line for locked-down PCs
+
+## 0.7.0 (2026-11-16) — Vivaldi OS
+- The name Vivaldi OS, with an Install Vivaldi OS file for Mac and for Windows that brings the themes and settings
+- Sites open as floating windows by default; untiled windows go back to floating
+- Tiled apps share one pill in the tab bar
+- Windows PCs get the same mods
+
+## 0.6.0 (2026-11-14) — Floating Windows
+- The tab bar takes its colour from the site's icon
+- Split view without borders or top bar, a grabber between tiles and macOS-style buttons on hover
+- Floating windows over a wallpaper desktop, with macOS shadows, that minimize into their tab icon
+
+## 0.5.0 (2026-09-10)
+- A truly centred tab bar
+- A Windows look: no title bar or window buttons, small icon tabs
+
+## 0.4.0 (2026-08-18) — Floating Pages
+- Pages float with a gap, rounded corners and the theme's tint
+- Window buttons and the main toolbar hidden
+
+## 0.3.0 (2026-03-06)
+- A transparent, centred bookmark bar
+- The bookmark bar as a floating dock above the tab bar
+- A centred tab strip
+
+## 0.2.0 (2025-11-18)
+- Icon-only tabs
+- Unread badges on tab icons
+- Pages fill the whole window
+
+## 0.1.0 (2025-10-10) — The First CSS Mods
+- The bookmark bar moved into the tab bar
+- A Mac dock style tab bar
+- No title bar; the bookmark bar centred and icon-only, and hidden on the Start Page

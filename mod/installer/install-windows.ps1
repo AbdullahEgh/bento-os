@@ -26,6 +26,7 @@ function Copy-Version($to) {
   # 1.0.454: the connector's key (Bento OS answers the Claude app's connector with it)
   $bk = ''; try { if ($userData) { $bk = ([IO.File]::ReadAllText((Join-Path $userData 'VivaldiOS\bridge.key'))).Trim() -replace '[^0-9a-f]', '' } } catch {}
   $bg += "window.vosBridgeKey = `"$bk`";`n"
+  if (-not $TestProfile -and (Test-Path 'HKCU:\Software\Classes\bentoos')) { $bg += "window.vosLauncher = `"win`";`n" }   # 1.0.459
   [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`nwindow.vosClaudeBuilt = `"$cv`";`n" + $bg, (New-Object Text.UTF8Encoding $false))
 }
 Add-Type -AssemblyName System.Web.Extensions
@@ -487,6 +488,32 @@ Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experi
 if (-not $SettingsOnly -and -not $TestProfile) { Write-LiveSettings }
 Register-AutoUpdate
 
+# 1.0.459: CLAUDE FOR VIVALDI IN BY ITSELF - your Vivaldi shortcuts (taskbar, Start menu, desktop) start Vivaldi with it
+# (--load-extension: no Developer mode, nothing to add by hand); bentoos://restart (Settings > Claude: Set Up) starts Vivaldi
+# again that way (launch-windows.ps1). After a Vivaldi update, Automatic Updates puts Bento OS back once Vivaldi is closed
+$clDir = Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi'; $clArg = ''
+if (-not $TestProfile -and -not $Uninstall -and (Test-Path (Join-Path $clDir 'manifest.json'))) {
+  $clArg = " --load-extension=`"$clDir`""
+  try {
+    $ws = New-Object -ComObject WScript.Shell
+    $lnks = @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
+              (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))
+    foreach ($l in $lnks) {
+      if (-not (Test-Path $l)) { continue }
+      $sc = $ws.CreateShortcut($l)
+      if ($sc.TargetPath -like '*vivaldi.exe' -and $sc.Arguments -notmatch 'load-extension') { $sc.Arguments = ($sc.Arguments + $clArg).Trim(); $sc.Save(); Write-Host "Claude for Vivaldi: on $([IO.Path]::GetFileName((Split-Path $l -Parent)))\Vivaldi" }
+    }
+  } catch { Write-Host "(shortcuts: not changed - $($_.Exception.Message))" }
+  try {
+    $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
+    Copy-Item (Join-Path $pkg 'installer\launch-windows.ps1') (Join-Path $vo 'launch-windows.ps1') -Force
+    $k = 'HKCU:\Software\Classes\bentoos'
+    New-Item -Path "$k\shell\open\command" -Force | Out-Null
+    Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Bento OS'; Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
+    Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $vo 'launch-windows.ps1')`" -Restart"
+  } catch { Write-Host "(bentoos: link not set up - $($_.Exception.Message))" }
+}
+
 # 4. start Vivaldi again (Automatic Updates with Vivaldi closed: it stays closed)
-if (-not ($Auto -and -not $wasOpen)) { Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session') }   # your windows and tabs, as they were
+if (-not ($Auto -and -not $wasOpen)) { Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session' + $clArg) }   # your windows and tabs, as they were
 Write-Host 'Done. Vivaldi is now an OS.'

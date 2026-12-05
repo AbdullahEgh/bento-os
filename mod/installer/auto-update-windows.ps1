@@ -25,9 +25,11 @@ try {
     Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
   if (-not $ver) { exit 0 }
   $vjs = Join-Path $ver.FullName 'resources\vivaldi\custom-version.js'
-  if (-not (Test-Path $vjs)) { exit 0 }                                      # (no Bento OS in this Vivaldi: a Vivaldi update - the installer's job)
-  $vt = [IO.File]::ReadAllText($vjs)
-  $have = [regex]::Match($vt, 'vosVersion = "([0-9.]+)"').Groups[1].Value
+  # 1.0.459: no Bento OS in this Vivaldi (Vivaldi updated itself): with Vivaldi closed, the newest Bento OS goes back in now
+  $missing = -not (Test-Path $vjs)
+  if ($missing -and @(Get-Process vivaldi -ErrorAction SilentlyContinue).Count) { exit 0 }
+  $vt = if ($missing) { '' } else { [IO.File]::ReadAllText($vjs) }
+  $have = if ($missing) { '0.0.0' } else { [regex]::Match($vt, 'vosVersion = "([0-9.]+)"').Groups[1].Value }
   $repo = [regex]::Match($vt, 'vosRepo = "([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"').Groups[1].Value
   if (-not $repo) { $repo = 'AbdullahEgh/bento-os' }
   if ((& $flag 'bento-os-beta') -eq $true) { $repo = 'AbdullahEgh/bento-os-beta' }

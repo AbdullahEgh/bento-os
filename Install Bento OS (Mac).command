@@ -14,6 +14,7 @@ RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resou
 put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"
   printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"
   printf 'window.vosClaudeStamp = "%s";\n' "$(head -1 "$HOME/Library/Application Support/Vivaldi/VivaldiOS/claude-for-vivaldi.built" 2>/dev/null | tr -d '\\"')"
+  [[ -d "$HOME/Applications/Bento OS.app" ]] && printf 'window.vosLauncher = "mac";\n'   # 1.0.459: the Bento OS app is there
   printf 'window.vosBridgeKey = "%s";\n' "$(tr -dc 0-9a-f < "$HOME/Library/Application Support/Vivaldi/VivaldiOS/bridge.key" 2>/dev/null)"; } > "$1"; }   # 1.0.454: the connector's key   # 1.0.452: Claude's version + the fix's fingerprint
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
@@ -238,6 +239,51 @@ PL
   fi
 fi
 
+# 1.0.459: THE BENTO OS APP (~/Applications/Bento OS.app, in the Dock in Vivaldi's place - once): it opens Vivaldi with
+# Bento OS - after a Vivaldi update the updater puts Bento OS back first - and with Claude for Vivaldi in it (no Developer
+# mode, nothing to add by hand). bentoos://restart (Settings > Claude) starts Vivaldi again that way. Remove: delete the app
+LAUNCH="$HOME/Applications/Bento OS.app"
+if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-mac.sh" ]]; then
+  mkdir -p "$HOME/Applications" "$USERDATA/VivaldiOS"
+  cp "$PKG/installer/launch-mac.sh" "$USERDATA/VivaldiOS/launch-mac.sh"; chmod 755 "$USERDATA/VivaldiOS/launch-mac.sh"
+  ICNS=""; for f in "$PKG/installer/AppIcon.icns" "$PKG/../AppIcon.icns"; do [[ -f "$f" ]] && { ICNS="$f"; break; }; done
+  LSUM="$( { cat "$PKG/installer/launcher-mac.applescript"; [[ -n "$ICNS" ]] && cat "$ICNS"; } | shasum | cut -c1-20)"
+  if [[ "$(cat "$LAUNCH/Contents/Resources/bento-src.sum" 2>/dev/null)" != "$LSUM" ]] && rm -rf "$LAUNCH" && osacompile -o "$LAUNCH" "$PKG/installer/launcher-mac.applescript" 2>/dev/null; then
+    PB=/usr/libexec/PlistBuddy; PL="$LAUNCH/Contents/Info.plist"
+    $PB -c "Set :CFBundleIdentifier com.bentoos.launcher" "$PL" 2>/dev/null || $PB -c "Add :CFBundleIdentifier string com.bentoos.launcher" "$PL"
+    $PB -c "Add :CFBundleURLTypes array" "$PL"; $PB -c "Add :CFBundleURLTypes:0 dict" "$PL"
+    $PB -c "Add :CFBundleURLTypes:0:CFBundleURLName string Bento OS" "$PL"
+    $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PL"; $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string bentoos" "$PL"
+    $PB -c "Add :LSUIElement bool true" "$PL" 2>/dev/null || true
+    $PB -c "Add :NSAppleEventsUsageDescription string 'Bento OS quits Vivaldi when you ask it to start Vivaldi again.'" "$PL" 2>/dev/null || true
+    [[ -n "$ICNS" ]] && cp "$ICNS" "$LAUNCH/Contents/Resources/applet.icns"
+    echo "$LSUM" > "$LAUNCH/Contents/Resources/bento-src.sum"
+    SID="$(security find-identity -v -p codesigning 2>/dev/null | awk 'NR==1 && /\)/{print $2}')"
+    { [[ -n "$SID" ]] && codesign --force --deep -s "$SID" "$LAUNCH" 2>/dev/null; } || codesign --force --deep -s - "$LAUNCH" 2>/dev/null || true
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$LAUNCH" 2>/dev/null || true
+    touch "$LAUNCH"
+  fi
+  # the Dock: Bento OS in Vivaldi's place (once - put Vivaldi back yourself if you like; Bento OS doesn't do it again)
+  if [[ -d "$LAUNCH" && ! -f "$USERDATA/VivaldiOS/launcher.docked" ]]; then
+    if python3 -I - "$LAUNCH" <<'PYD'
+import plistlib, subprocess, sys, urllib.parse
+app = sys.argv[1]; url = "file://" + urllib.parse.quote(app.rstrip("/") + "/")
+raw = subprocess.run(["defaults", "export", "com.apple.dock", "-"], capture_output=True, check=True).stdout
+d = plistlib.loads(raw); apps = d.get("persistent-apps", [])
+if any(t.get("tile-data", {}).get("file-data", {}).get("_CFURLString") == url for t in apps): sys.exit(0)
+tile = {"tile-type": "file-tile", "tile-data": {"file-label": "Bento OS", "file-type": 41, "file-data": {"_CFURLString": url, "_CFURLStringType": 15}}}
+i = next((k for k, t in enumerate(apps) if t.get("tile-data", {}).get("file-data", {}).get("_CFURLString", "").rstrip("/").endswith("/Vivaldi.app")), None)
+if i is None: apps.append(tile)
+else: apps[i] = tile
+d["persistent-apps"] = apps
+subprocess.run(["defaults", "import", "com.apple.dock", "-"], input=plistlib.dumps(d), check=True)
+PYD
+    then killall Dock 2>/dev/null || true; : > "$USERDATA/VivaldiOS/launcher.docked"; echo "Bento OS app: in the Dock (in Vivaldi's place)"; fi
+  fi
+  echo "Bento OS app: ready"
+fi
+
 # 4. start Vivaldi again
-if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session; fi      # your windows and tabs, as they were
+CLX=(); [[ -f "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" ]] && CLX=("--load-extension=$HOME/Library/Application Support/Claude for Vivaldi")   # 1.0.459: Claude for Vivaldi in, by itself
+if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session ${CLX[@]+"${CLX[@]}"}; fi      # your windows and tabs, as they were
 echo "Done. Vivaldi is now an OS."
