@@ -16,7 +16,11 @@ $pkg = Split-Path $PSScriptRoot -Parent                    # the package's mod f
 # 1.0.441: the version file, and where Claude for Vivaldi is on this PC (its real folder, for Settings > Claude)
 function Copy-Version($to) {
   $dir = (Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi') -replace '\\', '\\' -replace '"', '\"'
-  [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`n", (New-Object Text.UTF8Encoding $false))
+  # 1.0.451: the Claude for Vivaldi version made here (Bento OS reloads the loaded one when this is newer), and Update Now
+  # in the background (the vivaldios: link, set up by Register-AutoUpdate)
+  $cv = ''; try { $cv = [regex]::Match([IO.File]::ReadAllText((Join-Path (Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi') 'manifest.json')), '"version"\s*:\s*"([0-9.]+)"').Groups[1].Value } catch {}
+  $bg = if (-not $TestProfile) { "window.vosWinUpdater = true;`n" } else { '' }
+  [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`nwindow.vosClaudeBuilt = `"$cv`";`n" + $bg, (New-Object Text.UTF8Encoding $false))
 }
 Add-Type -AssemblyName System.Web.Extensions
 $json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
@@ -110,6 +114,21 @@ if ($TestProfile) {
   $userData = $TestProfile; New-Item -ItemType Directory -Force $userData | Out-Null
 }
 $prof = Join-Path $userData 'Default'
+# your own data (never in a release): a "personal" folder next to the mod folder. 1.0.451: an update downloaded in the
+# background (Update Now, Automatic Updates) has none next to it - the copy this PC keeps (in Vivaldi's folder) is used
+$personal = Join-Path (Split-Path $pkg -Parent) 'personal'
+if (-not $TestProfile) {
+  $pcopy = Join-Path $userData 'VivaldiOS\personal'
+  try {
+    if (Test-Path $personal) {
+      New-Item -ItemType Directory -Force $pcopy | Out-Null
+      Get-ChildItem $pcopy -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+      Get-ChildItem $personal -Force | Where-Object { $_.Name -ne 'claude-for-vivaldi' } | Copy-Item -Destination $pcopy -Recurse -Force
+    } elseif (Test-Path $pcopy) { $personal = $pcopy }
+  } catch {}
+}
+# 1.0.439: Claude for Vivaldi (1.0.451: made first, from the newest Claude - the version file below says which)
+if (-not $TestProfile -and -not $SettingsOnly -and -not $Uninstall -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }
 $udArg = if ($TestProfile) { "--user-data-dir=`"$TestProfile`" " } else { '' }   # (one string: Windows PowerShell 5 joins a list's quoted items without a space)
 Write-Host "Vivaldi: $res"
 
@@ -176,7 +195,7 @@ function Test-Live {
 function Write-LiveSettings {
   try {
     $c = Read-Json (Join-Path $pkg 'settings\vivaldi-os-settings.json')
-    $mf = Join-Path (Join-Path (Split-Path $pkg -Parent) 'personal') 'personal-settings.json'
+    $mf = Join-Path $personal 'personal-settings.json'
     if (Test-Path $mf) { $m = Read-Json $mf; foreach ($k in $m['set'].Keys) { $c['set'][$k] = $m['set'][$k] } }
     $um = Join-Path (Join-Path $userData 'VivaldiOS') 'updates-once.done'
     $dn = New-Object System.Collections.ArrayList
@@ -203,6 +222,12 @@ function Register-AutoUpdate {
     $trg = @((New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
     Register-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Action $act -Trigger $trg -Settings $set -Force | Out-Null
+    # 1.0.451: UPDATE NOW in the background - Bento OS opens vivaldios://update, Windows runs the same checked updater, now,
+    # without a window (Vivaldi asks once whether to open it: Always allow). Your account only (HKCU), no admin rights
+    $k = 'HKCU:\Software\Classes\vivaldios'
+    New-Item -Path "$k\shell\open\command" -Force | Out-Null
+    Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Bento OS Update'; Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
+    Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`" -Now"
     Write-Host 'automatic updates: checking every 2 minutes'
   } catch { Write-Host "(automatic updates: not set up - $($_.Exception.Message))" }
 }
@@ -214,7 +239,7 @@ if (Test-Live) {
   foreach ($c in Get-ChildItem $cssTo -Filter *.css) { if (-not (Test-Path (Join-Path (Join-Path $pkg 'css') $c.Name))) { Remove-Item $c.FullName -Force } }
   $look = Join-Path $pkg 'page\page-look.js'
   if (Test-Path $look) { Copy-Item $look (Join-Path $res 'custom-vivaldi-os-page-look.js') -Force }
-  $seed = Join-Path (Split-Path $pkg -Parent) 'personal\launchpad-seed.js'
+  $seed = Join-Path $personal 'launchpad-seed.js'
   foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js) {
     if ($js.Name -eq 'version.js' -or $js.Name -eq '0-live.js') { continue }
     $from = $js.FullName
@@ -231,7 +256,6 @@ if (Test-Live) {
   Copy-Version (Join-Path $res 'custom-version.js')      # (last: what the open windows look for)
   Write-Host 'installed: custom-version.js'
   Write-Host 'settings applied (by the open Vivaldi)'
-  if (-not $TestProfile -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }   # 1.0.439: Claude for Vivaldi
   Register-AutoUpdate
   Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
   exit 0
@@ -254,7 +278,7 @@ if ($Uninstall) {
   $prefPath = Join-Path $prof 'Preferences'
   if (Test-Path $prefPath) { $prefs = Read-Json $prefPath; Remove-JsonPath $prefs 'vivaldi.appearance.css_ui_mods_directory'; Write-Json $prefPath $prefs }
   Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'css') -Recurse -Force -ErrorAction SilentlyContinue
-  if (-not $TestProfile) { try { Unregister-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Confirm:$false -ErrorAction Stop } catch {} }
+  if (-not $TestProfile) { try { Unregister-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Confirm:$false -ErrorAction Stop } catch {}; Remove-Item 'HKCU:\Software\Classes\vivaldios' -Recurse -Force -ErrorAction SilentlyContinue }
   Write-Host 'settings applied (CSS mods off)'
   Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')
   Write-Host 'Done. Bento OS is removed.'
@@ -263,7 +287,6 @@ if ($Uninstall) {
 
 # 2. JS mods into Vivaldi
 $win = Join-Path $res 'window.html'
-$personal = Join-Path (Split-Path $pkg -Parent) 'personal'   # your own data (never in a release): a "personal" folder next to the mod folder
 if (-not $SettingsOnly) {
 if (-not (Test-Path "$win.orig")) { Copy-Item $win "$win.orig" }
 $html = [IO.File]::ReadAllText($win)
@@ -284,8 +307,7 @@ foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js | Sort-Object {
 # the page-start file (one tab's own look): loaded by pages, not by window.html
 $pageLook = Join-Path $pkg 'page\page-look.js'
 if (Test-Path $pageLook) { Copy-Item $pageLook (Join-Path $res 'custom-vivaldi-os-page-look.js') -Force; Write-Host 'installed: custom-vivaldi-os-page-look.js' }
-# your own data (never in a release): a "personal" folder next to the mod folder
-$personal = Join-Path (Split-Path $pkg -Parent) 'personal'
+# your own data (never in a release): the personal folder (see above)
 if (Test-Path (Join-Path $personal 'launchpad-seed.js')) {
   Copy-Item (Join-Path $personal 'launchpad-seed.js') (Join-Path $res 'custom-launchpad-seed.js') -Force
   Write-Host 'installed: your Launchpad apps (personal)'
@@ -431,7 +453,6 @@ Write-Json $lsPath $ls
 if (-not $TestProfile) { try { Set-Content -Path $sumFile -Value (Get-SettingsSum) } catch {} }      # (the next update can tell whether the settings are new)
 Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experiment)'
 if (-not $SettingsOnly -and -not $TestProfile) { Write-LiveSettings }
-if (-not $TestProfile -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }   # 1.0.439: Claude for Vivaldi
 Register-AutoUpdate
 
 # 4. start Vivaldi again (Automatic Updates with Vivaldi closed: it stays closed)

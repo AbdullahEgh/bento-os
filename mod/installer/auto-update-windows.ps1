@@ -3,6 +3,9 @@
 # downloaded, installed only if Bento OS's release key signed it (Windows' own ssh-keygen checks that), and the open
 # Vivaldi takes it over (install-windows.ps1 -Auto: Vivaldi is never closed - an update that needs a restart is left for
 # Update Now). Off: Bento OS Settings > Update > Automatic Updates (Bento OS's own note in Vivaldi's Preferences).
+# 1.0.451: -Now is Update Now (Bento OS opens vivaldios://update): it runs even with Automatic Updates off, and an update
+# that needs a restart is installed too - Vivaldi closes and comes back with your windows and tabs
+param([switch]$Now)
 $ErrorActionPreference = 'Stop'
 $vo = $PSScriptRoot                                                          # (User Data\VivaldiOS)
 $userData = Split-Path $vo -Parent
@@ -14,7 +17,7 @@ try {
   $flags = $null
   try { $flags = $js.DeserializeObject([IO.File]::ReadAllText((Join-Path $userData 'Default\Preferences')))['vivaldi']['context_dialogs']['seen'] } catch {}
   $flag = { param($k) if ($flags -and $flags.ContainsKey($k)) { $flags[$k] } else { $null } }
-  if ((& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
+  if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)
   $app = Join-Path (Split-Path $userData -Parent) 'Application'
@@ -39,7 +42,7 @@ try {
 
   # the same version tried less than 30 minutes ago (it needed a restart, or failed): again only once Vivaldi is closed
   $tried = Join-Path $vo 'auto-update.tried'
-  if (Test-Path $tried) {
+  if (-not $Now -and (Test-Path $tried)) {
     $t = (Get-Content $tried -Raw).Trim().Split(' ')
     if ($t[0] -eq $v -and ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$t[1]) -lt 1800 -and (Get-Process vivaldi -ErrorAction SilentlyContinue)) { exit 0 }
   }
@@ -62,6 +65,7 @@ try {
     Expand-Archive -LiteralPath (Join-Path $tmp 'p.zip') -DestinationPath (Join-Path $tmp 'x') -Force
     $inst = Join-Path $tmp 'x\mod\installer\install-windows.ps1'
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $inst -Auto 2>&1 | Out-String
+    if ($Now -and $LASTEXITCODE -eq 5) { $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $inst 2>&1 | Out-String }   # (Update Now: with the restart)
     Say "$v (exit $LASTEXITCODE): $(($out -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 2) -join ' | ')"
   } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 } catch { Say "error: $($_.Exception.Message)" }

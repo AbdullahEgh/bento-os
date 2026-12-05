@@ -16,11 +16,12 @@ NM="com.anthropic.claude_browser_extension.json"; CN="$HOME/Library/Application 
 if [[ -f "$CN" && ! -f "$UD/NativeMessagingHosts/$NM" ]]; then mkdir -p "$UD/NativeMessagingHosts" && cp "$CN" "$UD/NativeMessagingHosts/$NM"; fi
 SRC="$(ls -d "$UD/Default/Extensions/$ID"/*/ 2>/dev/null | sort -V | tail -1)"; SRC="${SRC%/}"; [[ -f "$SRC/manifest.json" ]] || SRC=""
 # 1.0.449: no need to add Claude from the store first, or to keep it there - the newest Claude comes from Google's own
-# Chrome Web Store download (looked for at most every 12 hours), checked: Google's SHA-256 of it, and its key is Claude's ID
+# Chrome Web Store download, checked: Google's SHA-256 of it, and its key is Claude's ID. 1.0.451: looked for on every install
+# (this runs only then): one small question to Google, the download only when there is a newer Claude
 DL="$UD/VivaldiOS/claude-store"; mkdir -p "$DL"
 vnum() { basename "$1" | sed 's/_[0-9]*$//'; }
-if [[ -z "$(find "$DL/checked" -mmin -720 2>/dev/null)" ]]; then
-  touch "$DL/checked"; T2="$(mktemp -d)"
+rm -f "$DL/checked"
+{ T2="$(mktemp -d)"
   X="$(curl -sf -m 30 "https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3D$ID%26v%3D0.0.0%26uc" 2>/dev/null)"
   U="$(sed -n 's/.*codebase="\([^"]*\)".*/\1/p' <<<"$X")"; H="$(sed -n 's/.*hash_sha256="\([0-9a-f]*\)".*/\1/p' <<<"$X")"; V="$(sed -n 's/.* version="\([0-9.]*\)".*/\1/p' <<<"$X")"
   HAVE="$( { [[ -n "$SRC" ]] && vnum "$SRC"; ls "$DL" | grep -E '^[0-9.]+$'; echo 0; } | sort -V | tail -1)"
@@ -31,10 +32,10 @@ if [[ -z "$(find "$DL/checked" -mmin -720 2>/dev/null)" ]]; then
             $m->{key} //= $ENV{VOS_KEY}; open($f,">:raw",$ARGV[0]) or die; print $f JSON::PP->new->utf8->pretty->canonical->encode($m); close $f' "$T2/x/manifest.json"; then
       rm -rf "$DL/$V" && mv "$T2/x" "$DL/$V" && echo "Claude $V: downloaded from the Chrome Web Store"
       for o in $(ls "$DL" | grep -E '^[0-9.]+$'); do [[ "$o" == "$V" ]] || rm -rf "$DL/$o"; done      # (the newest only)
-    else echo "Claude: the Chrome Web Store download did not work (later again)"; rm -f "$DL/checked"; fi
+    else echo "Claude: the Chrome Web Store download did not work (next install again)"; fi
   fi
   rm -rf "$T2"
-fi
+}
 D2="$(ls "$DL" | grep -E '^[0-9.]+$' | sort -V | tail -1)"
 if [[ -n "$D2" && -f "$DL/$D2/manifest.json" ]] && [[ -z "$SRC" || "$(printf '%s\n%s\n' "$(vnum "$SRC")" "$D2" | sort -V | tail -1)" == "$D2" ]]; then SRC="$DL/$D2"; fi
 if [[ -z "$SRC" ]]; then echo "Claude for Vivaldi: Claude could not be downloaded (no internet?) - next time"; exit 0; fi

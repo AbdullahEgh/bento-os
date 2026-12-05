@@ -1,40 +1,104 @@
 # Bento OS 1.0.439 - CLAUDE FOR VIVALDI (Windows; the Mac twin: build-mac.sh, which says why). Makes "Claude for Vivaldi"
-# from YOUR copy of the Claude extension in Vivaldi, with vos-tabgroups.js loaded first in each part of it (same ID and
-# sign-in). Nothing of Anthropic's is in Bento OS. Run by the installer; again only when the store version changed.
-# Load it once: vivaldi://extensions > Developer mode > Load unpacked > %LOCALAPPDATA%\Claude for Vivaldi
+# from the Claude extension, with vos-tabgroups.js loaded first in each part of it (same ID and sign-in). Nothing of
+# Anthropic's is in Bento OS. Run by the installer; makes it again only when Claude (or this fix) changed.
+# 1.0.451: the newest Claude comes from Google's own Chrome Web Store download, checked (Google's SHA-256 of it, and its
+# key is Claude's ID) - no need to add Claude from the store first. Looked for on every install: one small question.
+# Load it once: vivaldi://extensions > Developer mode > drop the folder %LOCALAPPDATA%\Claude for Vivaldi on it (or Load
+# unpacked). After that it stays up to date by itself: Bento OS reloads it when a newer one was made.
 param([Parameter(Mandatory = $true)][string]$UserData)
 $ErrorActionPreference = 'Stop'
+
+# a CRX3 (a Chrome extension package): is it <id> (its key gives that ID)? Its zip goes to $zipOut; its key comes back (base64)
+function Get-Fields([byte[]]$b, [int]$p, [int]$end) {
+  $o = New-Object System.Collections.ArrayList
+  while ($p -lt $end) {
+    [long]$t = 0; $sh = 0; do { $x = $b[$p]; $p++; $t = $t -bor ([long]($x -band 127) -shl $sh); $sh += 7 } while ($x -band 128)
+    $n = $t -shr 3; $w = $t -band 7
+    if ($w -eq 2) { [long]$l = 0; $sh = 0; do { $x = $b[$p]; $p++; $l = $l -bor ([long]($x -band 127) -shl $sh); $sh += 7 } while ($x -band 128); [void]$o.Add(@([int]$n, $p, [int]$l)); $p += [int]$l }
+    elseif ($w -eq 0) { do { $x = $b[$p]; $p++ } while ($x -band 128) }
+    else { throw 'not a CRX3 header' }
+  }
+  return , $o
+}
+function ConvertTo-ExtId([byte[]]$b16) { -join ($b16 | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) }) }
+function Read-Crx([string]$file, [string]$id, [string]$zipOut) {
+  $d = [IO.File]::ReadAllBytes($file)
+  if ([Text.Encoding]::ASCII.GetString($d, 0, 4) -ne 'Cr24' -or [BitConverter]::ToUInt32($d, 4) -ne 3) { throw 'not a CRX3' }
+  $hl = [int][BitConverter]::ToUInt32($d, 8); $cid = ''; $keys = New-Object System.Collections.ArrayList
+  foreach ($f in (Get-Fields $d 12 (12 + $hl))) {
+    if ($f[0] -eq 10000) { foreach ($g in (Get-Fields $d $f[1] ($f[1] + $f[2]))) { if ($g[0] -eq 1) { $cid = ConvertTo-ExtId ([byte[]]$d[$g[1]..($g[1] + $g[2] - 1)]) } } }
+    elseif ($f[0] -eq 2) { foreach ($g in (Get-Fields $d $f[1] ($f[1] + $f[2]))) { if ($g[0] -eq 1) { [void]$keys.Add([byte[]]$d[$g[1]..($g[1] + $g[2] - 1)]) } } }
+  }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $key = $keys | Where-Object { (ConvertTo-ExtId ([byte[]]$sha.ComputeHash([byte[]]$_)[0..15])) -eq $id } | Select-Object -First 1
+  if (-not $key -or $cid -ne $id) { throw "not $id" }
+  $z = New-Object byte[] ($d.Length - 12 - $hl); [Array]::Copy($d, 12 + $hl, $z, 0, $z.Length); [IO.File]::WriteAllBytes($zipOut, $z)
+  return [Convert]::ToBase64String([byte[]]$key)
+}
+
 try {
   $id = 'fcoeoabgfenejglbffodgkkbkcdhcgfn'; $here = $PSScriptRoot
   $out = Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi'
-  $root = Join-Path $UserData "Default\Extensions\$id"
-  $src = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'manifest.json') } |
-    Sort-Object { try { [version](($_.Name -split '_')[0]) } catch { [version]'0.0' } } -Descending | Select-Object -First 1
-  if (-not $src) { exit 0 }                                                    # (no Claude extension in this Vivaldi)
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $vn = { param($n) try { [version](($n -split '_')[0]) } catch { [version]'0.0' } }
+  # the copy of Claude in this Vivaldi (from the store), if there is one
+  $src = Get-ChildItem (Join-Path $UserData "Default\Extensions\$id") -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'manifest.json') } |
+    Sort-Object { & $vn $_.Name } -Descending | Select-Object -First 1
+  # the newest Claude from the Chrome Web Store, kept in Vivaldi's folder (the newest only)
+  $dl = Join-Path $UserData 'VivaldiOS\claude-store'; New-Item -ItemType Directory -Force $dl | Out-Null
+  $kept = { Get-ChildItem $dl -Directory | Where-Object { $_.Name -match '^[0-9.]+$' -and (Test-Path (Join-Path $_.FullName 'manifest.json')) } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 }
+  $have = [version]'0.0'; if ($src) { $have = & $vn $src.Name }; $k0 = & $kept; if ($k0 -and [version]$k0.Name -gt $have) { $have = [version]$k0.Name }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'BentoOS'
+    $x = $wc.DownloadString("https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3D$id%26v%3D0.0.0%26uc")
+    $u = [regex]::Match($x, 'codebase="([^"]+)"').Groups[1].Value; $h = [regex]::Match($x, 'hash_sha256="([0-9a-f]+)"').Groups[1].Value
+    $v = [regex]::Match($x, ' version="([0-9.]+)"').Groups[1].Value
+    if ($u -like 'https://*' -and $h -and $v -and [version]$v -gt $have) {
+      $t2 = Join-Path $env:TEMP ('BentoOS-crx-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $t2 | Out-Null
+      try {
+        $crx = Join-Path $t2 'c.crx'; $wc.DownloadFile($u, $crx)
+        if ((Get-FileHash -LiteralPath $crx -Algorithm SHA256).Hash.ToLower() -ne $h) { throw "Google's fingerprint does not match" }
+        $key = Read-Crx $crx $id (Join-Path $t2 'c.zip')
+        Expand-Archive -LiteralPath (Join-Path $t2 'c.zip') -DestinationPath (Join-Path $t2 'x') -Force
+        $mp = Join-Path $t2 'x\manifest.json'; $m = [IO.File]::ReadAllText($mp, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (-not $m.key) { $m | Add-Member -NotePropertyName key -NotePropertyValue $key; [IO.File]::WriteAllText($mp, ($m | ConvertTo-Json -Depth 100), $utf8) }
+        Get-ChildItem $dl -Directory | Remove-Item -Recurse -Force
+        Move-Item (Join-Path $t2 'x') (Join-Path $dl $v)
+        Write-Host "Claude ${v}: downloaded from the Chrome Web Store"
+      } finally { Remove-Item $t2 -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+  } catch { Write-Host "Claude: the Chrome Web Store download did not work ($($_.Exception.Message)) - next install again" }
+  $k1 = & $kept
+  $from = $null; $name = ''
+  if ($src) { $from = $src.FullName; $name = $src.Name }
+  if ($k1 -and (-not $src -or [version]$k1.Name -ge (& $vn $src.Name))) { $from = $k1.FullName; $name = $k1.Name }
+  if (-not $from) { Write-Host 'Claude for Vivaldi: Claude could not be downloaded (no internet?) - next time'; exit 0 }
+
   $tg = Join-Path $here 'vos-tabgroups.js'
-  $sha = [BitConverter]::ToString((New-Object Security.Cryptography.SHA1Managed).ComputeHash([IO.File]::ReadAllBytes($tg))).Replace('-', '').Substring(0, 12)
-  $stamp = "$($src.Name) $sha"; $sf = Join-Path $UserData 'VivaldiOS\claude-for-vivaldi.built'
+  $sha1 = [BitConverter]::ToString((New-Object Security.Cryptography.SHA1Managed).ComputeHash([IO.File]::ReadAllBytes($tg))).Replace('-', '').Substring(0, 12)
+  $stamp = "$name $sha1"; $sf = Join-Path $UserData 'VivaldiOS\claude-for-vivaldi.built'
   if ((Test-Path (Join-Path $out 'manifest.json')) -and (Test-Path $sf) -and (Get-Content $sf -Raw).Trim() -eq $stamp) { Write-Host 'Claude for Vivaldi: up to date'; exit 0 }
   $tmp = Join-Path $env:TEMP ('BentoOS-claude-' + [guid]::NewGuid().ToString('N')); $x = Join-Path $tmp 'x'
   try {
-    Copy-Item $src.FullName $x -Recurse; Remove-Item (Join-Path $x '_metadata') -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    Copy-Item $from $x -Recurse; Remove-Item (Join-Path $x '_metadata') -Recurse -Force -ErrorAction SilentlyContinue
     Copy-Item $tg (Join-Path $x 'vos-tabgroups.js')
-    $utf8 = New-Object Text.UTF8Encoding $false
     $mp = Join-Path $x 'manifest.json'; $m = [IO.File]::ReadAllText($mp, [Text.Encoding]::UTF8) | ConvertFrom-Json
     if (-not $m.key) { throw 'no key: the ID would change' }
     $m.name = 'Claude for Vivaldi'; if ($m.PSObject.Properties['update_url']) { $m.PSObject.Properties.Remove('update_url') }
     [IO.File]::WriteAllText($mp, ($m | ConvertTo-Json -Depth 100), $utf8)
     $swp = Join-Path $x $m.background.service_worker; $s = [IO.File]::ReadAllText($swp, [Text.Encoding]::UTF8)
     if ($s -notmatch 'vos-tabgroups') { $first = if ($m.background.type -eq 'module') { 'import "/vos-tabgroups.js";' } else { 'importScripts("/vos-tabgroups.js");' }; [IO.File]::WriteAllText($swp, "$first`n$s", $utf8) }
-    foreach ($h in Get-ChildItem $x -Filter *.html) {
-      $t = [IO.File]::ReadAllText($h.FullName, [Text.Encoding]::UTF8); if ($t -match 'vos-tabgroups') { continue }
+    foreach ($hf in Get-ChildItem $x -Filter *.html) {
+      $t = [IO.File]::ReadAllText($hf.FullName, [Text.Encoding]::UTF8); if ($t -match 'vos-tabgroups') { continue }
       $rx = [regex]'(?i)(<head[^>]*>)'
       if ($rx.IsMatch($t)) { $t = $rx.Replace($t, '$1' + "`n    <script src=`"/vos-tabgroups.js`"></script>", 1) } else { $t = "<script src=`"/vos-tabgroups.js`"></script>`n$t" }
-      [IO.File]::WriteAllText($h.FullName, $t, $utf8)
+      [IO.File]::WriteAllText($hf.FullName, $t, $utf8)
     }
     if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }
     New-Item -ItemType Directory -Force $out | Out-Null; Copy-Item (Join-Path $x '*') $out -Recurse -Force
     New-Item -ItemType Directory -Force (Split-Path $sf) | Out-Null; Set-Content -Path $sf -Value $stamp
-    Write-Host "Claude for Vivaldi: ready in $out"
+    Write-Host "Claude for Vivaldi $($m.version): ready in $out"
   } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 } catch { Write-Host "Claude for Vivaldi: not made ($($_.Exception.Message))" }

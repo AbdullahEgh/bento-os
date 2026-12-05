@@ -1837,24 +1837,36 @@
 #browser > .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #cdcdcd !important; }
 :is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #4a4a4c !important; }
 
-/* 1.0.444: the Claude chat window (Claude for Vivaldi), from the tab bar's Claude widget - Settings' window and title bar */
-#browser > .vos-chatwin { width: 400px !important; height: min(640px, 80vh) !important; transition: width 0.2s ease, height 0.2s ease !important; }
-#browser > .vos-chatwin[data-big] { width: min(640px, 92vw) !important; height: 88vh !important; }
+/* 1.0.451: the Claude popup (Claude for Vivaldi's side panel, in a popup): no title bar, pinned to the widget, edges size it */
+#browser > .vos-chatwin { position: fixed !important; z-index: 2147482000 !important; outline: none !important; width: 400px; height: 600px; }
 #browser > .vos-chatwin[data-min] { visibility: hidden !important; pointer-events: none !important; }
-#browser > .vos-chatwin > .vos-chat-box { position: relative !important; display: flex !important; flex-direction: column !important; width: 100% !important; height: 100% !important; border-radius: 17px !important; overflow: hidden !important;
-  background: #fff !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 22px rgba(0, 0, 0, 0.22), 0 22px 60px rgba(0, 0, 0, 0.18) !important; }
-:is(#browser.theme-dark > .vos-chatwin:not([data-look="light"]), #browser > .vos-chatwin[data-look="dark"]) > .vos-chat-box { background: #1f1f21 !important;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
-#browser > .vos-chatwin .lp-ios-head { flex: none !important; }
-#browser > .vos-chatwin .vos-chat-body { position: relative !important; flex: 1 1 auto !important; min-height: 0 !important; }
+#browser > .vos-chatwin[data-going] { pointer-events: none !important; }
+#browser > .vos-chatwin > .vos-chat-box { position: relative !important; width: 100% !important; height: 100% !important; border-radius: 14px !important; overflow: hidden !important;
+  background: #fff !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 22px rgba(0, 0, 0, 0.2), 0 22px 60px rgba(0, 0, 0, 0.16) !important; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-box { background: #1f1f21 !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
+#browser > .vos-chatwin .vos-chat-body { position: absolute !important; inset: 0 !important; }
 #browser > .vos-chatwin .vos-chat-frame { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; border: 0 !important; visibility: hidden; }
 #browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
-#browser > .vos-chatwin .lp-ios-title::before { background: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; border-radius: 3px !important; }
+#browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
+/* its edges (the ones away from the widget): pull to size it, double-click: back to the first size */
+#browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
+#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="l"], [data-edge="r"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="l"] { left: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="r"] { right: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge^="far"] { height: 8px !important; left: 14px !important; right: 14px !important; cursor: ns-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="far-l"], [data-edge="far-r"]) { width: 16px !important; height: 16px !important; left: auto !important; right: auto !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="far-l"] { left: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="far-r"] { right: -4px !important; }
+#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge^="far"] { bottom: -4px !important; }
+#browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge^="far"] { top: -4px !important; }
+#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge="far-l"], #browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge="far-r"] { cursor: nesw-resize !important; }
+#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge="far-r"], #browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge="far-l"] { cursor: nwse-resize !important; }
 /* the widget: a dot under it while its chat is open or put away in it */
 #browser .vos-chain-vosclaude .vos-chain-ic { position: relative !important; }
 #browser .vos-chain-vosclaude:is([data-on], [data-vos-min]) .vos-chain-ic::after { content: "" !important; position: absolute !important; left: 50% !important; bottom: -5px !important; width: 4px !important; height: 4px !important; margin-left: -2px !important; border-radius: 50% !important; background: currentColor !important; opacity: 0.75 !important; }
 #browser .vos-chain-vosclaude[data-on] .vos-chain-ic { color: #d97757 !important; }
 
-/* 1.0.448: the Claude widget: Claude's own icon (your installed extension's), full colour */
-#browser .vos-claude-ic { display: block !important; width: 18px !important; height: 18px !important; border-radius: 4px !important; object-fit: contain !important; pointer-events: none !important; }
-#browser .lp-tb-ic .vos-claude-ic { width: 24px !important; height: 24px !important; border-radius: 6px !important; }
+/* 1.0.451: the Claude widget: Claude's shape (your installed extension's icon), one colour - the tab bar's, as every widget is */
+#browser .vos-claude-ic { display: block !important; width: 16px !important; height: 16px !important; pointer-events: none !important; background: currentColor !important;
+  -webkit-mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; }
+#browser .lp-tb-ic .vos-claude-ic { width: 22px !important; height: 22px !important; }

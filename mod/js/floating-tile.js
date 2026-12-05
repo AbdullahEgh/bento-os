@@ -5097,7 +5097,7 @@ window.vosBeat = window.vosBeat || (() => {
   const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
   const TIMER_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke="currentColor" opacity="0.3"/><path d="M10 2.5a7.5 7.5 0 1 1-7.13 5.18" stroke="#ff9f0a"/></svg>';   // only the ring
   const DARK_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 0 1 0-15zM9 3.8a5.2 5.2 0 0 1 0 10.4z"/></svg>';   // Ubuntu style: solid - a thick ring, its left half filled
-  const CLAUDE_ICON = '<img class="vos-claude-ic" src="chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1" width="18" height="18" alt="" draggable="false">';   // 1.0.448: Claude's own icon - your installed extension's (Bento OS ships none of it)
+  const CLAUDE_ICON = '<span class="vos-claude-ic" aria-hidden="true"></span>';   // 1.0.448: Claude's own icon - your installed extension's (Bento OS ships none of it)
   const GEAR_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="9" r="4.1" stroke-width="2.6"/><path stroke-width="2.6" d="M9 2.9v.6M9 14.5v.6M2.9 9h.6M14.5 9h.6M4.69 4.69l.42.42M12.89 12.89l.42.42M4.69 13.31l.42-.42M12.89 5.11l.42-.42"/></svg>';
   const DATE_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4.6 3h8.8A2.6 2.6 0 0 1 16 5.6v7.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 13.4V5.6A2.6 2.6 0 0 1 4.6 3zM4.9 7.4a1 1 0 0 0-1 1v4.7a1 1 0 0 0 1 1h8.2a1 1 0 0 0 1-1V8.4a1 1 0 0 0-1-1z"/><rect x="4.9" y="1.2" width="2" height="3.4" rx="1"/><rect x="11.1" y="1.2" width="2" height="3.4" rx="1"/><rect x="10.2" y="10.2" width="2.6" height="2.6" rx="0.7"/></svg>';   // Ubuntu style: a solid calendar
   /* THE DATE by the tab bar clock: Fri / Fri 20 / Fri 20 Nov */
@@ -9104,8 +9104,9 @@ window.vosBeat = window.vosBeat || (() => {
     if (!id) for (const o of $$("#webpage-stack [data-ft-dragging]")) if (!o.classList.contains("SlideBar")) o.removeAttribute("data-ft-dragging");
     seeing = el;
     if (el && !el.hasAttribute("data-ft-dragging")) el.setAttribute("data-ft-dragging", "");
+    // 1.0.451 perf: the check that ends a leftover see-through runs only while there is one (it ran twice a second always)
+    if (el && !seeThrough.t) seeThrough.t = setInterval(() => { if (!seeing) { clearInterval(seeThrough.t); seeThrough.t = 0; return; } if (!document.hidden && !drag) seeThrough(null); }, 500);
   }
-  setInterval(() => { if (!document.hidden && !drag && seeing) seeThrough(null); }, 500);
   /* the keyboard focus never rests in a window behind the front one: a click there is then always heard
      (the page takes the focus again) and brings that window up - checked often, not only on redraws */
 
@@ -9413,7 +9414,11 @@ window.vosBeat = window.vosBeat || (() => {
   /* the shown desktop changed (any way: the mod, Vivaldi's own menu, a shortcut) - drawn again, even
      when no tab became active (back from an empty desktop to the same tab) */
   let wsShownSeen;
-  setInterval(() => {
+  /* 1.0.451 perf: told by Vivaldi's desktop store when it changes (its own listener) instead of asking it 7 times a second;
+     a check every 2s stays as the safety net (and finds the store once it is there) */
+  let wsHeard = false, wsSoon = 0;
+  const wsCheck = () => {
+    if (!wsHeard) { const st = vivWsStore(); if (st?.addListener) { try { st.addListener(() => { if (!wsSoon) wsSoon = setTimeout(() => { wsSoon = 0; wsCheck(); }, 0); }); wsHeard = true; } catch (e) {} } }
     if (document.hidden) return;
     let v; try { v = vivActiveWs(); } catch (e) { return; }
     if (v === undefined || (wsShownSeen !== undefined && sameWs(v, wsShownSeen))) return;
@@ -9422,11 +9427,14 @@ window.vosBeat = window.vosBeat || (() => {
     if (first || curWs() !== wsPrev) queueRender();                  // 1.0.404 perf: a redraw that already drew this desktop is not done again
     if (first) return;
     window.dispatchEvent(new Event("ft-tint"));                      // the tab bar's colour: this desktop's front tab
+    window.dispatchEvent(new Event("vos-ws"));                       // (1.0.451: App Sleep wakes this desktop's windows at once)
     // 1.0.404 perf: the dots from what is known at once; the desktops read again (settings, every tab, the windows) once the switch's motion is over
     { const i = deskInfo?.ds?.findIndex(w => sameWs(w.id, v)) ?? -1;
       if (i >= 0) { deskInfo = { ...deskInfo, i, ws: v }; deskIndicator(deskInfo); deskQuiet = Date.now() + 600; dotsSoon(); } else deskIndicatorNow(); }   // (a swipe from here at once, as before)
     arrive(v);
-  }, 150);
+  };
+  setInterval(wsCheck, 2000); setTimeout(wsCheck, 0);
+  addEventListener("visibilitychange", () => { if (!document.hidden) wsCheck(); });
   /* arrived on a desktop: its windows are shown - never hidden behind its Launchpad page (Vivaldi may bring
      that page to the front a little later: looked at a few times) */
   let arriveGen = 0;
@@ -9828,12 +9836,13 @@ window.vosBeat = window.vosBeat || (() => {
         }
       });
     }
-    setInterval(() => {                              // arrival seen within ~0.3s (its windows wake at once); the sleep pass every 30s
+    const arrived = () => {                          // arrival: its windows wake at once (1.0.451 perf: told, no 0.3s polling); the sleep pass every 30s
       if (document.hidden) return;
       const cur = curWs();
       if (cur !== undefined && cur !== wsLast) { wsLast = cur; deskVisit.set(String(cur), Date.now()); wake(cur); }
       if (!sleepPass.at || Date.now() - sleepPass.at > 30000) { sleepPass.at = Date.now(); sleepPass(); }
-    }, 300);
+    };
+    addEventListener("vos-ws", arrived); setInterval(arrived, 2000);
     try { chrome.tabs.onReplaced.addListener((added, removed) => { if (slept.delete(String(removed))) slept.add(String(added)); }); } catch (e) {}
     try { Object.defineProperty(window.__vosQA || {}, "sleep", { configurable: true, get: () => ({ min: SLEEP_MIN, slept: [...slept], log: sleepLog.slice(), visits: Object.fromEntries(deskVisit) }) }); } catch (e) {}
     window.vosSleepMin = (m, keep = true) => { SLEEP_MIN = Math.max(0, +m || 0); if (keep) vstore.set("vosSleepMin", SLEEP_MIN); return SLEEP_MIN; };   // (keep false: this session only - a test)
@@ -9938,20 +9947,18 @@ window.vosBeat = window.vosBeat || (() => {
   start();
 })();
 
-/* 1.0.444: CLAUDE - its own chat window, from the tab bar's Claude widget. Claude for Vivaldi's side panel page in a frame
-   (not a tab: as Chrome's side panel), for the app in front - one per app (the last few kept), as Chrome keeps one per tab.
-   A window as Settings is (the same title bar and buttons as every app's): red closes the chat, yellow puts it away INTO
-   the widget (the chat goes on - the widget brings it back as it was), green makes it bigger, grey: light / dark bar */
+/* 1.0.444: CLAUDE - Claude for Vivaldi's side panel page in a frame, for the app in front - one per app (the last few kept),
+   as Chrome keeps one per tab; it works on (reads, clicks, opens) that app's tabs. 1.0.451: shown as a popup pinned to the tab
+   bar's Claude widget (no title bar or buttons): the widget brings it out and puts it away, its edges size it */
 (() => {
   const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", PAGE = "sidepanel.html", KEEP = 3;
   const frames = new Map();                                           // app tab id -> its frame (most recent last)
-  let win = null, body = null, activeTab = null, at = null, look = "";
+  let win = null, body = null, activeTab = null, size = { w: 400, h: 600 };
   const store = {                                                     // (Vivaldi's window has no localStorage)
     get: k => new Promise(r => { try { chrome.storage.local.get(k, o => { void chrome.runtime.lastError; r(o ? o[k] : undefined); }); } catch (e) { r(undefined); } }),
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
-  store.get("vosChatAt").then(v => { if (v && typeof v.x === "number") at = v; });
-  store.get("vosChatLook").then(v => { if (v === "light" || v === "dark") look = v; });
+  store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
@@ -9982,70 +9989,76 @@ window.vosBeat = window.vosBeat || (() => {
       activeTab = t.id; show();
     });
   }
-  const place = (x, y) => {
-    const W = win.offsetWidth;
-    x = Math.min(Math.max(120 - W, x), innerWidth - 120); y = Math.min(Math.max(8, y), innerHeight - 48);
-    win.style.left = x + "px"; win.style.top = y + "px"; at = { x, y };
-    clearTimeout(place.t); place.t = setTimeout(() => store.set("vosChatAt", at), 300);
+  // 1.0.451: a popup, not a window: no title bar or buttons, pinned to the widget - under it (above it when the tab bar is
+  // at the bottom), its edges pull to size it (kept). The widget brings it out and puts it away; the chat goes on.
+  const MIN_W = 320, MIN_H = 360, GAP = 8;
+  const below = () => !document.getElementById("browser")?.classList.contains("tabs-bottom");
+  function place() {                                                   // stick to the widget
+    if (!win) return;
+    const b = widget()?.getBoundingClientRect(), dn = below();
+    const W = Math.min(size.w, innerWidth - 16), H = Math.min(size.h, innerHeight - 16 - (b?.height ? (dn ? b.bottom : innerHeight - b.top) + GAP : 0));
+    win.style.width = W + "px"; win.style.height = Math.max(200, H) + "px";
+    const cx = b?.width ? b.left + b.width / 2 : innerWidth - 24 - W / 2;
+    const x = Math.min(Math.max(8, cx - W / 2), innerWidth - W - 8);
+    win.style.left = x + "px";
+    if (!b?.width) { win.style.top = "56px"; win.style.bottom = ""; }
+    else if (dn) { win.style.top = b.bottom + GAP + "px"; win.style.bottom = ""; }
+    else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + GAP + "px"; }
+    win.dataset.side = dn ? "below" : "above";
+    win.style.setProperty("--vos-caret", Math.min(Math.max(18, cx - x), W - 18) + "px");
+  }
+  const grow = (ev, ex, ey) => {                                       // an edge pulled: its size (centred on the widget: x counts twice)
+    if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
+    const h = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, w0 = win.offsetWidth, h0 = win.offsetHeight;
+    try { h.setPointerCapture(pid); } catch (e) {}
+    win.setAttribute("data-sizing", "");
+    const mv = e => { if (e.pointerId !== pid) return;
+      size = { w: Math.max(MIN_W, Math.round(w0 + ex * 2 * (e.clientX - x0))), h: Math.max(MIN_H, Math.round(h0 + ey * (e.clientY - y0))) }; place(); };
+    const up = e => { if (e.pointerId !== pid) return; h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+      win?.removeAttribute("data-sizing"); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set("vosChatSize", size); };
+    h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
   };
-  const toWidget = (r) => { const b = widget()?.getBoundingClientRect(); if (!b?.width) return null;
-    return `translate(${b.left + b.width / 2 - r.left - r.width * 0.04}px, ${b.top + b.height / 2 - r.top - r.height * 0.04}px) scale(0.08)`; };
   function build() {
-    win = document.createElement("div"); win.className = "vos-setwin vos-chatwin vos-vars"; win.tabIndex = -1;
+    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1;
     const box = document.createElement("div"); box.className = "vos-chat-box";
-    const head = document.createElement("div"); head.className = "lp-ios-head";
-    const lights = document.createElement("div"); lights.className = "vos-setwin-lights";
-    lights.innerHTML = '<button type="button" class="vos-sl vos-sl-red" title="Close the chat"></button><button type="button" class="vos-sl vos-sl-yellow" title="Into the Claude widget"></button>' +
-      '<button type="button" class="vos-sl vos-sl-green" title="Bigger"></button><button type="button" class="vos-sl vos-sl-gray" title="Light / dark"></button>';
-    const title = document.createElement("div"); title.className = "lp-ios-title"; title.textContent = "Claude";
-    head.append(lights, title);
     body = document.createElement("div"); body.className = "vos-chat-body";
-    box.append(head, body); win.appendChild(box);
-    const [bRed, bYel, bGrn, bGry] = lights.children;
-    const zoomIt = () => { const W0 = win.getBoundingClientRect(); win.toggleAttribute("data-big"); const W1 = win.getBoundingClientRect();
-      place(W0.left + (W0.width - W1.width) / 2, Math.max(8, W0.top + (W0.height - W1.height) / 2));
-      win.animate([{ transform: `scale(${W0.width / W1.width}, ${W0.height / W1.height})` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };
-    bRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
-    bYel.addEventListener("click", ev => { ev.stopPropagation(); minimize(); });
-    bGrn.addEventListener("click", ev => { ev.stopPropagation(); zoomIt(); });
-    bGry.addEventListener("click", ev => { ev.stopPropagation();
-      const dark = win.dataset.look ? win.dataset.look === "dark" : document.getElementById("browser")?.classList.contains("theme-dark");
-      look = win.dataset.look = dark ? "light" : "dark"; store.set("vosChatLook", look); });
-    if (look) win.dataset.look = look;
-    head.addEventListener("dblclick", ev => { if (!ev.target.closest("button")) zoomIt(); });
-    head.addEventListener("pointerdown", ev => {                      // its title bar moves it
-      if (ev.button !== 0 || ev.target.closest("button")) return;
-      ev.preventDefault(); const r = win.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId;
-      try { head.setPointerCapture(pid); } catch (e) {}
-      const mv = e => { if (e.pointerId === pid) place(e.clientX - dx, e.clientY - dy); };
-      const up = e => { if (e.pointerId !== pid) return; head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); };
-      head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
-    });
+    box.append(body); win.appendChild(box);
+    // the edges away from the widget size it: left, right, and the far one (and its two corners)
+    for (const [k, ex, ey] of [["l", -1, 0], ["r", 1, 0], ["far", 0, 1], ["far-l", -1, 1], ["far-r", 1, 1]]) {
+      const g = document.createElement("div"); g.className = "vos-chat-grip"; g.dataset.edge = k;
+      g.addEventListener("pointerdown", ev => grow(ev, ex, ey * (below() ? 1 : -1)));
+      g.addEventListener("dblclick", ev => { ev.stopPropagation(); size = { w: 400, h: 600 }; store.set("vosChatSize", size); place(); });
+      win.appendChild(g);
+    }
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) win.addEventListener(t, ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(win);
-    const W = win.offsetWidth, H = win.offsetHeight;
-    const def = { x: innerWidth - W - 24, y: Math.max(56, innerHeight - H - 72) };
-    place((at || def).x, (at || def).y);
+    place();
   }
+  addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
+  const motion = (show) => {
+    const o = `var(--vos-caret) ${below() ? "0" : "100%"}`;
+    return win.animate(show ? [{ opacity: 0, transformOrigin: o, transform: "scale(0.92)" }, { opacity: 1, transformOrigin: o, transform: "none" }]
+      : [{ opacity: 1, transformOrigin: o, transform: "none" }, { opacity: 0, transformOrigin: o, transform: "scale(0.92)" }],
+      { duration: show ? 200 : 150, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "ease-in", fill: show ? "none" : "forwards" });
+  };
   async function open() {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     if (!win) build();
-    win.removeAttribute("data-min");
+    win.removeAttribute("data-min"); place();
     setActive(); mark();
-    const r = win.getBoundingClientRect(), from = toWidget(r);
-    win.animate([{ opacity: 0, transformOrigin: "0 0", transform: from || "scale(0.96)" }, { opacity: 1, transformOrigin: "0 0", transform: "none" }], { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+    motion(true);
     win.focus({ preventScroll: true });
   }
   function minimize() {                                               // into the widget: the chat goes on
     if (!win || win.hasAttribute("data-min")) return;
-    const r = win.getBoundingClientRect(), to = toWidget(r);
-    const a = win.animate([{ opacity: 1, transformOrigin: "0 0", transform: "none" }, { opacity: 0, transformOrigin: "0 0", transform: to || "translateY(40px) scale(0.3)" }], { duration: 260, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" });
-    a.onfinish = () => { win.setAttribute("data-min", ""); a.cancel(); mark(); widget()?.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], { duration: 220, easing: "ease-out" }); };
+    const a = motion(false);
+    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); };
+    win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 160); mark();
   }
   function close() {
     if (!win) return;
     const w = win; win = null; body = null; frames.clear(); mark();
-    w.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.96)" }], { duration: 150, easing: "ease-in", fill: "forwards" }).onfinish = () => w.remove();
+    w.remove();
   }
   window.vosClaudeChat = {
     toggle() { if (!win || win.hasAttribute("data-min")) open(); else minimize(); },   // the widget: out of it, back into it

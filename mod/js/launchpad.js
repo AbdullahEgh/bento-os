@@ -3272,18 +3272,16 @@
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); c.setAttribute("data-ok", ""); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); c.append(btns); return; }
-        if (isMac && !built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }
-        if (!isMac && !x) { line.textContent = "Add the Claude extension: the next Bento OS update (or the installer) makes Claude for Vivaldi from it, so Claude can use your tabs.";
-          btn("Get Claude…", () => open("https://chromewebstore.google.com/detail/" + CID), true); c.append(btns); return; }
+        if (!built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }   // (1.0.451: Windows too)
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];
         if (x) steps.push("Remove Claude (you sign in again after).");
         steps.push("Open Extensions and turn on Developer mode.");
-        steps.push(isMac ? "Show Folder, then drag the Claude for Vivaldi folder onto the Extensions page (or Load Unpacked and choose it)." : "Load Unpacked, then choose the folder " + dir + " (paste it in the Folder box).");
+        steps.push("Show Folder, then drag the Claude for Vivaldi folder onto the Extensions page (or Load Unpacked and choose it" + (isMac ? ")." : ": paste " + dir + " in the Folder box)."));
         for (const t of steps) how.append(el("li", "", t));
         if (x) btn("Remove Claude", () => chrome.management.uninstall(CID, { showConfirmDialog: true }, () => { void chrome.runtime.lastError; recheck(); }));
         btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
-        if (isMac) btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
+        btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
         c.append(how, btns);
       };
@@ -3537,7 +3535,9 @@
   }
   /* Mac: the Vivaldi OS Updater app (set up by the installer) takes vivaldios://update:
      it asks, then runs the update line in Terminal. The link carries nothing else. */
-  function macUpdate(b, msg) {
+  // 1.0.451: Windows too, once its installer set up the vivaldios: link (window.vosWinUpdater): the same checked updater
+  // as Automatic Updates runs at once, with no window - and its old way (the installer, downloaded) stays as the fallback
+  function macUpdate(b, msg, tag) {
     chrome.tabs.query({ active: true, lastFocusedWindow: true }, tabs => {
       const t = tabs?.[0];
       const go = () => void chrome.runtime.lastError;
@@ -3546,7 +3546,8 @@
       // 1.0.434: no question and no Terminal - Vivaldi OS Updater installs it in the background, and What's New says when it is in
       const n = msg.closest(".vos-upd"), h = n?.querySelector(".vos-upd-title");
       if (h) h.textContent = "Updating Bento OS…";
-      msg.textContent = "In the background - keep working, your tabs stay open. What's New shows when it is in. (The first time only, Vivaldi asks to open Vivaldi OS Updater: tick Always allow, then Open.)";
+      msg.textContent = isMac ? "In the background - keep working, your tabs stay open. What's New shows when it is in. (The first time only, Vivaldi asks to open Vivaldi OS Updater: tick Always allow, then Open.)"
+        : "In the background - keep working, your tabs stay open (an update that needs a restart brings them back). What's New shows when it is in. (The first time only, Vivaldi asks to open the link: tick Always allow, then Open.)";
       n?.querySelector(".vos-upd-btns")?.remove();
       if (n && !n.querySelector(".vos-upd-prog")) { const pr = document.createElement("div"); pr.className = "vos-upd-prog"; pr.appendChild(document.createElement("i")); n.appendChild(pr); }
       // 1.0.448: no Terminal window any more - if it is not in after a while, macOS stopped Vivaldi OS Updater (App Management,
@@ -3554,13 +3555,19 @@
       const was = window.vosVersion;
       setTimeout(() => {
         if (!n?.isConnected || window.vosVersion !== was) return;
-        if (h) h.textContent = "One step: allow Vivaldi OS Updater";
-        msg.textContent = "macOS asks you once to let Vivaldi OS Updater change Vivaldi: System Settings › Privacy & Security › App Management › turn on Vivaldi OS Updater. Then press Update again - from then on updates install by themselves.";
-        n.querySelector(".vos-upd-prog")?.remove();
         const row = document.createElement("div"); row.className = "vos-upd-btns";
         const mk = (label, fn, main) => { const x = document.createElement("button"); x.type = "button"; x.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); x.textContent = label; x.addEventListener("click", ev => { ev.stopPropagation(); fn(x); }); row.appendChild(x); };
+        n.querySelector(".vos-upd-prog")?.remove();
+        if (!isMac) {
+          if (h) h.textContent = "Not in yet";
+          msg.textContent = "If Vivaldi asked whether to open the link, allow it and press Update again. Or download the installer and run it.";
+          mk("Update", x => macUpdate(x, msg, tag), true); mk("Download Installer", x => winUpdate(x, msg, tag));
+          n.appendChild(row); return;
+        }
+        if (h) h.textContent = "One step: allow Vivaldi OS Updater";
+        msg.textContent = "macOS asks you once to let Vivaldi OS Updater change Vivaldi: System Settings › Privacy & Security › App Management › turn on Vivaldi OS Updater. Then press Update again - from then on updates install by themselves.";
         mk("Open App Management", () => chrome.tabs.create({ url: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles", active: true }, () => void chrome.runtime.lastError), true);
-        mk("Update", x => macUpdate(x, msg));
+        mk("Update", x => macUpdate(x, msg, tag));
         n.appendChild(row);
       }, 75000);
     });
@@ -3684,7 +3691,7 @@
     const head = document.createElement("div"); head.className = "vos-upd-title";
     head.textContent = title || `Bento OS ${tag} is available`;
     const p = document.createElement("div"); p.className = "vos-upd-sub";
-    p.textContent = sub || (isMac
+    p.textContent = sub || (isMac || window.vosWinUpdater
       ? `You have ${window.vosVersion}. Update installs it here, in the background - Vivaldi stays open, unless the update needs a restart.`
       : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
     n.append(head, p); noteIcon(n, tag ? "upd" : "note");
@@ -3698,7 +3705,7 @@
  noteX(n, () => { if (tag) vstore.set(UPD_KEY, tag); close(); });   // (an update: not again until a newer one - as Later was)
     if (tag) {
       const auto = isMac || chrome.downloads?.download;
-      if (auto) btn("Update", b => (isMac ? macUpdate(b, p) : winUpdate(b, p, tag)), "vos-upd-main");
+      if (auto) btn("Update", b => (isMac || window.vosWinUpdater ? macUpdate(b, p, tag) : winUpdate(b, p, tag)), "vos-upd-main");
       // copying the line: a row of its own, apart from Update Now
       const copyRow = document.createElement("div"); copyRow.className = "vos-upd-copy";
       const cap = document.createElement("span"); cap.className = "vos-upd-copy-cap";

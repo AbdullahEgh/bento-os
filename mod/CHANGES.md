@@ -3,6 +3,14 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.451 (2026-12-05)
+- Claude widget: Claude opens as a popup pinned to the widget - under it, or above it when the tab bar is at the bottom. No title bar or buttons: the widget brings it out and puts it away, and the chat goes on. Pull its edges to size it (kept); double-click an edge for the first size.
+- Claude widget: its icon is one colour, like every widget in the tab bar.
+- Claude for Vivaldi: every install now checks for a newer Claude (one small question to the Chrome Web Store), so there is no 12-hour wait.
+- Windows: Claude for Vivaldi downloads itself from the Chrome Web Store too, and is made before Bento OS starts, as on the Mac.
+- Windows: Update Now installs in the background, with no installer window; an update installed this way keeps your own Launchpad apps and settings.
+- Faster: Bento OS hears at once when you change desktop (it looked every 0.15 s), and wakes up about 3 times less often while you work.
+
 ## 1.0.450 (2026-12-05)
 - Mac: an update installed in the background (Update Now, Automatic Updates) keeps your own Launchpad apps and settings - it used the starter set.
 - Mac: Vivaldi OS Updater now installs updates in the background, with Vivaldi open, once it is allowed in App Management.
