@@ -10038,7 +10038,9 @@ window.vosBeat = window.vosBeat || (() => {
     h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
   };
   let ctlT = 0, big = null;
-  const controls = on => { if (!win) return; clearTimeout(ctlT); win.toggleAttribute("data-ctl", on); };
+  const controls = on => { if (!win) return; clearTimeout(ctlT); win.toggleAttribute("data-ctl", on); if (on) ctlLater(4000); };   // 1.0.460: as a split pane's buttons
+  const ctlLater = ms => { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), ms); };
+  addEventListener("pointerdown", e => { if (win?.hasAttribute("data-ctl") && !e.target.closest?.(".vos-chat-lights, .vos-chat-handle")) controls(false); }, true);
   function build() {
     win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1;
     const box = document.createElement("div"); box.className = "vos-chat-box";
@@ -10069,10 +10071,11 @@ window.vosBeat = window.vosBeat || (() => {
     lGrn.addEventListener("click", ev => { ev.stopPropagation();
       if (big) { size = big.size; at = big.at; big = null; }
       else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
+      win.toggleAttribute("data-big", !!big); lGrn.title = big ? "Back to its size" : "Bigger";
       store.set("vosChatSize", size); store.set("vosChatAt", at); place(); });
     win.appendChild(lights);
-    win.addEventListener("pointerleave", () => { if (win?.hasAttribute("data-ctl")) { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), 2500); } });
-    win.addEventListener("pointerenter", () => clearTimeout(ctlT));
+    lights.addEventListener("pointerenter", () => clearTimeout(ctlT));
+    lights.addEventListener("pointerleave", e => { if (win?.hasAttribute("data-ctl")) ctlLater(e.pointerType === "mouse" ? 900 : 4000); });
     // 1.0.453: the Chrome Web Store Claude (not Claude for Vivaldi) can't open or use tabs in Vivaldi: say so, and how
     const note = document.createElement("div"); note.className = "vos-chat-note";
     note.innerHTML = '<span>Claude can chat, but can\'t open or use your tabs yet: Vivaldi has the Chrome Web Store Claude. Add Claude for Vivaldi once.</span><button type="button">Set Up</button>';

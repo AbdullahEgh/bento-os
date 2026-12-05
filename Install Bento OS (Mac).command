@@ -14,7 +14,7 @@ RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resou
 put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"
   printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"
   printf 'window.vosClaudeStamp = "%s";\n' "$(head -1 "$HOME/Library/Application Support/Vivaldi/VivaldiOS/claude-for-vivaldi.built" 2>/dev/null | tr -d '\\"')"
-  [[ -d "$HOME/Applications/Bento OS.app" ]] && printf 'window.vosLauncher = "mac";\n'   # 1.0.459: the Bento OS app is there
+  { [[ -d "$HOME/Applications/Bento OS.app" ]] || [[ -f "$PKG/installer/launcher-mac.applescript" ]]; } && printf 'window.vosLauncher = "mac";\n'   # 1.0.459: the Bento OS app is there (or made by this install)
   printf 'window.vosBridgeKey = "%s";\n' "$(tr -dc 0-9a-f < "$HOME/Library/Application Support/Vivaldi/VivaldiOS/bridge.key" 2>/dev/null)"; } > "$1"; }   # 1.0.454: the connector's key   # 1.0.452: Claude's version + the fix's fingerprint
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
@@ -247,7 +247,10 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
   mkdir -p "$HOME/Applications" "$USERDATA/VivaldiOS"
   cp "$PKG/installer/launch-mac.sh" "$USERDATA/VivaldiOS/launch-mac.sh"; chmod 755 "$USERDATA/VivaldiOS/launch-mac.sh"
   ICNS=""; for f in "$PKG/installer/AppIcon.icns" "$PKG/../AppIcon.icns"; do [[ -f "$f" ]] && { ICNS="$f"; break; }; done
-  LSUM="$( { cat "$PKG/installer/launcher-mac.applescript"; [[ -n "$ICNS" ]] && cat "$ICNS"; } | shasum | cut -c1-20)"
+  # 1.0.460: its icon follows Light / Dark (white tile + black Bento OS logo / black tile + white logo): launcher-icon/Bento.icon
+  # (Icon Composer), made with: xcrun actool Bento.icon --compile . --app-icon AppIcon --platform macosx ... -> Assets.car + launcher.icns
+  LIC="$PKG/installer/launcher-icon"; [[ -f "$LIC/Assets.car" && -f "$LIC/launcher.icns" ]] && ICNS="$LIC/launcher.icns" || LIC=""
+  LSUM="$( { cat "$PKG/installer/launcher-mac.applescript"; [[ -n "$ICNS" ]] && cat "$ICNS"; [[ -n "$LIC" ]] && cat "$LIC/Assets.car"; } | shasum | cut -c1-20)"
   if [[ "$(cat "$LAUNCH/Contents/Resources/bento-src.sum" 2>/dev/null)" != "$LSUM" ]] && rm -rf "$LAUNCH" && osacompile -o "$LAUNCH" "$PKG/installer/launcher-mac.applescript" 2>/dev/null; then
     PB=/usr/libexec/PlistBuddy; PL="$LAUNCH/Contents/Info.plist"
     $PB -c "Set :CFBundleIdentifier com.bentoos.launcher" "$PL" 2>/dev/null || $PB -c "Add :CFBundleIdentifier string com.bentoos.launcher" "$PL"
@@ -257,11 +260,14 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
     $PB -c "Add :LSUIElement bool true" "$PL" 2>/dev/null || true
     $PB -c "Add :NSAppleEventsUsageDescription string 'Bento OS quits Vivaldi when you ask it to start Vivaldi again.'" "$PL" 2>/dev/null || true
     [[ -n "$ICNS" ]] && cp "$ICNS" "$LAUNCH/Contents/Resources/applet.icns"
+    if [[ -n "$LIC" ]]; then cp "$LIC/Assets.car" "$LAUNCH/Contents/Resources/Assets.car"; $PB -c "Add :CFBundleIconName string AppIcon" "$PL" 2>/dev/null || $PB -c "Set :CFBundleIconName AppIcon" "$PL"; fi
     echo "$LSUM" > "$LAUNCH/Contents/Resources/bento-src.sum"
     SID="$(security find-identity -v -p codesigning 2>/dev/null | awk 'NR==1 && /\)/{print $2}')"
     { [[ -n "$SID" ]] && codesign --force --deep -s "$SID" "$LAUNCH" 2>/dev/null; } || codesign --force --deep -s - "$LAUNCH" 2>/dev/null || true
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$LAUNCH" 2>/dev/null || true
     touch "$LAUNCH"
+    # (a new icon on a Bento OS already in the Dock: the Dock shows it after it starts again - a blink, only when the icon changed)
+    [[ -f "$USERDATA/VivaldiOS/launcher.docked" ]] && killall Dock 2>/dev/null || true
   fi
   # the Dock: Bento OS in Vivaldi's place (once - put Vivaldi back yourself if you like; Bento OS doesn't do it again)
   if [[ -d "$LAUNCH" && ! -f "$USERDATA/VivaldiOS/launcher.docked" ]]; then

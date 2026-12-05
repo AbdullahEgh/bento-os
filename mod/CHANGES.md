@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.460 (2026-12-05)
+- Claude popup: a click on its grabber shows the same window buttons as a split pane's grabber - a bar that comes out of the grabber, under it, and goes back in after the pointer leaves it.
+- The Claude widget in the tab bar: no dot under its icon anymore (it turns Claude's colour while the chat is open).
+- The Bento OS app's icon follows Light and Dark mode (white with a black Bento OS logo, black with a white one), with a bigger logo.
+
 ## 1.0.459 (2026-12-05) — The Bento OS App
 - New: the Bento OS app (in the Dock, in Vivaldi's place). It opens Vivaldi with Bento OS and with Claude for Vivaldi in it - no Developer mode, nothing to copy or click.
 - After a Vivaldi update, Bento OS comes back by itself: the Bento OS app puts it back before Vivaldi starts, and Automatic Updates does it as soon as Vivaldi is closed.
