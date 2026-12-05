@@ -3967,6 +3967,13 @@
     finally { liveSettings.busy = false; }
   }
   setTimeout(liveSettings, 2500);
+  /* 1.0.446: Vivaldi's side panel is Vivaldi's: Bento OS no longer makes it float over the page. Once, on each computer, it is
+     set back beside the page (Vivaldi's own default); turned on again in Vivaldi's settings, it stays as you set it */
+  setTimeout(async () => {
+    if (await vstore.get("vosPanelsDocked1")) return;
+    if (await pref("vivaldi.panels.as_overlay.enabled") === true) await prefPut("vivaldi.panels.as_overlay.enabled", false);
+    vstore.set("vosPanelsDocked1", true);
+  }, 4000);
 
   vstore.get(TM_KEY).then(v => { if (v && typeof v === "object") { tm = { ...tm, ...v }; ensureTick(); } });              // the seed file may load after this one
 })();
