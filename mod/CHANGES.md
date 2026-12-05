@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.465 (2026-12-06)
+- Mac installer: 1.0.464 could stop before its last steps (Vivaldi's icon, the Dock) on a Mac where Bento OS had not noted its look yet - it goes through again.
+
 ## 1.0.464 (2026-12-06)
 - Right-click menus are always on top: an app's menu on the desktop or in Launchpad, the desktop's and the tab bar's - never under the Claude popup or a window.
 - Vivaldi's Bento OS icon follows Bento OS's own Light / Dark (the Dark Mode switch too), not only the Mac's - and changes within seconds.

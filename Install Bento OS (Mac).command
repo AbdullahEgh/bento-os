@@ -292,7 +292,7 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
   VIC="$USERDATA/VivaldiOS/icons"; mkdir -p "$VIC"
   if [[ -f "$PKG/installer/launcher-icon/bento-light.icns" && -f "$PKG/installer/launcher-icon/set-icon.js" ]]; then
     cp "$PKG/installer/launcher-icon/bento-light.icns" "$PKG/installer/launcher-icon/bento-dark.icns" "$PKG/installer/launcher-icon/set-icon.js" "$VIC/"
-    MODE=light; F="$(plutil -extract vivaldi.context_dialogs.seen.bento-os-dark raw -o - "$USERDATA/Default/Preferences" 2>/dev/null)"   # (1.0.463: Bento OS's look, else the Mac's)
+    MODE=light; F="$(plutil -extract vivaldi.context_dialogs.seen.bento-os-dark raw -o - "$USERDATA/Default/Preferences" 2>/dev/null || true)"   # (1.0.463: Bento OS's look, else the Mac's)
     if [[ "$F" == true ]]; then MODE=dark; elif [[ "$F" != false && "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]]; then MODE=dark; fi
     if [[ "$(cat "$VIC/mode" 2>/dev/null)" != "$MODE" || ! -e "/Applications/Vivaldi.app/Icon"$'\r' ]]; then
       if [[ "$(osascript -l JavaScript "$VIC/set-icon.js" "$VIC/bento-$MODE.icns" /Applications/Vivaldi.app 2>/dev/null)" == ok ]]; then
