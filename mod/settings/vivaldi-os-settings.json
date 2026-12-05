@@ -127,7 +127,11 @@
       "never_close_last": true,
       "stacking": {
         "mode": 3,
-        "open_accordions": []
+        "open_accordions": [
+          "c90244b0-d317-489b-9a17-31a1262badd0",
+          "1c19ad9e-3a33-4722-b663-98192534788a",
+          "8c2772e0-95cc-426f-b152-d7d910ffa26b"
+        ]
       },
       "visible": true
     },

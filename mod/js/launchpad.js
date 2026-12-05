@@ -1330,7 +1330,7 @@
   function menuLabel(b, label) {                    // an icon on the left, then the words
     const ic = (MENU_ICONS.find(([re]) => re.test(label)) || [null, BLANK_IC])[1];
     b.innerHTML = ic;
-    const t = document.createElement("span"); t.className = "lp-mi-text"; t.textContent = label;
+    const t = document.createElement("span"); t.className = "lp-mi-text"; t.textContent = label.replace(/\s*(…|\.\.\.)$/, "");   // 1.0.432: no "…" in the menus
     b.appendChild(t);
   }
   const ICON = {                                    // one thin line weight

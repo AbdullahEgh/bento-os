@@ -1,3 +1,3 @@
 /* Bento OS version (written by Build Release): js/launchpad.js checks GitHub for a newer one */
-window.vosVersion = "1.0.431";
+window.vosVersion = "1.0.432";
 window.vosRepo = "AbdullahEgh/bento-os";
