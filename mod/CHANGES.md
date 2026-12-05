@@ -1,12 +1,18 @@
 # What's new in Bento OS
-<!-- One "## version" heading per release, newest first, then short "- " bullet points.
+<!-- One "## version (yyyy-mm-dd) — Title" heading per release (date and title optional: the build dates its own version; a title marks a big update), newest first, then short "- " bullet points.
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.436
+## 1.0.437
+- Bento OS Settings is a window: move it by its title bar, keep it open while you work
+- Smaller switches in Settings
+- Notifications have an icon: updated, available or a note
+- Update Log: every version since the first, by year and month, with the big updates first
+
+## 1.0.436 (2026-12-05)
 - WhatsApp: search your chats while the chat list is only pictures (the search button at its top)
 
-## 1.0.435
+## 1.0.435 (2026-12-05) — Faster Animations
 - Closing a pane of a full-screen split keeps the other app full screen
 - The tab preview shows above windows and their title bars
 - Check for Updates is back in the desktop menu
@@ -14,40 +20,761 @@
 - Click a pane's icon or name on a split's title bar for its buttons
 - Notifications sit under the tab bar when it is at the top
 
-## 1.0.434
+## 1.0.434 (2026-12-05) — Notifications
 - Notifications sit at the top, next to the window buttons
 - Close a notification with the X that shows on hover
 - Update installs in the background: no Terminal, no extra question
 - A link from a full-screen app opens beside it in the split
 - Apps you open yourself still get their own window
 
-## 1.0.433
+## 1.0.433 (2026-12-05) — Update Log
 - Updates install by themselves: no Update button to press (Settings > Update > Automatic Updates)
 - Vivaldi's own settings in an update are applied without closing Vivaldi
 - Beta Updates: get new versions early
 - Update Log in Settings, and this What's New note after each update
 
-## 1.0.432
+## 1.0.432 (2026-12-05)
 - Menus are cleaner: no "…" after the items
 
-## 1.0.431
+## 1.0.431 (2026-12-05)
 - Settings cards have icons
 - Dark Mode moved into Settings (Appearance)
 - Wallpaper, App Sleep, Dark Mode and Update left the desktop menu: they are in Settings
 
-## 1.0.430
+## 1.0.430 (2026-12-04) — Bento OS Settings
 - New Bento OS Settings: Wallpaper, App Sleep, Title Bar Double Click and Update
 - Double-click a title bar for full screen, or set it to Minimize
 - Hold a window's red button for focus mode
 - The desktop menu no longer gets cut off at the bottom
 
-## 1.0.429
+## 1.0.429 (2026-12-04) — Live Updates
 - Updates install while Vivaldi stays open
 - The title bar keeps its colour in Dark Mode (no flash of light)
 
-## 1.0.428
+## 1.0.428 (2026-12-04)
 - Split windows in full screen are smoother
 - The split handles are easier to grab
 
-## 1.0.427
+## 1.0.427 (2026-12-04)
 - Simpler downloads: one file for Mac and one for Windows
+
+## 1.0.426 (2026-12-04)
+- Click a pane's handle in a split to show its own buttons
+- Minimized panes stay minimized inside their split
+
+## 1.0.425 (2026-12-02)
+- Clicking a window behind another brings it to the front
+- Minimize is smoother and quicker
+- Links opened from an app now open beside it
+
+## 1.0.424 (2026-12-01)
+- A link opened from an app joins that app's window
+- Page search works in every kind of window
+- Sites using modern colour formats now turn dark correctly
+
+## 1.0.423 (2026-11-30)
+- Dark Mode follows a site's own dark or light switch, like Outlook's
+
+## 1.0.422 (2026-11-30)
+- Email colours are handled better in Dark Mode
+
+## 1.0.421 (2026-11-30)
+- One scroll now moves exactly one desktop
+
+## 1.0.419 (2026-11-29)
+- Timer and Clock popups appear above everything
+
+## 1.0.418 (2026-11-29) — One Swipe, One Desktop
+- One swipe moves one desktop, even with quick swipes
+- Zoom steps go 100, 75, 50%, then back to 100%
+
+## 1.0.416 (2026-11-29) — Custom Links
+- Add your own link to the Launchpad with any address, name and icon
+- Change Icon is available from the same sheet
+
+## 1.0.415 (2026-11-29)
+- Apps that load their content in frames, like iCloud, now work properly
+
+## 1.0.413 (2026-11-28) — Apps Reopen As Left
+- An app reopens where its last window was, at the same size
+- Window places are remembered across restarts
+
+## 1.0.412 (2026-11-28)
+- Brought-out window buttons appear above every window
+
+## 1.0.410 (2026-11-28)
+- Settings no longer shows a dark button, as it always uses Bento's look
+
+## 1.0.409 (2026-11-28)
+- Icon colours stay correct when an icon is copied
+
+## 1.0.408 (2026-11-28)
+- Vivaldi's own pages, like Settings and Notes, always use Bento's look
+
+## 1.0.407 (2026-11-28)
+- Holding a finger on a window button no longer opens the desktop menu
+
+## 1.0.406 (2026-11-28)
+- Window buttons only click; they no longer drag the window
+
+## 1.0.405 (2026-11-28)
+- Faster and lighter on memory during long sessions
+- Mission Control menu can hide title bars and stop App Sleep per window
+
+## 1.0.404
+- Smoother window redraws with fewer lookups
+
+## 1.0.403
+- Smoother window dragging while moving gaps
+
+## 1.0.402
+- Pull a full-screen app's top edge down with a finger to leave full screen
+- Title bars are drag-friendly on touch
+
+## 1.0.401 (2026-11-26) — Performance Pass
+- Animations are about a quarter quicker across the system
+- Window layout is measured less often, so everything feels smoother
+
+## 1.0.400 (2026-11-26)
+- Apps restored after a restart now pick up their look correctly
+
+## 1.0.399 (2026-11-26)
+- Window titles are now centred, as on macOS
+
+## 1.0.398 (2026-11-26)
+- Splits show every app's icon properly
+- A window's look always follows what its site shows
+
+## 1.0.397 (2026-11-26)
+- Tap a pinned app's icon to show its buttons for a few seconds
+- Double taps work better with a finger
+
+## 1.0.396 (2026-11-26) — Split Title Bars
+- A split now has one title bar with each app's icon and title
+- Drag a full-screen app's title bar to pull it out of full screen
+
+## 1.0.395 (2026-11-26) — Touch Support
+- Title bar buttons are larger and easy to tap
+- A long press on a window button holds it instead of opening a menu
+- A finger at the top edge finds the full-screen title bar
+
+## 1.0.394 (2026-11-26)
+- Full-screen windows have their own title bar
+- Update checks always find the newest version
+
+## 1.0.393 (2026-11-26)
+- The title bar is cleaner and lighter for the browser
+
+## 1.0.392 (2026-11-26)
+- Title bar is a little thinner, and splits get one too
+
+## 1.0.391 (2026-11-26)
+- Every window gets a macOS-style title bar in its own look
+
+## 1.0.386 (2026-11-26)
+- Pop-up windows from sites stay as plain Vivaldi windows
+
+## 1.0.384 (2026-11-26)
+- Every window now has its own title strip
+
+## 1.0.383 (2026-11-26)
+- The title strip is part of the window, in the page's top colour
+
+## 1.0.382 (2026-11-26)
+- Title bar stays while you move the pointer nearby
+- Moving or resizing a window hides the title bar
+
+## 1.0.381 (2026-11-26)
+- The title bar appears in its final look with no fade
+
+## 1.0.380 (2026-11-26)
+- The title bar moves with its window in the same step
+- The title bar is solid and always has window buttons
+
+## 1.0.379 (2026-11-26)
+- With pinned apps, a full-screen window's title bar slides down from the top
+- Title bar sits behind its window with no gaps while resizing
+
+## 1.0.378 (2026-11-26)
+- A split's title bar shows each app's icon beside its title
+- The title bar resizes its window from its edges and corners
+
+## 1.0.377 (2026-11-26)
+- The title bar sits among the windows; a window in front covers it
+
+## 1.0.376 (2026-11-26)
+- The title bar is thin and rises from behind the window
+
+## 1.0.375 (2026-11-26) — Title Bars
+- Pointing at a window's top corner reveals a title bar
+- It shows the app's page title and updates as it loads
+
+## 1.0.374 (2026-11-25)
+- Window icons appear when the pointer is just outside a top corner
+
+## 1.0.373 (2026-11-25)
+- Icons that sites swap after switching look now settle correctly
+
+## 1.0.372 (2026-11-25)
+- An app's icon matches its tab bar icon everywhere
+
+## 1.0.371 (2026-11-25)
+- A full-size split's borders follow its apps' look
+
+## 1.0.370 (2026-11-25)
+- Window buttons appear anywhere over their own area
+
+## 1.0.369 (2026-11-25)
+- A window's corner shows only the app icon first; buttons come out on the icon
+
+## 1.0.368 (2026-11-25)
+- A floating split's frame follows its look, fading with its icons
+
+## 1.0.367 (2026-11-25)
+- Apps themed by their own scripts now switch look reliably
+- Switching look no longer flickers
+
+## 1.0.366 (2026-11-25)
+- A window on another desktop keeps its correct icon
+
+## 1.0.365 (2026-11-25)
+- Icon circles always match the page's look
+- One-colour icons that would vanish are flipped
+
+## 1.0.364 (2026-11-25)
+- A new version shows only in the update popup until you press Update Now
+
+## 1.0.363 (2026-11-25)
+- A split's joined pill picks its tone from most of its apps
+
+## 1.0.362 (2026-11-25)
+- Full-screen window buttons in the toolbar have no background
+
+## 1.0.361 (2026-11-25)
+- An app's look follows what its page really shows
+- Mission Control keeps the desktops panel above everything
+
+## 1.0.360 (2026-11-25)
+- Switching look fades every icon, pill and button together
+
+## 1.0.358 (2026-11-25)
+- Window buttons can be grabbed from the very corners
+- Light look has a softer, brighter buttons background
+
+## 1.0.357
+- Icon circles are plain white or black by each app's look
+- A full-screen split shows the light and dark button too
+
+## 1.0.356
+- Sites with separate light and dark icons now show the right one
+
+## 1.0.355
+- Switching look updates icons at once
+- Icon circles are plain white or black
+
+## 1.0.353 (2026-11-25)
+- In a split, every app changes look together
+
+## 1.0.350 (2026-11-25)
+- Window buttons are easier to reach on a tight tab bar
+- The apps strip narrows when there is no room
+
+## 1.0.349 (2026-11-25)
+- Click the grey button to switch light or dark; hold it for page size
+
+## 1.0.348 (2026-11-25)
+- Window buttons appear only at the top corner
+
+## 1.0.347 (2026-11-25) — Per-App Look
+- Each app, including each pane of a split, keeps its own light or dark look
+
+## 1.0.346 (2026-11-25)
+- Each app in a split gets its own icon circle
+- The joined pill is light or dark to match most of its apps
+
+## 1.0.345 (2026-11-25)
+- Fixed a stall during some page transitions
+
+## 1.0.344 (2026-11-25)
+- Vivaldi's own pages show their tab icons correctly
+
+## 1.0.343 (2026-11-25)
+- A long circle becomes a pill instead of squeezing
+
+## 1.0.342 (2026-11-25)
+- Window controls appear about twice as fast
+
+## 1.0.341 (2026-11-25)
+- Sites with their own dark setting, like Asana, are now respected
+- Window moves feel smoother
+
+## 1.0.340 (2026-11-25)
+- Tab bar changes are picked up quickly
+- Icon lookups are cheaper and more reliable
+
+## 1.0.339 (2026-11-25)
+- A full-screen split works as a window again with yellow or green
+- Its buttons sit in the toolbar with all its icons in one pill
+
+## 1.0.338 (2026-11-25)
+- A window holding a split shows every app's icon in one pill
+- The right-hand panel bar no longer crowds the tab bar's end
+
+## 1.0.337 (2026-11-25) — Claude Side Panel
+- Claude's side panel now opens inside Vivaldi's own panel
+
+## 1.0.336 (2026-11-25)
+- The right panel bar is one even strip with a clean edge
+
+## 1.0.333
+- A pinned app's buttons are grey, yellow and red
+- Yellow points an arrow toward the canvas
+
+## 1.0.332 (2026-11-24)
+- Smoother, shared button animation
+
+## 1.0.331 (2026-11-24)
+- With no search field, the desktop shows only icons when space is tight
+- Editing the desktop keeps its apps below the top buttons
+- The + button is dimmed on the desktop
+
+## 1.0.330 (2026-11-24)
+- Windows now gets Mac-style scroll bars in Bento OS screens
+
+## 1.0.329 (2026-11-24)
+- The desktop has no search field, so its apps move up
+
+## 1.0.328 (2026-11-24)
+- The address field's hint no longer shows the search engine's name
+
+## 1.0.327 (2026-11-24)
+- Typing in the address field starts at the left
+
+## 1.0.326 (2026-11-24)
+- A pinned app's yellow button shows a minus again
+- Its four buttons appear one by one
+
+## 1.0.325 (2026-11-24)
+- Animations start exactly from the right shape
+
+## 1.0.324 (2026-11-24)
+- Full-screen buttons in the toolbar include the grey one
+
+## 1.0.323 (2026-11-24)
+- Buttons are easier to keep open and hit
+- Reduce Motion fades buttons and circles instead of moving them
+
+## 1.0.322 (2026-11-24)
+- Buttons over the tab bar still react to the pointer
+
+## 1.0.321 (2026-11-24)
+- Full-screen buttons leave the way the hover ones do, in reverse
+
+## 1.0.320 (2026-11-24)
+- Window buttons never sit under Vivaldi's own buttons
+- A full-screen page shows its buttons in the toolbar
+
+## 1.0.319 (2026-11-24)
+- A moved pinned app keeps its icon in sight
+
+## 1.0.318 (2026-11-24)
+- Dark pages are checked better for leftover light areas
+
+## 1.0.317 (2026-11-24)
+- A dark icon in light mode gets a pale circle so it stays clear
+
+## 1.0.316 (2026-11-24)
+- Dim icons are brightened on the dark tab bar
+- Window buttons go out in reverse of how they came in
+
+## 1.0.315 (2026-11-24)
+- Dragging a pinned app by its icon moves only the icon, not its buttons
+
+## 1.0.314 (2026-11-24)
+- Icon circles are dimmer and calmer
+
+## 1.0.312 (2026-11-24)
+- Sites with their own dark design are switched with their own setting first
+
+## 1.0.311 (2026-11-24)
+- Window buttons come only from inside the window's top corner
+- Buttons are easier to hit once shown
+
+## 1.0.309 (2026-11-24)
+- A pinned app's icon and buttons stay above everything
+
+## 1.0.308 (2026-11-24)
+- Pinned apps can hide their icon until you point at the corner
+
+## 1.0.307 (2026-11-24)
+- A pinned app and its window use the very same icon as the tab
+- Buttons appear when the pointer is near the icon
+
+## 1.0.306 (2026-11-24)
+- Both look versions of an icon match everywhere
+
+## 1.0.305 (2026-11-24)
+- Sites with separate light and dark icons show the right one for each window
+- A window's tab circle changes together with its look
+
+## 1.0.304 (2026-11-24)
+- Every app's circle uses one consistent depth of its icon's colour
+
+## 1.0.303 (2026-11-24)
+- SVG icons, such as Claude's, draw correctly
+- Pages restored right after a start now get their look in time
+
+## 1.0.301 (2026-11-24)
+- An icon with its own tile fills the circle whole
+
+## 1.0.300 (2026-11-24)
+- The buttons' pill has a stronger tint
+
+## 1.0.299 (2026-11-24)
+- Only lasting theme changes are applied, not Vivaldi's loading theme
+
+## 1.0.298 (2026-11-24)
+- A window's look is kept when it is changed and held
+
+## 1.0.297 (2026-11-24)
+- The buttons' glass stays fully blurred while coming and going
+
+## 1.0.296 (2026-11-24)
+- The buttons' pill is fully blurred once it has come out
+
+## 1.0.295 (2026-11-24)
+- The buttons' pill is plain glass with no edge or shadow
+
+## 1.0.294 (2026-11-24)
+- A pinned app's buttons unroll from under its icon
+- The pill uses the same glass as drop previews
+
+## 1.0.293 (2026-11-24)
+- A window in its own look changes its icon, buttons and frame too
+- Clicking a button makes the others fade quickly
+
+## 1.0.292 (2026-11-24)
+- A held window keeps its icon in sight
+- One timing for window buttons, pinned or not
+
+## 1.0.291 (2026-11-24)
+- Picture frames, like a shop's product card, stay as the site made them
+
+## 1.0.290 (2026-11-24)
+- Buttons leave cleanly with no extra flash
+
+## 1.0.289 (2026-11-24) — Dark Mode For Any Site
+- A site with no dark design of its own now gets one made for it
+- Icon circles follow the look: black in dark, white in light
+
+## 1.0.287 (2026-11-24)
+- Held windows keep their icon and buttons with them
+
+## 1.0.286 (2026-11-24)
+- Icon circles are only black or white
+
+## 1.0.285 (2026-11-24)
+- A window's icon and buttons are now one shared component
+
+## 1.0.284 (2026-11-24)
+- The window's icon is a handle: drag it to move the window
+
+## 1.0.282 (2026-11-24)
+- Drop previews use the glass of Vivaldi's own look
+- The window's icon circle matches a pinned app's
+
+## 1.0.281 (2026-11-24)
+- Windows with a hidden title bar get buttons on their own floating pill
+
+## 1.0.280 (2026-11-24)
+- Buttons stay clear of the window's edge
+
+## 1.0.279 (2026-11-24)
+- A window in its own look shows that look in the tab bar circle
+- The buttons float on a small frosted pill above the window
+
+## 1.0.278 (2026-11-24)
+- Yellow brings a full-screen window back
+- Window buttons float on a frosted pill above the page
+
+## 1.0.276 (2026-11-24)
+- Fewer glitches when the page-start file is missing
+
+## 1.0.275 (2026-11-24)
+- Icons with several colours are detected better
+- Every window follows Vivaldi when it changes between light and dark
+
+## 1.0.274 (2026-11-24)
+- Sites that pick their look by script now have their colours turned over
+
+## 1.0.273 (2026-11-24) — Per-Window Look
+- One window can show its own light or dark look
+- Hold the grey button to flip a single window
+
+## 1.0.272 (2026-11-24)
+- The pull-apart gesture for pinned apps is off for now
+
+## 1.0.270 (2026-11-24)
+- A line between two pinned apps stays while dragging
+- A minimized split's pill stays while dragged
+
+## 1.0.269 (2026-11-24)
+- The scale button now lives with the window buttons
+- A minimized split shares one line under its icons
+
+## 1.0.268 (2026-11-24)
+- A pinned app's icon comes out from behind it after it settles
+
+## 1.0.267 (2026-11-24)
+- Window buttons come in one by one
+- The scale button joins the traffic lights
+
+## 1.0.266 (2026-11-24)
+- The New Update button uses the address field's live colours
+
+## 1.0.265 (2026-11-24) — Window Buttons Under Icons
+- A pinned app's buttons sit under its icon: close, back to window, page size
+
+## 1.0.264 (2026-11-24)
+- A pinned app dragged out returns to its earlier size
+
+## 1.0.262 (2026-11-24)
+- A held window is left out of Mission Control's layout
+
+## 1.0.261 (2026-11-24)
+- On a top tab bar, the icon's bounce goes upward
+
+## 1.0.259 (2026-11-24)
+- Windows beside pinned apps now follow them like a one-app Bento
+
+## 1.0.258 (2026-11-24)
+- Pinned apps no longer force a real full screen
+
+## 1.0.256 (2026-11-24)
+- Full screen beside pinned apps fills only the room next to them
+
+## 1.0.255 (2026-11-24)
+- Default pinned size is now 75% instead of a tiny size
+
+## 1.0.254 (2026-11-24)
+- A minimized app's line sits halfway to the bar's edge, top or bottom
+
+## 1.0.252 (2026-11-24)
+- A minimized app shows a thin line under its tab bar icon
+
+## 1.0.251 (2026-11-24)
+- A split shows each pane's icon in one pill
+- A pinned split does the same, stacked upright
+
+## 1.0.249 (2026-11-24)
+- A pinned app's icon is a handle: drag it to move the app
+- The icon is smaller
+
+## 1.0.248 (2026-11-24)
+- The line between a pinned split's panes matches the one between pinned apps
+
+## 1.0.247 (2026-11-24)
+- A pinned app has no window buttons; move or resize it directly
+- Its icon hides while it is dragged
+
+## 1.0.246 (2026-11-24)
+- Small fix to pinned window placement
+
+## 1.0.245 (2026-11-24)
+- A pinned app's icon appears as soon as it is known
+
+## 1.0.244 (2026-11-24)
+- Icon colours are judged by how much shows against the circle
+
+## 1.0.243 (2026-11-24)
+- A pinned app's icon sits beside its top corner, under every window
+
+## 1.0.242 (2026-11-24)
+- A pinned app's buttons: only yellow, which returns it to normal size
+- Window buttons appear when the pointer is just outside a top corner
+
+## 1.0.241 (2026-11-24)
+- A pinned app's icon moves to the outer bottom corner
+
+## 1.0.240
+- Zoom in works with Cmd or Ctrl and "=", "+" or the keypad plus
+- Drop a window on a desktop to go there with it
+
+## 1.0.239 (2026-11-24)
+- Zoom in works with "=" and Shift plus "="
+- The pin divider uses the same grabber look as the others
+
+## 1.0.238 (2026-11-24)
+- The Bento plot uses the same glass as the other drop previews
+
+## 1.0.236
+- Ctrl plus or minus zooms the window in front
+
+## 1.0.235
+- A pinned app's icon has a gentle edge instead of a shadow
+
+## 1.0.234
+- The pin divider is now visible in both light and dark
+
+## 1.0.233 (2026-11-24) — Pinned Apps
+- A pinned app shows its tab bar circle at its bottom corner
+
+## 1.0.229 (2026-11-24)
+- The icon picker keeps one size whatever the results
+
+## 1.0.225 (2026-11-23)
+- Hidden window buttons are harder to trigger by accident and easier to hit
+
+## 1.0.224 (2026-11-23)
+- The icon picker's top bar reads Cancel, title, Save
+
+## 1.0.223 (2026-11-23) — Reduce Motion
+- Bento OS follows your system's Reduce Motion setting with quick, calm movement
+- The icon picker opens like a macOS sheet
+- Pin markers and gap boxes come in softly
+
+## 1.0.221 (2026-11-23)
+- The icon picker shows Light and Dark tiles with a name under each
+
+## 1.0.219 (2026-11-23)
+- An icon as dark as its circle now gets a soft plate so it can be seen
+
+## 1.0.218 (2026-11-23)
+- The icon picker is a draft with Cancel and Save, and marks the picked icon
+
+## 1.0.217 (2026-11-23)
+- The icon picker has a Light and Dark choice
+
+## 1.0.210 (2026-11-23)
+- Your own icon in a folder preview is as small and rounded as the others
+- Joining pinned windows shows the box it will fill
+
+## 1.0.207 (2026-11-23)
+- Your own icon is the same size as the others, without a ring
+
+## 1.0.206 (2026-11-23)
+- Your own icon fills the icon shape with no tile or margin
+
+## 1.0.204 (2026-11-23) — Custom Icons
+- Change Icon: search macOSicons or use your own image
+- A full-screen app under windows keeps its square corners
+- Mission Control moves every window smoothly
+
+## 1.0.201
+- A pinned window dragged across resizes smoothly, then settles on release
+
+## 1.0.200 (2026-11-23)
+- The mark between pinned windows is a longer grabber pill
+
+## 1.0.199 (2026-11-23)
+- A line shows where a window dropped on pinned windows will go
+- A pinned window changing size is blurred for the moment
+
+## 1.0.196 (2026-11-23)
+- A window dragged to a corner shrinks smoothly toward its pinned size
+
+## 1.0.194 (2026-11-23)
+- The New Update button changes colour with the tab bar
+- One edge between two held windows
+
+## 1.0.192 (2026-11-23)
+- Click the big icon in the bookmark manager to choose your own
+
+## 1.0.183 (2026-11-22)
+- Window buttons dragged out of the window stay hidden until the mouse leaves
+
+## 1.0.174 (2026-11-22)
+- The desktop's Launchpad is never see-through
+- A full-screen split has its own window grabber
+
+## 1.0.167 (2026-11-21)
+- No empty flash when a split is drawn again on arriving at its desktop
+
+## 1.0.161 (2026-11-21)
+- A split on another desktop looks like the real window during a swipe
+
+## 1.0.160 (2026-11-21)
+- The old wallpaper fades under the Launchpad's icons
+
+## 1.0.157 (2026-11-21)
+- The timer always fits inside its ring
+- Submenus open beside the item, which stays lit
+- The desktops strip scrolls edge to edge
+
+## 1.0.156 (2026-11-21)
+- A full-screen split's panes have the same strip and grabber as a floating split
+
+## 1.0.155 (2026-11-21)
+- Each pane of a full-screen split has the windows' rounded corners
+
+## 1.0.154 (2026-11-21)
+- The old wallpaper fades away when it changes
+- Swiping to a desktop shows its Launchpad, with windows coming in
+
+## 1.0.153 (2026-11-21)
+- A finished timer's ring breathes slowly until you cancel or restart
+- Dragging a pane lets it move over every pane and window
+- The Desktops widget shows dots, with this desktop a short line
+
+## 1.0.152 (2026-11-21)
+- Nine timer presets, five to a row
+
+## 1.0.148 (2026-11-21)
+- The tab bar clock's popup is wide enough for its calendar
+
+## 1.0.147 (2026-11-21)
+- More room around the month in the Clock and Calendar widget
+- The tab bar's date sits close to the clock
+
+## 1.0.145 (2026-11-21)
+- The medium square widget matches the small one, full height and flush left
+
+## 1.0.144 (2026-11-21)
+- The medium calendar centres the day, number and month
+- Floating windows get their soft light outline back
+
+## 1.0.143 (2026-11-21)
+- A sheet's scroll bar shows only while scrolling, over the content
+
+## 1.0.142 (2026-11-21)
+- The Clock and Calendar widget's clock matches the Pills clock size
+
+## 1.0.141 (2026-11-21) — Dark Mode Switching
+- Pages fade to the window colour and back when switching Dark Mode
+- Vivaldi's own colours glide between light and dark
+
+## 1.0.137 (2026-11-21)
+- iOS-style nested menu items have a chevron and open in place
+- No border line on any page, window, or split pane
+
+## 1.0.136 (2026-11-21)
+- Bookmarks opened from the desktop show the sheet alone
+- Window corners are clean in light and dark
+- A single app has no border line
+
+## 1.0.135 (2026-11-21)
+- A window dragged in from another Vivaldi window shows a full app icon
+
+## 1.0.134 (2026-11-21)
+- A full-screen split slides as one piece, pages included
+
+## 1.0.132 (2026-11-21)
+- Grabbers are one see-through colour: dark on light pages, white on dark
+
+## 1.0.129 (2026-11-21)
+- A window's grabber shows only on hover, like the split ones
+
+## 1.0.124 (2026-11-21)
+- A split pane being dragged shows its app icon; its origin dims
+
+## 1.0.122 (2026-11-20) — Mission Control
+- In Mission Control, a held full-screen app stays above the others and follows the pointer without gliding
+
+## 1.0.121 (2026-11-20)
+- Vivaldi's own hint no longer shows under the site name
+
+## 1.0.120 (2026-11-20)
+- Top buttons shrink to icons when space is short, never over the search field
+
+## 1.0.1 (2026-11-19) — The First Bento OS
+- Versions 1.0.1 to 1.0.119: the first Bento OS builds - the desktop, the Launchpad and windows for your web apps

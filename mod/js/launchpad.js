@@ -877,7 +877,7 @@
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
-    add("Bento OS Settings…", () => sheetOnly(settingsSheet));
+    add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);
     add("Check for Updates…", () => checkUpdate(true));   // 1.0.435: back in the desktop menu
     m.addEventListener("click", ev => ev.stopPropagation());
@@ -3265,7 +3265,7 @@
       say(tag ? `Version ${tag} is available. You have ${window.vosVersion}.` : "Version " + window.vosVersion);
       tap(b, async () => {
         if (b.disabled) return;
-        if (tag) { closeSheet(); return updateNotice(tag); }
+        if (tag) { closeSettings(); return updateNotice(tag); }
         b.disabled = true; b.textContent = "Checking…";
         const t = await latestTag(); b.disabled = false;
         if (t && newer(t, window.vosVersion)) { tag = t; updTag(t); say(`Version ${t} is available. You have ${window.vosVersion}.`); }
@@ -3296,19 +3296,102 @@
     }
     if (settingsSheet.open === "log") { settingsSheet.open = ""; push("Update Log", updateLog); }
   }
-  function updateLog(page) {                       // 1.0.433: every version's points (mod/CHANGES.md, in js/version.js)
+  /* 1.0.437: THE UPDATE LOG, ALL OF IT - every version since the first, by year and month, each with its date. The big
+     updates (a title in mod/CHANGES.md) are cards of their own; the small ones between them fold into one line that opens */
+  function updateLog(page) {
     const notes = Array.isArray(window.vosNotes) ? window.vosNotes : [];
-    if (!notes.length) { const p = document.createElement("p"); p.className = "lp-set-empty"; p.textContent = "No update notes in this version."; page.append(p); return; }
-    for (const n of notes) {
-      const sec = document.createElement("section"); sec.className = "lp-set-card lp-log";
-      const h = document.createElement("h3"); h.textContent = "Bento OS " + n.v;
-      if (n.v === window.vosVersion) { const t = document.createElement("em"); t.textContent = "Installed"; h.append(t); }
-      const ul = document.createElement("ul");
-      for (const it of n.items || []) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
-      sec.append(h, ul); page.append(sec);
-    }
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    if (!notes.length) { page.append(mk("p", "lp-set-empty", "No update notes in this version.")); return; }
+    const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let last = null;
+    const list = notes.map(n => { if (n.d) last = n.d; return Object.assign({}, n, { day: n.d || last || "" }); });
+    for (let i = list.length - 1, older = ""; i >= 0; i--) { if (!list[i].day) list[i].day = older; else older = list[i].day; }
+    const day = d => d ? MON[+d.slice(5, 7) - 1].slice(0, 3) + " " + +d.slice(8, 10) : "";
+    const perMonth = {}; for (const n of list) perMonth[n.day.slice(0, 7)] = (perMonth[n.day.slice(0, 7)] || 0) + 1;
+    const items = (n, cls) => { const ul = mk("ul", cls); for (const it of n.items || []) ul.append(mk("li", "", it)); return ul; };
+    const major = (n, latest) => {
+      const card = mk("article", "lp-log-major" + (n.t ? " lp-log-big" : ""));
+      const top = mk("div", "lp-log-top");
+      top.append(mk("h3", "", n.t || "Bento OS " + n.v), mk("time", "", day(n.day)));
+      const meta = mk("div", "lp-log-meta"); meta.append(mk("span", "lp-log-v", n.v));
+      if (n.t) meta.append(mk("span", "lp-log-tag", "Big update"));
+      if (n.v === window.vosVersion) meta.append(mk("span", "lp-log-tag lp-log-on", "Installed"));
+      else if (latest) meta.append(mk("span", "lp-log-tag", "Latest"));
+      card.append(top, meta, items(n)); return card;
+    };
+    const minor = run => {
+      const box = mk("div", "lp-log-minor"), line = mk("button", "lp-log-line"), nest = mk("div", "lp-log-nest");
+      line.type = "button"; nest.hidden = true;
+      const lo = run[run.length - 1], hi = run[0], days = [...new Set(run.map(n => day(n.day)))];
+      line.append(mk("i", "lp-log-chev"), mk("span", "lp-log-count", run.length === 1 ? "1 small update" : run.length + " small updates"),
+        mk("span", "lp-log-range", (run.length === 1 ? hi.v : lo.v + " – " + hi.v) + " · " + (days.length > 1 ? days[days.length - 1] + " – " + days[0] : days[0])));
+      for (const n of run) {
+        const r = mk("div", "lp-log-small"), h = mk("div", "lp-log-shead");
+        h.append(mk("span", "lp-log-v", n.v), mk("time", "", day(n.day)));
+        if (n.v === window.vosVersion) h.append(mk("span", "lp-log-tag lp-log-on", "Installed"));
+        r.append(h, items(n)); nest.append(r);
+      }
+      line.addEventListener("click", ev => { ev.stopPropagation(); nest.hidden = !nest.hidden; box.toggleAttribute("data-open", !nest.hidden);
+        if (!nest.hidden) nest.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "ease-out" }); });
+      box.append(line, nest); return box;
+    };
+    const wrap = mk("div", "lp-log-all");
+    let y = null, m = null, month = null, run = [];
+    const flush = () => { if (run.length) { month.append(minor(run)); run = []; } };
+    list.forEach((n, i) => {
+      const yy = n.day.slice(0, 4), mm = n.day.slice(0, 7);
+      if (yy !== y) { flush(); y = yy; m = null; wrap.append(mk("div", "lp-log-year", yy || "Earlier")); }
+      if (mm !== m) {
+        flush(); m = mm; month = mk("section", "lp-log-month");
+        const h = mk("div", "lp-log-mhead"); h.append(mk("span", "", mm ? MON[+mm.slice(5, 7) - 1] : ""), mk("em", "", perMonth[mm] + (perMonth[mm] === 1 ? " update" : " updates")));
+        month.append(h); wrap.append(month);
+      }
+      if (n.t || i === 0 || n.v === window.vosVersion) { flush(); month.append(major(n, i === 0)); } else run.push(n);
+    });
+    flush(); page.append(wrap);
   }
-  window.vosSettings = () => { if (lp?.sheet?.querySelector(".lp-settings")) closeSheet(); else sheetOnly(settingsSheet); };   // the tab bar's widget
+  /* 1.0.437: SETTINGS, A WINDOW OF ITS OWN - not a sheet over the desktop: it stays open while you use the desktop and
+     your windows, moves by its title bar, and closes with its red button (or Escape). Built as before, then lifted out */
+  let setWin = null, setWinAt = null;
+  function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true);
+    w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => w.remove()); setTimeout(() => w.remove(), 600); return true; }
+  const setWinKey = ev => { if (ev.key === "Escape" && setWin && setWin.contains(document.activeElement || null)) { ev.stopPropagation(); closeSettings(); } };
+  function settingsWindow() {
+    if (setWin) {                                                     // open already: to the front (the log, when asked)
+      if (settingsSheet.open === "log") { setWin.remove(); setWin = null; } else { setWin.animate([{ transform: "scale(1.02)" }, { transform: "none" }], { duration: 160 }); return; }
+    }
+    sheetOnly(settingsSheet);
+    const sheet = lp?.sheet, box = sheet?.querySelector(".lp-ios.lp-settings");
+    if (!box) return;
+    const w = document.createElement("div"); w.className = "vos-setwin vos-vars"; w.tabIndex = -1;
+    box.getAnimations().forEach(a => a.cancel()); sheet.getAnimations().forEach(a => a.cancel());
+    w.appendChild(box);
+    closeSheet();                                                     // (the sheet's own place goes - and the Launchpad, if it came for it)
+    const head = box.querySelector(".lp-ios-head"), done = head?.querySelector(".lp-ios-done");
+    if (done) done.remove();
+    const lights = document.createElement("div"); lights.className = "vos-setwin-lights";
+    lights.innerHTML = '<button type="button" title="Close"></button><i></i><i></i>';
+    lights.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); closeSettings(); });
+    head?.prepend(lights);
+    (document.getElementById("browser") || document.body).appendChild(w);
+    const W = w.offsetWidth, H = w.offsetHeight;
+    const at = setWinAt || { x: Math.round((innerWidth - W) / 2), y: Math.round(Math.max(56, (innerHeight - H) / 2)) };
+    const place = (x, y) => { x = Math.min(Math.max(120 - W, x), innerWidth - 120); y = Math.min(Math.max(8, y), innerHeight - 48); w.style.left = x + "px"; w.style.top = y + "px"; setWinAt = { x, y }; };
+    place(at.x, at.y);
+    head?.addEventListener("pointerdown", ev => {                     // its title bar moves it
+      if (ev.button !== 0 || ev.target.closest("button, a, input")) return;
+      ev.preventDefault(); const r = w.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId;
+      try { head.setPointerCapture(pid); } catch (e) {}
+      const mv = e => { if (e.pointerId === pid) place(e.clientX - dx, e.clientY - dy); };
+      const up = e => { if (e.pointerId !== pid) return; head.removeEventListener("pointermove", mv); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); };
+      head.addEventListener("pointermove", mv); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
+    });
+    for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) w.addEventListener(t, ev => ev.stopPropagation());
+    addEventListener("keydown", setWinKey, true);
+    w.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+    setWin = w; w.focus({ preventScroll: true });
+  }
+  window.vosSettings = () => { if (setWin) closeSettings(); else settingsWindow(); };   // the tab bar's widget
   function openSettings() {                        // Vivaldi's Settings
     if (lp && !lp.desktop) close(true, true); else if (lp) close();
     chrome.tabs.create({ url: "vivaldi://settings/" }, () => void chrome.runtime.lastError);
@@ -3489,6 +3572,13 @@
     const top = r && r.height > 0 && r.width > innerWidth / 3 && r.top < 60 ? Math.round(r.bottom + 8) : 6;
     n.style.setProperty("--vos-note-top", top + "px");
   }
+  function noteIcon(n, kind) {                       // 1.0.437: each notification says what it is with an icon (updated, available, a note)
+    const i = document.createElement("div"); i.className = "vos-note-ico"; i.dataset.k = kind;
+    i.innerHTML = kind === "new" ? '<svg viewBox="0 0 20 20"><path d="M5.5 10.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : kind === "upd" ? '<svg viewBox="0 0 20 20"><path d="M10 4.5v8.2M6.4 9.3L10 12.9l3.6-3.6M5.5 15.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : '<svg viewBox="0 0 20 20"><circle cx="10" cy="6" r="1.3" fill="currentColor"/><path d="M10 9.2v5.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+    n.classList.add("vos-has-ico"); n.prepend(i);
+  }
   function noteX(n, close) {
     const x = document.createElement("button"); x.type = "button"; x.className = "vos-note-x"; x.title = "Close"; x.setAttribute("aria-label", "Close");
     x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -3506,7 +3596,7 @@
     p.textContent = sub || (isMac
       ? `You have ${window.vosVersion}. Update Now asks once more, then runs the update in Terminal. Vivaldi stays open, unless the update needs a restart.`
       : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
-    n.append(head, p);
+    n.append(head, p); noteIcon(n, tag ? "upd" : "note");
     const row = document.createElement("div"); row.className = "vos-upd-btns";
     const btn = (label, fn, cls) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "vos-upd-btn" + (cls ? " " + cls : ""); b.textContent = label;
@@ -3587,7 +3677,7 @@
     add("Add Widget…", () => sheetOnly(widgetGallery));
     add("Bookmarks…", () => sheetOnly(folderPicker));
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
-    add("Bento OS Settings…", () => sheetOnly(settingsSheet));
+    add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);
     add("Check for Updates…", () => checkUpdate(true));   // 1.0.435: back in the desktop menu
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
@@ -3735,7 +3825,7 @@
     const n = document.createElement("div"); n.className = "vos-new vos-upd vos-vars"; n.setAttribute("role", "status");
     const h = document.createElement("div"); h.className = "vos-new-title vos-upd-title"; h.textContent = "Updated to " + v;
     const sub = document.createElement("div"); sub.className = "vos-new-sub vos-upd-sub"; sub.textContent = "What's new";
-    n.append(h, sub);
+    n.append(h, sub); noteIcon(n, "new");
     if (items.length) {
       const ul = document.createElement("ul");
       for (const it of items.slice(0, 5)) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
@@ -3744,7 +3834,7 @@
     const row = document.createElement("div"); row.className = "vos-new-btns vos-upd-btns";
     const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%, -8px)" }], { duration: 140, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()); };
     { const b = document.createElement("button"); b.type = "button"; b.className = "vos-new-btn vos-upd-btn"; b.textContent = "Update Log";
-      b.addEventListener("click", ev => { ev.stopPropagation(); close(); settingsSheet.open = "log"; sheetOnly(settingsSheet); }); row.append(b); }
+      b.addEventListener("click", ev => { ev.stopPropagation(); close(); settingsSheet.open = "log"; settingsWindow(); }); row.append(b); }
     n.append(row);
     noteX(n, close);
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
