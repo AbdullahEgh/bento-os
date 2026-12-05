@@ -9,6 +9,8 @@ set -euo pipefail
 PKG="$(cd "$(dirname "$0")" && pwd)/mod"                          # everything the installer puts in place
 APP="/Applications/Vivaldi.app"
 RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resources/vivaldi"
+# 1.0.441: the version file, and where Claude for Vivaldi is on this Mac (its real folder, for Settings > Claude)
+put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"; } > "$1"; }
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
 
@@ -121,7 +123,7 @@ for js in "$PKG"/js/*.js; do
   [[ -f "$js" ]] || continue
   name="custom-$(basename "$js")"
   (( LIVE )) && [[ "$name" == custom-version.js || "$name" == custom-0-live.js ]] && continue      # (the version: last, see below)
-  cp "$js" "$RES/$name"
+  if [[ "$name" == custom-version.js ]]; then put_version "$RES/$name"; else cp "$js" "$RES/$name"; fi
   if ! grep -q "src=\"$name\"" "$WIN"; then
     NAME="$name" /usr/bin/perl -0pi -e 's#</body>#  <script src="$ENV{NAME}"></script>\n</body>#' "$WIN"
   fi
@@ -131,7 +133,7 @@ done
 if [[ -f "$PKG/page/page-look.js" ]]; then cp "$PKG/page/page-look.js" "$RES/custom-vivaldi-os-page-look.js"; echo "installed: custom-vivaldi-os-page-look.js"; fi
 # your own Launchpad apps instead of the starter set, when personal/ is here
 if [[ -f "$PERS/launchpad-seed.js" ]]; then cp "$PERS/launchpad-seed.js" "$RES/custom-launchpad-seed.js"; echo "installed: your Launchpad apps (personal)"; fi
-if (( LIVE )); then cp "$PKG/js/version.js" "$RES/custom-version.js"; echo "installed: custom-version.js"; fi      # (what the open windows look for: everything else is in place)
+if (( LIVE )); then put_version "$RES/custom-version.js"; echo "installed: custom-version.js"; fi      # (what the open windows look for: everything else is in place)
 # scripts no longer in the package (e.g. a mod that was removed): out of Vivaldi too
 for old in "$RES"/custom-*.js; do
   [[ -f "$old" ]] || continue

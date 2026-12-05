@@ -3,7 +3,12 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.440
+## 1.0.441
+- Settings > Claude shows the real Claude for Vivaldi folder on your computer, ready to paste (no more %LOCALAPPDATA%)
+- Settings has a window title bar like other apps: close, put away, bigger, and a light / dark switch for the window
+- Claude is now first in Settings
+
+## 1.0.440 (2026-12-05)
 - Making a split: the other apps keep showing their page (no blank, reload-like moment), and the app that joins glides in
 - Notifications: the icon pops in, the points follow one by one, swipe one up to put it away
 - A notification you are reading goes a moment after you move the pointer off it

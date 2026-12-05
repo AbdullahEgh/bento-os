@@ -22,7 +22,7 @@ for js in "$PKG"/js/*.js; do
   n="custom-$(basename "$js")"
   [[ "$n" == custom-launchpad-seed.js && -f "$PERS/launchpad-seed.js" ]] && js="$PERS/launchpad-seed.js"   # your own apps
   if [[ ! -f "$RES/$n" ]]; then bad "$n missing (Vivaldi was updated?)"
-  elif ! cmp -s "$js" "$RES/$n"; then bad "$n is an older copy"
+  elif ! { [[ "$n" == custom-version.js ]] && cmp -s "$js" <(head -c "$(wc -c < "$js")" "$RES/$n"); } && ! cmp -s "$js" "$RES/$n"; then bad "$n is an older copy"   # (1.0.441: the version file ends with this Mac's Claude folder)
   elif ! grep -q "src=\"$n\"" "$WIN"; then bad "$n not loaded by window.html"
   else ok "$n"; fi
 done

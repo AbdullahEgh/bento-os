@@ -35,7 +35,7 @@ foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js) {
   $n = "custom-$($js.Name)"; $dst = Join-Path $res $n
   if ($n -eq 'custom-launchpad-seed.js' -and (Test-Path (Join-Path $personal 'launchpad-seed.js'))) { $js = Get-Item (Join-Path $personal 'launchpad-seed.js') }
   if (-not (Test-Path $dst)) { Bad "$n missing (Vivaldi was updated?)" }
-  elseif ((Get-FileHash $js.FullName).Hash -ne (Get-FileHash $dst).Hash) { Bad "$n is an older copy" }
+  elseif ($(if ($n -eq 'custom-version.js') { -not ([IO.File]::ReadAllText($dst)).StartsWith([IO.File]::ReadAllText($js.FullName)) } else { (Get-FileHash $js.FullName).Hash -ne (Get-FileHash $dst).Hash })) { Bad "$n is an older copy" }   # (1.0.441: the version file ends with this PC's Claude folder)
   elseif (-not $win.Contains("src=`"$n`"")) { Bad "$n not loaded by window.html" }
   else { Ok $n }
 }

@@ -1707,10 +1707,6 @@
 #browser > .vos-setwin { position: fixed !important; z-index: 2147482000 !important; outline: none !important; }
 #browser > .vos-setwin > .lp-ios.lp-settings { position: relative !important; margin: 0 !important; box-shadow: inset 0 0 0 0.5px var(--lp-glass-ring), 0 22px 70px rgba(0, 0, 0, 0.34) !important; }
 #browser > .vos-setwin .lp-ios-head { position: relative !important; cursor: default !important; user-select: none !important; }
-#browser > .vos-setwin .vos-setwin-lights { position: absolute !important; left: 16px !important; top: 50% !important; translate: 0 -50% !important; display: flex !important; gap: 8px !important; z-index: 2 !important; }
-#browser > .vos-setwin .vos-setwin-lights > * { width: 12px !important; height: 12px !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: rgba(127, 127, 127, 0.3) !important; display: block !important; }
-#browser > .vos-setwin .vos-setwin-lights > button { background: #ff5f57 !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2) !important; cursor: default !important; }
-#browser > .vos-setwin .lp-ios-head .lp-set-back { left: 72px !important; }
 /* 1.0.437: switches - smaller (Mac size, not iPhone) */
 #browser .lp-switch { width: 36px !important; height: 21px !important; border-radius: 11px !important; }
 #browser .lp-switch::after { top: 2px !important; left: 2px !important; width: 17px !important; height: 17px !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important; }
@@ -1771,3 +1767,36 @@
 #browser .vos-upd { touch-action: none !important; user-select: none !important; }
 #browser .vos-upd .vos-upd-btn, #browser .vos-upd .vos-note-x { transition: transform 0.12s ease, background-color 0.12s ease, opacity 0.12s ease !important; }
 #browser .vos-upd .vos-upd-btn:active { transform: scale(0.96) !important; }
+
+/* 1.0.441: Settings' title bar, as every window's (the lights, a centred title, the grey one: light / dark for this window),
+   and its own colours (it is not inside the Launchpad any more) */
+#browser > .vos-setwin { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
+  --lp-ios-bg: rgba(242, 242, 247, 0.96); --lp-ios-group: #fff; --lp-ios-sep: rgba(60, 60, 67, 0.18); --lp-ios-sub: rgba(60, 60, 67, 0.6); --lp-chip: rgba(118, 118, 128, 0.12);
+  --lp-blue: #007aff; --lp-red: #ff3b30; --lp-orange: #ff9500; --lp-green: #34c759; --vos-sw-bar: rgba(246, 246, 248, 0.9); color-scheme: light; }
+#browser.theme-dark > .vos-setwin { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
+  --lp-ios-bg: rgba(28, 28, 30, 0.96); --lp-ios-group: #2c2c2e; --lp-ios-sep: rgba(84, 84, 88, 0.6); --lp-ios-sub: rgba(235, 235, 245, 0.6); --lp-chip: rgba(118, 118, 128, 0.24);
+  --lp-blue: #0a84ff; --lp-red: #ff453a; --lp-orange: #ff9f0a; --lp-green: #30d158; --vos-sw-bar: rgba(44, 44, 48, 0.9); color-scheme: dark; }
+#browser > .vos-setwin.vos-setwin[data-look="dark"] { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
+  --lp-ios-bg: rgba(28, 28, 30, 0.96); --lp-ios-group: #2c2c2e; --lp-ios-sep: rgba(84, 84, 88, 0.6); --lp-ios-sub: rgba(235, 235, 245, 0.6); --lp-chip: rgba(118, 118, 128, 0.24);
+  --lp-blue: #0a84ff; --lp-red: #ff453a; --lp-orange: #ff9f0a; --lp-green: #30d158; --vos-sw-bar: rgba(44, 44, 48, 0.9); color-scheme: dark; }
+#browser > .vos-setwin.vos-setwin[data-look="light"] { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
+  --lp-ios-bg: rgba(242, 242, 247, 0.96); --lp-ios-group: #fff; --lp-ios-sep: rgba(60, 60, 67, 0.18); --lp-ios-sub: rgba(60, 60, 67, 0.6); --lp-chip: rgba(118, 118, 128, 0.12);
+  --lp-blue: #007aff; --lp-red: #ff3b30; --lp-orange: #ff9500; --lp-green: #34c759; --vos-sw-bar: rgba(246, 246, 248, 0.9); color-scheme: light; }
+#browser > .vos-setwin > .lp-ios.lp-settings { transition: width 0.2s ease, max-height 0.2s ease !important; }
+#browser > .vos-setwin[data-big] > .lp-ios.lp-settings { width: min(1040px, 96vw) !important; max-height: 92vh !important; }
+#browser > .vos-setwin .lp-ios-head { height: 40px !important; min-height: 40px !important; padding: 0 96px !important; display: flex !important; align-items: center !important; justify-content: center !important;
+  background: var(--vos-sw-bar) !important; border-bottom: 0.5px solid var(--lp-ios-sep) !important; }
+#browser > .vos-setwin .lp-ios-title { font: 600 13px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-text) !important; opacity: 0.85 !important; }
+#browser > .vos-setwin .vos-setwin-lights { position: absolute !important; left: 14px !important; top: 50% !important; translate: 0 -50% !important; display: flex !important; gap: 8px !important; z-index: 2 !important; }
+#browser > .vos-setwin .vos-setwin-lights .vos-sl { width: 12px !important; height: 12px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 50% !important; cursor: default !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 2px rgba(0, 0, 0, 0.22) !important;
+  background-size: 12px 12px, 100% 100% !important; background-position: center, center !important; background-repeat: no-repeat !important; }
+#browser > .vos-setwin .vos-setwin-lights .vos-sl-gray { background-color: #a1a1a6 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6a3.4 3.4 0 0 0 0 6.8z' fill='%23333'/%3E%3Ccircle cx='6' cy='6' r='3.4' fill='none' stroke='%23333' stroke-width='1'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser > .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
+#browser > .vos-setwin .lp-ios-head .lp-set-back { left: 100px !important; }
+
+/* (the window lights' colours and signs, shown on hover) */
+#browser > .vos-setwin .vos-setwin-lights .vos-sl-red { background-color: #ff5f57 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.6 3.6l4.8 4.8M8.4 3.6l-4.8 4.8' stroke='%234d0000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser > .vos-setwin .vos-setwin-lights .vos-sl-yellow { background-color: #febc2e !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.2 6h5.6' stroke='%23985700' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser > .vos-setwin .vos-setwin-lights .vos-sl-green { background-color: #28c840 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3h4.4L3 7.4z M9 9H4.6L9 4.6z' fill='%23005a00'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser > .vos-setwin .vos-setwin-lights .vos-sl:hover { filter: brightness(0.92) !important; }

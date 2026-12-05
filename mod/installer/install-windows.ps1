@@ -13,6 +13,11 @@ param([string]$TestProfile = '', [switch]$SettingsOnly, [switch]$Uninstall, [swi
 
 $ErrorActionPreference = 'Stop'
 $pkg = Split-Path $PSScriptRoot -Parent                    # the package's mod folder
+# 1.0.441: the version file, and where Claude for Vivaldi is on this PC (its real folder, for Settings > Claude)
+function Copy-Version($to) {
+  $dir = (Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi') -replace '\\', '\\' -replace '"', '\"'
+  [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`n", (New-Object Text.UTF8Encoding $false))
+}
 Add-Type -AssemblyName System.Web.Extensions
 $json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
 $json.MaxJsonLength = [int]::MaxValue
@@ -223,7 +228,7 @@ if (Test-Live) {
     Write-LiveSettings
     Set-Content -Path $sumFile -Value $sumNow
   }
-  Copy-Item (Join-Path $pkg 'js\version.js') (Join-Path $res 'custom-version.js') -Force      # (last: what the open windows look for)
+  Copy-Version (Join-Path $res 'custom-version.js')      # (last: what the open windows look for)
   Write-Host 'installed: custom-version.js'
   Write-Host 'settings applied (by the open Vivaldi)'
   if (-not $TestProfile -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }   # 1.0.439: Claude for Vivaldi
@@ -270,7 +275,7 @@ $html = $html -replace '[ \t]*<script src="custom-[^"]*"></script>\r?\n?', ''
 foreach ($js in Get-ChildItem (Join-Path $pkg 'js') -Filter *.js | Sort-Object { $_.Name -ne '0-live.js' }, Name) {
   if ($js.Length -eq 0) { throw "$($js.FullName) is empty - wait for iCloud to finish syncing, then run again." }
   $name = "custom-$($js.Name)"
-  Copy-Item $js.FullName (Join-Path $res $name) -Force
+  if ($js.Name -eq 'version.js') { Copy-Version (Join-Path $res $name) } else { Copy-Item $js.FullName (Join-Path $res $name) -Force }
   if (-not $html.Contains("src=`"$name`"")) {
     $html = $html -replace '</body>', "  <script src=`"$name`"></script>`n</body>"
   }

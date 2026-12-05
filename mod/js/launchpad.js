@@ -3260,11 +3260,11 @@
     }
     { // 1.0.439: CLAUDE FOR VIVALDI - the Claude extension can read and use Vivaldi's tabs only as "Claude for Vivaldi" (the
       // installer makes it from your own Claude extension: mod/claude). Here: is it on, and if not, how to turn it on
-      const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = isMac ? "~/Library/Application Support/Claude for Vivaldi" : "%LOCALAPPDATA%\\Claude for Vivaldi";
-      const c = card(1, "Claude", "", "claude"), line = el("p", "lp-set-ver"), how = el("ol", "lp-set-steps"), btns = el("div", "lp-set-btnrow");
+      const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = window.vosClaudeDir || (isMac ? "~/Library/Application Support/Claude for Vivaldi" : "C:\\Users\\<you>\\AppData\\Local\\Claude for Vivaldi");   // (1.0.441: the real folder, as the installer wrote it)
+      const c = card(0, "Claude", "", "claude"), line = el("p", "lp-set-ver"), how = el("ol", "lp-set-steps"), btns = el("div", "lp-set-btnrow");
       const open = url => chrome.tabs.create({ url, active: true }, () => { void chrome.runtime.lastError; closeSettings(); });
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      c.append(line);
+      cols[0].prepend(c); c.append(line);                             // (1.0.441: first in Settings)
       const show = x => {
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs."; c.setAttribute("data-ok", ""); return; }
         if (!x) {
@@ -3272,7 +3272,7 @@
           btn("Get Claude…", () => open("https://chromewebstore.google.com/detail/" + CID), true); c.append(btns); return;
         }
         line.textContent = x.installType === "development" ? "Claude for Vivaldi is turned off." : "Claude can't see Vivaldi's tabs yet. Switch to Claude for Vivaldi once:";
-        for (const t of ["In Extensions, remove Claude (you sign in again after).", "Turn on Developer mode, then Load Unpacked.", "Choose the folder " + dir + (isMac ? " (Cmd-Shift-G, then paste)." : " (paste it in the address bar).")]) how.append(el("li", "", t));
+        for (const t of ["In Extensions, remove Claude (you sign in again after).", "Turn on Developer mode, then Load Unpacked.", "Choose the folder " + dir + (isMac ? " (Cmd-Shift-G, then paste it)." : " (paste it in the Folder box).")]) how.append(el("li", "", t));
         btn("Open Extensions", () => open("vivaldi://extensions"), true);
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
         c.append(how, btns);
@@ -3391,10 +3391,24 @@
     closeSheet();                                                     // (the sheet's own place goes - and the Launchpad, if it came for it)
     const head = box.querySelector(".lp-ios-head"), done = head?.querySelector(".lp-ios-done");
     if (done) done.remove();
+    // 1.0.441: a title bar as every window's - close, minimize, full size, and the grey one: light / dark (this window)
     const lights = document.createElement("div"); lights.className = "vos-setwin-lights";
-    lights.innerHTML = '<button type="button" title="Close"></button><i></i><i></i>';
-    lights.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); closeSettings(); });
+    lights.innerHTML = '<button type="button" class="vos-sl vos-sl-red" title="Close"></button><button type="button" class="vos-sl vos-sl-yellow" title="Minimize"></button>' +
+      '<button type="button" class="vos-sl vos-sl-green" title="Bigger"></button><button type="button" class="vos-sl vos-sl-gray" title="Light / dark"></button>';
+    const [bRed, bYel, bGrn, bGry] = lights.children;
+    const zoomIt = () => { const W0 = w.getBoundingClientRect(); w.toggleAttribute("data-big"); const W1 = w.getBoundingClientRect();
+      place(W0.left + (W0.width - W1.width) / 2, Math.max(8, W0.top + (W0.height - W1.height) / 2));
+      w.animate([{ transform: `scale(${W0.width / W1.width}, ${W0.height / W1.height})` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };
+    const look = v => { if (v) w.dataset.look = v; else delete w.dataset.look; bGry.title = "Light / dark (now " + (v || "as Bento OS") + ")"; };
+    bRed.addEventListener("click", ev => { ev.stopPropagation(); closeSettings(); });
+    bYel.addEventListener("click", ev => { ev.stopPropagation(); w.animate([{ opacity: 1 }, { opacity: 0, transform: `translateY(${innerHeight - w.getBoundingClientRect().top}px) scale(0.2)` }], { duration: 260, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" }); setTimeout(closeSettings, 240); });
+    bGrn.addEventListener("click", ev => { ev.stopPropagation(); zoomIt(); });
+    bGry.addEventListener("click", ev => { ev.stopPropagation();
+      const dark = w.dataset.look ? w.dataset.look === "dark" : document.getElementById("browser")?.classList.contains("theme-dark");
+      const v = dark ? "light" : "dark"; w.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); look(v); vstore.set("vosSetLook", v); });
+    vstore.get("vosSetLook").then(v => look(v === "light" || v === "dark" ? v : ""));
     head?.prepend(lights);
+    head?.addEventListener("dblclick", ev => { if (!ev.target.closest("button")) zoomIt(); });
     (document.getElementById("browser") || document.body).appendChild(w);
     const W = w.offsetWidth, H = w.offsetHeight;
     const at = setWinAt || { x: Math.round((innerWidth - W) / 2), y: Math.round(Math.max(56, (innerHeight - H) / 2)) };
