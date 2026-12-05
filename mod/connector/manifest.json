@@ -1,0 +1,31 @@
+{
+  "manifest_version": "0.3",
+  "name": "bento-os",
+  "display_name": "Bento OS",
+  "version": "1.0.454",
+  "description": "Lets Claude use Bento OS in Vivaldi: open apps and pages, organise desktops (sets of apps), split view, tabs.",
+  "author": { "name": "Bento OS" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.js"] }
+  },
+  "tools": [
+    { "name": "bento_status", "description": "Is Bento OS connected; desktop and app in front" },
+    { "name": "list_tabs", "description": "Every open tab/app window" },
+    { "name": "open_url", "description": "Open a page as an app window" },
+    { "name": "focus_tab", "description": "Bring a tab/app to the front" },
+    { "name": "close_tab", "description": "Close a tab/app" },
+    { "name": "list_apps", "description": "Launchpad apps" },
+    { "name": "open_app", "description": "Open a Launchpad app by name" },
+    { "name": "list_desktops", "description": "Bento OS desktops" },
+    { "name": "switch_desktop", "description": "Go to a desktop" },
+    { "name": "create_desktop", "description": "Make a desktop with a set of apps" },
+    { "name": "move_to_desktop", "description": "Move a tab/app to another desktop" },
+    { "name": "split_view", "description": "Show apps side by side" },
+    { "name": "show_desktop", "description": "Show the desktop" },
+    { "name": "notify", "description": "Show a Bento OS notification" },
+    { "name": "set_appearance", "description": "Light or dark look" }
+  ],
+  "compatibility": { "platforms": ["darwin", "win32"], "runtimes": { "node": ">=16.0.0" } }
+}

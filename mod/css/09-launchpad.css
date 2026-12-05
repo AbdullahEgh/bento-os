@@ -1862,19 +1862,47 @@
 #browser > .vos-chatwin .vos-chat-frame { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; border: 0 !important; visibility: hidden; }
 #browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
 #browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
+/* 1.0.454: every edge and corner sizes it, as a window's (double-click an edge: the first size) */
+#browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
+#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="n"], [data-edge="s"]) { left: 14px !important; right: 14px !important; height: 8px !important; cursor: ns-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="e"], [data-edge="w"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="n"] { top: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="s"] { bottom: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="e"] { right: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="w"] { left: -4px !important; }
+#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="ne"], [data-edge="nw"], [data-edge="se"], [data-edge="sw"]) { width: 16px !important; height: 16px !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="nw"] { top: -4px !important; left: -4px !important; cursor: nwse-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="se"] { bottom: -4px !important; right: -4px !important; cursor: nwse-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="ne"] { top: -4px !important; right: -4px !important; cursor: nesw-resize !important; }
+#browser > .vos-chatwin > .vos-chat-grip[data-edge="sw"] { bottom: -4px !important; left: -4px !important; cursor: nesw-resize !important; }
+/* 1.0.454: a click on the bar on top: the window buttons, top left (they go 2.5 s after the pointer leaves) */
+#browser > .vos-chatwin > .vos-chat-lights { position: absolute !important; z-index: 4 !important; top: 9px !important; left: 11px !important; display: flex !important; gap: 8px !important; padding: 5px 7px !important; border-radius: 10px !important;
+  background: rgba(127, 127, 127, 0.18) !important; backdrop-filter: blur(12px) !important; opacity: 0 !important; transform: scale(0.9) !important; pointer-events: none !important; transition: opacity 0.15s ease, transform 0.15s ease !important; }
+#browser > .vos-chatwin[data-ctl] > .vos-chat-lights { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
+#browser > .vos-chatwin > .vos-chat-lights > button { width: 12px !important; height: 12px !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; cursor: default !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2) !important; }
+#browser > .vos-chatwin > .vos-chat-lights > [data-l="red"] { background: #ff5f57 !important; }
+#browser > .vos-chatwin > .vos-chat-lights > [data-l="yellow"] { background: #febc2e !important; }
+#browser > .vos-chatwin > .vos-chat-lights > [data-l="green"] { background: #28c840 !important; }
+#browser > .vos-chatwin > .vos-chat-lights > button:active { filter: brightness(0.85) !important; }
+#browser > .vos-chatwin[data-ctl] > .vos-chat-handle::after { opacity: 1 !important; }
+/* 1.0.453: the store Claude can't use Vivaldi's tabs: a line above the chat says so (Set Up: Settings > Claude) */
+#browser > .vos-chatwin .vos-chat-note { display: none !important; flex: none !important; align-items: center !important; gap: 10px !important; padding: 16px 12px 10px 14px !important;
+  font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #6b4a14 !important; background: #fdf1dc !important; border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important; }
+#browser.theme-dark > .vos-chatwin .vos-chat-note { color: #f3d6a4 !important; background: #3a2f1e !important; border-bottom-color: rgba(255, 255, 255, 0.08) !important; }
+#browser > .vos-chatwin[data-store] .vos-chat-note { display: flex !important; }
+#browser > .vos-chatwin .vos-chat-note > span { flex: 1 1 auto !important; }
+#browser > .vos-chatwin .vos-chat-note > button { flex: none !important; border: 0 !important; border-radius: 7px !important; padding: 5px 11px !important; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #fff !important; background: #d97757 !important; cursor: pointer !important; }
+/* 1.0.453: its handle - the top edge, a small bar shows on hover: drag to move it, double-click to pin it back to the widget */
+#browser > .vos-chatwin > .vos-chat-handle { position: absolute !important; z-index: 3 !important; top: 3px !important; left: 50% !important; width: 120px !important; height: 12px !important; margin-left: -60px !important; cursor: grab !important; }
+#browser > .vos-chatwin[data-sizing] > .vos-chat-handle { cursor: grabbing !important; }
+#browser > .vos-chatwin > .vos-chat-handle::after { content: "" !important; position: absolute !important; left: 42px !important; right: 42px !important; top: 3px !important; height: 5px !important; border-radius: 3px !important;
+  background: rgba(127, 127, 127, 0.55) !important; opacity: 0 !important; transition: opacity 0.15s ease !important; }
+#browser > .vos-chatwin:hover > .vos-chat-handle::after, #browser > .vos-chatwin[data-sizing] > .vos-chat-handle::after { opacity: 1 !important; }
+#browser > .vos-chatwin .vos-chat-frame { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; border: 0 !important; visibility: hidden; }
+#browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
+#browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
 /* its edges (the ones away from the widget): pull to size it, double-click: back to the first size */
 #browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
-#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="l"], [data-edge="r"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
-#browser > .vos-chatwin > .vos-chat-grip[data-edge="l"] { left: -4px !important; }
-#browser > .vos-chatwin > .vos-chat-grip[data-edge="r"] { right: -4px !important; }
-#browser > .vos-chatwin > .vos-chat-grip[data-edge^="far"] { height: 8px !important; left: 14px !important; right: 14px !important; cursor: ns-resize !important; }
-#browser > .vos-chatwin > .vos-chat-grip:is([data-edge="far-l"], [data-edge="far-r"]) { width: 16px !important; height: 16px !important; left: auto !important; right: auto !important; }
-#browser > .vos-chatwin > .vos-chat-grip[data-edge="far-l"] { left: -4px !important; }
-#browser > .vos-chatwin > .vos-chat-grip[data-edge="far-r"] { right: -4px !important; }
-#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge^="far"] { bottom: -4px !important; }
-#browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge^="far"] { top: -4px !important; }
-#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge="far-l"], #browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge="far-r"] { cursor: nesw-resize !important; }
-#browser > .vos-chatwin[data-side="below"] > .vos-chat-grip[data-edge="far-r"], #browser > .vos-chatwin[data-side="above"] > .vos-chat-grip[data-edge="far-l"] { cursor: nwse-resize !important; }
 /* the widget: a dot under it while its chat is open or put away in it */
 #browser .vos-chain-vosclaude .vos-chain-ic { position: relative !important; }
 #browser .vos-chain-vosclaude:is([data-on], [data-vos-min]) .vos-chain-ic::after { content: "" !important; position: absolute !important; left: 50% !important; bottom: -5px !important; width: 4px !important; height: 4px !important; margin-left: -2px !important; border-radius: 50% !important; background: currentColor !important; opacity: 0.75 !important; }
@@ -1884,3 +1912,7 @@
 #browser .vos-claude-ic { display: block !important; width: 16px !important; height: 16px !important; pointer-events: none !important; background: currentColor !important;
   -webkit-mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; }
 #browser .lp-tb-ic .vos-claude-ic { width: 22px !important; height: 22px !important; }
+
+/* 1.0.454: a notice with steps (Set Up Claude for Vivaldi) */
+#browser .vos-upd-steps { margin: 8px 0 2px !important; padding-left: 20px !important; font: 400 12.5px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif !important; text-align: left !important; }
+#browser .vos-upd-steps li { margin: 3px 0 !important; }

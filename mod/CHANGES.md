@@ -3,6 +3,13 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.454 (2026-12-05) — Claude can use Bento OS
+- New: the Bento OS connector for the Claude app. Claude can open your apps, make desktops with a set of apps, move tabs between desktops, put windows side by side in a split, switch desktops, show the desktop, notify you and switch light/dark. Install adds it: the Claude app asks once (Install). Settings > Claude App shows whether it is connected.
+- Only Bento OS can answer the connector: it uses a key made on your computer, and web pages can't reach it.
+- Claude for Vivaldi: Set Up does it in one go - it removes the Chrome Web Store Claude (Vivaldi asks), copies the folder, opens Extensions and shows the two clicks left (Developer mode, Load Unpacked). When it is in, Bento OS says so and opens Claude.
+- Claude popup: click the bar at its top for the window buttons (close, minimize into the widget, bigger). Drag the bar to move it.
+- Claude popup: resize it from any edge or corner, like a window.
+
 ## 1.0.453 (2026-12-05)
 - Claude popup: drag its top edge (a small bar shows on hover) to move it anywhere; it stays there. Double-click the bar to pin it back by the Claude widget.
 - Claude popup: when Vivaldi has the Chrome Web Store Claude (it can chat but can't open or use your tabs), the popup says so, with Set Up (Settings > Claude: add Claude for Vivaldi once).

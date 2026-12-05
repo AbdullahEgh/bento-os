@@ -8150,7 +8150,7 @@ window.vosBeat = window.vosBeat || (() => {
       pageOf, targetOf, awayWs, vivWs, prefGet, tabsQuery, render, get zOrder() { return zOrder; },
       vivWsStore, vivActiveWs, emptySwitch, swipeDesk, holdAct, pip, pipCorner, pipH, focusSet, toggleFocus, get sw() { return sw; }, toNewDeskNow, toOtherWindow, dropBlanks,
       get wsStrip() { return wsStrip; }, get mission() { return mission; }, get swiping() { return swiping; },
-      shakeWindows, pipOff, frames, splitInto, splitTargetAt, vivTile, swStart, swMove, get mcMax() { return mcMax; }, get cover() { return cover; }, get bentoOn() { return !!bento.on; }, bentoToggle, get underId() { return underId; }, deskFronts, fullOf, splitPreview, groupFloat, splitOfTab, tileMeta, vSplit, act, get perf() { return perf; }, paneShots, splitPanesOn, shootPanes, waCode: () => WA_CODE, owaCode: () => OWA_CODE,
+      shakeWindows, pipOff, frames, splitInto, splitTargetAt, vivTile, toDeskAndGo, swStart, swMove, get mcMax() { return mcMax; }, get cover() { return cover; }, get bentoOn() { return !!bento.on; }, bentoToggle, get underId() { return underId; }, deskFronts, fullOf, splitPreview, groupFloat, splitOfTab, tileMeta, vSplit, act, get perf() { return perf; }, paneShots, splitPanesOn, shootPanes, waCode: () => WA_CODE, owaCode: () => OWA_CODE,
     } });
   } catch (e) {}
   async function wsByTab(sp) {
@@ -9959,7 +9959,7 @@ window.vosBeat = window.vosBeat || (() => {
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
-  store.get("vosChatAt").then(v => { if (v && typeof v.cx === "number" && typeof v.y === "number") at = v; });
+  store.get("vosChatAt").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
@@ -10001,7 +10001,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (at) {
       const W = Math.min(size.w, innerWidth - 16), H = Math.max(200, Math.min(size.h, innerHeight - 16));
       win.style.width = W + "px"; win.style.height = H + "px";
-      win.style.left = Math.min(Math.max(8, at.cx - W / 2), innerWidth - W - 8) + "px";
+      win.style.left = Math.min(Math.max(8, at.x), innerWidth - W - 8) + "px";
       win.style.top = Math.min(Math.max(8, at.y), innerHeight - H - 8) + "px"; win.style.bottom = "";
       win.dataset.side = "below"; win.style.setProperty("--vos-caret", W / 2 + "px");
       return;
@@ -10018,45 +10018,70 @@ window.vosBeat = window.vosBeat || (() => {
     win.dataset.side = dn ? "below" : "above";
     win.style.setProperty("--vos-caret", Math.min(Math.max(18, cx - x), W - 18) + "px");
   }
-  const grow = (ev, ex, ey) => {                                       // an edge pulled: its size (centred on the widget: x counts twice)
+  // 1.0.454: its edges and corners size it as any window's do (the edge you pull moves, the other stays); sized, it stays
+  // where it is (not pinned to the widget any more - double-click the bar on top to pin it back)
+  const grow = (ev, edge) => {
     if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
-    const h = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, w0 = win.offsetWidth, h0 = win.offsetHeight;
+    const h = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, r0 = win.getBoundingClientRect();
     try { h.setPointerCapture(pid); } catch (e) {}
     win.setAttribute("data-sizing", "");
     const mv = e => { if (e.pointerId !== pid) return;
-      size = { w: Math.max(MIN_W, Math.round(w0 + ex * 2 * (e.clientX - x0))), h: Math.max(MIN_H, Math.round(h0 + ey * (e.clientY - y0))) }; place(); };
+      const dx = e.clientX - x0, dy = e.clientY - y0; let { left: x, top: y, width: w, height: hh } = r0;
+      if (edge.includes("w")) { w = Math.max(MIN_W, r0.width - dx); x = r0.right - w; }
+      if (edge.includes("e")) w = Math.max(MIN_W, r0.width + dx);
+      if (edge.includes("n")) { hh = Math.max(MIN_H, r0.height - dy); y = r0.bottom - hh; }
+      if (edge.includes("s")) hh = Math.max(MIN_H, r0.height + dy);
+      x = Math.max(8, x); y = Math.max(8, y); w = Math.min(w, innerWidth - 8 - x); hh = Math.min(hh, innerHeight - 8 - y);
+      at = { x: Math.round(x), y: Math.round(y) }; size = { w: Math.round(w), h: Math.round(hh) }; place(); };
     const up = e => { if (e.pointerId !== pid) return; h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
-      win?.removeAttribute("data-sizing"); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set("vosChatSize", size); };
+      win?.removeAttribute("data-sizing"); if (!win) return; size = { w: win.offsetWidth, h: win.offsetHeight }; store.set("vosChatSize", size); if (at) store.set("vosChatAt", at); };
     h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
   };
+  let ctlT = 0, big = null;
+  const controls = on => { if (!win) return; clearTimeout(ctlT); win.toggleAttribute("data-ctl", on); };
   function build() {
     win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1;
     const box = document.createElement("div"); box.className = "vos-chat-box";
     body = document.createElement("div"); body.className = "vos-chat-body";
     box.append(body); win.appendChild(box);
-    // 1.0.453: its handle (the top edge) moves it anywhere; double-click: back under the widget
-    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - double-click to put it back by the Claude widget";
+    // 1.0.453: its handle (the bar on top) moves it anywhere; double-click: back by the widget. 1.0.454: a click (no drag)
+    // shows the window buttons: red closes the chat, yellow puts it away in the widget, green makes it bigger (and back)
+    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the Claude widget";
     hd.addEventListener("pointerdown", ev => {
       if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
-      const r = win.getBoundingClientRect(), dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - r.top, pid = ev.pointerId;
+      const r = win.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
+      let moved = false;
       try { hd.setPointerCapture(pid); } catch (e) {}
-      win.setAttribute("data-sizing", "");
-      const mv = e => { if (e.pointerId !== pid) return; at = { cx: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
+      const mv = e => { if (e.pointerId !== pid) return; if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
+        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); }
+        at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
       const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
-        win?.removeAttribute("data-sizing"); if (at) store.set("vosChatAt", at); };
+        win?.removeAttribute("data-sizing"); if (moved) { if (at) store.set("vosChatAt", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
       hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
     });
     hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set("vosChatAt", null); place(); });
     win.appendChild(hd);
+    const lights = document.createElement("div"); lights.className = "vos-chat-lights";
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the Claude widget"></button><button type="button" data-l="green" title="Bigger"></button>';
+    const [lRed, lYel, lGrn] = lights.children;
+    lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
+    lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
+    lGrn.addEventListener("click", ev => { ev.stopPropagation();
+      if (big) { size = big.size; at = big.at; big = null; }
+      else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
+      store.set("vosChatSize", size); store.set("vosChatAt", at); place(); });
+    win.appendChild(lights);
+    win.addEventListener("pointerleave", () => { if (win?.hasAttribute("data-ctl")) { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), 2500); } });
+    win.addEventListener("pointerenter", () => clearTimeout(ctlT));
     // 1.0.453: the Chrome Web Store Claude (not Claude for Vivaldi) can't open or use tabs in Vivaldi: say so, and how
     const note = document.createElement("div"); note.className = "vos-chat-note";
     note.innerHTML = '<span>Claude can chat, but can\'t open or use your tabs yet: Vivaldi has the Chrome Web Store Claude. Add Claude for Vivaldi once.</span><button type="button">Set Up</button>';
-    note.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); minimize(); setTimeout(() => window.vosSettings?.(), 200); });
+    note.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); minimize(); if (window.vosClaudeSetup) window.vosClaudeSetup(); else setTimeout(() => window.vosSettings?.(), 200); });   // 1.0.454: in one go
     box.prepend(note);
-    // the edges away from the widget size it: left, right, and the far one (and its two corners)
-    for (const [k, ex, ey] of [["l", -1, 0], ["r", 1, 0], ["far", 0, 1], ["far-l", -1, 1], ["far-r", 1, 1]]) {
+    // 1.0.454: every edge and corner sizes it, as a window's
+    for (const k of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
       const g = document.createElement("div"); g.className = "vos-chat-grip"; g.dataset.edge = k;
-      g.addEventListener("pointerdown", ev => grow(ev, ex, ey * (at || below() ? 1 : -1)));
+      g.addEventListener("pointerdown", ev => grow(ev, k));
       g.addEventListener("dblclick", ev => { ev.stopPropagation(); size = { w: 400, h: 600 }; store.set("vosChatSize", size); place(); });
       win.appendChild(g);
     }

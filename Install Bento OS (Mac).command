@@ -13,7 +13,8 @@ RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resou
 # 1.0.449: and the Claude for Vivaldi version made here (Bento OS reloads the loaded one when this is newer)
 put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"
   printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"
-  printf 'window.vosClaudeStamp = "%s";\n' "$(head -1 "$HOME/Library/Application Support/Vivaldi/VivaldiOS/claude-for-vivaldi.built" 2>/dev/null | tr -d '\\"')"; } > "$1"; }   # 1.0.452: Claude's version + the fix's fingerprint
+  printf 'window.vosClaudeStamp = "%s";\n' "$(head -1 "$HOME/Library/Application Support/Vivaldi/VivaldiOS/claude-for-vivaldi.built" 2>/dev/null | tr -d '\\"')"
+  printf 'window.vosBridgeKey = "%s";\n' "$(tr -dc 0-9a-f < "$HOME/Library/Application Support/Vivaldi/VivaldiOS/bridge.key" 2>/dev/null)"; } > "$1"; }   # 1.0.454: the connector's key   # 1.0.452: Claude's version + the fix's fingerprint
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
 
@@ -116,6 +117,21 @@ live_settings() {
 # 1.0.439: Claude for Vivaldi - the Claude extension, able to see Vivaldi's tabs (made here; 1.0.449: from the newest Claude,
 # downloaded from the Chrome Web Store when needed). Before the version file, which says which Claude was made
 [[ -f "$PKG/claude/build-mac.sh" ]] && { bash "$PKG/claude/build-mac.sh" || true; }
+# 1.0.454: the Bento OS connector for the Claude app (Claude can open apps, make desktops, split... in Bento OS). Its key
+# (made here once, only you can read it) lets only Bento OS answer it. "Bento OS.mcpb" is the connector: the Claude app
+# asks you once to add it (Install) - again only when a newer one comes (the background updater: only the first time)
+if [[ -d "$PKG/connector" ]]; then
+  mkdir -p "$USERDATA/VivaldiOS"; KEYF="$USERDATA/VivaldiOS/bridge.key"; MCPB="$USERDATA/VivaldiOS/Bento OS.mcpb"
+  [[ -s "$KEYF" ]] || (umask 077; openssl rand -hex 24 > "$KEYF")
+  CSUM="$(cd "$PKG/connector" && cat manifest.json server/index.js | shasum | cut -c1-20)"
+  if [[ "$(cat "$USERDATA/VivaldiOS/connector.sum" 2>/dev/null)" != "$CSUM" || ! -f "$MCPB" ]]; then
+    rm -f "$MCPB"; (cd "$PKG/connector" && zip -qrX "$MCPB" manifest.json server) && echo "$CSUM" > "$USERDATA/VivaldiOS/connector.sum"
+  fi
+  OFF="$USERDATA/VivaldiOS/connector.offered"                  # (the background updater: only the very first time)
+  if [[ -d /Applications/Claude.app && -f "$MCPB" && "$(cat "$OFF" 2>/dev/null)" != "$CSUM" ]] && { (( ! AUTO )) || [[ ! -f "$OFF" ]]; }; then
+    open -a Claude "$MCPB" && echo "$CSUM" > "$OFF" && echo "connector: the Claude app asks to add Bento OS (Install)"
+  else echo "connector: ready"; fi
+fi
 
 # 2. JS mods into Vivaldi.app
 if (( LIVE )); then

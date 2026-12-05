@@ -2702,6 +2702,7 @@
     paintMini(); ensureTick();
     setTimeout(() => (tmPop ? closeTmPop() : openTmPop()), 0);
   } };
+  window.vosBridgeLP = { load, nameOf, openUrl, notify: (title, text) => updateNotice(null, title, text) };   // 1.0.454: for the Bento OS connector (bridge, at the end)
   window.vosLaunchpad = { open, close, toggle: () => (lp && !lp.desktop ? close() : (lp && !deskAside() && close(true, true), open())), bookmarks: () => folderPicker(),
                           icons: { set: setIcon, get: ownIcon, picker: (url, name) => iconPicker(url, name) },
                           get isOpen() { return !!lp && !lp.desktop; } };
@@ -3274,13 +3275,13 @@
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); c.append(btns); return; }
         if (!built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }   // (1.0.451: Windows too)
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
-        const steps = [];
-        if (x) steps.push("Remove Claude (you sign in again after).");
-        steps.push("Open Extensions and turn on Developer mode.");
-        steps.push("Show Folder, then drag the Claude for Vivaldi folder onto the Extensions page (or Load Unpacked and choose it" + (isMac ? ")." : ": paste " + dir + " in the Folder box)."));
+        const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
+        if (x) steps.push("Set Up removes the Web Store Claude first (Vivaldi asks; you sign in again after).");
+        steps.push("Turn on Developer mode, click Load Unpacked and paste the folder (Set Up copies it).");
         for (const t of steps) how.append(el("li", "", t));
-        if (x) btn("Remove Claude", () => chrome.management.uninstall(CID, { showConfirmDialog: true }, () => { void chrome.runtime.lastError; recheck(); }));
-        btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
+        // 1.0.454: Set Up does it all in one go (Web Store Claude out, folder copied, Extensions opened, the steps shown)
+        if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(); }, true);
+        else btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
         btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
         c.append(how, btns);
@@ -3289,6 +3290,21 @@
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
+      // 1.0.454: THE CLAUDE APP - the Bento OS connector (installed by the installer as "Bento OS.mcpb"; the Claude app asks
+      // once to add it). Connected = a connector answered Bento OS in the last minute
+      if (window.vosBridgeKey) {
+        const vo = dir.replace(/Claude for Vivaldi$/, isMac ? "Vivaldi/VivaldiOS" : "Vivaldi\\User Data\\VivaldiOS");
+        const app = el("p", "lp-set-ver"), row = el("div", "lp-set-btnrow"); app.setAttribute("data-app", "");
+        let tm = 0; const paint = () => {
+          if (!app.isConnected && tm) return clearInterval(tm);
+          const st = window.vosBridgeState || {}, on = st.connected && Date.now() - st.at < 60000;
+          app.textContent = on ? "Connected. Ask Claude to open apps, make desktops, split windows or switch desktops in Bento OS."
+            : "Add Bento OS to the Claude app once - open \u201cBento OS.mcpb\u201d (Show Connector) with the Claude app and choose Install. Then keep the Claude app open.";
+          row.hidden = on;
+        };
+        const b = el("button", "lp-set-btn", "Show Connector"); tap(b, () => { try { vivaldi.utilities.openFolder(vo); } catch (e) {} }); row.append(b);
+        const c2 = card(0, "Claude App", "", "claude"); c.after(c2); c2.append(app, row); paint(); tm = setInterval(paint, 5000);
+      }
     }
     if (window.vosVersion) {
       const c = card(0, "Update", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
@@ -3684,7 +3700,7 @@
     x.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); close(); });
     n.appendChild(x);
   }
-  function updateNotice(tag, title, sub, install) {
+  function updateNotice(tag, title, sub, install, steps) {        // (1.0.454: steps - a list, and it stays until closed)
     updEl?.remove();
     const n = document.createElement("div");
     n.className = "vos-upd vos-vars";
@@ -3695,6 +3711,7 @@
       ? `You have ${window.vosVersion}. Update installs it here, in the background - Vivaldi stays open, unless the update needs a restart.`
       : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
     n.append(head, p); noteIcon(n, tag ? "upd" : "note");
+    if (steps) { const ol = document.createElement("ol"); ol.className = "vos-upd-steps"; for (const t of steps) { const li = document.createElement("li"); li.textContent = t; ol.append(li); } n.append(ol); }
     const row = document.createElement("div"); row.className = "vos-upd-btns";
     const btn = (label, fn, cls) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "vos-upd-btn" + (cls ? " " + cls : ""); b.textContent = label;
@@ -3733,7 +3750,7 @@
         man.addEventListener("click", ev => { ev.stopPropagation(); copyRow.hidden = !copyRow.hidden; man.toggleAttribute("data-on", !copyRow.hidden); });
         n.appendChild(man);
       }
-    } else n.__later = 8000;                                         // (a message: it goes by itself)
+    } else if (!steps) n.__later = 8000;                            // (a message: it goes by itself)
     if (row.childElementCount) n.appendChild(row);
     if (n.__copy) n.appendChild(n.__copy);                          // copying: the last row, apart from Update Now
     n.addEventListener("pointerdown", ev => ev.stopPropagation());
@@ -3746,6 +3763,36 @@
     { const later = noteMotion(n, close); if (n.__later) later(n.__later); }
     updEl = n;
   }
+  /* 1.0.454: SET UP CLAUDE FOR VIVALDI in one go. Vivaldi (like Chrome) lets no program add an extension from a folder, so
+     two clicks stay yours: Developer mode and Load Unpacked. Everything else is done here: the Web Store Claude removed
+     (Vivaldi asks), the folder copied, Extensions opened, the steps shown - and when it is in, said so and Claude opened */
+  window.vosClaudeSetup = async () => {
+    const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = window.vosClaudeDir || "";
+    const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
+    let x = await get();
+    if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
+    if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "Bento OS makes it with its next update (it downloads Claude by itself). Then Set Up again."); return "later"; }
+    let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)
+    if (x) {                                                          // the Web Store Claude: out first (Vivaldi asks; you sign in again after)
+      const gone = await new Promise(r => { try { chrome.management.uninstall(CID, { showConfirmDialog: true }, () => r(!chrome.runtime.lastError)); } catch (e) { r(false); } });
+      if (!gone) return "kept";
+    }
+    if (!copied) { try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {} }
+    const tab = await new Promise(r => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, t => { void chrome.runtime.lastError; r(t); }));
+    const pick = isMac ? (copied ? "In the window that opens: press \u2318\u21e7G, then \u2318V and Return, then Open." : "In the window that opens: press \u2318\u21e7G, type " + dir + ", Return, then Open.")
+                       : (copied ? "In the window that opens: click the Folder box, press Ctrl+V and Enter, then Select Folder." : "In the window that opens: type " + dir + " in the Folder box, Enter, then Select Folder.");
+    updateNotice(null, "Add Claude for Vivaldi", "Two clicks are yours (Vivaldi asks them of you):", false,
+      ["Turn on Developer mode (top right of Extensions).", "Click Load Unpacked.", pick]);
+    const done = info => {
+      if (info?.id !== CID || info.installType !== "development") return;
+      chrome.management.onInstalled.removeListener(done);
+      updateNotice(null, "Claude for Vivaldi is ready", "Claude can now open and use your tabs. It stays up to date by itself.");
+      if (tab?.id != null) chrome.tabs.remove(tab.id, () => void chrome.runtime.lastError);
+      setTimeout(() => window.vosClaudeChat?.open?.(), 900);
+    };
+    try { chrome.management.onInstalled.addListener(done); } catch (e) {}
+    return "guided";
+  };
   /* 1.0.429: a live update just took over in this window (js/0-live.js): said once, briefly */
   /* (1.0.434: What's New says it now - one notification) */
   /* the desktop's right-click menu also with floating windows on it: a right-click on
@@ -4064,6 +4111,167 @@
     });
     clearTimeout(hideT); hideT = setTimeout(() => bars.forEach(b => b.className = ""), 900);
   }, { capture: true, passive: true });
+})();
+
+
+/* 1.0.454: THE BENTO OS CONNECTOR'S OTHER END - Claude (the Claude app, through the Bento OS connector, mod/connector)
+   asks for work: open apps and pages, desktops, split view, tabs. This asks the connector for it at 127.0.0.1:47117
+   (only the Vivaldi window used last, so one asks at a time) with the key the installer made, does it, and answers.
+   No connector running: it looks again later, less and less often (up to every 30 s). */
+(() => {
+  "use strict";
+  const URL0 = "http://127.0.0.1:47117";
+  let KEY = "";                                                    // (the installer's key: in the version file, which may load after this one)
+  if (typeof fetch !== "function") return;
+  const gen = {}; window.__vosBridgeGen = gen;                     // (a live update: the old copy stops)
+  const alive = () => window.__vosBridgeGen === gen;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const Q = () => window.__vosQA || {}, LP = () => window.vosBridgeLP || {};
+  const cb = (fn, ...a) => new Promise(r => { try { fn(...a, x => { void chrome.runtime.lastError; r(x); }); } catch (e) { r(undefined); } });
+  const winId = () => window.vivaldiWindowId;
+  const ext = t => { try { return JSON.parse(t.vivExtData || "{}"); } catch (e) { return {}; } };
+  const isApp = t => { const x = ext(t); return x.panelId == null && !/^(chrome-extension|devtools|chrome|vivaldi):/.test(t.url || t.pendingUrl || "") && t.type !== "panel"; };   // (not the Start Page)
+  const same = (a, b) => a != null && b != null && String(a) === String(b);
+  const desks = async () => (await Q().prefGet?.("vivaldi.workspaces.list")) || [];
+  const curDesk = () => { try { return Q().vivActiveWs?.() ?? Q().curWs?.() ?? null; } catch (e) { return null; } };
+  async function findDesk(want) {
+    const list = await desks(), w = String(want ?? "").trim().toLowerCase();
+    const d = list.find(x => same(x.id, want)) || list.find(x => String(x.name || "").toLowerCase() === w) || list.find(x => String(x.name || "").toLowerCase().includes(w));
+    if (!d) throw new Error(`No desktop "${want}". Desktops: ${list.map(x => x.name).join(", ") || "none"}.`);
+    return { d, list };
+  }
+  const deskName = (list, id) => id == null ? "(no desktop)" : (list.find(x => same(x.id, id))?.name || String(id));
+  const tabRow = (t, list) => ({ tabId: t.id, title: t.title || "", url: t.url || t.pendingUrl || "", desktop: deskName(list, ext(t).workspaceId), pinned: !!t.pinned, inFront: !!t.active, window: t.windowId });
+  async function goDesk(d, list) {
+    if (same(curDesk(), d.id)) return;
+    await Q().switchWs?.({ id: d.id, name: d.name }, list);
+    for (let i = 0; i < 20 && !same(curDesk(), d.id); i++) await sleep(100);
+  }
+  async function newTab(url, active) {
+    const t = await cb(chrome.tabs.create, { url, active, windowId: winId() });
+    if (!t) throw new Error("Vivaldi did not open it.");
+    return t;
+  }
+  const okUrl = u => { let x; try { x = new URL(String(u)); } catch (e) { throw new Error("Not a URL: " + u); } if (!/^https?:$/.test(x.protocol)) throw new Error("Only http(s) pages."); return x.href; };
+  async function apps() {
+    const root = await LP().load?.(); const out = [];
+    const walk = (n, folder) => { for (const c of n?.children || []) { if (c.url) out.push({ name: LP().nameOf ? LP().nameOf(c) : (c.title || c.url), url: c.url, folder: folder || "" }); else walk(c, c.title || ""); } };
+    walk(root, ""); return out;
+  }
+  async function findApp(name) {
+    const list = await apps(), w = String(name).trim().toLowerCase();
+    const a = list.find(x => x.name.toLowerCase() === w) || list.find(x => x.name.toLowerCase().startsWith(w)) || list.find(x => x.name.toLowerCase().includes(w));
+    if (!a) throw new Error(`No Launchpad app "${name}". Apps: ${list.map(x => x.name).join(", ")}.`);
+    return a;
+  }
+  const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+
+  const DO = {
+    async bento_status() {
+      const list = await desks(), tabs = await cb(chrome.tabs.query, { windowId: winId() }) || [], front = tabs.find(t => t.active);
+      return { bento: window.vosVersion || "", desktop: deskName(list, curDesk()), inFront: front ? { tabId: front.id, title: front.title, url: front.url } : null, desktops: list.length, apps: tabs.filter(isApp).length };
+    },
+    async list_tabs({ desktop } = {}) {
+      const list = await desks(); let tabs = (await cb(chrome.tabs.query, {}) || []).filter(isApp);
+      if (desktop != null && desktop !== "") { const { d } = await findDesk(desktop); tabs = tabs.filter(t => same(ext(t).workspaceId, d.id)); }
+      return tabs.map(t => tabRow(t, list));
+    },
+    async open_url({ url, desktop, background } = {}) {
+      url = okUrl(url);
+      if (desktop) { const { d, list } = await findDesk(desktop); if (!background) await goDesk(d, list);
+        const t = await newTab(url, !background); if (background && !same(curDesk(), d.id)) await Q().toDesk?.(t.id, d.id); return { tabId: t.id, desktop: d.name }; }
+      const t = await newTab(url, !background); return { tabId: t.id };
+    },
+    async focus_tab({ tabId } = {}) {
+      const t = await cb(chrome.tabs.get, Number(tabId)); if (!t) throw new Error("No tab " + tabId);
+      const ws = ext(t).workspaceId, list = await desks();
+      if (ws != null && !same(ws, curDesk())) { const d = list.find(x => same(x.id, ws)); if (d) await goDesk(d, list); }
+      await cb(chrome.tabs.update, t.id, { active: true }); try { chrome.windows.update(t.windowId, { focused: true }); } catch (e) {}
+      return { tabId: t.id, title: t.title };
+    },
+    async close_tab({ tabId } = {}) { const t = await cb(chrome.tabs.get, Number(tabId)); if (!t) throw new Error("No tab " + tabId); await cb(chrome.tabs.remove, t.id); return { closed: t.id, title: t.title }; },
+    list_apps: () => apps(),
+    async open_app({ name, desktop } = {}) {
+      const a = await findApp(name);
+      if (desktop) { const { d, list } = await findDesk(desktop); await goDesk(d, list); }
+      const h = hostOf(a.url), tabs = await cb(chrome.tabs.query, { windowId: winId() }) || [];
+      const here = curDesk(), open = tabs.find(t => isApp(t) && hostOf(t.url || t.pendingUrl || "") === h && (here == null || same(ext(t).workspaceId, here)));
+      if (open) { await cb(chrome.tabs.update, open.id, { active: true }); return { app: a.name, tabId: open.id, was: "already open: brought to the front" }; }
+      const t = await newTab(a.url, true); return { app: a.name, tabId: t.id, was: "opened" };
+    },
+    async list_desktops() {
+      const list = await desks(), cur = curDesk(), tabs = (await cb(chrome.tabs.query, {}) || []).filter(isApp);
+      return list.map(d => ({ id: d.id, name: d.name, inFront: same(d.id, cur), apps: tabs.filter(t => same(ext(t).workspaceId, d.id)).length }));
+    },
+    async switch_desktop({ desktop } = {}) { const { d, list } = await findDesk(desktop); await goDesk(d, list); return { desktop: d.name, inFront: same(curDesk(), d.id) }; },
+    async create_desktop({ name, apps: want = [], go = true } = {}) {
+      const before = await desks(), from = curDesk(), nm = String(name || "").trim();
+      // a desktop of that name already there: its apps open on it (Vivaldi would make an unnamed one)
+      const had = nm && before.find(x => String(x.name || "").trim().toLowerCase() === nm.toLowerCase());
+      if (had) await goDesk(had, before);
+      const id = had ? had.id : await Q().newDesk?.(before, false, nm || undefined);
+      if (id == null) throw new Error("Vivaldi did not make the desktop.");
+      for (let i = 0; i < 30 && !same(curDesk(), id); i++) await sleep(100);
+      const opened = [];
+      for (const w of [].concat(want || [])) {
+        try { const url = /^https?:\/\//i.test(w) ? okUrl(w) : (await findApp(w)).url; const t = await newTab(url, true); opened.push({ app: w, tabId: t.id }); await sleep(250); }
+        catch (e) { opened.push({ app: w, error: e.message }); }
+      }
+      const list = await desks();
+      if (go === false && from != null) { const d = list.find(x => same(x.id, from)); if (d) await goDesk(d, list); }
+      return { desktop: deskName(list, id), id, opened, ...(had ? { was: "already there" } : {}) };
+    },
+    async move_to_desktop({ tabId, desktop } = {}) {
+      const { d } = await findDesk(desktop); const t = await cb(chrome.tabs.get, Number(tabId)); if (!t) throw new Error("No tab " + tabId);
+      if (same(ext(t).workspaceId, d.id)) return { tabId: t.id, desktop: d.name, was: "already there" };
+      await Q().toDesk?.(t.id, d.id);
+      for (let i = 0; i < 15; i++) { await sleep(150); const x = await cb(chrome.tabs.get, t.id); if (x && same(ext(x).workspaceId, d.id)) return { tabId: t.id, desktop: d.name }; }
+      throw new Error("Vivaldi did not move it.");
+    },
+    async split_view({ tabIds } = {}) {
+      const ids = [].concat(tabIds || []).map(Number); if (ids.length < 2) throw new Error("Give two or more tab ids.");
+      const tabs = await Promise.all(ids.map(i => cb(chrome.tabs.get, i)));
+      if (tabs.some(t => !t)) throw new Error("No tab " + ids[tabs.findIndex(t => !t)]);
+      const list = await desks(), ws = ext(tabs[0]).workspaceId;
+      for (const t of tabs.slice(1)) if (!same(ext(t).workspaceId, ws)) await Q().toDesk?.(t.id, ws);
+      if (ws != null && !same(curDesk(), ws)) { const d = list.find(x => same(x.id, ws)); if (d) await goDesk(d, list); }
+      await cb(chrome.tabs.update, ids[0], { active: true }); await sleep(300);
+      for (let i = 1; i < ids.length; i++) { await Q().splitInto?.(String(ids[i]), String(ids[i - 1]), "right"); await sleep(500); }
+      return { split: ids };
+    },
+    async show_desktop() { window.vosShowDesktop?.(); return "done"; },
+    async notify({ title, text } = {}) { if (!LP().notify) throw new Error("Notifications are not ready."); LP().notify(String(title || ""), String(text || "")); return "shown"; },
+    async set_appearance({ mode } = {}) { if (!window.vosAppearance) throw new Error("Not ready."); await window.vosAppearance.set(mode === "dark"); return { mode }; },
+  };
+
+  const send = (path, obj) => fetch(URL0 + path, { method: "POST", headers: { "content-type": "application/json", "x-bento-key": KEY }, body: JSON.stringify(obj), cache: "no-store" }).catch(() => {});
+  async function run(job) {
+    const f = DO[job?.tool];
+    if (!f) return send("/result", { id: job?.id, ok: false, error: "Bento OS " + (window.vosVersion || "") + " can't do " + job?.tool + " - update Bento OS." });
+    try { const result = await f(job.args || {}); send("/result", { id: job.id, ok: true, result: result ?? "done" }); }
+    catch (e) { send("/result", { id: job.id, ok: false, error: String(e?.message || e) }); }
+  }
+  const mine = () => new Promise(r => { try { chrome.windows.getLastFocused({ windowTypes: ["normal"] }, w => { void chrome.runtime.lastError; r(!w || w.id === winId()); }); } catch (e) { r(true); } });
+  window.vosBridgeState = { connected: false, at: 0 };
+  (async function loop() {
+    let wait = 2000;
+    for (let i = 0; i < 30 && !window.vosBridgeKey; i++) await sleep(1000);
+    KEY = window.vosBridgeKey || ""; if (!KEY) return;
+    await sleep(3000);
+    while (alive()) {
+      if (!(await mine())) { await sleep(4000); continue; }
+      try {
+        const r = await fetch(URL0 + "/next?v=" + encodeURIComponent(window.vosVersion || ""), { headers: { "x-bento-key": KEY }, cache: "no-store" });
+        wait = 2000;
+        if (window.vosBridgeState) window.vosBridgeState = { connected: r.status !== 403, at: Date.now() };
+        if (r.status === 200) run(await r.json());
+        else if (r.status === 403) await sleep(60000);              // (a connector with another key: not ours)
+      } catch (e) {
+        if (window.vosBridgeState) window.vosBridgeState = { connected: false, at: Date.now() };
+        await sleep(wait); wait = Math.min(wait * 2, 30000);
+      }
+    }
+  })();
 })();
 
 });

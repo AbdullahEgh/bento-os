@@ -92,12 +92,9 @@
       }
     ],
     "vivaldi.panels.position": 1,
-    "vivaldi.panels.window_defaults": {
-      "barVisible": true,
-      "contentVisible": false,
-      "selectedPanel": "PanelWindow",
-      "width": 463
-    },
+    "vivaldi.panels.window_defaults.barVisible": true,
+    "vivaldi.panels.window_defaults.contentVisible": false,
+    "vivaldi.panels.window_defaults.width": 463,
     "vivaldi.startpage": {
       "navigation": 2,
       "speed_dial": {
@@ -128,7 +125,7 @@
       "stacking": {
         "mode": 3,
         "open_accordions": [
-          "b977fc16-2abc-4e66-9373-9377b16d02fb"
+          "1e52c65b-2e22-4662-996b-7cb99c1a9f84"
         ]
       },
       "visible": true

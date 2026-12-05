@@ -23,6 +23,9 @@ function Copy-Version($to) {
   # 1.0.452: and what it was made from (Claude's version and this fix's fingerprint): a new fix reloads it too
   $stamp = ''; try { if ($userData) { $stamp = ([IO.File]::ReadAllText((Join-Path $userData 'VivaldiOS\claude-for-vivaldi.built'))).Trim() -replace '[\\"]', '' } } catch {}
   $bg += "window.vosClaudeStamp = `"$stamp`";`n"
+  # 1.0.454: the connector's key (Bento OS answers the Claude app's connector with it)
+  $bk = ''; try { if ($userData) { $bk = ([IO.File]::ReadAllText((Join-Path $userData 'VivaldiOS\bridge.key'))).Trim() -replace '[^0-9a-f]', '' } } catch {}
+  $bg += "window.vosBridgeKey = `"$bk`";`n"
   [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`nwindow.vosClaudeBuilt = `"$cv`";`n" + $bg, (New-Object Text.UTF8Encoding $false))
 }
 Add-Type -AssemblyName System.Web.Extensions
@@ -132,6 +135,32 @@ if (-not $TestProfile) {
 }
 # 1.0.439: Claude for Vivaldi (1.0.451: made first, from the newest Claude - the version file below says which)
 if (-not $TestProfile -and -not $SettingsOnly -and -not $Uninstall -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }
+# 1.0.454: the Bento OS connector for the Claude app (the Mac installer says more): its key (made once), "Bento OS.mcpb",
+# and the Claude app asked once to add it (again only for a newer one; the background updater: the first time only)
+if (-not $TestProfile -and -not $SettingsOnly -and -not $Uninstall -and (Test-Path (Join-Path $pkg 'connector\manifest.json'))) {
+  try {
+    $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
+    $kf = Join-Path $vo 'bridge.key'
+    if (-not (Test-Path $kf) -or -not ([IO.File]::ReadAllText($kf).Trim())) {
+      $rb = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($rb)
+      [IO.File]::WriteAllText($kf, (-join ($rb | ForEach-Object { $_.ToString('x2') })))
+    }
+    $cdir = Join-Path $pkg 'connector'; $mcpb = Join-Path $vo 'Bento OS.mcpb'
+    $sha = [Security.Cryptography.SHA1]::Create()
+    $csum = [BitConverter]::ToString($sha.ComputeHash([byte[]]([IO.File]::ReadAllBytes((Join-Path $cdir 'manifest.json')) + [IO.File]::ReadAllBytes((Join-Path $cdir 'server\index.js'))))).Replace('-', '').Substring(0, 20)
+    $sf = Join-Path $vo 'connector.sum'; $of = Join-Path $vo 'connector.offered'
+    if (-not (Test-Path $mcpb) -or -not (Test-Path $sf) -or (Get-Content $sf -Raw).Trim() -ne $csum) {
+      $zip = Join-Path $env:TEMP ('BentoOS-mcpb-' + [guid]::NewGuid().ToString('N') + '.zip')
+      Compress-Archive -Path (Join-Path $cdir 'manifest.json'), (Join-Path $cdir 'server') -DestinationPath $zip -Force
+      Move-Item $zip $mcpb -Force; Set-Content -Path $sf -Value $csum
+    }
+    $claudeApp = @((Join-Path $env:LOCALAPPDATA 'AnthropicClaude'), (Join-Path $env:LOCALAPPDATA 'Programs\Claude')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($claudeApp -and (-not (Test-Path $of) -or (-not $Auto -and (Get-Content $of -Raw).Trim() -ne $csum))) {   # (background: the first time only)
+      Start-Process -FilePath $mcpb; Set-Content -Path $of -Value $csum
+      Write-Host 'connector: the Claude app asks to add Bento OS (Install)'
+    } else { Write-Host 'connector: ready' }
+  } catch { Write-Host "(connector: not set up - $($_.Exception.Message))" }
+}
 $udArg = if ($TestProfile) { "--user-data-dir=`"$TestProfile`" " } else { '' }   # (one string: Windows PowerShell 5 joins a list's quoted items without a space)
 Write-Host "Vivaldi: $res"
 
