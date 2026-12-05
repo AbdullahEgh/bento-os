@@ -876,13 +876,7 @@
     add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
-    sep();
-    nestedItem(m, "Wallpaper", wallpaperItems(), closeMenu);
-    sleepItem(m, closeMenu);
-    add("Dark Mode", () => window.vosAppearance.toggle());
-    isDarkNow().then(d => { const b = [...m.querySelectorAll(".lp-menu-item")].find(e => /^Dark Mode$/.test(e.textContent.trim())); b?.classList.toggle("lp-menu-on", d); });
-    sep();
-    add("Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), () => checkUpdate(true));
+    sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => sheetOnly(settingsSheet));
     add("Vivaldi Settings…", openSettings);
     m.addEventListener("click", ev => ev.stopPropagation());
@@ -3198,7 +3192,14 @@
     const body = sheetBox("lp-settings", "Bento OS Settings");
     const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
-    const card = (col, title, sub) => { const c = el("section", "lp-set-card"); c.append(el("h3", "", title)); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
+    const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
+    const SET_IC = { wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
+      title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
+      update: [ic("update"), "#30b14c"] };
+    const card = (col, title, sub, icon) => {
+      const c = el("section", "lp-set-card"), h = el("h3");
+      if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i); }
+      h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
       const g = el("div", cls); g.setAttribute("role", "radiogroup");
@@ -3212,7 +3213,7 @@
       return paint;
     };
     { // the wallpaper: a picture per appearance, dim and blur
-      const c = card(0, "Wallpaper", "Click a picture to change it.");
+      const c = card(0, "Wallpaper", "Click a picture to change it.", "wall");
       const row = el("div", "lp-set-walls"), pics = {};
       const paint = async () => {
         const t = await modeThemes();
@@ -3236,13 +3237,20 @@
       }
       paint().catch(() => {});
     }
+    if (window.vosAppearance) {   // 1.0.431: Dark Mode (it left the desktop menu)
+      const c = card(1, "Appearance", "", "dark");
+      const look = (bg, fg) => `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="1" y="1" width="62" height="42" rx="7" fill="${bg}" stroke="currentColor" stroke-opacity="0.18"/><rect x="8" y="9" width="30" height="5" rx="2.5" fill="${fg}"/><rect x="8" y="19" width="48" height="4" rx="2" fill="${fg}" opacity="0.55"/><rect x="8" y="27" width="40" height="4" rx="2" fill="${fg}" opacity="0.55"/></svg>`;
+      const paint = choice(c, "lp-set-tiles", [[false, "Light", look("#f4f4f6", "#b9b9c0")], [true, "Dark", look("#232327", "#5a5a62")]],
+        null, v => window.vosAppearance.set(v));
+      isDarkNow().then(d => paint(!!d));
+    }
     if (window.vosSleepMin) {
-      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time.");
+      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time.", "sleep");
       choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
     }
     {
       const win = inner => `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="1" y="1" width="62" height="42" rx="7" fill="currentColor" opacity="0.13"/>${inner}</svg>`;
-      const c = card(1, "Title Bar Double Click", "Hold a window's red button for focus mode.");
+      const c = card(1, "Title Bar Double Click", "Hold a window's red button for focus mode.", "title");
       const paint = choice(c, "lp-set-tiles", [
         ["zoom", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.75"/>')],
         ["minimize", "Minimize", win('<rect x="14" y="8" width="36" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>')]],
@@ -3250,7 +3258,7 @@
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
     }
     if (window.vosVersion) {
-      const c = card(0, "Update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
+      const c = card(0, "Update", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
       let tag = tagFor && newer(tagFor, window.vosVersion) ? tagFor : "";
       const say = text => { line.textContent = text; b.textContent = tag ? "Update…" : "Check for Updates"; b.toggleAttribute("data-main", !!tag); };
       say(tag ? `Version ${tag} is available. You have ${window.vosVersion}.` : "Version " + window.vosVersion);
@@ -3509,13 +3517,7 @@
     add("Add Website…", () => sheetOnly(siteGallery));
     add("Add Widget…", () => sheetOnly(widgetGallery));
     add("Bookmarks…", () => sheetOnly(folderPicker));
-    sep();
-    nestedItem(m, "Wallpaper", wallpaperItems(), () => closeDesk());
-    sleepItem(m, () => closeDesk());
-    add("Dark Mode", () => window.vosAppearance.toggle());
-    isDarkNow().then(d => { const b = [...m.querySelectorAll(".lp-menu-item")].find(e => /^Dark Mode$/.test(e.textContent.trim())); b?.classList.toggle("lp-menu-on", d); });
-    sep();
-    add("Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), () => checkUpdate(true));
+    sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => sheetOnly(settingsSheet));
     add("Vivaldi Settings…", openSettings);
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
