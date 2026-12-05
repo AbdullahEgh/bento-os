@@ -3,7 +3,10 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
-## 1.0.442
+## 1.0.444 (2026-12-05)
+- Settings' grey button looks exactly like the apps': the same grey, and only a circle as its icon
+
+## 1.0.443 (2026-12-05)
 - Settings' title bar is now the same as every app's: the same height, colours and buttons, its title in the middle with an icon, and it dims when you use another window
 - The light / dark button of Settings is on the right, where it is on the apps
 

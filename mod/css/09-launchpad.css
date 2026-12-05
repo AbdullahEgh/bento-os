@@ -1828,3 +1828,11 @@
 :is(#browser.theme-dark > .vos-setwin:not([data-look="light"]), #browser > .vos-setwin[data-look="dark"]) > .lp-ios.lp-settings { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
 :is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .lp-ios-head { background: #252527 !important; }
 :is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl { background-color: #4a4a4c !important; }
+
+/* 1.0.444: Settings' grey button exactly as the apps' (on the right): the same grey, and only a circle as its icon (shown on hover, as the lights') */
+#browser > .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-gray { background-color: #a1a1a6 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.8' fill='none' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important;
+  background-size: 12px 12px, 100% 100% !important; }
+#browser > .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
+#browser > .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #cdcdcd !important; }
+:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #4a4a4c !important; }
