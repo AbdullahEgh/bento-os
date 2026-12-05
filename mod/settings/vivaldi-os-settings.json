@@ -243,25 +243,6 @@
         "in_background": false
       }
     },
-    "account_values.vivaldi.panels": {
-      "as_overlay": {
-        "auto_close": false,
-        "enabled": true
-      },
-      "lazy_load": true,
-      "show_close_button": true,
-      "show_folder_badge": true,
-      "show_toggle": false,
-      "translate": {
-        "paste": false,
-        "redirect": false
-      },
-      "window": {
-        "drag_to_stack": true,
-        "show_pinned_group": true,
-        "single_click_opens": false
-      }
-    },
     "account_values.vivaldi.popups": {
       "show_in_tab": false
     },
@@ -356,6 +337,19 @@
       "guid_speeddials": "485bf7d3-0215-45af-87dc-538868000001",
       "guid_speeddials_private": "485bf7d3-0215-45af-87dc-538868000007",
       "reset_occurred": false
+    },
+    "account_values.vivaldi.panels.lazy_load": true,
+    "account_values.vivaldi.panels.show_close_button": true,
+    "account_values.vivaldi.panels.show_folder_badge": true,
+    "account_values.vivaldi.panels.show_toggle": false,
+    "account_values.vivaldi.panels.translate": {
+      "paste": false,
+      "redirect": false
+    },
+    "account_values.vivaldi.panels.window": {
+      "drag_to_stack": true,
+      "show_pinned_group": true,
+      "single_click_opens": false
     },
     "vivaldi.theme.dim_blurred": false
   },

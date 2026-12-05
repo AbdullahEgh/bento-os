@@ -3,6 +3,11 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.445 (2026-12-05) — Claude in the tab bar
+- A Claude widget in the tab bar: it opens a Claude chat window for the app in front, and the window's yellow button puts it away into the widget (the chat goes on)
+- The Claude window has the same title bar and buttons as every app
+- Vivaldi's side panel is no longer made to float: it sits beside the page (you can still turn Float on in Vivaldi's settings, and Bento OS leaves it)
+
 ## 1.0.444 (2026-12-05)
 - Settings' grey button looks exactly like the apps': the same grey, and only a circle as its icon
 

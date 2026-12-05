@@ -2591,7 +2591,7 @@
     galHead(body, "Tab Bar", "Tap one to show or hide it in the tab bar");
     const g = document.createElement("div"); g.className = "lp-gal-row lp-tb-tiles";
     body.append(g);
-    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]];
+    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"]];
     tbw.get().then(st => {
       for (const [k, name] of items) {
         const row = document.createElement("button"); row.type = "button"; row.className = "lp-tb-tile";
@@ -3953,7 +3953,7 @@
         if (list.length !== (cur.length || 0) && await prefPut("vivaldi.chained_commands.command_list", list)) n++;
       }
       for (const u of cfg.updatesOnce || []) {                     // (the installer marked them done: each one comes here once)
-        for (const [k, v] of Object.entries(u.set || {})) await put(k, v);
+        for (const [k, v] of Object.entries(u.set || {})) await put(k.replace(/^account_values\./, ""), v);   // (1.0.444: a synced setting: by its own name here)
         for (const ins of u.insert || []) {
           const bar = await pref(ins.toolbar);
           if (!Array.isArray(bar) || bar.includes(ins.item)) continue;

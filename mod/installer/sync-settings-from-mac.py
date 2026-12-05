@@ -49,6 +49,12 @@ for root, keys in (("vivaldi", LOCAL), ("account_values.vivaldi", ACCOUNT), ("",
         v = get(prefs, path)
         if v is not None: out[path] = v
 
+# 1.0.444: the panels' own choices leaf by leaf, never "floating panel" (as_overlay): that one stays yours
+pan = out.pop("account_values.vivaldi.panels", None)
+if isinstance(pan, dict):
+    for k, v in pan.items():
+        if k != "as_overlay": out["account_values.vivaldi.panels." + k] = v
+
 # the themes: all of them, as they are on this Mac
 themes = get(prefs, "vivaldi.themes") or {}
 system = themes.get("system") or cfg.get("systemThemes") or []
