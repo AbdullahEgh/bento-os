@@ -3271,6 +3271,40 @@
         else say(t ? `Version ${window.vosVersion} is the newest.` : "Couldn't reach GitHub. Try again later.");
       });
       c.append(line, b);
+      // 1.0.433: Automatic Updates and Beta Updates (read by the background updater too), and the Update Log
+      for (const [k, label, sub] of [["bento-os-auto-update", "Automatic Updates", "New versions install by themselves"], ["bento-os-beta", "Beta Updates", "Get new versions early"]]) {
+        const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"), tx = el("span", "lp-set-rowtext");
+        tx.append(el("span", "", label), el("small", "", sub));
+        sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label); sw.setAttribute("aria-checked", "false");
+        updOpts().then(o => sw.setAttribute("aria-checked", String(k === "bento-os-beta" ? o.beta : o.auto)));
+        tap(sw, async () => { const on = sw.getAttribute("aria-checked") !== "true"; sw.setAttribute("aria-checked", String(on)); await setUpdOpt(k, on); if (k === "bento-os-beta") { tag = ""; say("Version " + window.vosVersion); } });
+        r.append(tx, sw); c.append(r);
+      }
+      const logRow = el("button", "lp-set-link"); logRow.append(el("span", "", "Update Log"), el("b", "", "›"));
+      tap(logRow, () => push("Update Log", updateLog)); c.append(logRow);
+    }
+    // a page inside the sheet (iOS: it slides in, Back slides it out)
+    function push(title, build) {
+      const box = body.closest(".lp-ios"), head = box.querySelector(".lp-ios-head"), h = head.querySelector(".lp-ios-title");
+      const page = el("div", "lp-set-page"), back = el("button", "lp-set-back"), was = h.textContent;
+      back.append(el("b", "", "‹"), el("span", "", "Settings"));
+      cols.forEach(c => (c.hidden = true)); h.textContent = title; head.append(back); body.append(page); body.scrollTop = 0;
+      build(page);
+      page.animate([{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+      tap(back, () => { page.remove(); back.remove(); h.textContent = was; cols.forEach(c => (c.hidden = false)); });
+    }
+    if (settingsSheet.open === "log") { settingsSheet.open = ""; push("Update Log", updateLog); }
+  }
+  function updateLog(page) {                       // 1.0.433: every version's points (mod/CHANGES.md, in js/version.js)
+    const notes = Array.isArray(window.vosNotes) ? window.vosNotes : [];
+    if (!notes.length) { const p = document.createElement("p"); p.className = "lp-set-empty"; p.textContent = "No update notes in this version."; page.append(p); return; }
+    for (const n of notes) {
+      const sec = document.createElement("section"); sec.className = "lp-set-card lp-log";
+      const h = document.createElement("h3"); h.textContent = "Bento OS " + n.v;
+      if (n.v === window.vosVersion) { const t = document.createElement("em"); t.textContent = "Installed"; h.append(t); }
+      const ul = document.createElement("ul");
+      for (const it of n.items || []) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
+      sec.append(h, ul); page.append(sec);
     }
   }
   window.vosSettings = () => { if (lp?.sheet?.querySelector(".lp-settings")) closeSheet(); else sheetOnly(settingsSheet); };   // the tab bar's widget
@@ -3327,16 +3361,30 @@
      "" when GitHub can't be reached */
   /* 1.0.394: ALWAYS THE NEWEST - GitHub's "latest" link and its release list asked together, the highest version of all taken
      (either can be a few minutes stale right after a release) */
-  async function latestTag() {
+  /* 1.0.433: UPDATE OPTIONS - Automatic Updates (on unless turned off) and Beta Updates. Kept in Vivaldi's own Preferences
+     (a free-form list of Vivaldi's), because the background updater (installer/auto-update-*) reads them from there */
+  const UPD_PREF = "vivaldi.context_dialogs.seen", BETA_REPO = "AbdullahEgh/bento-os-beta";
+  async function updOpts() {
+    const d = (await pref(UPD_PREF)) || {};
+    return { auto: d["bento-os-auto-update"] !== false, beta: d["bento-os-beta"] === true };
+  }
+  async function setUpdOpt(k, v) {
+    const d = { ...((await pref(UPD_PREF)) || {}) }; d[k] = !!v;
+    return prefPut(UPD_PREF, d);
+  }
+  const chanRepo = async () => ((await updOpts()).beta ? BETA_REPO : window.vosRepo);
+  async function latestTag(repo) {
+    repo = repo || (await chanRepo());
     const got = [];
     await Promise.all([
-      fetch(`https://github.com/${window.vosRepo}/releases/latest?t=${Date.now()}`, { method: "HEAD", cache: "no-store" })
+      fetch(`https://github.com/${repo}/releases/latest?t=${Date.now()}`, { method: "HEAD", cache: "no-store" })
         .then(r => { const t = (/\/tag\/v?([\d.]+)/.exec(r.url) || [])[1]; if (t) got.push(t); }).catch(() => {}),
-      fetch(`https://api.github.com/repos/${window.vosRepo}/releases?per_page=10&t=${Date.now()}`, { cache: "no-store" })
+      fetch(`https://api.github.com/repos/${repo}/releases?per_page=10&t=${Date.now()}`, { cache: "no-store" })
         .then(r => r.ok ? r.json() : []).then(l => { for (const x of Array.isArray(l) ? l : []) if (!x.draft && !x.prerelease) { const t = String(x.tag_name || "").replace(/^v/, ""); if (/^[\d.]+$/.test(t)) got.push(t); } }).catch(() => {})
     ]);
     return got.reduce((m, t) => (!m || newer(t, m) ? t : m), "");
   }
+  const autoSeen = {};                                              // (a newer version first seen at: Automatic Updates' grace time)
   async function checkUpdate(manual) {
     if (!window.vosRepo || !window.vosVersion) return;
     try {
@@ -3345,6 +3393,10 @@
       if (tagFor && (!tag || newer(tagFor, tag))) tag = tagFor;       // (GitHub a moment stale: the newer one already seen)
       if (!tag) { if (manual) updateNotice(null, "Couldn't reach GitHub", "Try again later."); return; }
       if (tag && newer(tag, window.vosVersion)) {
+        if (!manual && (await updOpts()).auto) {                      // 1.0.433: it comes by itself (installer/auto-update-*)
+          const t0 = autoSeen[tag] || (autoSeen[tag] = Date.now());
+          if (Date.now() - t0 < 15 * 60 * 1000) { setTimeout(() => checkUpdate(false), 16 * 60 * 1000 - (Date.now() - t0)); return; }
+        }
         updTag(tag);                                                  // the tag at the left of the tab bar stays
         if (!manual && (await vstore.get(UPD_KEY)) === tag) return;   // "Later" for this version
         updateNotice(tag);
@@ -3649,6 +3701,97 @@
   const due = () => !document.hidden && Date.now() - lastCheck >= 30 * 60 * 1000;
   setInterval(() => { if (due()) checkUpdate(false); }, 5 * 60 * 1000);
   document.addEventListener("visibilitychange", () => { if (due()) checkUpdate(false); });
+
+  /* 1.0.433: WHAT'S NEW - after an update (the background one, a live one, or Update Now), a small note with the new
+     version's points; Update Log opens them all in Settings. Only in the window in use, once per version */
+  async function whatsNew() {
+    const v = window.vosVersion; if (!v || !document.getElementById("browser") || document.querySelector("#browser.popup")) return;
+    const seen = (await vstore.get("vosSeenVersion")) || window.__vosLive?.updated?.from;   // (the first time: the version a live update came from)
+    if (!seen || !newer(v, seen)) { if (seen !== v && (!seen || !newer(seen, v))) vstore.set("vosSeenVersion", v); return; }   // (a first install: no note)
+    if (document.hidden || !document.hasFocus()) { if (!whatsNew.wait) { whatsNew.wait = 1; window.addEventListener("focus", () => { whatsNew.wait = 0; setTimeout(whatsNew, 600); }, { once: true }); } return; }
+    vstore.set("vosSeenVersion", v);
+    const notes = (Array.isArray(window.vosNotes) ? window.vosNotes : []).filter(n => newer(n.v, seen) && !newer(n.v, v));
+    const items = notes.flatMap(n => n.items || []);
+    document.querySelector(".vos-new")?.remove();
+    const n = document.createElement("div"); n.className = "vos-new vos-vars"; n.setAttribute("role", "status");
+    const h = document.createElement("div"); h.className = "vos-new-title"; h.textContent = "Bento OS " + v;
+    const sub = document.createElement("div"); sub.className = "vos-new-sub"; sub.textContent = "Updated · What's new";
+    n.append(h, sub);
+    if (items.length) {
+      const ul = document.createElement("ul");
+      for (const it of items.slice(0, 5)) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
+      n.append(ul);
+    }
+    const row = document.createElement("div"); row.className = "vos-new-btns";
+    const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(8px)" }], { duration: 160, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()); };
+    for (const [label, fn, main] of [["Update Log", () => { close(); settingsSheet.open = "log"; sheetOnly(settingsSheet); }], ["OK", close, 1]]) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "vos-new-btn" + (main ? " vos-new-main" : ""); b.textContent = label;
+      b.addEventListener("click", ev => { ev.stopPropagation(); fn(); }); row.append(b);
+    }
+    n.append(row);
+    n.addEventListener("pointerdown", ev => ev.stopPropagation());
+    (document.getElementById("browser") || document.body).appendChild(n);
+    n.animate([{ opacity: 0, transform: "translateY(10px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 20000);
+  }
+  setTimeout(whatsNew, window.__vosLive?.updated ? 900 : 4000);
+  window.vosWhatsNew = whatsNew;
+
+  /* 1.0.433: VIVALDI'S SETTINGS, LIVE - an update that brings other settings (the tab bar, themes, ...) no longer closes
+     Vivaldi: the installer leaves them in custom-settings.json (made on this computer, never shipped) and they are set
+     here, each one only if it differs. Once per installed set (its stamp) */
+  async function liveSettings() {
+    if (!document.getElementById("browser") || document.querySelector("#browser.popup") || liveSettings.busy) return;
+    let cfg; try { const r = await fetch("custom-settings.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; cfg = await r.json(); } catch (e) { return; }
+    if (!cfg?.stamp || cfg.stamp === (await vstore.get("vosSettingsStamp"))) return;
+    liveSettings.busy = true;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const plain = o => o && typeof o === "object" && !Array.isArray(o);
+    let n = 0, defs = null;
+    try { defs = await (await fetch("prefs_definitions.json")).json(); } catch (e) {}   // (Vivaldi's own list: which are its choices)
+    const def = path => path.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), defs);
+    const put = async (path, v) => {                               // a setting of Vivaldi's: set; a group: each of its own
+      const d = def(path);
+      if (d?.type === "enum" && typeof v === "number" && d.enum_values) {   // (saved as a number, set by its name)
+        const name = Object.keys(d.enum_values).find(k => d.enum_values[k] === v); if (name === undefined) return; v = name;
+      }
+      const cur = await pref(path);
+      if (cur === undefined) { if (plain(v)) for (const k of Object.keys(v)) await put(path + "." + k, v[k]); return; }
+      if (!same(cur, v) && await prefPut(path, v)) n++;
+    };
+    try {
+      for (const [k, v] of Object.entries(cfg.set || {})) if (!/^account_values\./.test(k)) await put(k, v);
+      if (Array.isArray(cfg.systemThemes) && Array.isArray(cfg.themeIds)) {   // (a theme with a picture of its own keeps it)
+        const sys = (await pref("vivaldi.themes.system")) || [], own = b => !!b && !/^\/resources\//.test(b);
+        const list = Array.isArray(sys) ? sys.map(x => ({ ...x })) : [];
+        for (const id of cfg.themeIds) {
+          const t = cfg.systemThemes.find(x => x.id === id); if (!t) continue;
+          const i = list.findIndex(x => x.id === id);
+          if (i >= 0) list[i] = own(list[i].backgroundImage) ? { ...t, backgroundImage: list[i].backgroundImage, backgroundPosition: list[i].backgroundPosition, backgroundSource: list[i].backgroundSource } : t;
+          else list.push(t);
+        }
+        if (!same(sys, list) && await prefPut("vivaldi.themes.system", list)) n++;
+      }
+      if (Array.isArray(cfg.osChains)) {
+        const cur = (await pref("vivaldi.chained_commands.command_list")) || [], list = Array.isArray(cur) ? [...cur] : [];
+        for (const c of cfg.osChains) if (!list.some(x => x && x.name === c.name)) list.push(c);
+        if (list.length !== (cur.length || 0) && await prefPut("vivaldi.chained_commands.command_list", list)) n++;
+      }
+      for (const u of cfg.updatesOnce || []) {                     // (the installer marked them done: each one comes here once)
+        for (const [k, v] of Object.entries(u.set || {})) await put(k, v);
+        for (const ins of u.insert || []) {
+          const bar = await pref(ins.toolbar);
+          if (!Array.isArray(bar) || bar.includes(ins.item)) continue;
+          const i = bar.indexOf(ins.before), nb = [...bar]; if (i >= 0) nb.splice(i, 0, ins.item); else nb.push(ins.item);
+          if (await prefPut(ins.toolbar, nb)) n++;
+        }
+      }
+      vstore.set("vosSettingsStamp", cfg.stamp);
+      LOG_UPD("settings applied live:", n, "changed");
+    } catch (e) { console.warn("Bento OS: live settings", e); }
+    finally { liveSettings.busy = false; }
+  }
+  setTimeout(liveSettings, 2500);
 
   vstore.get(TM_KEY).then(v => { if (v && typeof v === "object") { tm = { ...tm, ...v }; ensureTick(); } });              // the seed file may load after this one
 })();

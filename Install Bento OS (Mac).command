@@ -44,15 +44,17 @@ if ! { touch "$RES/.bento-os-write-test" && rm -f "$RES/.bento-os-write-test"; }
   exit 3
 fi
 
-# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js/0-live.js), and only scripts and styles are new: the files are
-# put in place and every open window takes the new version over by itself - Vivaldi never closes. Anything else (a new
-# loader, other settings, a script more or less, a Vivaldi without Bento OS): the normal way, with a restart
+# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js/0-live.js), and the same scripts (newer versions of them): the
+# files are put in place and every open window takes the new version over by itself - Vivaldi never closes. 1.0.433: other
+# Vivaldi settings no longer need a restart either: the open Vivaldi sets them (custom-settings.json). Anything else (a new
+# loader, a script more or less, a Vivaldi without Bento OS): the normal way, with a restart
+# AUTO (1.0.433, BENTO_AUTO=1: the background updater, Automatic Updates): never closes Vivaldi - an update that needs a
+# restart is left for Update Now (exit 5); with Vivaldi closed it installs and leaves it closed
 settings_sum() { { grep -vE '"(last_change|vivaldi.themes.current)"' "$PKG/settings/vivaldi-os-settings.json"; cat "$PKG/settings/wallpaper.jpg"; } 2>/dev/null | shasum | cut -c1-20; }   # (without a counter of Vivaldi's, and the theme a first install starts in)
 SUM="$(settings_sum)"
 can_live() {
   local pid start js n old
   [[ "$MODE" == "install" && -f "$PKG/js/0-live.js" && -d "$USERDATA/VivaldiOS/css" ]] || return 1
-  [[ "$(cat "$USERDATA/VivaldiOS/settings.sum" 2>/dev/null)" == "$SUM" ]] || return 1
   cmp -s "$PKG/js/0-live.js" "$RES/custom-0-live.js" || return 1
   pid="$(pgrep -f "^$APP/Contents/MacOS/Vivaldi" | head -1)"; [[ -n "$pid" ]] || return 1
   start="$(LC_ALL=C date -j -f '%a %b %e %T %Y' "$(LC_ALL=C ps -o lstart= -p "$pid" | xargs)" +%s 2>/dev/null)" || return 1
@@ -61,6 +63,8 @@ can_live() {
   for old in "$RES"/custom-*.js; do n="$(basename "$old")"; [[ "$n" == custom-vivaldi-os-page-look.js || -f "$PKG/js/${n#custom-}" ]] || return 1; done
 }
 LIVE=0; if can_live; then LIVE=1; echo "Vivaldi stays open."; fi
+AUTO="${BENTO_AUTO:-0}"; WAS_OPEN=0; pgrep -x Vivaldi >/dev/null && WAS_OPEN=1
+if [[ "$AUTO" == 1 ]] && (( ! LIVE && WAS_OPEN )); then echo "This update needs Vivaldi to restart: left for Update Now."; exit 5; fi
 
 # 1. quit Vivaldi (it saves the open tabs and brings them back)
 if (( ! LIVE )) && pgrep -x Vivaldi >/dev/null; then
@@ -79,7 +83,8 @@ if [[ "$MODE" == "--uninstall" ]]; then
   echo "removed: Bento OS scripts"
   P="$USERDATA/Default/Preferences"
   [[ -f "$P" ]] && osascript -l JavaScript -e 'ObjC.import("Foundation"); function run(a) { const p = a[0], s = $.NSString.stringWithContentsOfFileEncodingError(p, 4, null).js, o = JSON.parse(s); if (o.vivaldi?.appearance) delete o.vivaldi.appearance.css_ui_mods_directory; $(JSON.stringify(o)).writeToFileAtomicallyEncodingError(p, true, 4, null); return "ok"; }' "$P" >/dev/null
-  rm -rf "$USERDATA/VivaldiOS/css" "$HOME/Applications/Vivaldi OS Updater.app"
+  launchctl bootout "gui/$(id -u)/com.vivaldios.autoupdate" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.autoupdate.plist"
+  rm -rf "$USERDATA/VivaldiOS/css" "$HOME/Applications/Vivaldi OS Updater.app" "$USERDATA/VivaldiOS/auto-update-mac.sh"
   echo "settings applied (CSS mods off)"
   open -a Vivaldi --args --restore-last-session
   echo "Done. Bento OS is removed."
@@ -89,13 +94,24 @@ fi
 # 1b. on the Mac that built the package, its own latest look goes into the
 #     package first, so installing never undoes a change made since the build
 PERS="$(cd "$(dirname "$0")" && pwd)/personal"                 # your own data: only on your machines, never in a release
-if (( ! LIVE )) && [[ "$(cat "$PERS/built-on" 2>/dev/null)" == "$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F\" '/IOPlatformUUID/{print $4}' | shasum | cut -c1-12)" ]]; then
+if [[ "$(cat "$PERS/built-on" 2>/dev/null)" == "$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F\" '/IOPlatformUUID/{print $4}' | shasum | cut -c1-12)" ]]; then
   python3 -I "$PKG/installer/sync-settings-from-mac.py" "$PKG" >/dev/null && echo "kept this Mac's current look"
 fi
 
+# Vivaldi's settings of this package for the open Vivaldi to set (js/launchpad.js), before the version that reads them
+live_settings() {
+  [[ -f "$PKG/installer/live-settings-mac.js" ]] || return 0
+  osascript -l JavaScript "$PKG/installer/live-settings-mac.js" "$PKG" "$USERDATA" "$PERS" "$RES/custom-settings.json" "$(settings_sum)" || echo "(settings for the open Vivaldi: not written)"
+}
 # 2. JS mods into Vivaldi.app
 if (( LIVE )); then
   rsync -a --delete "$PKG/css/" "$USERDATA/VivaldiOS/css/"
+  if [[ "$(cat "$USERDATA/VivaldiOS/settings.sum" 2>/dev/null)" != "$(settings_sum)" ]]; then
+    WPF="$(plutil -extract wallpaper.file raw -o - "$PKG/settings/vivaldi-os-settings.json" 2>/dev/null || true)"
+    [[ -n "$WPF" && -f "$PKG/settings/$WPF" ]] && cp "$PKG/settings/$WPF" "$USERDATA/VivaldiOS/$WPF"
+    live_settings
+    settings_sum > "$USERDATA/VivaldiOS/settings.sum"
+  fi
 else
   [[ -f "$WIN.orig" ]] || cp "$WIN" "$WIN.orig"
   # Bento OS's script lines: put in again below, in their order (0-live.js is the first)
@@ -128,23 +144,28 @@ for old in "$RES"/custom-*.js; do
 done
 
 # 3. settings: themes + wallpaper, tab bar, CSS folder, CSS experiment
-if (( LIVE )); then echo "settings applied (no change)"
+if (( LIVE )); then echo "settings applied (by the open Vivaldi)"
 else
   osascript -l JavaScript "$PKG/installer/apply-settings-mac.js" "$PKG" "$USERDATA" "$PERS"
   settings_sum > "$USERDATA/VivaldiOS/settings.sum"
+  live_settings >/dev/null
 fi
 
-# the updater: Bento OS's "Update Now" opens vivaldios://update, and this small app
-# (in your Applications folder) asks you, then runs the update in Terminal.
-# Remove it: delete ~/Applications/Vivaldi OS Updater.app
+# the updater: Bento OS's "Update Now" opens vivaldios://update, and this small app (in your Applications folder) asks
+# you, then runs the update in Terminal. 1.0.433: Automatic Updates - a small check every 2 minutes (launchd) starts it
+# when a newer version is out, and it installs that by itself (Vivaldi stays open). Off: Bento OS Settings > Update.
+# Remove both: delete ~/Applications/Vivaldi OS Updater.app and ~/Library/LaunchAgents/com.vivaldios.autoupdate.plist
 UPD="$HOME/Applications/Vivaldi OS Updater.app"
 if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
-  mkdir -p "$HOME/Applications"; rm -rf "$UPD"
+  mkdir -p "$HOME/Applications"
   # its channel: the one this build checks (js/version.js: bento-os, or bento-os-beta for a beta)
   CH="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$PKG/js/version.js" 2>/dev/null)"; CH="${CH:-AbdullahEgh/bento-os}"
   UPS="$(mktemp -d)/updater.applescript"
-  sed "s#github.com/AbdullahEgh/[A-Za-z0-9_.-]*/releases#github.com/$CH/releases#g; s#github.com/AbdullahEgh/[A-Za-z0-9_.-]* (Bento OS's update channel)#github.com/$CH#" "$PKG/installer/updater-mac.applescript" > "$UPS"
-  if osacompile -o "$UPD" "$UPS" 2>/dev/null; then
+  sed "s#__CHANNEL__#$CH#g" "$PKG/installer/updater-mac.applescript" > "$UPS"
+  SRC="$(shasum "$UPS" | cut -c1-20)"
+  # made again only when it changed: macOS remembers what you allowed it (App Management) for this very app
+  if [[ "$(cat "$UPD/Contents/Resources/bento-src.sum" 2>/dev/null)" == "$SRC" ]]; then echo "updater: ready (Update Now and Automatic Updates)"
+  elif rm -rf "$UPD" && osacompile -o "$UPD" "$UPS" 2>/dev/null; then
     PB=/usr/libexec/PlistBuddy; PL="$UPD/Contents/Info.plist"
     $PB -c "Set :CFBundleIdentifier com.vivaldios.updater" "$PL" 2>/dev/null || $PB -c "Add :CFBundleIdentifier string com.vivaldios.updater" "$PL"
     $PB -c "Add :CFBundleURLTypes array" "$PL"
@@ -152,13 +173,39 @@ if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
     $PB -c "Add :CFBundleURLTypes:0:CFBundleURLName string Bento OS Update" "$PL"
     $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PL"
     $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string vivaldios" "$PL"
+    $PB -c "Add :LSUIElement bool true" "$PL" 2>/dev/null || true                     # (no Dock icon while it works in the background)
     $PB -c "Add :NSAppleEventsUsageDescription string 'Vivaldi OS Updater opens Terminal to install the update.'" "$PL" 2>/dev/null || true
+    echo "$SRC" > "$UPD/Contents/Resources/bento-src.sum"
     codesign --force --deep -s - "$UPD" 2>/dev/null || true
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$UPD" 2>/dev/null || true
-    echo "updater: ready (Update Now in Bento OS)"
+    echo "updater: ready (Update Now and Automatic Updates)"
+  fi
+  # the check, every 2 minutes while you are logged in
+  if [[ -f "$PKG/installer/auto-update-mac.sh" ]]; then
+    AU="$USERDATA/VivaldiOS/auto-update-mac.sh"; LA="$HOME/Library/LaunchAgents/com.vivaldios.autoupdate.plist"
+    mkdir -p "$USERDATA/VivaldiOS" "$HOME/Library/LaunchAgents"; cp "$PKG/installer/auto-update-mac.sh" "$AU"; chmod 755 "$AU"
+    NEW="$(mktemp)"
+    cat > "$NEW" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.vivaldios.autoupdate</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$AU</string></array>
+  <key>StartInterval</key><integer>120</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+</dict></plist>
+PL
+    if ! cmp -s "$NEW" "$LA" || ! launchctl print "gui/$(id -u)/com.vivaldios.autoupdate" >/dev/null 2>&1; then
+      mv "$NEW" "$LA"
+      launchctl bootout "gui/$(id -u)/com.vivaldios.autoupdate" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$LA" 2>/dev/null || true
+    else rm -f "$NEW"; fi
+    echo "automatic updates: checking every 2 minutes"
   fi
 fi
 
 # 4. start Vivaldi again
-(( LIVE )) || open -a Vivaldi --args --restore-last-session      # your windows and tabs, as they were
+if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session; fi      # your windows and tabs, as they were
 echo "Done. Vivaldi is now an OS."

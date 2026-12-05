@@ -7,7 +7,9 @@
 #   -SettingsOnly       only the settings of that profile: Vivaldi's files and the open Vivaldi are left alone
 #   -Uninstall          takes Bento OS out: Vivaldi's own window.html back, the scripts and the CSS mods off (your tabs,
 #                       bookmarks and other settings stay; the Bento themes stay in Settings > Themes, unused or not)
-param([string]$TestProfile = '', [switch]$SettingsOnly, [switch]$Uninstall)
+#   -Auto               (1.0.433) the background updater (Automatic Updates): never closes Vivaldi - an update that needs
+#                       a restart is left for Update Now (exit 5); with Vivaldi closed it installs and leaves it closed
+param([string]$TestProfile = '', [switch]$SettingsOnly, [switch]$Uninstall, [switch]$Auto)
 
 $ErrorActionPreference = 'Stop'
 $pkg = Split-Path $PSScriptRoot -Parent                    # the package's mod folder
@@ -135,9 +137,10 @@ if ($newProfile) {
   if (-not (Test-Path $fr)) { New-Item -ItemType File $fr | Out-Null }
 }
 
-# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js\0-live.js), and only scripts and styles are new: the files are
-# put in place and every open window takes the new version over by itself - Vivaldi never closes. Anything else (or any
-# doubt): the normal way below, with a restart
+# LIVE UPDATE: Vivaldi open with Bento OS's live loader (js\0-live.js), and the same scripts (newer versions of them): the
+# files are put in place and every open window takes the new version over by itself - Vivaldi never closes. 1.0.433: other
+# Vivaldi settings no longer need a restart either: the open Vivaldi sets them (custom-settings.json). Anything else (or
+# any doubt): the normal way below, with a restart
 $sumFile = Join-Path (Join-Path $userData 'VivaldiOS') 'settings.sum'
 function Get-SettingsSum {                                          # (without a counter of Vivaldi's, and the theme a first install starts in)
   $text = [IO.File]::ReadAllText((Join-Path $pkg 'settings\vivaldi-os-settings.json')) -replace '"(last_change|vivaldi\.themes\.current)": *[^\r\n]*', ''
@@ -149,12 +152,11 @@ function Test-Live {
   try {
     if ($Uninstall -or $SettingsOnly -or $TestProfile -or $newProfile) { return $false }
     $loader = Join-Path $res 'custom-0-live.js'; $page = Join-Path $res 'window.html'
-    if (-not (Test-Path $loader) -or -not (Test-Path $sumFile) -or -not (Test-Path (Join-Path $userData 'VivaldiOS\css'))) { return $false }
-    if ((Get-Content $sumFile -Raw).Trim() -ne (Get-SettingsSum)) { return $false }
+    if (-not (Test-Path $loader) -or -not (Test-Path (Join-Path $userData 'VivaldiOS\css'))) { return $false }
     if ((Get-FileHash -LiteralPath $loader).Hash -ne (Get-FileHash -LiteralPath (Join-Path $pkg 'js\0-live.js')).Hash) { return $false }
     $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
     if (-not $first) { return $false }
-    $mark = (Get-Item (Join-Path $userData 'VivaldiOS\settings.sum')).LastWriteTime
+    $mark = @((Get-Item $loader).LastWriteTime, (Get-Item $page).LastWriteTime) | Sort-Object -Descending | Select-Object -First 1
     if ($first.StartTime -le $mark) { return $false }                 # (it started with the loader)
     if ($first.Path -and -not $first.Path.StartsWith($app, [StringComparison]::OrdinalIgnoreCase)) { return $false }
     $text = [IO.File]::ReadAllText($page)
@@ -165,6 +167,41 @@ function Test-Live {
     return $true
   } catch { return $false }
 }
+# 1.0.433: Vivaldi's settings of this package for the open Vivaldi to set (js\launchpad.js: liveSettings) - made here, never shipped
+function Write-LiveSettings {
+  try {
+    $c = Read-Json (Join-Path $pkg 'settings\vivaldi-os-settings.json')
+    $mf = Join-Path (Join-Path (Split-Path $pkg -Parent) 'personal') 'personal-settings.json'
+    if (Test-Path $mf) { $m = Read-Json $mf; foreach ($k in $m['set'].Keys) { $c['set'][$k] = $m['set'][$k] } }
+    $um = Join-Path (Join-Path $userData 'VivaldiOS') 'updates-once.done'
+    $dn = New-Object System.Collections.ArrayList
+    if (Test-Path $um) { $dn.AddRange(@(Get-Content $um | Where-Object { $_ })) }
+    $pend = New-Object System.Collections.ArrayList
+    foreach ($u in @($c['updatesOnce'])) { if ($null -ne $u -and -not $dn.Contains($u['id'])) { [void]$pend.Add($u); [void]$dn.Add($u['id']) } }
+    if ($pend.Count) { Set-Content -Path $um -Value ($dn -join "`n") }
+    $o = New-Dict
+    $o['stamp'] = [string](Get-SettingsSum); $o['set'] = $c['set']; $o['reset'] = @($c['reset']); $o['themeIds'] = @($c['themeIds'])
+    $o['systemThemes'] = @($c['systemThemes']); $o['osChains'] = @($c['osChains']); $o['updatesOnce'] = $pend.ToArray()
+    Write-Json (Join-Path $res 'custom-settings.json') $o
+  } catch { Write-Host "(settings for the open Vivaldi: not written - $($_.Exception.Message))" }
+}
+# 1.0.433: AUTOMATIC UPDATES - a check every 2 minutes (Task Scheduler, no window): a newer, signed Bento OS is installed
+# by itself (installer\auto-update-windows.ps1). Off: Bento OS Settings > Update > Automatic Updates
+function Register-AutoUpdate {
+  if ($TestProfile -or $SettingsOnly) { return }
+  try {
+    $src = Join-Path $pkg 'installer\auto-update-windows.ps1'
+    if (-not (Test-Path $src)) { return }
+    $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
+    $au = Join-Path $vo 'auto-update-windows.ps1'; Copy-Item $src $au -Force
+    $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`""
+    $trg = @((New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
+    Register-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Action $act -Trigger $trg -Settings $set -Force | Out-Null
+    Write-Host 'automatic updates: checking every 2 minutes'
+  } catch { Write-Host "(automatic updates: not set up - $($_.Exception.Message))" }
+}
+$wasOpen = [bool](Get-ProfileVivaldi)
 if (Test-Live) {
   Write-Host 'Vivaldi stays open.'
   $cssTo = Join-Path $userData 'VivaldiOS\css'
@@ -180,13 +217,21 @@ if (Test-Live) {
     Copy-Item $from (Join-Path $res "custom-$($js.Name)") -Force
     Write-Host "installed: custom-$($js.Name)"
   }
+  $sumNow = Get-SettingsSum
+  if (-not (Test-Path $sumFile) -or (Get-Content $sumFile -Raw).Trim() -ne $sumNow) {       # other settings: the open Vivaldi sets them
+    try { $wf = (Read-Json (Join-Path $pkg 'settings\vivaldi-os-settings.json'))['wallpaper']['file']; Copy-Item (Join-Path $pkg "settings\$wf") (Join-Path (Join-Path $userData 'VivaldiOS') $wf) -Force } catch {}
+    Write-LiveSettings
+    Set-Content -Path $sumFile -Value $sumNow
+  }
   Copy-Item (Join-Path $pkg 'js\version.js') (Join-Path $res 'custom-version.js') -Force      # (last: what the open windows look for)
   Write-Host 'installed: custom-version.js'
-  Write-Host 'settings applied (no change)'
+  Write-Host 'settings applied (by the open Vivaldi)'
+  Register-AutoUpdate
   Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
   exit 0
 }
 
+if ($Auto -and $wasOpen -and -not $Uninstall) { Write-Host 'This update needs Vivaldi to restart: left for Update Now.'; exit 5 }
 # 1. close Vivaldi (it saves the open tabs and brings them back)
 if (Get-ProfileVivaldi) { Write-Host 'Closing Vivaldi...'; Close-ProfileVivaldi }
 
@@ -203,6 +248,7 @@ if ($Uninstall) {
   $prefPath = Join-Path $prof 'Preferences'
   if (Test-Path $prefPath) { $prefs = Read-Json $prefPath; Remove-JsonPath $prefs 'vivaldi.appearance.css_ui_mods_directory'; Write-Json $prefPath $prefs }
   Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'css') -Recurse -Force -ErrorAction SilentlyContinue
+  if (-not $TestProfile) { try { Unregister-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Confirm:$false -ErrorAction Stop } catch {} }
   Write-Host 'settings applied (CSS mods off)'
   Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')
   Write-Host 'Done. Bento OS is removed.'
@@ -378,7 +424,9 @@ $ls['browser']['enabled_labs_experiments'] = $labs.ToArray()
 Write-Json $lsPath $ls
 if (-not $TestProfile) { try { Set-Content -Path $sumFile -Value (Get-SettingsSum) } catch {} }      # (the next update can tell whether the settings are new)
 Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experiment)'
+if (-not $SettingsOnly -and -not $TestProfile) { Write-LiveSettings }
+Register-AutoUpdate
 
-# 4. start Vivaldi again
-Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')   # your windows and tabs, as they were
+# 4. start Vivaldi again (Automatic Updates with Vivaldi closed: it stays closed)
+if (-not ($Auto -and -not $wasOpen)) { Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session') }   # your windows and tabs, as they were
 Write-Host 'Done. Vivaldi is now an OS.'
