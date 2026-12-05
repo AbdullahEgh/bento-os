@@ -50,6 +50,8 @@ sub wr { open(my $f, ">:raw", $_[0]) or die "$_[0]\n"; print $f $_[1]; close $f 
 my $m = JSON::PP->new->utf8->relaxed->decode(rd("$x/manifest.json"));
 die "no key: the ID would change\n" unless $m->{key};
 $m->{name} = "Claude for Vivaldi"; delete $m->{update_url};             # (loaded from this folder: never swapped for the store one)
+if (ref $m->{externally_connectable} eq "HASH") {                     # 1.0.466: Bento OS's window may tell it which desktop each tab is on
+  my $v = "mpognobbkildjkofajifpdfhcoklimli"; my $i = $m->{externally_connectable}{ids} ||= []; push @$i, $v unless grep { $_ eq $v } @$i; }
 wr("$x/manifest.json", JSON::PP->new->utf8->pretty->canonical->encode($m));
 my $sw = $m->{background}{service_worker} or die "no service worker\n"; my $p = "$x/$sw"; my $s = rd($p);
 if (index($s, "vos-tabgroups") < 0) { wr($p, ((($m->{background}{type} // "") eq "module") ? "import \"/vos-tabgroups.js\";\n" : "importScripts(\"/vos-tabgroups.js\");\n") . $s) }

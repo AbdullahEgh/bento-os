@@ -87,6 +87,9 @@ try {
     $mp = Join-Path $x 'manifest.json'; $m = [IO.File]::ReadAllText($mp, [Text.Encoding]::UTF8) | ConvertFrom-Json
     if (-not $m.key) { throw 'no key: the ID would change' }
     $m.name = 'Claude for Vivaldi'; if ($m.PSObject.Properties['update_url']) { $m.PSObject.Properties.Remove('update_url') }
+    if ($m.externally_connectable) {                                  # 1.0.466: Bento OS's window may tell it which desktop each tab is on
+      $vv = 'mpognobbkildjkofajifpdfhcoklimli'; $ids = @($m.externally_connectable.ids | Where-Object { $_ })
+      if ($ids -notcontains $vv) { $m.externally_connectable | Add-Member -Force -NotePropertyName ids -NotePropertyValue @($ids + $vv) } }
     [IO.File]::WriteAllText($mp, ($m | ConvertTo-Json -Depth 100), $utf8)
     $swp = Join-Path $x $m.background.service_worker; $s = [IO.File]::ReadAllText($swp, [Text.Encoding]::UTF8)
     if ($s -notmatch 'vos-tabgroups') { $first = if ($m.background.type -eq 'module') { 'import "/vos-tabgroups.js";' } else { 'importScripts("/vos-tabgroups.js");' }; [IO.File]::WriteAllText($swp, "$first`n$s", $utf8) }

@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.466 (2026-12-06)
+- Claude sees and controls every tab on its desktop, not just one: Claude's group takes all the desktop's tabs, and every tab you open on (or move to) that desktop joins it. A tab moved to another desktop leaves it.
+- Claude popup: the gray button switches the chat between light and dark (it starts as Bento OS's look); hold it to change the page size (100%, 85%, 70%).
+
 ## 1.0.465 (2026-12-06)
 - Mac installer: 1.0.464 could stop before its last steps (Vivaldi's icon, the Dock) on a Mac where Bento OS had not noted its look yet - it goes through again.
 

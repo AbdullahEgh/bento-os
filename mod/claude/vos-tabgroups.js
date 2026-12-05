@@ -4,7 +4,8 @@
    yet the tab never joins it (groupId stays -1) and the group "does not exist". Claude keeps the tabs it works in in a
    group, so in Vivaldi it found none it could read or control. This file, loaded first in every part of the extension,
    keeps the groups itself (in chrome.storage.session, shared by the service worker and the side panel) and gives every
-   tab its groupId back. Nothing else in the extension is changed. */
+   tab its groupId back. Nothing else in the extension is changed.
+   1.0.466: Claude's group holds every tab of its desktop; Bento OS's Claude popup picks the page's light / dark. */
 (() => {
   "use strict";
   if (!globalThis.chrome?.tabs || globalThis.__vosTabGroups) return;
@@ -29,6 +30,7 @@
   // ---- events: Chrome's own where it has them (with groupId), ours for the groups ----
   const emitter = () => { const L = new Set(); return { L, addListener: f => L.add(f), removeListener: f => L.delete(f), hasListener: f => L.has(f), hasListeners: () => L.size > 0, fire: (...x) => { for (const f of [...L]) try { f(...x); } catch (e) { console.error(e); } } }; };
   const tabEv = { onUpdated: emitter() };
+  const raw = { onCreated: T.onCreated, onUpdated: T.onUpdated, onAttached: T.onAttached };   // (Chrome's own, for the desktop below)
   for (const n of ["onCreated", "onUpdated", "onReplaced", "onAttached"]) {
     const ev = T[n]; if (!ev?.addListener) continue;
     const wrapped = new Map(), add = ev.addListener.bind(ev), rem = ev.removeListener.bind(ev), has = ev.hasListener?.bind(ev);
@@ -60,6 +62,7 @@
     if (S) { try { const o = await S.get(KEY); if (o?.[KEY]) st = o[KEY]; } catch (e) {} }
     const before = clone(st); change(st);
     for (const id of Object.keys(st.groups)) if (!Object.values(st.tabs).some(g => String(g) === id)) delete st.groups[id];   // (a group with no tab ends)
+    for (const id of Object.keys(st.desk || {})) if (!st.groups[id]) delete st.desk[id];
     await save(); await announce(before, st);
   }
   S && C.storage.onChanged.addListener((ch, area) => {               // another part of the extension changed them
@@ -77,13 +80,18 @@
     if (gid != null && !st.groups[gid]) return fail("No group with id: " + gid + ".");
     const first = await tabInfo(ids[0]);
     if (gid == null) { do gid = 1 + Math.floor(Math.random() * 2e9); while (st.groups[gid]); }
+    await readyD; const fresh = !st.groups[gid], mates = fresh && first ? await deskMates(first) : [];
     await commit(s => {
       if (!s.groups[gid]) s.groups[gid] = { id: gid, title: "", color: "grey", collapsed: false, windowId: o.createProperties?.windowId ?? first?.windowId ?? -1 };
       for (const t of ids) s.tabs[t] = gid;
+      if (fresh && first && usable(first)) {                          // 1.0.466: and the other tabs of its desktop
+        (s.desk ||= {})[gid] = { win: first.windowId, ws: wsOf(first), main: ids[0], skip: [] };
+        for (const t of mates) if (s.tabs[t] == null) s.tabs[t] = gid;
+      }
     });
     return gid;
   }));
-  put(T, "ungroup", api(async ids => { const list = [].concat(ids ?? []).map(Number); await commit(s => { for (const t of list) delete s.tabs[t]; }); }));
+  put(T, "ungroup", api(async ids => { const list = [].concat(ids ?? []).map(Number); await commit(s => { for (const t of list) { const d = s.desk?.[s.tabs[t]]; if (d && !d.skip.includes(t)) d.skip.push(t); delete s.tabs[t]; } }); }));   // (taken out by Claude: it stays out)
   put(T, "get", api(async id => mark(await orig.get(id))));
   put(T, "query", api(async (q = {}) => {
     const { groupId, ...rest } = q || {};
@@ -97,6 +105,44 @@
   if (W) for (const n of ["get", "getAll", "getCurrent", "getLastFocused", "create", "update"]) {
     const f = W[n]; if (typeof f !== "function") continue; const b = f.bind(W);
     put(W, n, api(async (...a) => markAll(await b(...a))));
+  }
+  // ---- 1.0.466: CLAUDE SEES THE WHOLE DESKTOP ----
+  // In Chrome, Claude reads and controls only the tabs in its own group (the tab it was opened on, and the ones it opens).
+  // In Bento OS its group takes every tab of that desktop: the ones open when the group starts, and every tab opened on
+  // (or moved to) that desktop later; a tab moved to another desktop leaves it. A tab Claude takes out itself stays out.
+  // Vivaldi does not tell extensions which desktop a tab is on, so Bento OS's window tells this one (a message from
+  // Vivaldi's own window only: tab -> desktop). Without it, the window counts as one desktop.
+  // (Later, maybe: ALL desktops - then wsOf would give the same for every tab of the window.)
+  const VIV = "mpognobbkildjkofajifpdfhcoklimli", DKEY = "__vosDesks";
+  let desks = null;                                                   // tab id -> desktop id (null: none), from Bento OS
+  const readyD = S ? S.get(DKEY).then(o => { if (o?.[DKEY]) desks = o[DKEY]; }).catch(() => {}) : Promise.resolve();
+  const wsOf = t => !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
+  const usable = t => t && typeof t.id === "number" && wsOf(t) !== undefined && !/^(devtools|chrome-extension):/.test(t.url || t.pendingUrl || "");
+  async function deskMates(first) {
+    if (!usable(first)) return [];
+    try { return (await orig.query({ windowId: first.windowId })).filter(t => usable(t) && t.id !== first.id && wsOf(t) === wsOf(first)).map(t => t.id); } catch (e) { return []; }
+  }
+  const deskFor = t => { for (const [gid, d] of Object.entries(st.desk || {})) if (st.groups[gid] && d.win === t.windowId && d.ws === wsOf(t) && !d.skip.includes(t.id)) return Number(gid); return null; };
+  async function follow(id) {                                         // a tab opened, moved or changed desktop
+    await readyD;
+    const t = await tabInfo(id); if (!usable(t)) return;
+    const cur = st.tabs[id] != null && st.groups[st.tabs[id]] ? st.tabs[id] : NONE, d = cur !== NONE ? st.desk?.[cur] : null;
+    if (cur === NONE) { const g = deskFor(t); if (g != null) await commit(s => { if (s.tabs[id] == null && s.groups[g]) s.tabs[id] = g; }); }
+    else if (d && d.main !== id && (d.win !== t.windowId || d.ws !== wsOf(t))) await commit(s => { if (s.tabs[id] === cur) delete s.tabs[id]; });   // (left the desktop)
+  }
+  S && C.storage.onChanged.addListener((ch, area) => { if (ch[DKEY]) desks = ch[DKEY].newValue || null; });
+  if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
+    raw.onCreated?.addListener?.(t => ready.then(() => follow(t.id)));
+    raw.onAttached?.addListener?.(id => ready.then(() => follow(id)));
+    raw.onUpdated?.addListener?.((id, ch) => { if (ch && "url" in ch) ready.then(() => follow(id)); });
+    C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => {
+      const nu = msg?.__vosDesks; if (sender?.id !== VIV || !nu || typeof nu !== "object") return;
+      try { reply(true); } catch (e) {}
+      ready.then(async () => {
+        const old = desks || {}; desks = nu; if (S) await S.set({ [DKEY]: nu }).catch(() => {});
+        for (const k of new Set([...Object.keys(old), ...Object.keys(nu)])) if (old[k] !== nu[k]) await follow(Number(k));
+      });
+    });
   }
   // ---- chrome.tabGroups ----
   G.get = api(async id => st.groups[id] ? clone(st.groups[id]) : fail("No group with id: " + id + "."));
@@ -118,4 +164,26 @@
   const onto = o => { if (o && o !== G) for (const k of Object.keys(G)) put(o, k, G[k]); };
   onto(G0); onto(C.tabGroups);
   try { const P = Object.getPrototypeOf(C); if (P && "tabGroups" in P) { onto(P.tabGroups); } } catch (e) {}
+  // ---- 1.0.466: LIGHT / DARK, FROM BENTO OS ----
+  // Claude's page goes light or dark as the Mac does. In Bento OS's Claude popup the gray button picks it: the popup
+  // tells this page ("__vosLook": light / dark / auto), and the page's own light/dark question answers that.
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && globalThis.document) {
+    let look = new URLSearchParams(location.search).get("vosLook"); if (look !== "light" && look !== "dark") look = null;
+    const mm = window.matchMedia.bind(window), tell = new Set();
+    window.matchMedia = function (q) {
+      const real = mm(q); if (!/prefers-color-scheme/i.test(String(q))) return real;
+      const want = /dark/i.test(String(q)) ? "dark" : "light", L = new Set();
+      const m = { media: real.media, onchange: null, get matches() { return look ? look === want : real.matches; },
+        addEventListener: (t, f) => { if (t === "change" && f) L.add(f); }, removeEventListener: (t, f) => L.delete(f),
+        addListener: f => f && L.add(f), removeListener: f => L.delete(f), dispatchEvent: () => true };
+      const fire = () => { const ev = { matches: m.matches, media: m.media }; for (const f of [...L]) try { f.call(m, ev); } catch (e) {} try { m.onchange?.(ev); } catch (e) {} };
+      real.addEventListener?.("change", () => { if (!look) fire(); }); tell.add(fire); return m;
+    };
+    const apply = v => {
+      look = v; const mode = look || (mm("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      try { if (document.documentElement.getAttribute("data-mode") !== mode) document.documentElement.setAttribute("data-mode", mode); } catch (e) {}
+      for (const f of tell) f();
+    };
+    window.addEventListener("message", e => { const v = e?.data?.__vosLook; if (v === "light" || v === "dark") apply(v); else if (v === "auto") apply(null); });
+  }
 })();

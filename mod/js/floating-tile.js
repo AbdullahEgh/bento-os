@@ -9977,26 +9977,49 @@ window.vosBeat = window.vosBeat || (() => {
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
-  // 1.0.463: the gray button (as a split pane's): the chat's page size - 100% / 85% / 70% (held: 100% again); kept
+  // 1.0.463: the chat's page size - 100% / 85% / 70%; kept (1.0.466: the gray button held)
   const ZOOMS = [1, 0.85, 0.7]; let zoom = 1;
   store.get("vosChatZoom").then(v => { if (ZOOMS.includes(v)) zoom = v; });
   const zoomFrame = f => { try { f.setZoomMode?.("per-view"); f.setZoom(zoom); } catch (e) {} };
-  const zoomTitle = () => "Page size " + Math.round(zoom * 100) + "% - click: " + (zoom === ZOOMS[ZOOMS.length - 1] ? "100%" : "smaller") + ", hold: 100%";
-  const setChatZoom = z => { zoom = z; store.set("vosChatZoom", z); for (const f of frames.values()) zoomFrame(f); const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = zoomTitle(); g.toggleAttribute("data-small", z !== 1); } };
+  // 1.0.466: click = light / dark (as the Settings window's gray), hold = page size. Claude for Vivaldi's own file
+  // (mod/claude/vos-tabgroups.js) makes the page take the look it is told.
+  let chatLook = "";                                                  // "" = as Bento OS, or "light" / "dark"
+  store.get("vosChatLook").then(v => { if (v === "light" || v === "dark") { chatLook = v; tellLook(); } });
+  const lookNow = () => chatLook || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
+  const lookFrame = f => { try { f.contentWindow?.postMessage({ __vosLook: lookNow() }, "*"); } catch (e) {} };
+  const grayTitle = () => "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
+  const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
+  function tellLook() { for (const f of frames.values()) lookFrame(f); grayMark(); }
+  (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
+  const setChatLook = () => { chatLook = lookNow() === "dark" ? "light" : "dark"; store.set("vosChatLook", chatLook); tellLook(); };
+  const setChatZoom = z => { zoom = z; store.set("vosChatZoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };
   store.get("vosChatAt").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
+  // 1.0.466: Claude for Vivaldi's group takes every tab of its desktop (mod/claude/vos-tabgroups.js). Vivaldi tells only
+  // its own window which desktop a tab is on, so this window tells Claude (tab -> desktop) whenever that changes.
+  let deskSent = "", deskT = 0;
+  const sendDesks = () => { clearTimeout(deskT); deskT = setTimeout(() => { try { chrome.tabs.query({}, tabs => {
+    void chrome.runtime.lastError; const map = {};
+    for (const t of tabs || []) { let x = null; try { x = JSON.parse(t.vivExtData || "{}"); } catch (e) {} if (x?.panelId != null) continue; map[t.id] = x?.workspaceId ?? null; }
+    const j = JSON.stringify(map); if (j === deskSent) return;
+    installed().then(on => { if (on) try { chrome.runtime.sendMessage(CID, { __vosDesks: map }, ok => { if (!chrome.runtime.lastError && ok) deskSent = j; }); } catch (e) {} });
+  }); } catch (e) {} }, 400); };
+  for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached", "onReplaced"]) try { chrome.tabs[ev].addListener(sendDesks); } catch (e) {}
+  try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } }); } catch (e) {}
+  setTimeout(sendDesks, 3000);
   function frameFor(tab) {
     let f = frames.get(tab);
     if (!f) {
       f = document.createElement("webview"); f.className = "vos-chat-frame";
-      f.setAttribute("src", `chrome-extension://${CID}/${PAGE}?tabId=${tab}`);
+      f.setAttribute("src", `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}`);
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
       f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); setTimeout(show, 300); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
       f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
       f.addEventListener("loadcommit", e => { if (e.isTopLevel) zoomFrame(f); });
+      f.addEventListener("contentload", () => lookFrame(f));
       body.appendChild(f);
     }
     frames.delete(tab); frames.set(tab, f);
@@ -10091,11 +10114,11 @@ window.vosBeat = window.vosBeat || (() => {
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
     lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the Claude widget"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
-    lGry.title = zoomTitle(); lGry.toggleAttribute("data-small", zoom !== 1);
+    lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
-    lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(1); }, 450); });
+    lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); }, 450); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lGry.addEventListener(t, () => clearTimeout(grayT));
-    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); });
+    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } setChatLook(); });
     lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
     lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();
