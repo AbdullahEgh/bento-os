@@ -12,7 +12,8 @@ RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resou
 # 1.0.441: the version file, and where Claude for Vivaldi is on this Mac (its real folder, for Settings > Claude)
 # 1.0.449: and the Claude for Vivaldi version made here (Bento OS reloads the loaded one when this is newer)
 put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"
-  printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"; } > "$1"; }
+  printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"
+  printf 'window.vosClaudeStamp = "%s";\n' "$(head -1 "$HOME/Library/Application Support/Vivaldi/VivaldiOS/claude-for-vivaldi.built" 2>/dev/null | tr -d '\\"')"; } > "$1"; }   # 1.0.452: Claude's version + the fix's fingerprint
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
 

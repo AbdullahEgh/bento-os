@@ -4010,11 +4010,14 @@
   /* 1.0.449: CLAUDE FOR VIVALDI keeps itself up to date. The installer makes it from the newest Claude (window.vosClaudeBuilt);
      when Vivaldi still has an older one loaded, turning it off and on again loads the new one from its folder (once a version) */
   setTimeout(async () => {
-    const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt;
+    // 1.0.452: also when only Bento OS's fix in it changed (window.vosClaudeStamp: Claude's version + the fix's fingerprint)
+    const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt, sp = window.vosClaudeStamp || "";
     if (!v || !chrome.management) return;
     const x = await new Promise(r => chrome.management.get(CID, e => { void chrome.runtime.lastError; r(e || null); }));
-    if (!x || x.installType !== "development" || !x.enabled || x.version === v || await vstore.get("vosClaudeReloaded") === v) return;
-    await vstore.set("vosClaudeReloaded", v);
+    if (!x || x.installType !== "development" || !x.enabled) return;
+    const key = x.version !== v ? v : sp;
+    if (!key || await vstore.get("vosClaudeReloaded") === key) return;
+    await vstore.set("vosClaudeReloaded", key);
     chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
   }, 8000);
 

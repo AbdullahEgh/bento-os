@@ -111,5 +111,11 @@
     if (p.windowId != null) await commit(s => { if (s.groups[id]) s.groups[id].windowId = p.windowId; });
     G.onMoved.fire(clone(st.groups[id])); return clone(st.groups[id]);
   });
+  // 1.0.452: in the service worker Vivaldi keeps its own chrome.tabGroups (the empty one) in place of ours, and Claude's
+  // group could not be named ("group not found": "anchor tab group not established"). So ours goes in both ways: in place
+  // of the object, and each call and event put on Vivaldi's own object too.
   try { Object.defineProperty(C, "tabGroups", { value: G, configurable: true, writable: true, enumerable: true }); } catch (e) { put(C, "tabGroups", G); }
+  const onto = o => { if (o && o !== G) for (const k of Object.keys(G)) put(o, k, G[k]); };
+  onto(G0); onto(C.tabGroups);
+  try { const P = Object.getPrototypeOf(C); if (P && "tabGroups" in P) { onto(P.tabGroups); } } catch (e) {}
 })();

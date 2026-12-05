@@ -20,6 +20,9 @@ function Copy-Version($to) {
   # in the background (the vivaldios: link, set up by Register-AutoUpdate)
   $cv = ''; try { $cv = [regex]::Match([IO.File]::ReadAllText((Join-Path (Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi') 'manifest.json')), '"version"\s*:\s*"([0-9.]+)"').Groups[1].Value } catch {}
   $bg = if (-not $TestProfile) { "window.vosWinUpdater = true;`n" } else { '' }
+  # 1.0.452: and what it was made from (Claude's version and this fix's fingerprint): a new fix reloads it too
+  $stamp = ''; try { if ($userData) { $stamp = ([IO.File]::ReadAllText((Join-Path $userData 'VivaldiOS\claude-for-vivaldi.built'))).Trim() -replace '[\\"]', '' } } catch {}
+  $bg += "window.vosClaudeStamp = `"$stamp`";`n"
   [IO.File]::WriteAllText($to, [IO.File]::ReadAllText((Join-Path $pkg 'js\version.js'), [Text.Encoding]::UTF8) + "window.vosClaudeDir = `"$dir`";`nwindow.vosClaudeBuilt = `"$cv`";`n" + $bg, (New-Object Text.UTF8Encoding $false))
 }
 Add-Type -AssemblyName System.Web.Extensions
