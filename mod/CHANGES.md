@@ -3,6 +3,9 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.447 (2026-12-05)
+- WhatsApp: with the chats as pictures (or only the chat), its icon bar stays - Status, Channels, Communities, Settings and you can be clicked, and what you open shows; the pictures come back once you pick a chat or click in the chat
+
 ## 1.0.446 (2026-12-05)
 - Vivaldi's side panel sits beside the page again (set once; turn Float on in Vivaldi's settings and it stays as you set it)
 

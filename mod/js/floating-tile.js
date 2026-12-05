@@ -8763,7 +8763,7 @@ window.vosBeat = window.vosBeat || (() => {
       for (let e = from; e && e !== document.documentElement; e = e.parentElement)
         if (!e.hasAttribute("data-vos-wa-fit") && parseFloat(getComputedStyle(e).minWidth) >= 300) e.setAttribute("data-vos-wa-fit", "");
     };
-    const clear = () => document.querySelectorAll("[data-vos-wa-off],[data-vos-wa-wide],[data-vos-wa-thin],[data-vos-wa-host]").forEach(e => { e.removeAttribute("data-vos-wa-off"); e.removeAttribute("data-vos-wa-wide"); e.removeAttribute("data-vos-wa-thin"); e.removeAttribute("data-vos-wa-host"); });
+    const clear = () => document.querySelectorAll("[data-vos-wa-off],[data-vos-wa-wide],[data-vos-wa-thin],[data-vos-wa-host],[data-vos-wa-rail]").forEach(e => { e.removeAttribute("data-vos-wa-off"); e.removeAttribute("data-vos-wa-wide"); e.removeAttribute("data-vos-wa-thin"); e.removeAttribute("data-vos-wa-host"); e.removeAttribute("data-vos-wa-rail"); });
     const button = (host, float) => {
       let b = document.getElementById("vos-wa-btn");
       if (b && b.parentElement !== host) { b.remove(); b = null; }
@@ -8794,11 +8794,18 @@ window.vosBeat = window.vosBeat || (() => {
       let lv = level(); if (!main && lv === 2) lv = 1;               // no chat open: the chats stay (as pictures at least)
       const cl = colChat.getBoundingClientRect().left;
       if (lv >= 1) {
-        // every other left panel away: the drawer in that row, the icon bar beside the row
+        // every other left panel away (the drawer in that row) - 1.0.447: but never WhatsApp's icon bar (Chats, Status, Channels,
+        // Communities, Settings, you): it stays, and a click on it shows the whole side for a moment (as the search button does)
         for (const x of row.children) if (x !== colList && x !== colChat && x.getBoundingClientRect().left < cl + 4) x.setAttribute("data-vos-wa-off", "");
         for (let e = row; e && e.id !== "app"; e = e.parentElement) {
           const par = e.parentElement; if (!par) break;
-          for (const x of par.children) if (x !== e && !x.contains(colChat) && x.getBoundingClientRect().right <= colChat.getBoundingClientRect().left + 4 && x.getBoundingClientRect().height > 200) x.setAttribute("data-vos-wa-off", "");
+          for (const x of par.children) {
+            if (x === e || x.contains(colChat)) continue;
+            const r = x.getBoundingClientRect();
+            if (r.right > colChat.getBoundingClientRect().left + 4 || r.height <= 200) continue;
+            if (r.width > 0 && r.width <= 110 && x.querySelector("button, [role=button]")) x.setAttribute("data-vos-wa-rail", "");   // (the icon bar)
+            else x.setAttribute("data-vos-wa-off", "");
+          }
         }
         colChat.setAttribute("data-vos-wa-wide", "");
         if (lv === 2) colList.setAttribute("data-vos-wa-off", "");
@@ -8872,6 +8879,15 @@ window.vosBeat = window.vosBeat || (() => {
       }, 60);
     };
     addEventListener("resize", () => apply());
+    // 1.0.447: the icon bar with the chats as pictures (or only the chat): what it opens is shown - the whole side, for a moment;
+    // the pictures (or the chat) again once you pick a chat or click in the chat
+    const endPeek = () => { if (!peek) return; peek = false; apply(); };
+    addEventListener("pointerdown", e => {
+      const t = e.target; if (!(t instanceof Element)) return;
+      if (t.closest("[data-vos-wa-rail]")) { if (!peek) { peek = true; setTimeout(apply, 0); } return; }
+      if (peek && t.closest("#main")) return endPeek();
+      if (peek && t.closest("#side [role=row], #side [role=listitem]")) setTimeout(endPeek, 250);
+    }, true);
     // (WhatsApp changes all the time - messages, typing, its list while scrolling: looked at once soon, then at most ~7 times a second)
     let q = 0, lastWa = 0; new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.id === "vos-wa-btn" || n.id === "vos-wa-find"))) return; if (q) return; const wait = Math.max(0, 150 - (performance.now() - lastWa)); q = setTimeout(() => requestAnimationFrame(() => { q = 0; lastWa = performance.now(); apply(); }), wait); }).observe(document.body || document.documentElement, { childList: true, subtree: true });
     window.__vosWa = apply; apply(); return "set";
