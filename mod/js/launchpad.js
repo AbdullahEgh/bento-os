@@ -3265,18 +3265,30 @@
       const open = url => chrome.tabs.create({ url, active: true }, () => { void chrome.runtime.lastError; closeSettings(); });
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
       cols[0].prepend(c); c.append(line);                             // (1.0.441: first in Settings)
+      // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
+      // Vivaldi, like Chrome, lets no program add an extension from a folder - Developer mode and a drag, or Load Unpacked
+      const built = window.vosClaudeBuilt;
       const show = x => {
-        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs."; c.setAttribute("data-ok", ""); return; }
-        if (!x) {
-          line.textContent = "Add the Claude extension: the next Bento OS update (or the installer) makes Claude for Vivaldi from it, so Claude can use your tabs.";
-          btn("Get Claude…", () => open("https://chromewebstore.google.com/detail/" + CID), true); c.append(btns); return;
-        }
-        line.textContent = x.installType === "development" ? "Claude for Vivaldi is turned off." : "Claude can't see Vivaldi's tabs yet. Switch to Claude for Vivaldi once:";
-        for (const t of ["In Extensions, remove Claude (you sign in again after).", "Turn on Developer mode, then Load Unpacked.", "Choose the folder " + dir + (isMac ? " (Cmd-Shift-G, then paste it)." : " (paste it in the Folder box).")]) how.append(el("li", "", t));
-        btn("Open Extensions", () => open("vivaldi://extensions"), true);
+        line.textContent = ""; how.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); c.setAttribute("data-ok", ""); return; }
+        if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); c.append(btns); return; }
+        if (isMac && !built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }
+        if (!isMac && !x) { line.textContent = "Add the Claude extension: the next Bento OS update (or the installer) makes Claude for Vivaldi from it, so Claude can use your tabs.";
+          btn("Get Claude…", () => open("https://chromewebstore.google.com/detail/" + CID), true); c.append(btns); return; }
+        line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
+        const steps = [];
+        if (x) steps.push("Remove Claude (you sign in again after).");
+        steps.push("Open Extensions and turn on Developer mode.");
+        steps.push(isMac ? "Show Folder, then drag the Claude for Vivaldi folder onto the Extensions page (or Load Unpacked and choose it)." : "Load Unpacked, then choose the folder " + dir + " (paste it in the Folder box).");
+        for (const t of steps) how.append(el("li", "", t));
+        if (x) btn("Remove Claude", () => chrome.management.uninstall(CID, { showConfirmDialog: true }, () => { void chrome.runtime.lastError; recheck(); }));
+        btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
+        if (isMac) btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
         c.append(how, btns);
       };
+      const recheck = () => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) {} };
+      try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
     }
@@ -3988,6 +4000,16 @@
     if (await pref("vivaldi.panels.as_overlay.enabled") === true) await prefPut("vivaldi.panels.as_overlay.enabled", false);
     vstore.set("vosPanelsDocked1", true);
   }, 4000);
+  /* 1.0.449: CLAUDE FOR VIVALDI keeps itself up to date. The installer makes it from the newest Claude (window.vosClaudeBuilt);
+     when Vivaldi still has an older one loaded, turning it off and on again loads the new one from its folder (once a version) */
+  setTimeout(async () => {
+    const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt;
+    if (!v || !chrome.management) return;
+    const x = await new Promise(r => chrome.management.get(CID, e => { void chrome.runtime.lastError; r(e || null); }));
+    if (!x || x.installType !== "development" || !x.enabled || x.version === v || await vstore.get("vosClaudeReloaded") === v) return;
+    await vstore.set("vosClaudeReloaded", v);
+    chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
+  }, 8000);
 
   vstore.get(TM_KEY).then(v => { if (v && typeof v === "object") { tm = { ...tm, ...v }; ensureTick(); } });              // the seed file may load after this one
 })();

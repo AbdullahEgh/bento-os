@@ -10,7 +10,9 @@ PKG="$(cd "$(dirname "$0")" && pwd)/mod"                          # everything t
 APP="/Applications/Vivaldi.app"
 RES="$APP/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resources/vivaldi"
 # 1.0.441: the version file, and where Claude for Vivaldi is on this Mac (its real folder, for Settings > Claude)
-put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"; } > "$1"; }
+# 1.0.449: and the Claude for Vivaldi version made here (Bento OS reloads the loaded one when this is newer)
+put_version() { { cat "$PKG/js/version.js"; printf 'window.vosClaudeDir = "%s";\n' "$(printf '%s' "$HOME/Library/Application Support/Claude for Vivaldi" | sed 's/[\\"]/\\&/g')"
+  printf 'window.vosClaudeBuilt = "%s";\n' "$(sed -n 's/^ *"version" *: *"\([0-9.]*\)".*/\1/p' "$HOME/Library/Application Support/Claude for Vivaldi/manifest.json" 2>/dev/null | head -1)"; } > "$1"; }
 WIN="$RES/window.html"
 USERDATA="$HOME/Library/Application Support/Vivaldi"
 
@@ -105,6 +107,10 @@ live_settings() {
   [[ -f "$PKG/installer/live-settings-mac.js" ]] || return 0
   osascript -l JavaScript "$PKG/installer/live-settings-mac.js" "$PKG" "$USERDATA" "$PERS" "$RES/custom-settings.json" "$(settings_sum)" || echo "(settings for the open Vivaldi: not written)"
 }
+# 1.0.439: Claude for Vivaldi - the Claude extension, able to see Vivaldi's tabs (made here; 1.0.449: from the newest Claude,
+# downloaded from the Chrome Web Store when needed). Before the version file, which says which Claude was made
+[[ -f "$PKG/claude/build-mac.sh" ]] && { bash "$PKG/claude/build-mac.sh" || true; }
+
 # 2. JS mods into Vivaldi.app
 if (( LIVE )); then
   rsync -a --delete "$PKG/css/" "$USERDATA/VivaldiOS/css/"
@@ -176,9 +182,11 @@ if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
     $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PL"
     $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string vivaldios" "$PL"
     $PB -c "Add :LSUIElement bool true" "$PL" 2>/dev/null || true                     # (no Dock icon while it works in the background)
-    $PB -c "Add :NSAppleEventsUsageDescription string 'Vivaldi OS Updater opens Terminal to install the update.'" "$PL" 2>/dev/null || true
+    $PB -c "Add :NSAppleEventsUsageDescription string 'Vivaldi OS Updater installs Bento OS updates.'" "$PL" 2>/dev/null || true
     echo "$SRC" > "$UPD/Contents/Resources/bento-src.sum"
-    codesign --force --deep -s - "$UPD" 2>/dev/null || true
+    # signed with your own developer identity when this Mac has one: macOS keeps App Management on only for a signed app
+    SID="$(security find-identity -v -p codesigning 2>/dev/null | awk 'NR==1 && /\)/{print $2}')"
+    { [[ -n "$SID" ]] && codesign --force --deep -s "$SID" "$UPD" 2>/dev/null; } || codesign --force --deep -s - "$UPD" 2>/dev/null || true
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$UPD" 2>/dev/null || true
     echo "updater: ready (Update Now and Automatic Updates)"
   fi
@@ -207,9 +215,6 @@ PL
     echo "automatic updates: checking every 2 minutes"
   fi
 fi
-
-# 1.0.439: Claude for Vivaldi - your Claude extension, able to see Vivaldi's tabs (made here from your own copy, if you have it)
-[[ -f "$PKG/claude/build-mac.sh" ]] && { bash "$PKG/claude/build-mac.sh" || true; }
 
 # 4. start Vivaldi again
 if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session; fi      # your windows and tabs, as they were

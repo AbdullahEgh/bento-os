@@ -145,7 +145,7 @@ def split(k, v):
     # toolbar naming a chain that does not exist breaks Vivaldi's tab bar - the public
     # toolbar leaves them out (the mod adds its own Bento chain itself), yours keeps them
     # (Bento OS's own buttons - COMMAND_vos... - stay in the public toolbar: the installers create those chains first)
-    own_chain = lambda x: isinstance(x, str) and x.startswith("COMMAND_") and (not x.startswith("COMMAND_vos") or x == "COMMAND_vossettings")   # (the Settings widget: off by default)
+    own_chain = lambda x: isinstance(x, str) and x.startswith("COMMAND_") and (not x.startswith("COMMAND_vos") or x in ("COMMAND_vossettings", "COMMAND_vosclaude"))   # (the Settings widget: off by default; Claude's: added by Bento OS where Claude is)
     if k.startswith("vivaldi.toolbars.") and isinstance(v, list) and any(own_chain(x) for x in v):
         mine[k] = v
         generic[k] = [x for x in v if not own_chain(x)]

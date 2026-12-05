@@ -4,7 +4,8 @@
 # copy of the Claude extension (from the Chrome Web Store, in Vivaldi): the same extension, with vos-tabgroups.js loaded
 # first in each part of it. Same ID and sign-in (its own key is kept). Nothing of Anthropic's is in Bento OS: it is made
 # here, from your Vivaldi. Run by the installer; again only when the store version (or this fix) changed.
-# Load it once: vivaldi://extensions > Developer mode > Load unpacked > ~/Library/Application Support/Claude for Vivaldi
+# Load it once: vivaldi://extensions > Developer mode > drop the folder ~/Library/Application Support/Claude for Vivaldi on it
+# (or Load unpacked). After that it stays up to date by itself: Bento OS reloads it when a newer one was made.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ID=fcoeoabgfenejglbffodgkkbkcdhcgfn
@@ -13,8 +14,30 @@ OUT="$HOME/Library/Application Support/Claude for Vivaldi"
 # the Claude app (Claude Code, the desktop app) talks to the extension: its address, as Chrome has it
 NM="com.anthropic.claude_browser_extension.json"; CN="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/$NM"
 if [[ -f "$CN" && ! -f "$UD/NativeMessagingHosts/$NM" ]]; then mkdir -p "$UD/NativeMessagingHosts" && cp "$CN" "$UD/NativeMessagingHosts/$NM"; fi
-SRC="$(ls -d "$UD/Default/Extensions/$ID"/*/ 2>/dev/null | sort -V | tail -1)"; SRC="${SRC%/}"
-if [[ -z "$SRC" || ! -f "$SRC/manifest.json" ]]; then exit 0; fi          # (no Claude extension in this Vivaldi: nothing to make)
+SRC="$(ls -d "$UD/Default/Extensions/$ID"/*/ 2>/dev/null | sort -V | tail -1)"; SRC="${SRC%/}"; [[ -f "$SRC/manifest.json" ]] || SRC=""
+# 1.0.449: no need to add Claude from the store first, or to keep it there - the newest Claude comes from Google's own
+# Chrome Web Store download (looked for at most every 12 hours), checked: Google's SHA-256 of it, and its key is Claude's ID
+DL="$UD/VivaldiOS/claude-store"; mkdir -p "$DL"
+vnum() { basename "$1" | sed 's/_[0-9]*$//'; }
+if [[ -z "$(find "$DL/checked" -mmin -720 2>/dev/null)" ]]; then
+  touch "$DL/checked"; T2="$(mktemp -d)"
+  X="$(curl -sf -m 30 "https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3D$ID%26v%3D0.0.0%26uc" 2>/dev/null)"
+  U="$(sed -n 's/.*codebase="\([^"]*\)".*/\1/p' <<<"$X")"; H="$(sed -n 's/.*hash_sha256="\([0-9a-f]*\)".*/\1/p' <<<"$X")"; V="$(sed -n 's/.* version="\([0-9.]*\)".*/\1/p' <<<"$X")"
+  HAVE="$( { [[ -n "$SRC" ]] && vnum "$SRC"; ls "$DL" | grep -E '^[0-9.]+$'; echo 0; } | sort -V | tail -1)"
+  if [[ "$U" == https://* && -n "$H" && -n "$V" && "$(printf '%s\n%s\n' "$HAVE" "$V" | sort -V | tail -1)" == "$V" && "$HAVE" != "$V" ]]; then
+    if curl -sfL -m 300 -o "$T2/c.crx" "$U" && [[ "$(shasum -a 256 "$T2/c.crx" | cut -c1-64)" == "$H" ]] \
+       && K="$(perl "$HERE/crx.pl" "$T2/c.crx" "$ID" "$T2/c.zip")" && mkdir "$T2/x" && ditto -x -k "$T2/c.zip" "$T2/x" && [[ -f "$T2/x/manifest.json" ]] \
+       && VOS_KEY="$K" perl -MJSON::PP -e 'local $/; open(my $f,"<:raw",$ARGV[0]) or die; my $m=JSON::PP->new->utf8->relaxed->decode(<$f>); close $f;
+            $m->{key} //= $ENV{VOS_KEY}; open($f,">:raw",$ARGV[0]) or die; print $f JSON::PP->new->utf8->pretty->canonical->encode($m); close $f' "$T2/x/manifest.json"; then
+      rm -rf "$DL/$V" && mv "$T2/x" "$DL/$V" && echo "Claude $V: downloaded from the Chrome Web Store"
+      for o in $(ls "$DL" | grep -E '^[0-9.]+$'); do [[ "$o" == "$V" ]] || rm -rf "$DL/$o"; done      # (the newest only)
+    else echo "Claude: the Chrome Web Store download did not work (later again)"; rm -f "$DL/checked"; fi
+  fi
+  rm -rf "$T2"
+fi
+D2="$(ls "$DL" | grep -E '^[0-9.]+$' | sort -V | tail -1)"
+if [[ -n "$D2" && -f "$DL/$D2/manifest.json" ]] && [[ -z "$SRC" || "$(printf '%s\n%s\n' "$(vnum "$SRC")" "$D2" | sort -V | tail -1)" == "$D2" ]]; then SRC="$DL/$D2"; fi
+if [[ -z "$SRC" ]]; then echo "Claude for Vivaldi: Claude could not be downloaded (no internet?) - next time"; exit 0; fi
 STAMP="$(basename "$SRC") $(shasum "$HERE/vos-tabgroups.js" | cut -c1-12)"; SF="$UD/VivaldiOS/claude-for-vivaldi.built"
 if [[ -f "$OUT/manifest.json" && "$(cat "$SF" 2>/dev/null)" == "$STAMP" ]]; then echo "Claude for Vivaldi: up to date"; exit 0; fi
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT

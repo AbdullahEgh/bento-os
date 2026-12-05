@@ -3,6 +3,12 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.449 (2026-12-05)
+- Claude for Vivaldi downloads itself: the installer gets the newest Claude straight from the Chrome Web Store (checked against Google's own fingerprint and Claude's ID), so you no longer add Claude from the store first. It looks for a newer Claude at most every 12 hours.
+- Claude for Vivaldi stays up to date: when a newer one is made, Bento OS reloads it in Vivaldi by itself.
+- Settings > Claude: a shorter one-time setup (Remove Claude, Open Extensions, Show Folder) and it updates as you go. Adding it to Vivaldi the first time stays yours: Vivaldi, like Chrome, lets no program add an extension from a folder.
+- Mac: Vivaldi OS Updater is signed with this Mac's developer identity when it has one, so macOS keeps its App Management permission.
+
 ## 1.0.448 (2026-12-05)
 - Update (Mac) installs inside Vivaldi, in the background: no Terminal window any more. Its progress is in Bento OS's notification, and What's New says when it is in
 - If macOS hasn't yet let Vivaldi OS Updater change Vivaldi, the notification says so, with a button to that one setting (App Management)
