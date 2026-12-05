@@ -3,6 +3,10 @@
      Build Release puts these into js/version.js (Settings > Update > Update Log, and the What's New popup)
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
+## 1.0.450 (2026-12-05)
+- Mac: an update installed in the background (Update Now, Automatic Updates) keeps your own Launchpad apps and settings - it used the starter set.
+- Mac: Vivaldi OS Updater now installs updates in the background, with Vivaldi open, once it is allowed in App Management.
+
 ## 1.0.449 (2026-12-05)
 - Claude for Vivaldi downloads itself: the installer gets the newest Claude straight from the Chrome Web Store (checked against Google's own fingerprint and Claude's ID), so you no longer add Claude from the store first. It looks for a newer Claude at most every 12 hours.
 - Claude for Vivaldi stays up to date: when a newer one is made, Bento OS reloads it in Vivaldi by itself.

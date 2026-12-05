@@ -98,6 +98,11 @@ fi
 # 1b. on the Mac that built the package, its own latest look goes into the
 #     package first, so installing never undoes a change made since the build
 PERS="$(cd "$(dirname "$0")" && pwd)/personal"                 # your own data: only on your machines, never in a release
+# 1.0.450: an update downloaded in the background (Update Now, Automatic Updates) has no personal folder next to it: the copy
+# of it this Mac keeps (in Vivaldi's own folder, never in a release) is used, so your Launchpad apps and settings stay yours
+PCOPY="$HOME/Library/Application Support/Vivaldi/VivaldiOS/personal"
+if [[ -d "$PERS" ]]; then mkdir -p "$PCOPY" && rsync -a --delete --exclude claude-for-vivaldi "$PERS/" "$PCOPY/" 2>/dev/null || true
+elif [[ -d "$PCOPY" ]]; then PERS="$PCOPY"; fi
 if [[ "$(cat "$PERS/built-on" 2>/dev/null)" == "$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F\" '/IOPlatformUUID/{print $4}' | shasum | cut -c1-12)" ]]; then
   python3 -I "$PKG/installer/sync-settings-from-mac.py" "$PKG" >/dev/null && echo "kept this Mac's current look"
 fi
