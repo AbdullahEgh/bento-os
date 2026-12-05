@@ -3196,7 +3196,7 @@
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
     const SET_IC = { wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
-      update: [ic("update"), "#30b14c"] };
+      update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"] };
     const card = (col, title, sub, icon) => {
       const c = el("section", "lp-set-card"), h = el("h3");
       if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i); }
@@ -3257,6 +3257,28 @@
         ["minimize", "Minimize", win('<rect x="14" y="8" width="36" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>')]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
+    }
+    { // 1.0.439: CLAUDE FOR VIVALDI - the Claude extension can read and use Vivaldi's tabs only as "Claude for Vivaldi" (the
+      // installer makes it from your own Claude extension: mod/claude). Here: is it on, and if not, how to turn it on
+      const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = isMac ? "~/Library/Application Support/Claude for Vivaldi" : "%LOCALAPPDATA%\\Claude for Vivaldi";
+      const c = card(1, "Claude", "", "claude"), line = el("p", "lp-set-ver"), how = el("ol", "lp-set-steps"), btns = el("div", "lp-set-btnrow");
+      const open = url => chrome.tabs.create({ url, active: true }, () => { void chrome.runtime.lastError; closeSettings(); });
+      const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
+      c.append(line);
+      const show = x => {
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs."; c.setAttribute("data-ok", ""); return; }
+        if (!x) {
+          line.textContent = "Add the Claude extension: the next Bento OS update (or the installer) makes Claude for Vivaldi from it, so Claude can use your tabs.";
+          btn("Get Claude…", () => open("https://chromewebstore.google.com/detail/" + CID), true); c.append(btns); return;
+        }
+        line.textContent = x.installType === "development" ? "Claude for Vivaldi is turned off." : "Claude can't see Vivaldi's tabs yet. Switch to Claude for Vivaldi once:";
+        for (const t of ["In Extensions, remove Claude (you sign in again after).", "Turn on Developer mode, then Load Unpacked.", "Choose the folder " + dir + (isMac ? " (Cmd-Shift-G, then paste)." : " (paste it in the address bar).")]) how.append(el("li", "", t));
+        btn("Open Extensions", () => open("vivaldi://extensions"), true);
+        btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
+        c.append(how, btns);
+      };
+      try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
+      catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
     }
     if (window.vosVersion) {
       const c = card(0, "Update", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");

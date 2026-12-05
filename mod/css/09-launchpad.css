@@ -1760,3 +1760,9 @@
 #browser .lp-log-nest[hidden] { display: none !important; }
 #browser .lp-log-small .lp-log-shead { margin: 0 0 5px !important; }
 #browser .lp-log-small ul { font-size: 12.5px !important; opacity: 0.85 !important; }
+
+/* 1.0.439: Settings > Claude (Claude for Vivaldi): the steps, and its buttons in a row */
+#browser .lp-settings .lp-set-steps { margin: 4px 0 10px !important; padding: 0 0 0 20px !important; display: grid !important; gap: 4px !important; font: 400 12.5px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; opacity: 0.85 !important; }
+#browser .lp-settings .lp-set-steps li { display: list-item !important; list-style: decimal outside !important; }
+#browser .lp-settings .lp-set-btnrow { display: flex !important; gap: 8px !important; flex-wrap: wrap !important; }
+#browser .lp-settings .lp-set-card[data-ok] .lp-set-ver::before { content: "\2713  " !important; color: #30b14c !important; font-weight: 700 !important; }

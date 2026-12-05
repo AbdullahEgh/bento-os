@@ -206,6 +206,9 @@ PL
   fi
 fi
 
+# 1.0.439: Claude for Vivaldi - your Claude extension, able to see Vivaldi's tabs (made here from your own copy, if you have it)
+[[ -f "$PKG/claude/build-mac.sh" ]] && { bash "$PKG/claude/build-mac.sh" || true; }
+
 # 4. start Vivaldi again
 if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session; fi      # your windows and tabs, as they were
 echo "Done. Vivaldi is now an OS."

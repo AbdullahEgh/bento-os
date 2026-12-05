@@ -226,6 +226,7 @@ if (Test-Live) {
   Copy-Item (Join-Path $pkg 'js\version.js') (Join-Path $res 'custom-version.js') -Force      # (last: what the open windows look for)
   Write-Host 'installed: custom-version.js'
   Write-Host 'settings applied (by the open Vivaldi)'
+  if (-not $TestProfile -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }   # 1.0.439: Claude for Vivaldi
   Register-AutoUpdate
   Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
   exit 0
@@ -425,6 +426,7 @@ Write-Json $lsPath $ls
 if (-not $TestProfile) { try { Set-Content -Path $sumFile -Value (Get-SettingsSum) } catch {} }      # (the next update can tell whether the settings are new)
 Write-Host 'settings applied (themes, wallpaper, tab bar, CSS folder, CSS experiment)'
 if (-not $SettingsOnly -and -not $TestProfile) { Write-LiveSettings }
+if (-not $TestProfile -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }   # 1.0.439: Claude for Vivaldi
 Register-AutoUpdate
 
 # 4. start Vivaldi again (Automatic Updates with Vivaldi closed: it stays closed)
