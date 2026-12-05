@@ -292,9 +292,12 @@ raw = subprocess.run(["defaults", "export", "com.apple.dock", "-"], capture_outp
 d = plistlib.loads(raw); apps = d.get("persistent-apps", [])
 u = lambda t: t.get("tile-data", {}).get("file-data", {}).get("_CFURLString", "")
 i = next((k for k, t in enumerate(apps) if u(t) == url), None)
-if i is None: sys.exit(0)
+has_viv = any(u(t).rstrip("/").endswith("/Vivaldi.app") for t in apps)
 viv = {"tile-type": "file-tile", "tile-data": {"file-label": "Vivaldi", "file-type": 41, "file-data": {"_CFURLString": "file:///Applications/Vivaldi.app/", "_CFURLStringType": 15}}}
-if any(u(t).rstrip("/").endswith("/Vivaldi.app") for t in apps): del apps[i]
+if i is None:                       # (the Bento OS tile already gone: Vivaldi back at the end, unless it is there)
+    if has_viv: sys.exit(0)
+    apps.append(viv)
+elif has_viv: del apps[i]
 else: apps[i] = viv
 d["persistent-apps"] = apps
 subprocess.run(["defaults", "import", "com.apple.dock", "-"], input=plistlib.dumps(d), check=True)

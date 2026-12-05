@@ -9977,6 +9977,12 @@ window.vosBeat = window.vosBeat || (() => {
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
+  // 1.0.463: the gray button (as a split pane's): the chat's page size - 100% / 85% / 70% (held: 100% again); kept
+  const ZOOMS = [1, 0.85, 0.7]; let zoom = 1;
+  store.get("vosChatZoom").then(v => { if (ZOOMS.includes(v)) zoom = v; });
+  const zoomFrame = f => { try { f.setZoomMode?.("per-view"); f.setZoom(zoom); } catch (e) {} };
+  const zoomTitle = () => "Page size " + Math.round(zoom * 100) + "% - click: " + (zoom === ZOOMS[ZOOMS.length - 1] ? "100%" : "smaller") + ", hold: 100%";
+  const setChatZoom = z => { zoom = z; store.set("vosChatZoom", z); for (const f of frames.values()) zoomFrame(f); const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = zoomTitle(); g.toggleAttribute("data-small", z !== 1); } };
   store.get("vosChatAt").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
@@ -9990,6 +9996,7 @@ window.vosBeat = window.vosBeat || (() => {
       f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); setTimeout(show, 300); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
       f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
+      f.addEventListener("loadcommit", e => { if (e.isTopLevel) zoomFrame(f); });
       body.appendChild(f);
     }
     frames.delete(tab); frames.set(tab, f);
@@ -10082,8 +10089,13 @@ window.vosBeat = window.vosBeat || (() => {
     hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set("vosChatAt", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the Claude widget"></button><button type="button" data-l="green" title="Bigger"></button>';
-    const [lRed, lYel, lGrn] = lights.children;
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the Claude widget"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
+    const [lRed, lYel, lGrn, lGry] = lights.children;
+    lGry.title = zoomTitle(); lGry.toggleAttribute("data-small", zoom !== 1);
+    let grayT = 0, grayHeld = false;
+    lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(1); }, 450); });
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) lGry.addEventListener(t, () => clearTimeout(grayT));
+    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); });
     lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
     lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();

@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.463 (2026-12-05)
+- Claude popup: the gray circle button, as a split pane has - it sets the chat's page size (100%, 85%, 70%; hold it for 100%), kept for next time.
+- Mac: where the Bento OS app's Dock tile was already gone, Vivaldi's tile comes back too.
+
 ## 1.0.462 (2026-12-05) — One Icon
 - One icon: Vivaldi itself wears the Bento OS icon - white in Light mode, black in Dark - in the Dock, Finder and while it runs. The separate Bento OS app is out of the Dock (Vivaldi's tile is back in its place), so there is no second icon any more.
 - Vivaldi's program and settings file stay untouched: it is the custom icon macOS keeps for any app. After a Vivaldi update, Bento OS puts it back together with itself.
