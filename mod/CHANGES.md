@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.482 (2026-12-06)
+- The Claude and ChatGPT popups no longer show the page size in the middle when the gray button is held.
+
 ## 1.0.481 (2026-12-06)
 - The Claude and ChatGPT popups' gray button held now takes its page sizes from an app's gray button (one shared list, the same hold time), and shows the new size in the middle, as an app does.
 

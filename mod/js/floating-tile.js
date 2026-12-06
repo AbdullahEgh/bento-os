@@ -10034,13 +10034,7 @@ function vosChatPopup(K) {
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
   const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
     chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
-  const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark();
-    if (win) {                                                         // the new size, briefly in the middle (as an app's)
-      win.querySelector(":scope > .vos-chat-scale")?.remove();
-      const label = document.createElement("div"); label.className = "vos-chat-scale"; label.textContent = Math.round(z * 100) + "%"; win.appendChild(label);
-      label.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => label.remove());
-      setTimeout(() => label.remove(), 2500);
-    } };
+  const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };   // (1.0.482: no size shown)
   store.get(K.pre + "At").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-" + K.key);
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
