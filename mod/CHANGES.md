@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.477 (2026-12-06)
+- ChatGPT's logo is now solid, not an outline, in the tab bar and in Settings. Bento OS makes it when Vivaldi starts, from the ChatGPT extension's own icon: it keeps the knot's dark band, makes it a little bolder so it reads at tab bar size, and shows it in one colour (black and white, no green).
+
 ## 1.0.476 (2026-12-06)
 - ChatGPT in the tab bar: a ChatGPT widget opens OpenAI's ChatGPT extension in a popup over your desktop, the same way the Claude widget does. Its icon is ChatGPT's own, mono, in the tab bar's colour. One chat popup at a time: opening ChatGPT puts Claude away, and the other way round.
 - Settings > ChatGPT: with the extension installed, Open ChatGPT and Add to / Remove from Tab Bar. Without it, Get ChatGPT opens its Chrome Web Store page (Add to Vivaldi), and the card updates once it is added. Nothing of OpenAI's is in Bento OS.

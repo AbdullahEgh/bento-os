@@ -10241,6 +10241,37 @@ function vosChatPopup(K) {
 }
 vosChatPopup({ id: "fcoeoabgfenejglbffodgkkbkcdhcgfn", page: "sidepanel.html", key: "vosclaude", api: "vosClaudeChat", pre: "vosChat", name: "Claude",
   perTab: true, desks: true, storeNote: true, look: true, once: "vosClaudeWidget1", wkey: "claude" });
+// 1.0.477: ChatGPT's logo, solid - made at run time from the ChatGPT extension's own icon (a dark knot on a white disc):
+// its dark band becomes the shape (a mask in --vos-gpt-logo), so the widget and Settings show the logo, not its outline
+function vosGptLogo() {
+  const ID = "hehggadaopoacecdllhhajmbjkdcmajg", br = document.getElementById("browser");
+  if (!br) return setTimeout(vosGptLogo, 1000);
+  chrome.management.get(ID, x => {
+    void chrome.runtime.lastError; if (!x) return;
+    const im = new Image(); im.onload = () => { try {
+      const n = 96, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d");
+      g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+        const a = Math.round(p[i + 3] * Math.min(1, Math.max(0, (215 - lum) / 150)));   // dark: the logo; white disc / clear: nothing
+        p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = a;
+      }
+      g.putImageData(d, 0, 0);
+      // cropped to the knot, and its band made bolder (drawn again around a small circle), so it reads at tab bar size
+      let x0 = n, y0 = n, x1 = 0, y1 = 0;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (p[(y * n + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      if (x1 <= x0) return;
+      const w = Math.max(x1 - x0, y1 - y0) + 1, R = w * 0.022, pad = Math.ceil(R) + 1, o = document.createElement("canvas"); o.width = o.height = w + 2 * pad;
+      const og = o.getContext("2d"), cx = x0 - pad + (w - (x1 - x0 + 1)) / -2, cy = y0 - pad + (w - (y1 - y0 + 1)) / -2;
+      for (let k = 0; k < 12; k++) { const t = k / 12 * 2 * Math.PI; og.drawImage(c, -cx + R * Math.cos(t), -cy + R * Math.sin(t)); }
+      og.drawImage(c, -cx, -cy);
+      br.style.setProperty("--vos-gpt-logo", `url("${o.toDataURL("image/png")}")`); br.setAttribute("data-gpt-logo", "");
+    } catch (e) {} };
+    im.src = `chrome://extension-icon/${ID}/128/1`;
+  });
+}
+vosGptLogo();
+try { chrome.management.onInstalled.addListener(x => { if (x?.id === "hehggadaopoacecdllhhajmbjkdcmajg") vosGptLogo(); }); } catch (e) {}
 // 1.0.476: ChatGPT (OpenAI's extension, from the Chrome Web Store): its side panel page in the same popup
 vosChatPopup({ id: "hehggadaopoacecdllhhajmbjkdcmajg", page: "codex-work-sidepanel.html", key: "vosgpt", api: "vosGptChat", pre: "vosGptChat", name: "ChatGPT",
   perTab: false, desks: false, storeNote: false, look: false, once: "vosGptWidget1", wkey: "chatgpt" });
