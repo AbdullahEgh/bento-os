@@ -45,6 +45,13 @@ fi
 echo "== Bento OS $(cat "$PKG/VERSION" 2>/dev/null) installer =="
 [[ -f "$WIN" ]] || { echo "Vivaldi not found in /Applications."; [[ -t 0 ]] && read -r -p "Press Return to close."; exit 1; }
 echo "Vivaldi: $APP"
+# 1.0.484: LIVE PROGRESS - each step written for the open Vivaldi (its "Updating Bento OS" notice reads it): p = percent,
+# s = the step; -1 = stopped (and why)
+ust() { printf '{"v":"%s","p":%s,"s":"%s","t":%s}\n' "$(cat "$PKG/VERSION" 2>/dev/null)" "$1" "$2" "$(date +%s)" > "$RES/vos-update.json" 2>/dev/null || true; }
+if [[ "$MODE" == install ]]; then
+  trap 'rc=$?; if (( rc == 3 )); then ust -1 "macOS needs your OK: App Management"; elif (( rc == 5 )); then ust -1 "Needs a Vivaldi restart"; elif (( rc )); then ust -1 "Stopped (error $rc)"; fi' EXIT
+  ust 30 "Preparing"
+fi
 # can this app change Vivaldi's files? (macOS asks once: Privacy & Security > App Management) - asked before Vivaldi closes
 if ! { touch "$RES/.bento-os-write-test" && rm -f "$RES/.bento-os-write-test"; } 2>/dev/null; then
   echo "NO ACCESS: macOS did not let this installer change Vivaldi. Allow it in System Settings > Privacy & Security > App Management, then run it again."
@@ -118,7 +125,9 @@ live_settings() {
 }
 # 1.0.439: Claude for Vivaldi - the Claude extension, able to see Vivaldi's tabs (made here; 1.0.449: from the newest Claude,
 # downloaded from the Chrome Web Store when needed). Before the version file, which says which Claude was made
+ust 40 "Claude for Vivaldi"
 [[ -f "$PKG/claude/build-mac.sh" ]] && { bash "$PKG/claude/build-mac.sh" || true; }
+ust 50 "Claude connector"
 # 1.0.454: the Bento OS connector for the Claude app (Claude can open apps, make desktops, split... in Bento OS). Its key
 # (made here once, only you can read it) lets only Bento OS answer it. "Bento OS.mcpb" is the connector: the Claude app
 # asks you once to add it (Install) - again only when a newer one comes (the background updater: only the first time)
@@ -136,6 +145,7 @@ if [[ -d "$PKG/connector" ]]; then
 fi
 
 # 2. JS mods into Vivaldi.app
+ust 60 "Installing"
 if (( LIVE )); then
   rsync -a --delete "$PKG/css/" "$USERDATA/VivaldiOS/css/"
   if [[ "$(cat "$USERDATA/VivaldiOS/settings.sum" 2>/dev/null)" != "$(settings_sum)" ]]; then
@@ -163,7 +173,7 @@ done
 if [[ -f "$PKG/page/page-look.js" ]]; then cp "$PKG/page/page-look.js" "$RES/custom-vivaldi-os-page-look.js"; echo "installed: custom-vivaldi-os-page-look.js"; fi
 # your own Launchpad apps instead of the starter set, when personal/ is here
 if [[ -f "$PERS/launchpad-seed.js" ]]; then cp "$PERS/launchpad-seed.js" "$RES/custom-launchpad-seed.js"; echo "installed: your Launchpad apps (personal)"; fi
-if (( LIVE )); then put_version "$RES/custom-version.js"; echo "installed: custom-version.js"; fi      # (what the open windows look for: everything else is in place)
+if (( LIVE )); then put_version "$RES/custom-version.js"; echo "installed: custom-version.js"; ust 85 "Starting the new version"; fi      # (what the open windows look for: everything else is in place)
 # scripts no longer in the package (e.g. a mod that was removed): out of Vivaldi too
 for old in "$RES"/custom-*.js; do
   [[ -f "$old" ]] || continue
@@ -183,6 +193,7 @@ else
   live_settings >/dev/null
 fi
 
+ust 92 "Updater"
 # the updater: Bento OS's "Update Now" opens vivaldios://update, and this small app (in your Applications folder) asks
 # you, then runs the update in Terminal. 1.0.433: Automatic Updates - a small check every 2 minutes (launchd) starts it
 # when a newer version is out, and it installs that by itself (Vivaldi stays open). Off: Bento OS Settings > Update.
@@ -332,4 +343,5 @@ fi
 # 4. start Vivaldi again
 CLX=()   # 1.0.462: no --load-extension any more (Claude for Vivaldi is added once with Load Unpacked and stays; started by flag it would be one that goes at the next plain start)
 if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session ${CLX[@]+"${CLX[@]}"}; fi      # your windows and tabs, as they were
+ust 100 "Done"
 echo "Done. Vivaldi is now an OS."

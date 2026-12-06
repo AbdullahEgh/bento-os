@@ -1979,3 +1979,7 @@
 #browser .lp-set-card .lp-set-copyrow .lp-set-copycap { flex: 1 1 100% !important; margin: 0 0 2px !important; font-size: 12px !important; line-height: 1.35 !important; opacity: 0.7 !important; }
 #browser .lp-set-card .lp-set-copyrow .lp-set-btn { flex: 1 1 0 !important; min-width: 120px !important; }
 
+
+/* 1.0.484: Mac - the update's real progress (the installer's steps): a bar that fills, no running animation */
+#browser .vos-upd > .vos-upd-prog[data-real] > i { animation: none !important; width: 3%; transition: width .45s ease !important; }
+#browser .vos-upd > .vos-upd-prog[data-bad] > i { background: #ff3b30 !important; }

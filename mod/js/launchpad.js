@@ -3312,7 +3312,7 @@
       cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
       // 1.0.479: company PCs block the installer's Command Prompt line, so the Windows lines are the full installer (PowerShell,
       // for home PCs) and the Unzip Line (Command Prompt: it only unzips what Update / Make saved in Downloads)
-      manualButton(c, isMac ? "Terminal: the full installer (it also keeps Claude for Vivaldi up to date), or the Unzip Line after Update Claude for Vivaldi (it only unzips the zip from Downloads into its folder)."
+      manualButton(c, isMac ? "Terminal: the full installer (it also makes Claude for Vivaldi). Claude for Vivaldi updates by itself."
         : "Home PCs: the full installer (PowerShell) also keeps Claude for Vivaldi up to date. Company PCs: click Update Claude for Vivaldi, then paste the Unzip Line in Command Prompt - it only unzips the zip from Downloads into the folder, nothing is installed.",
         () => isMac ? [["Terminal", updateLines(window.vosVersion)[0][1]], ["Unzip Line", unzipLine]]
           : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Unzip Line (Command Prompt)", unzipLine]], el, tap);
@@ -3378,12 +3378,17 @@
         const [rv, latest] = await Promise.all([claudePing(), claudeLatest()]);
         if (!c.isConnected || line.textContent.indexOf("Claude can read") !== 0) return;
         const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
-        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Claude for Vivaldi is out of date: Claude may see only one tab, not the whole desktop. Update it here - no installer runs:"; }
+        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Claude for Vivaldi is out of date: Claude may see only one tab." + (isMac ? "" : " Update it here - no installer runs:"); }
         else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
         else line.textContent += " Up to date.";
         btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
       }
       async function update(rv) {
+        if (isMac) {                                                  // 1.0.484: Mac - one click, the same updater as Bento OS's
+          closeSettings(); updateNotice(null, "Updating Claude for Vivaldi", "Downloading…", false, []);
+          const n = updEl; n?.querySelector(".vos-upd-steps")?.remove(); if (n) macUpdate(null, n.querySelector(".vos-upd-sub"), null, "Claude for Vivaldi");
+          return;
+        }
         how.textContent = ""; btns.textContent = "";
         const b = btn("Making…", () => {}, true); b.disabled = true; p1.append(btns);
         let r; try { r = await claudeMake(t => (line.textContent = t)); }
@@ -3498,7 +3503,7 @@
     for (let i = list.length - 1, older = ""; i >= 0; i--) { if (!list[i].day) list[i].day = older; else older = list[i].day; }
     const day = d => d ? MON[+d.slice(5, 7) - 1].slice(0, 3) + " " + +d.slice(8, 10) : "";
     const perMonth = {}; for (const n of list) perMonth[n.day.slice(0, 7)] = (perMonth[n.day.slice(0, 7)] || 0) + 1;
-    const items = (n, cls) => { const ul = mk("ul", cls); for (const it of n.items || []) ul.append(mk("li", "", it)); return ul; };
+    const items = (n, cls) => { const ul = mk("ul", cls); for (const it of n.items || []) ul.append(noteLi(it)); return ul; };
     const major = (n, latest) => {
       const card = mk("article", "lp-log-major" + (n.t ? " lp-log-big" : ""));
       const top = mk("div", "lp-log-top");
@@ -3875,7 +3880,7 @@
      it asks, then runs the update line in Terminal. The link carries nothing else. */
   // 1.0.451: Windows too, once its installer set up the vivaldios: link (window.vosWinUpdater): the same checked updater
   // as Automatic Updates runs at once, with no window - and its old way (the installer, downloaded) stays as the fallback
-  function macUpdate(b, msg, tag) {
+  function macUpdate(b, msg, tag, what = "Bento OS") {
     chrome.tabs.query({ active: true, lastFocusedWindow: true }, tabs => {
       const t = tabs?.[0];
       const go = () => void chrome.runtime.lastError;
@@ -3883,16 +3888,37 @@
       else chrome.tabs.create({ url: "vivaldios://update", active: true }, go);
       // 1.0.434: no question and no Terminal - Vivaldi OS Updater installs it in the background, and What's New says when it is in
       const n = msg.closest(".vos-upd"), h = n?.querySelector(".vos-upd-title");
-      if (h) h.textContent = "Updating Bento OS…";
-      msg.textContent = isMac ? "In the background - keep working, your tabs stay open. What's New shows when it is in. (The first time only, Vivaldi asks to open Vivaldi OS Updater: tick Always allow, then Open.)"
-        : "In the background - keep working, your tabs stay open (an update that needs a restart brings them back). What's New shows when it is in. (The first time only, Vivaldi asks to open the link: tick Always allow, then Open.)";
+      if (h) h.textContent = "Updating " + what;
+      msg.textContent = isMac ? "Downloading…" : "In the background - your tabs stay open. (First time: Vivaldi asks to open the link - Always allow, Open.)";
       n?.querySelector(".vos-upd-btns")?.remove();
       if (n && !n.querySelector(".vos-upd-prog")) { const pr = document.createElement("div"); pr.className = "vos-upd-prog"; pr.appendChild(document.createElement("i")); n.appendChild(pr); }
-      // 1.0.448: no Terminal window any more - if it is not in after a while, macOS stopped Vivaldi OS Updater (App Management,
+      const was = window.vosVersion, t0 = Date.now();
+      // 1.0.484 (Mac): LIVE - the installer writes each step (vos-update.json, next to Bento OS's files in Vivaldi): the line
+      // says what it is doing, the bar is how far it is. Before the installer starts (download, signature check) the bar
+      // moves by the time that usually takes
+      let seen = false;
+      if (isMac && n) {
+        const bar = n.querySelector(".vos-upd-prog"), fill = bar?.querySelector("i"); bar?.setAttribute("data-real", "");
+        const put = (pc, text) => { if (fill) fill.style.setProperty("width", Math.max(3, Math.min(100, pc)) + "%", "important"); if (text && msg.textContent !== text) msg.textContent = text; };
+        const tick = async () => {
+          if (!n.isConnected || window.vosVersion !== was) return;
+          let st = null; try { st = await (await fetch("vos-update.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) {}
+          if (st && st.t * 1000 >= t0 - 3000) {
+            seen = true;
+            if (st.p < 0) { if (h) h.textContent = "Update stopped"; put(100, st.s); bar?.setAttribute("data-bad", ""); return; }
+            put(st.p, st.s === "Done" ? "Done" : st.s + "…");
+            if (st.p >= 85) window.__vosLive?.check?.();                // the new version takes over now
+            if (st.p >= 100 && !n.__cr) { n.__cr = 1; claudeAutoReload(); }   // 1.0.484: a newer Claude for Vivaldi loads now (once)
+            if (st.p >= 100 && !newer(st.v, was)) { if (h) h.textContent = what + " is up to date"; msg.textContent = what === "Bento OS" ? "Version " + was : "Claude reloads by itself."; setTimeout(() => n.isConnected && n.remove(), 4000); return; }
+          } else { const s = (Date.now() - t0) / 1000; put(28 * (1 - Math.exp(-s / 6)), s < 2 ? "Downloading…" : "Checking the signature…"); }
+          setTimeout(tick, 500);
+        };
+        tick();
+      }
+      // 1.0.448: no Terminal window any more - if it never started, macOS stopped Vivaldi OS Updater (App Management,
       // allowed once): said here, with the button to that setting
-      const was = window.vosVersion;
       setTimeout(() => {
-        if (!n?.isConnected || window.vosVersion !== was) return;
+        if (!n?.isConnected || window.vosVersion !== was || seen) return;
         const row = document.createElement("div"); row.className = "vos-upd-btns";
         const mk = (label, fn, main) => { const x = document.createElement("button"); x.type = "button"; x.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); x.textContent = label; x.addEventListener("click", ev => { ev.stopPropagation(); fn(x); }); row.appendChild(x); };
         n.querySelector(".vos-upd-prog")?.remove();
@@ -4021,6 +4047,12 @@
     x.addEventListener("pointerdown", ev => ev.stopPropagation());
     x.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); close(); });
     n.appendChild(x);
+  }
+  // 1.0.484: a log point "**Feature:** what changed" - the feature in bold (text only, no HTML)
+  function noteLi(it) {
+    const li = document.createElement("li"), m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(it);
+    if (m) { const b = document.createElement("b"); b.textContent = m[1]; li.append(b, " " + m[2]); } else li.textContent = it;
+    return li;
   }
   function updateNotice(tag, title, sub, install, steps, act) {        // (1.0.454: steps - a list, and it stays until closed)
     updEl?.remove();
@@ -4303,7 +4335,7 @@
     n.append(h, sub); noteIcon(n, "new");
     if (items.length) {
       const ul = document.createElement("ul");
-      for (const it of items.slice(0, 5)) { const li = document.createElement("li"); li.textContent = it; ul.append(li); }
+      for (const it of items.slice(0, 5)) ul.append(noteLi(it));
       n.append(ul);
     }
     const row = document.createElement("div"); row.className = "vos-new-btns vos-upd-btns";
@@ -4385,7 +4417,11 @@
   }, 4000);
   /* 1.0.449: CLAUDE FOR VIVALDI keeps itself up to date. The installer makes it from the newest Claude (window.vosClaudeBuilt);
      when Vivaldi still has an older one loaded, turning it off and on again loads the new one from its folder (once a version) */
-  setTimeout(async () => {
+  // 1.0.484: also after a background update made a newer one (same Bento OS version): its custom-version.js says so, read
+  // every 10 minutes and when an update finishes - no Unzip Line, no reload arrow
+  async function claudeAutoReload() {
+    try { const t = await (await fetch("custom-version.js?t=" + Date.now(), { cache: "no-store" })).text(), g = k => (t.match(new RegExp("window\\." + k + ' = "([^"]*)"')) || [])[1];
+      if (g("vosClaudeBuilt")) window.vosClaudeBuilt = g("vosClaudeBuilt"); if (g("vosClaudeStamp")) window.vosClaudeStamp = g("vosClaudeStamp"); } catch (e) {}
     // 1.0.452: also when only Bento OS's fix in it changed (window.vosClaudeStamp: Claude's version + the fix's fingerprint)
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt, sp = window.vosClaudeStamp || "";
     if (!v || !chrome.management) return;
@@ -4397,7 +4433,9 @@
     // 1.0.479: a real reload (its new files, new service worker) when it can do it; an older copy: off and on, as before
     if (await claudePing()) return claudeReload();
     chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
-  }, 8000);
+  }
+  window.vosClaudeAutoReload = claudeAutoReload; setTimeout(claudeAutoReload, 8000);
+  const claudeTm = setInterval(() => window.vosClaudeAutoReload === claudeAutoReload ? claudeAutoReload() : clearInterval(claudeTm), 600000);   // (a live update: the old one stops)
 
   vstore.get(TM_KEY).then(v => { if (v && typeof v === "object") { tm = { ...tm, ...v }; ensureTick(); } });              // the seed file may load after this one
 })();

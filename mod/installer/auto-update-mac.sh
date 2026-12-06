@@ -51,10 +51,19 @@ mkdir -p "$VO"; date +%s > "$C"
 have="$(sed -n 's/.*vosVersion = "\([0-9.]*\)".*/\1/p' "$RES/custom-version.js")"
 repo="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$RES/custom-version.js")"; repo="${repo:-AbdullahEgh/bento-os}"
 [[ "$(flag bento-os-beta)" == true ]] && repo="AbdullahEgh/bento-os-beta"
-url="$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null)" || exit 0
+# 1.0.484: a NEWER CLAUDE on the Chrome Web Store (and Claude for Vivaldi made here) - the updater installs this Bento OS
+# again, which makes the new Claude for Vivaldi; Bento OS then reloads it. No zip, no Unzip Line
+cl=""
+if [[ -f "$VO/claude-for-vivaldi.built" ]]; then
+  cv="$(curl -sf -m 20 "https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3Dfcoeoabgfenejglbffodgkkbkcdhcgfn%26v%3D0.0.0%26uc" 2>/dev/null | grep -o 'version="[0-9.]*"' | tail -1 | tr -dc 0-9.)"
+  cb="$(cut -d' ' -f1 "$VO/claude-for-vivaldi.built" | sed 's/_[0-9]*$//')"
+  [[ "$cv" =~ ^[0-9]+(\.[0-9]+)+$ && -n "$cb" && "$cv" != "$cb" && "$(printf '%s\n%s\n' "$cb" "$cv" | sort -V | tail -1)" == "$cv" ]] && cl="claude-$cv"
+fi
+url="$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null)" || url=""
 v="${url##*/}"; v="${v#v}"
-[[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ && -n "$have" && "$v" != "$have" ]] || exit 0
-[[ "$(printf '%s\n%s\n' "$have" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$v" ]] || exit 0
+if [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ && -n "$have" && "$v" != "$have" && "$(printf '%s\n%s\n' "$have" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$v" ]]; then :
+elif [[ -n "$cl" ]]; then v="$cl"
+else exit 0; fi
 # the same version tried less than 30 minutes ago (it needed a restart, or failed): again once Vivaldi is closed - and
 # 1.0.469: a try with Vivaldi closed that still failed waits the 30 minutes too (no download every 2 minutes)
 S="$VO/auto-update.tried"; how=open; pgrep -x Vivaldi >/dev/null || how=closed

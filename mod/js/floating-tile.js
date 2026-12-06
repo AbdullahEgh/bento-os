@@ -10121,16 +10121,22 @@ function vosChatPopup(K) {
   }
   function setActive() {
     if (!K.perTab) { activeTab = 0; return show(); }                 // (one page: it follows the app in front itself)
-    chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
-      const t = tabs?.[0]; if (chrome.runtime.lastError || !t) return;
-      const panelTab = (() => { try { return JSON.parse(t.vivExtData || "{}").panelId != null; } catch (e) { return false; } })();
-      if (panelTab || /^(chrome-extension|vivaldi|chrome|devtools):/.test(t.url || "")) return;   // (not a page Claude works on)
+    chrome.tabs.query({ currentWindow: true }, all => {
+      const t = (all || []).find(x => x.active); if (chrome.runtime.lastError || !t) return;
+      const ext = x => { try { return JSON.parse(x.vivExtData || "{}") || {}; } catch (e) { return {}; } };
+      const site = x => ext(x).panelId == null && /^https?:/i.test(x.url || x.pendingUrl || "");   // (a page Claude works on)
       // 1.0.467: ONE CHAT PER DESKTOP. Claude's group holds every tab of the desktop (1.0.466), and Claude's page opened
       // for a tab of another tab's group shows only "secondary tab" (the popup looked blank): so every tab of a desktop
       // gets the chat its desktop already has
-      let ws = null; try { ws = JSON.parse(t.vivExtData || "{}").workspaceId ?? null; } catch (e) {}
-      let id = t.id;
-      if (!frames.has(id)) for (const [k, d] of frameDesk) if (frames.has(k) && d.win === t.windowId && d.ws === ws) { id = k; break; }
+      const ws = ext(t).workspaceId ?? null;
+      let id = site(t) ? t.id : null;
+      if (id == null || !frames.has(id)) for (const [k, d] of frameDesk) if (frames.has(k) && d.win === t.windowId && d.ws === ws) { id = k; break; }
+      // 1.0.484: the Launchpad desktop or Bento OS Settings in front (not a website): the popup was left empty. Now it is
+      // the chat of a website of this desktop (the last one used), else of this window, else of the page in front itself
+      if (id == null) {
+        const last = list => list.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+        id = (last((all || []).filter(x => site(x) && (ext(x).workspaceId ?? null) === ws)) || last((all || []).filter(site)) || t).id;
+      }
       if (!frameDesk.has(id)) frameDesk.set(id, { win: t.windowId, ws });
       activeTab = id; show();
     });

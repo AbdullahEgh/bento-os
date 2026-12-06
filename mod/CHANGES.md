@@ -4,20 +4,25 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.484 (2026-12-06)
+- **Claude:** works with Launchpad or Settings in front.
+- **Claude for Vivaldi:** updates itself in the background. Settings: one-click Update, no Unzip Line (Mac).
+- **Update:** live steps and a real progress bar.
+
 ## 1.0.483 (2026-12-06)
-- Claude's popup no longer stays empty after Claude for Vivaldi reloads (updated, or turned off and on): it loads Claude again by itself once Claude is back on.
-- The Claude and ChatGPT popups' light / dark switch dissolves, as an app's does (also when Bento OS's look changes).
-- Vivaldi's Bento OS icon in the Dock now changes with Light / Dark while Vivaldi is open (the Dock is redrawn once the icon changed).
-- A split moved to another Vivaldi window keeps everything it had: each app's look and page size, the window's scale, hidden panes, the app in front, title bar and never-sleep settings.
+- **Claude:** reloads by itself after Claude for Vivaldi updates.
+- **AI popups:** light / dark dissolves.
+- **Dock icon:** follows Light / Dark while Vivaldi is open.
+- **Split view:** keeps every setting when moved to another window.
 
 ## 1.0.482 (2026-12-06)
-- The Claude and ChatGPT popups no longer show the page size in the middle when the gray button is held.
+- **AI popups:** no size label when scaling.
 
 ## 1.0.481 (2026-12-06)
-- The Claude and ChatGPT popups' gray button held now takes its page sizes from an app's gray button (one shared list, the same hold time), and shows the new size in the middle, as an app does.
+- **AI popups:** hold to scale uses the apps' own sizes.
 
 ## 1.0.480 (2026-12-06)
-- The ChatGPT popup's gray button now works like an app's: click to switch light / dark, hold to change the page size (100% / 85% / 70%). Its look is kept, also after ChatGPT reloads.
+- **ChatGPT popup:** click = light / dark, hold = scale.
 
 ## 1.0.479 (2026-12-06)
 - Claude sees every tab of its desktop again. A Claude chat that started before Bento OS had said which desktop each tab is on (or one from an older Claude for Vivaldi) kept seeing only its first tab. Now it takes every tab of its desktop.
