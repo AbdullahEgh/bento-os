@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.468 (2026-12-06)
+- Claude popup: the gray button's icon is a circle again (smaller when the chat's page is smaller).
+
 ## 1.0.467 (2026-12-06)
 - Claude popup no longer goes blank: one Claude chat per desktop. Claude's group holds every tab of the desktop, and its page shows nothing for a tab of another tab's group - so every tab of a desktop now opens the chat that desktop already has.
 - Bento OS follows the system's Light / Dark (Mac or PC) again: a look picked with the Dark Mode switch is let go when Vivaldi starts (and, as before, when the system changes).
