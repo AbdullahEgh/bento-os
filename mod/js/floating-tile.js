@@ -10017,7 +10017,13 @@ function vosChatPopup(K) {
   let chatLook = "";                                                  // "" = as Bento OS, or "light" / "dark"
   store.get(K.pre + "Look").then(v => { if (v === "light" || v === "dark") { chatLook = v; tellLook(); } });
   const lookNow = () => chatLook || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
-  const lookFrame = f => { try { f.contentWindow?.postMessage({ __vosLook: lookNow() }, "*"); } catch (e) {} };
+  // 1.0.480: a page with no Bento OS file in it (ChatGPT's) is given its look straight: its html "dark" / "light" class and
+  // color-scheme, kept if the page sets its own again
+  const pageLookJs = t => `(() => { const t = ${JSON.stringify(t)}, o = t === "dark" ? "light" : "dark", h = document.documentElement;
+    window.__vosLookSet = () => { if (!h.classList.contains(t) || h.classList.contains(o)) { h.classList.remove(o); h.classList.add(t); } if (h.style.colorScheme !== t) h.style.colorScheme = t; };
+    window.__vosLookSet();
+    if (!window.__vosLookMO) { window.__vosLookMO = new MutationObserver(() => window.__vosLookSet()); window.__vosLookMO.observe(h, { attributes: true, attributeFilter: ["class", "style"] }); } })()`;
+  const lookFrame = f => { try { if (K.lookPage) f.executeScript({ code: pageLookJs(lookNow()) }, () => void chrome.runtime.lastError); else f.contentWindow?.postMessage({ __vosLook: lookNow() }, "*"); } catch (e) {} };
   const grayTitle = () => !K.look ? "Page size (now " + Math.round(zoom * 100) + "%)" : "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
   function tellLook() { for (const f of frames.values()) lookFrame(f); grayMark(); }
@@ -10273,6 +10279,6 @@ vosGptLogo();
 try { chrome.management.onInstalled.addListener(x => { if (x?.id === "hehggadaopoacecdllhhajmbjkdcmajg") vosGptLogo(); }); } catch (e) {}
 // 1.0.476: ChatGPT (OpenAI's extension, from the Chrome Web Store): its side panel page in the same popup
 vosChatPopup({ id: "hehggadaopoacecdllhhajmbjkdcmajg", page: "codex-work-sidepanel.html", key: "vosgpt", api: "vosGptChat", pre: "vosGptChat", name: "ChatGPT",
-  perTab: false, desks: false, storeNote: false, look: false, once: "vosGptWidget1", wkey: "chatgpt" });
+  perTab: false, desks: false, storeNote: false, look: true, lookPage: true, once: "vosGptWidget1", wkey: "chatgpt" });
 
 });

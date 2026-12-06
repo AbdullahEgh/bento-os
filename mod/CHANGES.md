@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.480 (2026-12-06)
+- The ChatGPT popup's gray button now works like an app's: click to switch light / dark, hold to change the page size (100% / 85% / 70%). Its look is kept, also after ChatGPT reloads.
+
 ## 1.0.479 (2026-12-06)
 - Claude sees every tab of its desktop again. A Claude chat that started before Bento OS had said which desktop each tab is on (or one from an older Claude for Vivaldi) kept seeing only its first tab. Now it takes every tab of its desktop.
 - Settings > Claude says whether your Claude for Vivaldi is up to date. "Update Claude for Vivaldi" runs no installer, so it works on company PCs that block installer scripts. Vivaldi makes the new zip, a one-line Unzip Line (Command Prompt on Windows, Terminal on Mac) puts it over the old folder, and Reload Claude loads it. The installer's blocked Command Prompt line is gone from the top-right button; the Unzip Line is there instead.
