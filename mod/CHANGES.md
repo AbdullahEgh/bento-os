@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.478 (2026-12-06)
+- ChatGPT's logo at its normal weight again (1.0.477 made it too bold): the solid logo, as ChatGPT draws it, sized to fill the icon.
+
 ## 1.0.477 (2026-12-06)
 - ChatGPT's logo is now solid, not an outline, in the tab bar and in Settings. Bento OS makes it when Vivaldi starts, from the ChatGPT extension's own icon: it keeps the knot's dark band, makes it a little bolder so it reads at tab bar size, and shows it in one colour (black and white, no green).
 

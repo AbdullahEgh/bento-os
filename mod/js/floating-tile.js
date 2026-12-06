@@ -10257,13 +10257,12 @@ function vosGptLogo() {
         p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = a;
       }
       g.putImageData(d, 0, 0);
-      // cropped to the knot, and its band made bolder (drawn again around a small circle), so it reads at tab bar size
+      // cropped to the knot (its normal weight: 1.0.478 took out 1.0.477's bolder band)
       let x0 = n, y0 = n, x1 = 0, y1 = 0;
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (p[(y * n + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       if (x1 <= x0) return;
-      const w = Math.max(x1 - x0, y1 - y0) + 1, R = w * 0.022, pad = Math.ceil(R) + 1, o = document.createElement("canvas"); o.width = o.height = w + 2 * pad;
+      const w = Math.max(x1 - x0, y1 - y0) + 1, pad = 1, o = document.createElement("canvas"); o.width = o.height = w + 2 * pad;
       const og = o.getContext("2d"), cx = x0 - pad + (w - (x1 - x0 + 1)) / -2, cy = y0 - pad + (w - (y1 - y0 + 1)) / -2;
-      for (let k = 0; k < 12; k++) { const t = k / 12 * 2 * Math.PI; og.drawImage(c, -cx + R * Math.cos(t), -cy + R * Math.sin(t)); }
       og.drawImage(c, -cx, -cy);
       br.style.setProperty("--vos-gpt-logo", `url("${o.toDataURL("image/png")}")`); br.setAttribute("data-gpt-logo", "");
     } catch (e) {} };
