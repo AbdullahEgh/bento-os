@@ -1914,7 +1914,11 @@
 #browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
 /* the widget: Claude's colour while its chat is open (1.0.460: no dot under it) */
 #browser .vos-chain-vosclaude .vos-chain-ic { position: relative !important; }
-#browser .vos-chain-vosclaude[data-on] .vos-chain-ic { color: #d97757 !important; }
+/* 1.0.486: the AI widgets (Claude, ChatGPT) - closed: dim, the Timer ring's colour; open: the tab bar's own text colour
+   (white on a dark or coloured tab bar, black on a light one). No colour of their own */
+#browser :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: var(--colorBgIntense, rgba(127, 127, 127, 0.3)) !important; transition: color .2s ease !important; }
+#browser.color-behind-tabs-on:not(.transparent-tabbar) :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: var(--colorAccentBgDark) !important; }
+#browser :is(.vos-chain-vosclaude, .vos-chain-vosgpt)[data-on] .vos-chain-ic { color: inherit !important; transition: color .2s ease !important; }
 
 /* 1.0.451: the Claude widget: Claude's shape (your installed extension's icon), one colour - the tab bar's, as every widget is */
 #browser .vos-claude-ic { display: block !important; width: 16px !important; height: 16px !important; pointer-events: none !important; background: currentColor !important;

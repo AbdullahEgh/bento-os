@@ -84,7 +84,7 @@
     await readyD;
     // 1.0.485: ONE GROUP PER DESKTOP - a second Claude chat on a desktop joins the group that desktop already has (it made a
     // group of its own tab only, and the first chat lost that tab), so every chat sees every app of the desktop
-    if (gid == null && usable(first)) for (const [g, d] of Object.entries(st.desk || {})) if (st.groups[g] && d.win === first.windowId && d.ws === wsOf(first)) { gid = Number(g); break; }
+    if (gid == null && usable(first)) for (const [g, d] of Object.entries(st.desk || {})) if (st.groups[g] && sameWin(d, first) && d.ws === wsOf(first)) { gid = Number(g); break; }
     if (gid == null) { do gid = 1 + Math.floor(Math.random() * 2e9); while (st.groups[gid]); }
     const fresh = !st.groups[gid], mates = fresh && first ? await deskMates(first) : [];
     await commit(s => {
@@ -123,25 +123,29 @@
   const VIV = "mpognobbkildjkofajifpdfhcoklimli", DKEY = "__vosDesks";
   let desks = null;                                                   // tab id -> desktop id (null: none), from Bento OS
   const readyD = S ? S.get(DKEY).then(o => { if (o?.[DKEY]) desks = o[DKEY]; }).catch(() => {}) : Promise.resolve();
-  const wsOf = t => !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
+  // 1.0.486: ALL TABS - the user wants Claude to see every tab Vivaldi has (every desktop, every window, inner splits), as
+  // ChatGPT does: one group for all of them. (false: back to one group per desktop and window)
+  const ALL = true;
+  const wsOf = t => ALL ? 0 : !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
+  const sameWin = (d, t) => ALL || d.win === t.windowId;
   const usable = t => t && typeof t.id === "number" && wsOf(t) !== undefined && !/^(devtools|chrome-extension):/.test(t.url || t.pendingUrl || "");
   async function deskMates(first) {
     if (!usable(first)) return [];
-    try { return (await orig.query({ windowId: first.windowId })).filter(t => usable(t) && t.id !== first.id && wsOf(t) === wsOf(first)).map(t => t.id); } catch (e) { return []; }
+    try { return (await orig.query(ALL ? {} : { windowId: first.windowId })).filter(t => usable(t) && t.id !== first.id && wsOf(t) === wsOf(first)).map(t => t.id); } catch (e) { return []; }
   }
-  const deskFor = t => { for (const [gid, d] of Object.entries(st.desk || {})) if (st.groups[gid] && d.win === t.windowId && d.ws === wsOf(t) && !d.skip.includes(t.id)) return Number(gid); return null; };
+  const deskFor = t => { for (const [gid, d] of Object.entries(st.desk || {})) if (st.groups[gid] && sameWin(d, t) && d.ws === wsOf(t) && !d.skip.includes(t.id)) return Number(gid); return null; };
   async function follow(id) {                                         // a tab opened, moved or changed desktop
     await readyD;
     const t = await tabInfo(id); if (!usable(t)) return;
     const cur = st.tabs[id] != null && st.groups[st.tabs[id]] ? st.tabs[id] : NONE, d = cur !== NONE ? st.desk?.[cur] : null;
     if (cur === NONE) { const g = deskFor(t); if (g != null) await commit(s => { if (s.tabs[id] == null && s.groups[g]) s.tabs[id] = g; }); }
-    else if (d && d.main !== id && (d.win !== t.windowId || d.ws !== wsOf(t))) await commit(s => { if (s.tabs[id] === cur) delete s.tabs[id]; });   // (left the desktop)
+    else if (d && d.main !== id && (!sameWin(d, t) || d.ws !== wsOf(t))) await commit(s => { if (s.tabs[id] === cur) delete s.tabs[id]; });   // (left the desktop)
   }
   S && C.storage.onChanged.addListener((ch, area) => { if (ch[DKEY]) desks = ch[DKEY].newValue || null; });
   // 1.0.479: every group takes the tabs of its desktop, also one made before Bento OS's tab -> desktop list came (it had
   // no desktop then, so it stayed one tab) - checked each time the list comes and when the service worker starts
   async function adopt() {
-    await readyD; if (!desks) return;
+    await readyD; if (!desks && !ALL) return;
     let all = []; try { all = await orig.query({}); } catch (e) { return; }
     const byId = new Map(all.map(t => [t.id, t]));
     await commit(s => {
@@ -151,11 +155,11 @@
           const m = Object.keys(s.tabs).filter(t => s.tabs[t] === gid).map(t => byId.get(Number(t))).find(usable); if (!m) continue;
           d = (s.desk ||= {})[k] = { win: m.windowId, ws: wsOf(m), main: m.id, skip: [] };
         }
-        for (const t of all) if (usable(t) && t.windowId === d.win && wsOf(t) === d.ws && !d.skip.includes(t.id) && (s.tabs[t.id] == null || !s.groups[s.tabs[t.id]])) s.tabs[t.id] = gid;
+        for (const t of all) if (usable(t) && sameWin(d, t) && wsOf(t) === d.ws && !d.skip.includes(t.id) && (s.tabs[t.id] == null || !s.groups[s.tabs[t.id]])) s.tabs[t.id] = gid;
       }
     });
   }
-  const SHIM_V = "1.0.485";
+  const SHIM_V = "1.0.486";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
