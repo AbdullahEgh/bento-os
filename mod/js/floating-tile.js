@@ -5720,7 +5720,13 @@ window.vosBeat = window.vosBeat || (() => {
         const tt = t ? conv(t) : null, ok = n => typeof n === "string" || (!!n && typeof n === "object" && ok(n.first) && ok(n.second));
         if (tt && ok(tt)) tree = tt;
       } catch (e) {}
-      vstore.set(DROP_KEY, { urls, ids: ids.map(String), split, tree, sx, sy, w: w0, h: h0, ox: held.ox, oy: held.oy, t: Date.now() });
+      // 1.0.483: AS IT WAS - every setting of the window and of each of its apps goes with it (the window it leaves forgets
+      // them as their tabs go): each app's look, page size, title bar, never-sleep, hidden panes, the app in front, its scale
+      const props = {};
+      for (const x of ids.map(String)) props[x] = { dk: lookWins.get(x), pz: pageZoom[x], bare: bareWins.has(x) || undefined,
+        wa: keepAwake.has(x) || undefined, hid: (ids.length > 1 && paneMin.has(x)) || undefined };
+      const win = { z: zoomOf[id], nt: noTitle.has(id), front: splitFocus.get(id) || activePage()?.dataset.id };
+      vstore.set(DROP_KEY, { urls, ids: ids.map(String), split, tree, props, win, sx, sy, w: w0, h: h0, ox: held.ox, oy: held.oy, t: Date.now() });
       const cur = curWs();
       const left = await handOver(ids.map(String), cur);              // this window stays on its desktop
       const moved = await new Promise(res => {
@@ -5764,6 +5770,26 @@ window.vosBeat = window.vosBeat || (() => {
       });
     });
   }
+  // 1.0.483: a window from another Vivaldi window takes back every setting it had there (w: the window here)
+  function dropProps(d, w) {
+    if (!d?.props) return;
+    const hide = [];
+    for (const [x, p] of Object.entries(d.props)) {
+      if (p.dk === "light" || p.dk === "dark") lookWins.set(x, p.dk);
+      if (p.pz > 0) pageZoom[x] = p.pz;
+      if (p.bare) bareWins.add(x); if (p.wa) keepAwake.add(x);
+      if (p.hid) hide.push(x);
+    }
+    if (d.win?.z > 0 && Math.abs(d.win.z - 1) > 0.01) zoomOf[w] = d.win.z;
+    if (d.win?.nt) noTitle.add(w);
+    const ids = Object.keys(d.props);
+    for (const x of ids) { lookSync(x); persist(x); }
+    syncZooms();
+    if (hide.length && hide.length < ids.length) setTimeout(() => { if (pageOf(hide[0])) paneHide(hide, "under"); }, 300);
+    const front = d.win?.front;
+    if (front && ids.includes(front) && !hide.includes(front)) { if (ids.length > 1) splitFocus.set(w, front); setTimeout(() => { if (pageOf(front)) activate(front); }, hide.length ? 700 : 100); }
+    queueRender();
+  }
   /* a tab arriving from another Vivaldi window: it floats where it was let go */
   function arrived(tabId, info) {
     chrome.windows.getCurrent(me => {
@@ -5781,14 +5807,14 @@ window.vosBeat = window.vosBeat || (() => {
           const t0 = Date.now(), order = d.tree ? tabLeaves(d.tree) : d.ids;
           const again = async () => {                                 // Vivaldi let go of the split on the way: split again, in the same order - then its own layout
             if (!d.ids.every(x => pageOf(x))) { if (Date.now() - t0 < 5000) setTimeout(again, 150); return; }
-            if (isTiled(pageOf(id)) && rootOf(pageOf(id)) === rootOf(pageOf(d.ids[1]))) { if (d.tree) await layOutTabs(d.tree); queueRender(); return; }
+            if (isTiled(pageOf(id)) && rootOf(pageOf(id)) === rootOf(pageOf(d.ids[1]))) { if (d.tree) await layOutTabs(d.tree); dropProps(d, id); queueRender(); return; }
             const api = vivTile(); if (!api) return;
             try {
               const nums = order.map(Number), list = api.store.getPages(await winId())?.filter?.(pg => nums.includes(pg.id))?.sortBy?.(pg => nums.indexOf(pg.id));
               if (list && list.size === nums.length) {
                 dropInfo = { target: id, dragged: null, src: id, kind: "window", t: Date.now() };
                 await api.tile(list, d.split);
-                if (d.tree) setTimeout(() => layOutTabs(d.tree).then(queueRender), 500);
+                setTimeout(() => (d.tree ? layOutTabs(d.tree) : Promise.resolve()).then(() => { dropProps(d, id); queueRender(); }), 500);
                 queueRender();
               }
             } catch (e) { LOG("split moved", e); }
@@ -5803,6 +5829,7 @@ window.vosBeat = window.vosBeat || (() => {
           setPx(id, clampRect({ x: lx - (d.ox ?? d.w / 2), y: Math.max(0, ly - (d.oy ?? 14)), w: d.w, h: d.h }, ss), ss);
         }
         floatNow(id, pageOf(id) || null); raise(id); queueRender();
+        if (ours) dropProps(d, id);
         requestAnimationFrame(() => ghostGone());
       });
     });
@@ -10027,13 +10054,24 @@ function vosChatPopup(K) {
     window.__vosLookSet = () => { if (!h.classList.contains(t) || h.classList.contains(o)) { h.classList.remove(o); h.classList.add(t); } if (h.style.colorScheme !== t) h.style.colorScheme = t; };
     window.__vosLookSet();
     if (!window.__vosLookMO) { window.__vosLookMO = new MutationObserver(() => window.__vosLookSet()); window.__vosLookMO.observe(h, { attributes: true, attributeFilter: ["class", "style"] }); } })()`;
-  const lookFrame = f => { try { if (K.lookPage) f.executeScript({ code: pageLookJs(lookNow()) }, () => void chrome.runtime.lastError); else f.contentWindow?.postMessage({ __vosLook: lookNow() }, "*"); } catch (e) {} };
+  // 1.0.483: switched (the gray button, or Bento OS's look changed): the old look dissolves into the new one - the same
+  // view transition (0.33s, ease) as an app's page (page/page-look.js), run in the popup's page
+  const fadeJs = inner => `(() => { const D = document, go = () => { ${inner}; };
+    if (!D.startViewTransition || !D.body || D.visibilityState !== "visible") return go();
+    const css = new CSSStyleSheet(); css.replaceSync("::view-transition-old(root),::view-transition-new(root){animation-duration:.33s !important;animation-timing-function:ease !important}");
+    D.adoptedStyleSheets = D.adoptedStyleSheets.concat([css]); const done = () => { D.adoptedStyleSheets = D.adoptedStyleSheets.filter(x => x !== css); };
+    try { D.startViewTransition(() => { go(); return new Promise(r => setTimeout(r, 120)); }).finished.then(done, done); } catch (e) { done(); go(); } })()`;
+  const lookFrame = (f, fade) => { try {
+    const t = lookNow(), inner = K.lookPage ? pageLookJs(t) : `window.postMessage({ __vosLook: ${JSON.stringify(t)} }, "*")`;
+    if (fade) f.executeScript({ code: fadeJs(inner) }, () => void chrome.runtime.lastError);
+    else if (K.lookPage) f.executeScript({ code: inner }, () => void chrome.runtime.lastError); else f.contentWindow?.postMessage({ __vosLook: t }, "*");
+  } catch (e) {} };
   const grayTitle = () => !K.look ? "Page size (now " + Math.round(zoom * 100) + "%)" : "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
-  function tellLook() { for (const f of frames.values()) lookFrame(f); grayMark(); }
-  (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
+  function tellLook(fade) { for (const f of frames.values()) lookFrame(f, fade); grayMark(); }
+  (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(true); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
   const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
-    chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
+    chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(true); };   // (back to Bento OS's look: it follows Bento OS again)
   const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };   // (1.0.482: no size shown)
   store.get(K.pre + "At").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-" + K.key);
@@ -10053,13 +10091,19 @@ function vosChatPopup(K) {
   try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } }); } catch (e) {}
   setTimeout(sendDesks, 3000);
   }
+  // 1.0.483: CLAUDE RELOADED (updated, or turned off and on): its page in the popup ended, and the new one was made while
+  // the extension was still off - the popup stayed empty. Now a new page is made once the extension is on again
+  let reviveN = 0;
+  const revive = (n = 0) => installed().then(on => { if (on) { if (reviveN++ < 8) setTimeout(show, 400); } else if (n < 40) setTimeout(() => revive(n + 1), 750); });
+  try { chrome.management.onEnabled?.addListener(x => { if (x?.id !== CID) return; reviveN = 0; for (const f of frames.values()) try { f.reload(); } catch (e) {} }); } catch (e) {}
   function frameFor(tab) {
     let f = frames.get(tab);
     if (!f) {
       f = document.createElement("webview"); f.className = "vos-chat-frame";
       f.setAttribute("src", K.perTab ? `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}` : `chrome-extension://${CID}/${PAGE}`);
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
-      f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); setTimeout(show, 300); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
+      f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); revive(); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
+      f.addEventListener("contentload", () => { reviveN = 0; });
       f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
       f.addEventListener("loadcommit", e => { if (e.isTopLevel) zoomFrame(f); });

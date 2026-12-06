@@ -297,6 +297,7 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
     if [[ "$(cat "$VIC/mode" 2>/dev/null)" != "$MODE" || ! -e "/Applications/Vivaldi.app/Icon"$'\r' ]]; then
       if [[ "$(osascript -l JavaScript "$VIC/set-icon.js" "$VIC/bento-$MODE.icns" /Applications/Vivaldi.app 2>/dev/null)" == ok ]]; then
         echo "$MODE" > "$VIC/mode"; echo "Vivaldi: the Bento OS icon ($MODE)"
+        pgrep -x Vivaldi >/dev/null && killall Dock 2>/dev/null   # 1.0.483: (the Dock draws a running Vivaldi's new icon)
       else echo "Vivaldi: its icon stays (macOS did not let it change)"; fi
     fi
   fi

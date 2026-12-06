@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.483 (2026-12-06)
+- Claude's popup no longer stays empty after Claude for Vivaldi reloads (updated, or turned off and on): it loads Claude again by itself once Claude is back on.
+- The Claude and ChatGPT popups' light / dark switch dissolves, as an app's does (also when Bento OS's look changes).
+- Vivaldi's Bento OS icon in the Dock now changes with Light / Dark while Vivaldi is open (the Dock is redrawn once the icon changed).
+- A split moved to another Vivaldi window keeps everything it had: each app's look and page size, the window's scale, hidden panes, the app in front, title bar and never-sleep settings.
+
 ## 1.0.482 (2026-12-06)
 - The Claude and ChatGPT popups no longer show the page size in the middle when the gray button is held.
 

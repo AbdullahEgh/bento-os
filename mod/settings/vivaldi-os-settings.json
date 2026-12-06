@@ -93,7 +93,7 @@
     ],
     "vivaldi.panels.position": 1,
     "vivaldi.panels.window_defaults": {
-      "barVisible": true,
+      "barVisible": false,
       "contentVisible": false,
       "width": 463
     },
