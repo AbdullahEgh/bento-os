@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.475 (2026-12-06)
+- Claude in Vivaldi's side panel: one chat per desktop. It made a chat for each app window and swapped chats as the app in front changed, so Claude seemed tied to one tab. Now every app on a desktop shares that desktop's chat, and Claude sees and controls all of its tabs (checked with Claude's own tab list: every app on the desktop, also ones opened later). Another desktop has its own chat. (The Claude widget's popup has worked this way since 1.0.467.)
+
 ## 1.0.474 (2026-12-06)
 - Settings > Claude: "Make Claude for Vivaldi" - for PCs whose company rules block installers ("blocked by group policy"). Nothing is run: Vivaldi downloads Claude from the Chrome Web Store (checked like the installers do: Google's SHA-256, and its key gives Claude's ID), adds Bento's tab group fix and saves "Claude for Vivaldi.zip" in Downloads. Unzip it, then Developer mode > Load Unpacked. The result is the same, file for file, as the installer's.
 - Settings > Claude: the installer lines (Terminal / PowerShell / Command Prompt) moved to a top-right button, as on the Update card.

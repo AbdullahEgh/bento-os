@@ -9935,7 +9935,7 @@ window.vosBeat = window.vosBeat || (() => {
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
   }
   for (const f of document.querySelectorAll("webview.vos-hosted")) {   // 1.0.429: a live update: the open ones go on
-    const tab = Number(/tabId=(\d+)/.exec(f.getAttribute("src") || "")?.[1]); if (tab) { hook(f, tab); frames.set(tab, f); }
+    const tab = Number(/tabId=(\d+)/.exec(f.getAttribute("src") || "")?.[1]); if (tab) { hook(f, tab); frames.set(tab, f); try { chrome.tabs.get(tab, t => { void chrome.runtime.lastError; if (t && !panelDesk.has(tab)) panelDesk.set(tab, { win: t.windowId, ws: wsOfT(t) }); }); } catch (e) {} }
   }
   function sync() {
     const h = slotOf();
@@ -9945,12 +9945,21 @@ window.vosBeat = window.vosBeat || (() => {
     const f = frameFor(h, activeTab);
     for (const g of frames.values()) { const on = g === f; if (g.hasAttribute("data-on") !== on) g.toggleAttribute("data-on", on); }
   }
+  /* 1.0.475: ONE CHAT PER DESKTOP here too (as the Claude widget's popup since 1.0.467). This panel made a chat for every app
+     window and swapped chats as the app in front changed - Claude seemed tied to one tab. Now an app on a desktop that
+     already has a chat shows that chat, and Claude's group holds every tab of the desktop (mod/claude/vos-tabgroups.js),
+     so it sees and uses all of them */
+  const panelDesk = new Map();                                        // chat's tab -> its desktop {win, ws}
+  const wsOfT = t => { try { return JSON.parse(t.vivExtData || "{}").workspaceId ?? null; } catch (e) { return null; } };
   function setActive() {
     chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
       const t = tabs?.[0]; if (chrome.runtime.lastError || !t) return;
       const panelTab = (() => { try { return JSON.parse(t.vivExtData || "{}").panelId != null; } catch (e) { return false; } })();
       if (panelTab || /^chrome-extension:\/\//.test(t.url || "")) return;   // (not a page Claude works on)
-      activeTab = t.id; sync();
+      const ws = wsOfT(t); let id = t.id;
+      if (!frames.has(id)) for (const [k, d] of panelDesk) if (frames.has(k) && d.win === t.windowId && d.ws === ws) { id = k; break; }
+      if (!panelDesk.has(id)) panelDesk.set(id, { win: t.windowId, ws });
+      activeTab = id; sync();
     });
   }
   /* its toolbar button (or shortcut) asks again while its panel is open: closed, as the same button does in Chrome */
@@ -9971,7 +9980,7 @@ window.vosBeat = window.vosBeat || (() => {
     try { vivaldi.extensionActionUtils.onSidePanelActionRequested.addListener(onAsk); } catch (e) {}
     chrome.tabs.onActivated.addListener(setActive);
     chrome.windows.onFocusChanged.addListener(setActive);
-    chrome.tabs.onRemoved.addListener(tab => { const f = frames.get(tab); if (f) { f.remove(); frames.delete(tab); } });
+    chrome.tabs.onRemoved.addListener(tab => { panelDesk.delete(tab); const f = frames.get(tab); if (f) { f.remove(); frames.delete(tab); if (activeTab === tab) { activeTab = null; setActive(); } } });
     setActive();
   }
   start();
