@@ -3298,6 +3298,10 @@
       const part = (title) => { const d = el("div", "lp-set-part"); d.append(el("h4", "lp-set-sub", title)); c.append(d); return d; };
       const p1 = part("In Vivaldi");
       cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
+      manualButton(c, isMac ? "The full installer also makes Claude for Vivaldi and keeps it up to date - copy the line, paste it in Terminal, press Enter:"
+        : "The full installer also makes Claude for Vivaldi and keeps it up to date - copy a line, paste it in PowerShell or Command Prompt, press Enter. Company PCs that block installers: use Make Claude for Vivaldi instead.",
+        () => isMac ? updateLines(window.vosVersion).slice(0, 1)
+          : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Command Prompt", `curl -fsSL -o "%TEMP%\\bento-os.cmd" ${relUrl(window.vosVersion)}BentoOS-Windows.cmd && "%TEMP%\\bento-os.cmd"`]], el, tap);
       // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
       // Vivaldi, like Chrome, lets no program add an extension from a folder - Developer mode and a drag, or Load Unpacked
       const built = window.vosClaudeBuilt;
@@ -3305,18 +3309,38 @@
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); p1.setAttribute("data-ok", ""); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
-        // 1.0.472: not made yet - the line that runs the full installer (it makes Claude for Vivaldi): Terminal on a Mac, PowerShell or
-        // Command Prompt on Windows (the one-line Command Prompt install ran no installer, so its updates never make it)
+        // 1.0.474: NOT MADE YET - "Make Claude for Vivaldi": Vivaldi makes it itself (claudeMake: no installer, nothing run - for PCs
+        // whose company rules block installer scripts) and saves Claude for Vivaldi.zip in Downloads; you unzip it and add the folder.
+        // The full installer's lines (it also makes it, and keeps it up to date) moved to the top-right button, as on the Update card
         if (!built) {
-          const R = relUrl(window.vosVersion);
-          const lines = isMac ? updateLines(window.vosVersion).slice(0, 1)
-            : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Command Prompt", `curl -fsSL -o "%TEMP%\\bento-os.cmd" ${R}BentoOS-Windows.cmd && "%TEMP%\\bento-os.cmd"`]];
-          line.textContent = (window.vosAllInOne && !isMac ? "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. " : "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. ")
-            + "Run the full installer once - copy the line, paste it in " + (isMac ? "Terminal" : "PowerShell or Command Prompt (Start > type its name)") + ", press Enter. Then add Claude here.";
-          for (const [where, text] of lines) btn(where, b => {
-            navigator.clipboard.writeText(text).then(() => { b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = where), 1800); }, () => {});
-          }, where === lines[0][0]);
-          p1.append(btns); return;
+          const unzipLine = isMac ? `ditto -x -k ~/Downloads/"${CLAUDE_ZIP}" ~/Library/"Application Support"/ && open -R ~/Library/"Application Support/Claude for Vivaldi"`
+            : `tar -xf "%USERPROFILE%\\Downloads\\${CLAUDE_ZIP}" -C "%LOCALAPPDATA%" && explorer "%LOCALAPPDATA%\\Claude for Vivaldi"`;
+          const made = async (r) => {
+            line.textContent = `Claude for Vivaldi (Claude ${r.ver}) is saved in Downloads as “${CLAUDE_ZIP}”. Add it to Vivaldi once:`;
+            how.textContent = ""; btns.textContent = "";
+            for (const t of [isMac ? "Double-click the zip in Downloads (or copy the Unzip Line into Terminal) - move the “Claude for Vivaldi” folder where it can stay." :
+                               "Unzip it: right-click the zip > Extract All (or copy the Unzip Line into Command Prompt - it puts the folder in AppData\\Local).",
+                             "Open Extensions, turn on Developer mode, click Load Unpacked and choose the “Claude for Vivaldi” folder.",
+                             "If Developer mode is greyed out, your company's Vivaldi rules don't allow it."]) how.append(el("li", "", t));
+            btn("Open Extensions", () => open("vivaldi://extensions"), true);
+            if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
+            btn("Copy Unzip Line", b => navigator.clipboard.writeText(unzipLine).then(() => { b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = "Copy Unzip Line"), 1800); }, () => {}));
+            btn("Make Again", () => make());
+            p1.append(how, btns);
+          };
+          const make = async () => {
+            how.textContent = ""; btns.textContent = "";
+            const b = btn("Making…", () => {}, true); b.disabled = true; p1.append(btns);
+            try { made(await claudeMake(t => (line.textContent = t))); }
+            catch (e) { line.textContent = "Couldn't make Claude for Vivaldi: " + (e?.message || e) + ". Try again in a moment."; btns.textContent = ""; btn("Try Again", () => make(), true); p1.append(btns); }
+          };
+          vstore.get("vosClaudeMade").then(r => {
+            if (r?.ver && !c.__making) return made(r);
+            line.textContent = (window.vosAllInOne && !isMac ? "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. " : "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. ")
+              + "Make it here: Vivaldi downloads Claude from the Chrome Web Store, adds Bento's fix and saves it in Downloads - no installer runs, so it works on company " + (isMac ? "Macs" : "PCs") + " too.";
+            btns.textContent = ""; btn("Make Claude for Vivaldi", () => make(), true); p1.append(btns);
+          });
+          return;
         }
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
@@ -3366,24 +3390,8 @@
       c.append(line, b);
       // 1.0.471: UPDATE BY HAND - the small button at the top right (as on the update notice): the one line to copy. On Windows the
       // PowerShell line is the full installer (it also makes Claude for Vivaldi, which the one-line Command Prompt way can't)
-      { c.classList.add("lp-set-updcard");
-        const man = el("button", "lp-set-manual"); man.type = "button"; man.title = "Install or update by hand"; man.setAttribute("aria-label", "Install or update by hand");
-        man.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 10l2.5 2.2-2.5 2.2M12.5 15h4"/></svg>';
-        const row = el("div", "lp-set-copyrow"); row.hidden = true;
-        const fill = () => {
-          row.textContent = "";
-          row.append(el("p", "lp-set-copycap", isMac ? "Copy the line, paste it in Terminal, press Enter:" : "Copy a line and paste it - PowerShell runs the full installer (it also makes Claude for Vivaldi); Command Prompt is for PCs that block PowerShell:"));
-          for (const [where, text] of updateLines(tag || window.vosVersion)) {
-            const cb = el("button", "lp-set-btn", where); cb.type = "button";
-            tap(cb, async () => {
-              try { await navigator.clipboard.writeText(text); } catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-              cb.textContent = "Copied ✓"; setTimeout(() => (cb.textContent = where), 1800);
-            });
-            row.append(cb);
-          }
-        };
-        tap(man, () => { if (row.hidden) fill(); row.hidden = !row.hidden; man.toggleAttribute("data-on", !row.hidden); });
-        c.append(man, row); }
+      manualButton(c, isMac ? "Copy the line, paste it in Terminal, press Enter:" : "Copy a line and paste it - PowerShell runs the full installer (it also makes Claude for Vivaldi); Command Prompt is for PCs that block PowerShell:",
+        () => updateLines(tag || window.vosVersion), el, tap);
       // 1.0.433: Automatic Updates and Beta Updates (read by the background updater too), and the Update Log
       for (const [k, label, sub] of [["bento-os-auto-update", "Automatic Updates", "New versions install by themselves"], ["bento-os-beta", "Beta Updates", "Get new versions early"]]) {
         const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"), tx = el("span", "lp-set-rowtext");
@@ -3590,6 +3598,122 @@
       ? [["Terminal", `curl -fsSL ${R}BentoOS-Mac.command -o /tmp/bento-os.command && bash /tmp/bento-os.command`]]
       : [["PowerShell", `irm ${R}BentoOS-Windows.cmd -OutFile $env:TEMP\\bento-os.cmd; & $env:TEMP\\bento-os.cmd`],
          ["Command Prompt", `curl -L -o "%USERPROFILE%\\Downloads\\BentoOS-Windows-Manual.zip" ${R}BentoOS-Windows-Manual.zip & ` + MANUAL_LINE]];
+  }
+  /* 1.0.474: CLAUDE FOR VIVALDI, MADE IN VIVALDI - for PCs whose company rules let no installer script run (AppLocker: "blocked by
+     group policy"). Nothing is run: Vivaldi downloads Claude from Google's Chrome Web Store (checked the installers' way: Google's
+     SHA-256 of it, and its key gives Claude's ID), adds Bento's tab group fix (vos-tabgroups.js, from this version's own release)
+     and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
+     by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
+  const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  async function unzip(u, want = () => true) {     // a zip's files: name -> bytes (stored or deflated; the central directory is the truth)
+    const v = new DataView(u.buffer, u.byteOffset, u.byteLength), out = new Map(), dec = new TextDecoder();
+    let e = u.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("not a zip");
+    let p = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true);
+    for (let i = 0; i < n; i++) {
+      if (v.getUint32(p, true) !== 0x02014b50) throw new Error("bad zip");
+      const meth = v.getUint16(p + 10, true), csz = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+      const name = dec.decode(u.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+      if (name.endsWith("/") || !want(name)) continue;
+      const d0 = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u.subarray(d0, d0 + csz);
+      if (meth === 0) out.set(name, raw.slice());
+      else if (meth === 8) out.set(name, new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()));
+      else throw new Error("zip method " + meth);
+    }
+    return out;
+  }
+  function zipStore(files) {                       // name -> bytes, into one plain (stored) zip
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    for (const [name, data] of files) {
+      const nb = enc.encode(name), c = crc32(data), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, 0, true); h.setUint16(12, 0x5021, true);
+      h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x5021, true);
+      ch.setUint32(16, c, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+      parts.push(h, nb, data); cen.push(ch, nb); off += 30 + nb.length + data.length;
+    }
+    const csz = cen.reduce((s, x) => s + x.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.size, true); end.setUint16(10, files.size, true); end.setUint32(12, csz, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, end], { type: "application/zip" });
+  }
+  function crxFields(b, p, end) {                  // a CRX3 header (protobuf): its length-delimited fields [number, start, length]
+    const o = [], vint = () => { let x = 0, s = 0, c; do { c = b[p++]; x += (c & 127) * 2 ** s; s += 7; } while (c & 128); return x; };
+    while (p < end) { const t = vint(), w = t % 8; if (w === 2) { const l = vint(); o.push([Math.floor(t / 8), p, l]); p += l; } else if (w === 0) vint(); else throw new Error("not a CRX3 header"); }
+    return o;
+  }
+  const extId = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 16)].map(x => String.fromCharCode(97 + (x >> 4), 97 + (x & 15))).join("");
+  const hex = async u => [...new Uint8Array(await crypto.subtle.digest("SHA-256", u))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const b64 = u => { let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  async function claudeMake(say = () => {}) {
+    const get = async (url, what) => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(what + ": " + r.status); return r; };
+    say("Asking Google for the newest Claude…");
+    const pv = (navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || "145.0.0.0";
+    const x = await (await get(`https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=${pv}&x=id%3D${CLAUDE_ID}%26v%3D0.0.0%26uc`, "Google")).text();
+    const url = (x.match(/codebase="([^"]+)"/) || [])[1], sha = (x.match(/hash_sha256="([0-9a-f]+)"/) || [])[1], ver = (x.match(/<updatecheck[^>]*\sversion="([0-9.]+)"/) || [])[1];
+    if (!/^https:\/\//.test(url || "") || !sha || !ver) throw new Error("Google sent no Claude download");
+    say(`Downloading Claude ${ver}…`);
+    const crx = new Uint8Array(await (await get(url, "Claude download")).arrayBuffer());
+    if (await hex(crx) !== sha) throw new Error("the download does not match Google's fingerprint");
+    const dv = new DataView(crx.buffer);
+    if (String.fromCharCode(...crx.subarray(0, 4)) !== "Cr24" || dv.getUint32(4, true) !== 3) throw new Error("not a CRX3");
+    const hl = dv.getUint32(8, true); let cid = "", key = null;
+    for (const [n, s, l] of crxFields(crx, 12, 12 + hl)) {
+      if (n === 10000) for (const [m, s2, l2] of crxFields(crx, s, s + l)) { if (m === 1) cid = [...crx.subarray(s2, s2 + l2)].map(b => String.fromCharCode(97 + (b >> 4), 97 + (b & 15))).join(""); }
+      if (n === 2) for (const [m, s2, l2] of crxFields(crx, s, s + l)) { if (m === 1 && !key) { const k = crx.slice(s2, s2 + l2); if (await extId(k) === CLAUDE_ID) key = k; } }
+    }
+    if (cid !== CLAUDE_ID || !key) throw new Error("this download is not Claude");
+    say("Adding Bento's fix…");
+    const files = await unzip(crx.subarray(12 + hl), n => !n.startsWith("_metadata/"));
+    const rel = await unzip(new Uint8Array(await (await get(relUrl(window.vosVersion) + "BentoOS-Windows.zip", "Bento OS release")).arrayBuffer()), n => n.endsWith("mod/claude/vos-tabgroups.js"));
+    const shim = [...rel.values()][0]; if (!shim) throw new Error("Bento's fix is missing from the release");
+    const dec = new TextDecoder(), enc = new TextEncoder(), txt = n => dec.decode(files.get(n)).replace(/^﻿/, "");
+    const m = JSON.parse(txt("manifest.json"));
+    m.key = m.key || b64(key); m.name = "Claude for Vivaldi"; delete m.update_url;   // (the same ID and sign-in; loaded from the folder, never swapped for the store one)
+    if (m.externally_connectable && typeof m.externally_connectable === "object") { const ids = m.externally_connectable.ids = m.externally_connectable.ids || []; if (!ids.includes("mpognobbkildjkofajifpdfhcoklimli")) ids.push("mpognobbkildjkofajifpdfhcoklimli"); }
+    files.set("manifest.json", enc.encode(JSON.stringify(m, null, 2)));
+    const sw = m.background?.service_worker?.replace(/^\//, ""); if (!sw || !files.has(sw)) throw new Error("this Claude version is not as expected");
+    if (!txt(sw).includes("vos-tabgroups")) files.set(sw, enc.encode((m.background.type === "module" ? 'import "/vos-tabgroups.js";\n' : 'importScripts("/vos-tabgroups.js");\n') + txt(sw)));
+    for (const n of [...files.keys()].filter(n => !n.includes("/") && /\.html$/i.test(n))) {
+      let t = txt(n); if (t.includes("vos-tabgroups")) continue;
+      t = /<head[^>]*>/i.test(t) ? t.replace(/(<head[^>]*>)/i, '$1\n    <script src="/vos-tabgroups.js"></script>') : '<script src="/vos-tabgroups.js"></script>\n' + t;
+      files.set(n, enc.encode(t));
+    }
+    files.set("vos-tabgroups.js", shim);
+    say("Saving Claude for Vivaldi.zip…");
+    const zipped = zipStore(new Map([...files].map(([n, d]) => ["Claude for Vivaldi/" + n, d])));
+    const href = URL.createObjectURL(zipped); setTimeout(() => URL.revokeObjectURL(href), 120000);
+    const id = await new Promise(res => {
+      if (!chrome.downloads?.download) return res(null);
+      chrome.downloads.download({ url: href, filename: CLAUDE_ZIP, conflictAction: "overwrite", saveAs: false }, i => { void chrome.runtime.lastError; res(i ?? null); });
+    });
+    if (id == null) { const a = document.createElement("a"); a.href = href; a.download = CLAUDE_ZIP; document.body.appendChild(a); a.click(); a.remove(); }
+    vstore.set("vosClaudeMade", { ver, at: Date.now(), id });
+    return { ver, id, size: zipped.size, files: files.size };
+  }
+  window.vosClaudeMake = claudeMake;
+  // 1.0.474: the small top-right button of a Settings card (Update, Claude): the lines to copy, shown on a click
+  function manualButton(c, cap, lines, el, tap) {    // (el, tap: the Settings page's own helpers)
+    c.classList.add("lp-set-updcard");
+    const man = el("button", "lp-set-manual"); man.type = "button"; man.title = "Install or update by hand"; man.setAttribute("aria-label", "Install or update by hand");
+    man.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 10l2.5 2.2-2.5 2.2M12.5 15h4"/></svg>';
+    const row = el("div", "lp-set-copyrow"); row.hidden = true;
+    const fill = () => {
+      row.textContent = ""; row.append(el("p", "lp-set-copycap", cap));
+      for (const [where, text] of lines()) {
+        const cb = el("button", "lp-set-btn", where); cb.type = "button";
+        tap(cb, async () => {
+          try { await navigator.clipboard.writeText(text); } catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+          cb.textContent = "Copied ✓"; setTimeout(() => (cb.textContent = where), 1800);
+        });
+        row.append(cb);
+      }
+    };
+    tap(man, () => { if (row.hidden) fill(); row.hidden = !row.hidden; man.toggleAttribute("data-on", !row.hidden); });
+    c.append(man, row);
+    return row;
   }
   const newer = (a, b) => {                        // is version a newer than b?
     const x = String(a).replace(/^v/, "").split(".").map(Number), y = String(b).split(".").map(Number);

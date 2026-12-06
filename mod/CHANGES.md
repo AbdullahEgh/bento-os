@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.474 (2026-12-06)
+- Settings > Claude: "Make Claude for Vivaldi" - for PCs whose company rules block installers ("blocked by group policy"). Nothing is run: Vivaldi downloads Claude from the Chrome Web Store (checked like the installers do: Google's SHA-256, and its key gives Claude's ID), adds Bento's tab group fix and saves "Claude for Vivaldi.zip" in Downloads. Unzip it, then Developer mode > Load Unpacked. The result is the same, file for file, as the installer's.
+- Settings > Claude: the installer lines (Terminal / PowerShell / Command Prompt) moved to a top-right button, as on the Update card.
+- Windows installer: Claude for Vivaldi read the version of Google's answer wrongly (the XML header's "1.0"), so a newer Claude was never downloaded once one was kept.
+
 ## 1.0.473 (2026-12-06)
 - Desktop: an app, or a search (address, web search or a suggestion), now opens its window at once. From the empty desktop it took over the hidden Start Page tab, and no window showed until the site had loaded - a slow site or a redirecting bookmark looked like the first click (or Enter) did nothing.
 

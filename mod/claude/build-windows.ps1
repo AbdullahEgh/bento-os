@@ -53,7 +53,7 @@ try {
     $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'BentoOS'
     $x = $wc.DownloadString("https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3D$id%26v%3D0.0.0%26uc")
     $u = [regex]::Match($x, 'codebase="([^"]+)"').Groups[1].Value; $h = [regex]::Match($x, 'hash_sha256="([0-9a-f]+)"').Groups[1].Value
-    $v = [regex]::Match($x, ' version="([0-9.]+)"').Groups[1].Value
+    $v = [regex]::Match($x, '<updatecheck[^>]*\sversion="([0-9.]+)"').Groups[1].Value   # (1.0.474: Claude's version - not the XML header's version="1.0")
     if ($u -like 'https://*' -and $h -and $v -and [version]$v -gt $have) {
       $t2 = Join-Path $env:TEMP ('BentoOS-crx-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $t2 | Out-Null
       try {
