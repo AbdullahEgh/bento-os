@@ -164,6 +164,13 @@ if (-not $TestProfile -and -not $SettingsOnly -and -not $Uninstall -and (Test-Pa
 }
 $udArg = if ($TestProfile) { "--user-data-dir=`"$TestProfile`" " } else { '' }   # (one string: Windows PowerShell 5 joins a list's quoted items without a space)
 Write-Host "Vivaldi: $res"
+# 1.0.469: Vivaldi installed for all users (Program Files) needs administrator rights to change - found out BEFORE Vivaldi is
+# closed, so a failed install never leaves it closed. And where Vivaldi is, noted for the updater and the Bento OS link
+if (-not $TestProfile -and -not $SettingsOnly) {
+  try { $wt = Join-Path $res '.bento-write-test'; [IO.File]::WriteAllText($wt, ''); Remove-Item $wt -Force }
+  catch { throw "NO ACCESS: Vivaldi is installed for all users ($app). Run this installer as administrator (right-click > Run as administrator), or install Vivaldi for your account only." }
+  try { New-Item -ItemType Directory -Force (Join-Path $userData 'VivaldiOS') | Out-Null; Set-Content -Path (Join-Path $userData 'VivaldiOS\app.path') -Value $app } catch {}
+}
 
 # the Vivaldi processes of this profile only (a test profile: never the Vivaldi you have open)
 function Get-ProfileVivaldi {
@@ -251,17 +258,20 @@ function Register-AutoUpdate {
     if (-not (Test-Path $src)) { return }
     $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
     $au = Join-Path $vo 'auto-update-windows.ps1'; Copy-Item $src $au -Force
+    # 1.0.469: the Update Now link first, on its own - a task that can't be made no longer takes it down too
+    try {
+      # 1.0.451: UPDATE NOW in the background - Bento OS opens vivaldios://update, Windows runs the same checked updater, now,
+      # without a window (Vivaldi asks once whether to open it: Always allow). Your account only (HKCU), no admin rights
+      $k = 'HKCU:\Software\Classes\vivaldios'
+      New-Item -Path "$k\shell\open\command" -Force | Out-Null
+      Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Bento OS Update'; Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
+      Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`" -Now"
+    } catch { Write-Host "(Update Now link: not set up - $($_.Exception.Message))" }
     $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`""
-    $trg = @((New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)), (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME))
+    $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)   # 1.0.469: no logon trigger (it can need admin rights); missed runs: StartWhenAvailable
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
     Register-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Action $act -Trigger $trg -Settings $set -Force | Out-Null
-    # 1.0.451: UPDATE NOW in the background - Bento OS opens vivaldios://update, Windows runs the same checked updater, now,
-    # without a window (Vivaldi asks once whether to open it: Always allow). Your account only (HKCU), no admin rights
-    $k = 'HKCU:\Software\Classes\vivaldios'
-    New-Item -Path "$k\shell\open\command" -Force | Out-Null
-    Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Bento OS Update'; Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
-    Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`" -Now"
-    Write-Host 'automatic updates: checking every 2 minutes'
+    Write-Host 'automatic updates: on (GitHub checked every 30 minutes)'
   } catch { Write-Host "(automatic updates: not set up - $($_.Exception.Message))" }
 }
 $wasOpen = [bool](Get-ProfileVivaldi)

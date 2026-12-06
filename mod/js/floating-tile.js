@@ -7583,6 +7583,7 @@ window.vosBeat = window.vosBeat || (() => {
   function closeWsStrip(instant, keepMission) {
     if (!wsStrip) return;
     const st = wsStrip; wsStrip = null; wsClosedAt = Date.now();
+    if (st.contains(document.activeElement)) try { st.__prevFocus?.isConnected && st.__prevFocus.focus({ preventScroll: true }); } catch (e) {}   // 1.0.469: the keyboard back where it was
     if (!keepMission) missionMode(null, instant);                    // a swipe: the small windows slide out as they are
     if (instant) {                                                  // a swipe follows: gone at once
       st.__back?.remove(); closeWsMenu(); st.remove();
@@ -7600,6 +7601,16 @@ window.vosBeat = window.vosBeat || (() => {
   // a click outside the strip closes it - its own right-click menu and the Workspaces button are not outside
   const wsOut = ev => { if (wsStrip && ev.target !== wsStrip.__back && !wsStrip.contains(ev.target) && !ev.target?.closest?.(WS_BTN + ", .vos-ws-menu, .vos-chain-vosmission")) closeWsStrip(); };   // (1.0.405: the Mission Control button is not outside - pressed, it closed it and its click opened it again; now its click closes it)
   const wsKey = ev => {
+    // 1.0.469: the keyboard - Enter or Space opens the desktop in focus, the arrows go along the row (Esc below closes)
+    const fc = document.activeElement, card = wsStrip && fc?.classList?.contains("vos-ws-card") && wsStrip.contains(fc) ? fc : null;
+    if (card && !ev.target?.closest?.("input, textarea, [contenteditable]")) {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); card.click(); return; }
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        const all = [...wsStrip.querySelectorAll(".vos-ws-card")], i = all.indexOf(card) + (ev.key === "ArrowRight" ? 1 : -1);
+        if (all[i]) { ev.preventDefault(); ev.stopPropagation(); all[i].focus(); }
+        return;
+      }
+    }
     if (ev.key !== "Escape" || !wsStrip) return;
     ev.preventDefault(); ev.stopPropagation();
     if (wsMenuEl) closeWsMenu(); else closeWsStrip();             // the menu first, then the strip
@@ -7790,6 +7801,7 @@ window.vosBeat = window.vosBeat || (() => {
     setTimeout(() => addEventListener("pointerdown", wsOut, true));
     { const born = opts?.born != null ? row.querySelector(`.vos-ws-card[data-ws="${CSS.escape(String(opts.born))}"]`) : null;
       const cur = born || row.querySelector("[data-current]");       // the current (or the new) desktop in view (the row only scrolls itself)
+      wsStrip.__prevFocus = document.activeElement; try { cur?.focus({ preventScroll: true }); } catch (e) {}   // 1.0.469: the keyboard starts here
       if (cur && row.scrollWidth > row.clientWidth) row.scrollLeft = cur.offsetLeft - (row.clientWidth - cur.offsetWidth) / 2;
       born?.animate([{ transform: "scale(0.6)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.15)" }); }   // 1.0.401 perf: x0.75 (was 320)
   }
@@ -9813,7 +9825,7 @@ window.vosBeat = window.vosBeat || (() => {
      Back on that desktop: its sleeping windows wake (reload) at once, the front one first. vstore "vosSleepMin": minutes
      (0: off) */
   {
-    let SLEEP_MIN = 10;
+    let SLEEP_MIN = 0;                               // 1.0.469: off until you choose a time (a sleeping page loses what you typed and drops a quiet call)
     vstore.get("vosSleepMin").then(v => { if (Number.isFinite(+v) && v !== undefined && v !== null) SLEEP_MIN = Math.max(0, +v); });
     const deskVisit = new Map();                     // desktop -> when it was last shown
     let wsLast;
@@ -9846,7 +9858,7 @@ window.vosBeat = window.vosBeat || (() => {
           const seen = deskVisit.get(String(ws));
           if (seen == null) { deskVisit.set(String(ws), now); continue; }   // (not known yet: from now on)
           if (now - seen < SLEEP_MIN * 60000) continue;
-          if (t.active || t.discarded || t.audible || t.autoDiscardable === false || pip.includes(k) || panelTabs.has(k) || !isSite(t.url)) continue;
+          if (t.active || t.discarded || t.audible || t.mutedInfo?.muted || t.status !== "complete" || t.autoDiscardable === false || pip.includes(k) || panelTabs.has(k) || !isSite(t.url)) continue;
           if (keepAwake.has(k) || keepAwake.has(String(winOf(k) || ""))) continue;   // (its Mission Control menu: Keep Awake)
           n++; slept.add(k);
           try { chrome.tabs.discard(t.id, () => void chrome.runtime.lastError); } catch (e) {}

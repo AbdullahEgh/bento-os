@@ -1202,7 +1202,7 @@
     addEventListener("keydown", key, true);
     (document.getElementById("browser") || document.body).appendChild(sheet);
     box.animate([{ transform: "scale(1.15)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });   /* 1.0.401 perf: 220 -> 160 */
-    setTimeout(() => ok.focus(), 30);
+    setTimeout(() => no.focus(), 30);   // 1.0.469: Cancel - Enter never deletes by itself
   }
   function iosAlert(title, msg, okLabel, onOk) {
     closeSheet();
@@ -1225,7 +1225,7 @@
     lp.layer.appendChild(sheet);
     box.animate([{ transform: "scale(1.15)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });   /* 1.0.401 perf: 220 -> 160 */
     lp.sheet = sheet; lp.layer.setAttribute("data-raised", "");
-    setTimeout(() => ok.focus(), 30);
+    setTimeout(() => no.focus(), 30);   // 1.0.469: Cancel - Enter never deletes by itself
   }
   function delBadge(run) {                          // the ⊖ on every icon and widget in editing mode
     const d = document.createElement("span");
@@ -1234,15 +1234,29 @@
     d.addEventListener("click", ev => { ev.stopPropagation(); run(); });
     return d;
   }
+  // 1.0.469: a delete can be undone - the notice after it has Undo (8 s): the bookmark (or the folder and all in it) comes back where it was
+  function bmRestore(node, parentId, index) {
+    return new Promise(res => chrome.bookmarks.create({ parentId, index, title: node.title, ...(node.url ? { url: node.url } : {}) }, async made => {
+      if (chrome.runtime.lastError || !made) return res();
+      for (const [i, k] of (node.children || []).entries()) await bmRestore(k, made.id, i);
+      res();
+    }));
+  }
+  // Vivaldi puts a deleted bookmark in its Trash: Undo moves that one back (its nickname, speed dial... kept); else made again
+  function bmUndo(snap) {
+    chrome.bookmarks.get(snap.id, got => {
+      if (!chrome.runtime.lastError && got?.[0]) chrome.bookmarks.move(snap.id, { parentId: snap.parentId, index: snap.index }, () => { if (chrome.runtime.lastError) bmRestore(snap, snap.parentId, snap.index); });
+      else bmRestore(snap, snap.parentId, snap.index);
+    });
+  }
   function askDelete(n) {
-    if (isFolder(n)) {
-      const c = flat(items(n)).length;
-      iosAlert(`Delete "${nameOf(n)}"?`, `The folder and its ${c} bookmark${c === 1 ? "" : "s"} will be deleted.`, "Delete",
-               () => chrome.bookmarks.removeTree(n.id, () => void chrome.runtime.lastError));
-    } else {
-      iosAlert(`Delete "${nameOf(n)}"?`, "This bookmark will be deleted.", "Delete",
-               () => chrome.bookmarks.remove(n.id, () => void chrome.runtime.lastError));
-    }
+    const folder = isFolder(n), c = folder ? flat(items(n)).length : 0, name = nameOf(n);
+    iosAlert(`Delete "${name}"?`, folder ? `The folder and its ${c} bookmark${c === 1 ? "" : "s"} will be deleted.` : "This bookmark will be deleted.", "Delete",
+      () => chrome.bookmarks.getSubTree(n.id, tree => {
+        const snap = !chrome.runtime.lastError && tree?.[0];
+        const done = () => { if (chrome.runtime.lastError) return; if (snap) updateNotice(null, `"${name}" deleted`, folder ? "The folder and everything in it." : "", false, null, ["Undo", () => bmUndo(snap)]); };
+        folder ? chrome.bookmarks.removeTree(n.id, done) : chrome.bookmarks.remove(n.id, done);
+      }));
   }
 
   /* ---------------- editing mode: long-press, like iOS ---------------- */
@@ -3260,7 +3274,7 @@
       isDarkNow().then(d => paint(!!d));
     }
     if (window.vosSleepMin) {
-      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time.", "sleep");
+      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time. A sleeping app reloads when you come back, so text you typed in it is lost. Off unless you pick a time.", "sleep");
       choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
     }
     {
@@ -3760,7 +3774,7 @@
     x.addEventListener("click", ev => { ev.stopPropagation(); ev.preventDefault(); close(); });
     n.appendChild(x);
   }
-  function updateNotice(tag, title, sub, install, steps) {        // (1.0.454: steps - a list, and it stays until closed)
+  function updateNotice(tag, title, sub, install, steps, act) {        // (1.0.454: steps - a list, and it stays until closed)
     updEl?.remove();
     const n = document.createElement("div");
     n.className = "vos-upd vos-vars";
@@ -3811,6 +3825,7 @@
         n.appendChild(man);
       }
     } else if (!steps) n.__later = 8000;                            // (a message: it goes by itself)
+    if (act) btn(act[0], () => { close(); act[1](); }, "vos-upd-main");   // 1.0.469: one action (Undo)
     if (row.childElementCount) n.appendChild(row);
     if (n.__copy) n.appendChild(n.__copy);                          // copying: the last row, apart from Update Now
     n.addEventListener("pointerdown", ev => ev.stopPropagation());

@@ -12,22 +12,33 @@ $userData = Split-Path $vo -Parent
 $log = Join-Path $vo 'auto-update.log'
 function Say($t) { try { Add-Content -Path $log -Value "$(Get-Date -Format s) $t" } catch {} }
 try {
-  Add-Type -AssemblyName System.Web.Extensions
-  $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = [int]::MaxValue; $js.RecursionLimit = 1000
-  $flags = $null
-  try { $flags = $js.DeserializeObject([IO.File]::ReadAllText((Join-Path $userData 'Default\Preferences')))['vivaldi']['context_dialogs']['seen'] } catch {}
-  $flag = { param($k) if ($flags -and $flags.ContainsKey($k)) { $flags[$k] } else { $null } }
+  # 1.0.469: Bento OS's notes found by a quick text search (Vivaldi writes Preferences as one compact line) - no parsing it all
+  $prefs = ''; try { $prefs = [IO.File]::ReadAllText((Join-Path $userData 'Default\Preferences')) } catch {}
+  $flag = { param($k) $m = [regex]::Match($prefs, '"' + [regex]::Escape($k) + '":(true|false)'); if ($m.Success) { $m.Groups[1].Value -eq 'true' } else { $null } }
   if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)
   $app = Join-Path (Split-Path $userData -Parent) 'Application'
+  $ap = Join-Path $vo 'app.path'; if (Test-Path $ap) { $p0 = (Get-Content $ap -Raw).Trim(); if ($p0 -and (Test-Path $p0)) { $app = $p0 } }   # 1.0.469: where the installer found Vivaldi (Program Files too)
   $ver = Get-ChildItem $app -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\window.html')) } |
     Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
   if (-not $ver) { exit 0 }
   $vjs = Join-Path $ver.FullName 'resources\vivaldi\custom-version.js'
   # 1.0.459: no Bento OS in this Vivaldi (Vivaldi updated itself): with Vivaldi closed, the newest Bento OS goes back in now
   $missing = -not (Test-Path $vjs)
-  if ($missing -and @(Get-Process vivaldi -ErrorAction SilentlyContinue).Count) { exit 0 }
+  # 1.0.469: Vivaldi open without Bento OS: asked (at most every 12 hours) - Restart closes Vivaldi, puts Bento OS back and opens
+  # it again with your tabs (launch-windows.ps1 -Restart); Later: Bento OS comes back once Vivaldi is closed
+  if ($missing -and @(Get-Process vivaldi -ErrorAction SilentlyContinue).Count) {
+    $askd = Join-Path $vo 'repair.asked'; $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($Now -or -not (Test-Path $askd) -or ($t0 - [long]((Get-Content $askd -Raw).Trim())) -gt 43200) {
+      Set-Content -Path $askd -Value $t0; Say 'Vivaldi open without Bento OS: asked to restart'
+      Add-Type -AssemblyName System.Windows.Forms
+      $a = [System.Windows.Forms.MessageBox]::Show('Vivaldi updated itself, and Bento OS is not in it yet. Restart Vivaldi now to put Bento OS back? Your windows and tabs come back.', 'Bento OS', 'YesNo', 'Information')
+      $lw = Join-Path $vo 'launch-windows.ps1'
+      if ($a -eq 'Yes' -and (Test-Path $lw)) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart }
+    }
+    exit 0
+  }
   $vt = if ($missing) { '' } else { [IO.File]::ReadAllText($vjs) }
   $have = if ($missing) { '0.0.0' } else { [regex]::Match($vt, 'vosVersion = "([0-9.]+)"').Groups[1].Value }
   $repo = [regex]::Match($vt, 'vosRepo = "([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"').Groups[1].Value
@@ -35,6 +46,10 @@ try {
   if ((& $flag 'bento-os-beta') -eq $true) { $repo = 'AbdullahEgh/bento-os-beta' }
   if (-not $have) { exit 0 }
 
+  # 1.0.469: GitHub is asked at most every 30 minutes (Update Now: at once)
+  $chk = Join-Path $vo 'auto-update.checked'; $tCheck = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()   # (not $now: PowerShell names ignore case - that is -Now)
+  if (-not $Now -and -not $missing -and (Test-Path $chk)) { try { if ($tCheck - [long](Get-Content $chk -Raw).Trim() -lt 1800) { exit 0 } } catch {} }
+  Set-Content -Path $chk -Value $tCheck
   # the newest release: where GitHub's "latest" link points (…/tag/v1.2.3)
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   $rq = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest"); $rq.Method = 'HEAD'; $rq.AllowAutoRedirect = $false; $rq.Timeout = 20000; $rq.UserAgent = 'BentoOS-Updater'
@@ -46,9 +61,11 @@ try {
   $tried = Join-Path $vo 'auto-update.tried'
   if (-not $Now -and (Test-Path $tried)) {
     $t = (Get-Content $tried -Raw).Trim().Split(' ')
-    if ($t[0] -eq $v -and ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$t[1]) -lt 1800 -and (Get-Process vivaldi -ErrorAction SilentlyContinue)) { exit 0 }
+    $open = [bool](Get-Process vivaldi -ErrorAction SilentlyContinue)   # 1.0.469: a failed try with Vivaldi closed waits too
+    if ($t[0] -eq $v -and ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$t[1]) -lt 1800 -and ($open -or ($t.Count -gt 2 -and $t[2] -eq 'closed'))) { exit 0 }
   }
-  Set-Content -Path $tried -Value "$v $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+  $how = if (Get-Process vivaldi -ErrorAction SilentlyContinue) { 'open' } else { 'closed' }
+  Set-Content -Path $tried -Value "$v $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) $how"
 
   $kg = Join-Path $env:WINDIR 'System32\OpenSSH\ssh-keygen.exe'
   if (-not (Test-Path $kg)) { Say "no ssh-keygen: $v left for Update Now"; exit 0 }   # (no way to check the signature: nothing installed)

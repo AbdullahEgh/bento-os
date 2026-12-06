@@ -4,6 +4,14 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.469 (2026-12-06)
+- Deleting an app or folder in the Launchpad: Cancel is the button in focus (Enter no longer deletes), and Undo puts it back where it was.
+- App Sleep is off until you pick a time in Settings, and it never puts a muted or still-loading page to sleep.
+- Automatic Updates ask GitHub at most every 30 minutes (Mac and PC), and read Vivaldi's settings far more lightly.
+- Windows: Vivaldi installed for all users gets a clear "run as administrator" message before anything is closed; updates and the Bento OS link find Vivaldi there too; if Vivaldi updated itself while open, Bento OS asks to restart it.
+- Keyboard: the desktops row opens on the current desktop (arrows move, Enter opens, Esc closes); buttons show a focus ring; window buttons are easier to hit.
+- Reduce Motion keeps the clock's seconds, the update bar and the timer alert moving.
+
 ## 1.0.468 (2026-12-06)
 - Claude popup: the gray button's icon is a circle again (smaller when the chat's page is smaller).
 

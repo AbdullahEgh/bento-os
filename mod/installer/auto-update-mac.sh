@@ -7,7 +7,8 @@ set -u
 UD="$HOME/Library/Application Support/Vivaldi"; VO="$UD/VivaldiOS"; P="$UD/Default/Preferences"
 RES="/Applications/Vivaldi.app/Contents/Frameworks/Vivaldi Framework.framework/Versions/Current/Resources/vivaldi"
 UPD="$HOME/Applications/Vivaldi OS Updater.app"
-flag() { plutil -extract "vivaldi.context_dialogs.seen.$1" raw -o - "$P" 2>/dev/null; }
+# 1.0.469: a quick text search (Vivaldi writes Preferences as one compact line) - no parsing the whole file each time
+flag() { grep -oE "\"$1\":(true|false)" "$P" 2>/dev/null | head -1 | cut -d: -f2; }
 # 1.0.462/463: VIVALDI'S BENTO OS ICON FOLLOWS BENTO OS'S LOOK - Bento OS's own Light / Dark (it notes it in Vivaldi's Preferences
 # as bento-os-dark; it follows the Mac unless you chose the other look), else the Mac's. Vivaldi OS Updater changes it (macOS
 # lets only it change Vivaldi). "icon": only this - run by com.vivaldios.icon each time Vivaldi's Preferences change (seconds)
@@ -41,6 +42,10 @@ if [[ -f "$VO/repaired-while-open" ]]; then
   exit 0
 fi
 icon_check
+# 1.0.469: GitHub is asked at most every 30 minutes (the check above, for a missing Bento OS, stays every 2 minutes).
+# Update Now does not wait: it starts Vivaldi OS Updater itself
+C="$VO/auto-update.checked"; (( $(date +%s) - $(cat "$C" 2>/dev/null || echo 0) < 1800 )) && exit 0
+mkdir -p "$VO"; date +%s > "$C"
 have="$(sed -n 's/.*vosVersion = "\([0-9.]*\)".*/\1/p' "$RES/custom-version.js")"
 repo="$(sed -n 's/.*vosRepo = "\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*/\1/p' "$RES/custom-version.js")"; repo="${repo:-AbdullahEgh/bento-os}"
 [[ "$(flag bento-os-beta)" == true ]] && repo="AbdullahEgh/bento-os-beta"
@@ -48,9 +53,10 @@ url="$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' "https://git
 v="${url##*/}"; v="${v#v}"
 [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ && -n "$have" && "$v" != "$have" ]] || exit 0
 [[ "$(printf '%s\n%s\n' "$have" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$v" ]] || exit 0
-# the same version tried less than 30 minutes ago (it needed a restart, or failed): again only once Vivaldi is closed
-S="$VO/auto-update.tried"
-if [[ "$(cut -d' ' -f1 "$S" 2>/dev/null)" == "$v" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < 1800 )) && pgrep -x Vivaldi >/dev/null; then exit 0; fi
-echo "$v $(date +%s)" > "$S"
+# the same version tried less than 30 minutes ago (it needed a restart, or failed): again once Vivaldi is closed - and
+# 1.0.469: a try with Vivaldi closed that still failed waits the 30 minutes too (no download every 2 minutes)
+S="$VO/auto-update.tried"; how=open; pgrep -x Vivaldi >/dev/null || how=closed
+if [[ "$(cut -d' ' -f1 "$S" 2>/dev/null)" == "$v" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < 1800 )) && [[ $how == open || "$(cut -d' ' -f3 "$S" 2>/dev/null)" == closed ]]; then exit 0; fi
+echo "$v $(date +%s) $how" > "$S"
 mkdir -p "$VO"; : > "$VO/auto-update.go"
 open -g -j "$UPD"

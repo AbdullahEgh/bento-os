@@ -115,6 +115,7 @@
   transition: opacity 0.12s ease !important;
 }
 #browser .webpageview > .ft-lights:hover,
+#browser .webpageview > .ft-lights:focus-within,   /* 1.0.469: shown to the keyboard too */
 #browser .webpageview > .ft-lights[data-ft-shown] {
   opacity: 1 !important;
 }
@@ -880,7 +881,7 @@
 }
 /* no hover / press effect on the buttons around the tabs (Home, Bento, panel...) */
 #browser #tabs-tabbar-container :is(.toolbar-tabbar-before, .toolbar-tabbar-after) :is(button, .ToolbarButton-Button),
-#browser #tabs-tabbar-container :is(.toolbar-tabbar-before, .toolbar-tabbar-after) :is(button, .ToolbarButton-Button):is(:hover, :active, :focus, :focus-visible) {
+#browser #tabs-tabbar-container :is(.toolbar-tabbar-before, .toolbar-tabbar-after) :is(button, .ToolbarButton-Button):is(:hover, :active, :focus:not(:focus-visible)) {   /* 1.0.469: the keyboard's ring stays */
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
@@ -2805,3 +2806,13 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile { top: 0 !important; height: 15px !important; }
 #browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile::after { top: 7px !important; }
 #browser #webpage-stack .tiled:not(.webpageview) .webpageview .mosaic-tile::before { content: "" !important; position: absolute !important; display: block !important; background: transparent !important; top: 0 !important; height: 26px !important; left: calc(50% - min(90px, 25%)) !important; width: min(180px, 50%) !important; }
+
+/* 1.0.469: ACCESSIBILITY - the window buttons are 12 px to see but easier to hit (an invisible margin round each), and the
+   keyboard sees where it is (a ring on the window buttons, the desktop cards and the Launchpad's dialogs) */
+#browser .ft-lights .ft-light, #browser .ft-right .ft-light, #browser > .vos-setwin .vos-setwin-lights .vos-sl { position: relative; }
+#browser .ft-lights .ft-light::after, #browser .ft-right .ft-light::after, #browser > .vos-setwin .vos-setwin-lights .vos-sl::after {
+  content: "" !important; position: absolute !important; inset: -6px -4px !important; pointer-events: auto !important;
+}
+#browser#browser#browser :is(.ft-light, .vos-sl, .vos-pc, .vos-ws-card, .lp-alert-btns button, .vos-upd-btn, .lp-app):focus-visible {   /* (outranks their outline: none) */
+  outline: 2px solid var(--colorHighlightBg, #0a84ff) !important; outline-offset: 2px !important;
+}

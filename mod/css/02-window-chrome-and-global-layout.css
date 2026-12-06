@@ -85,7 +85,8 @@
 /* 1.0.223: REDUCE MOTION (your system's accessibility setting): Bento OS's movements become quick and calm - nothing
    flies, slides or bounces; things simply appear (the same in js: every animation of Bento OS shortened) */
 @layer vos-reduced-motion { @media (prefers-reduced-motion: reduce) {   /* 1.0.340: a layer - its !important wins over every unlayered one */
-  #browser *, #browser *::before, #browser *::after {
+  /* 1.0.469: not the ones that tell you something - the clock's seconds, a running update, a timer that is up (they keep their pace) */
+  #browser :not(.lp-sh, .lp-sec, .lp-ring, .vos-tm-mini svg, .vos-upd-prog > i), #browser *::before, #browser *::after {
     animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
     transition-duration: 1ms !important; transition-delay: 0s !important;
   }

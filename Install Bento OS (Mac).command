@@ -236,7 +236,7 @@ PL
       launchctl bootout "gui/$(id -u)/com.vivaldios.autoupdate" 2>/dev/null || true
       launchctl bootstrap "gui/$(id -u)" "$LA" 2>/dev/null || true
     else rm -f "$NEW"; fi
-    echo "automatic updates: checking every 2 minutes"
+    echo "automatic updates: on (GitHub checked every 30 minutes)"
     # 1.0.463: Vivaldi's Bento OS icon follows Bento OS's Light / Dark within seconds: looked at when Vivaldi's Preferences change
     LI="$HOME/Library/LaunchAgents/com.vivaldios.icon.plist"; NEW="$(mktemp)"
     cat > "$NEW" <<PL

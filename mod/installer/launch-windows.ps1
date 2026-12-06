@@ -5,7 +5,9 @@
 # updated itself): the updater puts it back first.
 param([switch]$Restart)
 $vo = $PSScriptRoot; $userData = Split-Path $vo -Parent
-$app = Join-Path (Split-Path $userData -Parent) 'Application'; $exe = Join-Path $app 'vivaldi.exe'
+$app = Join-Path (Split-Path $userData -Parent) 'Application'
+$ap = Join-Path $vo 'app.path'; if (Test-Path $ap) { $p0 = (Get-Content $ap -Raw).Trim(); if ($p0 -and (Test-Path $p0)) { $app = $p0 } }   # 1.0.469: Program Files too
+$exe = Join-Path $app 'vivaldi.exe'
 $cl = Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi'
 $log = Join-Path $vo 'launch.log'; function Say($t) { try { Add-Content -Path $log -Value "$(Get-Date -Format s) $t" } catch {} }
 $running = { @(Get-Process vivaldi -ErrorAction SilentlyContinue).Count -gt 0 }
