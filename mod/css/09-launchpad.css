@@ -1955,3 +1955,16 @@
 /* 1.0.463: A RIGHT-CLICK MENU IS ALWAYS ON TOP - over the Claude popup (2147482000) and every window: Launchpad's, the tab
    bar's and its widgets' menus (the desktop's, the window's and the timer's were already higher) */
 #browser > .lp-menu, #browser .lp-menu.lp-tb-fmt { z-index: 2147483300 !important; }
+
+/* 1.0.471: Settings > Claude - Claude's app icon (claude.ai) fills the tile; Settings > Update - the update-by-hand button */
+#browser .lp-set-card .lp-set-ic[data-img] { background: none !important; overflow: hidden !important; }
+#browser .lp-set-card .lp-set-ic img.lp-set-claude-img { display: block !important; width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: inherit !important; }
+#browser .lp-set-card.lp-set-updcard { position: relative !important; }
+#browser .lp-set-card .lp-set-manual { position: absolute !important; top: 14px !important; right: 14px !important; width: 28px !important; height: 28px !important; padding: 5px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 7px !important; background: transparent !important; color: inherit !important; opacity: 0.6 !important; cursor: pointer !important; }
+#browser .lp-set-card .lp-set-manual:hover, #browser .lp-set-card .lp-set-manual[data-on] { opacity: 0.95 !important; background: rgba(127, 127, 127, 0.18) !important; }
+#browser .lp-set-card .lp-set-manual svg { width: 18px !important; height: 18px !important; display: block !important; }
+#browser .lp-set-card .lp-set-copyrow { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin: 8px 0 2px !important; }
+#browser .lp-set-card .lp-set-copyrow[hidden] { display: none !important; }
+#browser .lp-set-card .lp-set-copyrow .lp-set-copycap { flex: 1 1 100% !important; margin: 0 0 2px !important; font-size: 12px !important; line-height: 1.35 !important; opacity: 0.7 !important; }
+#browser .lp-set-card .lp-set-copyrow .lp-set-btn { flex: 1 1 0 !important; min-width: 120px !important; }

@@ -3227,7 +3227,9 @@
       const c = el("section", "lp-set-card"), h = el("h3");
       if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i);
         // 1.0.458: Claude's own logo (its shape from the Claude extension in this Vivaldi, at run time); none there: the drawn one
-        if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>'; }); } catch (e) {} }
+        if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>';
+          // 1.0.471: no Claude extension here: Claude's own app icon, from claude.ai at run time (nothing of Anthropic's in Bento OS); offline: the drawn one
+          else { const im = new Image(); im.className = "lp-set-claude-img"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onload = () => { i.replaceChildren(im); i.setAttribute("data-img", ""); }; im.src = "https://claude.ai/apple-touch-icon.png"; } }); } catch (e) {} }
       h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
@@ -3355,6 +3357,26 @@
         else say(t ? `Version ${window.vosVersion} is the newest.` : "Couldn't reach GitHub. Try again later.");
       });
       c.append(line, b);
+      // 1.0.471: UPDATE BY HAND - the small button at the top right (as on the update notice): the one line to copy. On Windows the
+      // PowerShell line is the full installer (it also makes Claude for Vivaldi, which the one-line Command Prompt way can't)
+      { c.classList.add("lp-set-updcard");
+        const man = el("button", "lp-set-manual"); man.type = "button"; man.title = "Install or update by hand"; man.setAttribute("aria-label", "Install or update by hand");
+        man.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 10l2.5 2.2-2.5 2.2M12.5 15h4"/></svg>';
+        const row = el("div", "lp-set-copyrow"); row.hidden = true;
+        const fill = () => {
+          row.textContent = "";
+          row.append(el("p", "lp-set-copycap", isMac ? "Copy the line, paste it in Terminal, press Enter:" : "Copy a line and paste it - PowerShell runs the full installer (it also makes Claude for Vivaldi); Command Prompt is for PCs that block PowerShell:"));
+          for (const [where, text] of updateLines(tag || window.vosVersion)) {
+            const cb = el("button", "lp-set-btn", where); cb.type = "button";
+            tap(cb, async () => {
+              try { await navigator.clipboard.writeText(text); } catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+              cb.textContent = "Copied ✓"; setTimeout(() => (cb.textContent = where), 1800);
+            });
+            row.append(cb);
+          }
+        };
+        tap(man, () => { if (row.hidden) fill(); row.hidden = !row.hidden; man.toggleAttribute("data-on", !row.hidden); });
+        c.append(man, row); }
       // 1.0.433: Automatic Updates and Beta Updates (read by the background updater too), and the Update Log
       for (const [k, label, sub] of [["bento-os-auto-update", "Automatic Updates", "New versions install by themselves"], ["bento-os-beta", "Beta Updates", "Get new versions early"]]) {
         const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"), tx = el("span", "lp-set-rowtext");

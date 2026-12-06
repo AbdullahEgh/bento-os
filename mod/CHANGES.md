@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.471 (2026-12-06)
+- Settings > Claude shows Claude's own app icon (loaded from claude.ai), also on PCs without the Claude extension.
+- Settings > Update has the update-by-hand button at the top right: copy the line for Terminal (Mac), or PowerShell / Command Prompt (Windows). On Windows the PowerShell line runs the full installer, which also makes Claude for Vivaldi.
+
 ## 1.0.470 (2026-12-06)
 - Windows, one-line Command Prompt install: Settings > Claude now says why Claude for Vivaldi isn't made there and gives a Copy PowerShell Line button to run the full installer once (it used to promise it "with the next update", which never came).
 
