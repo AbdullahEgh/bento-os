@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.479 (2026-12-06)
+- Claude sees every tab of its desktop again. A Claude chat that started before Bento OS had said which desktop each tab is on (or one from an older Claude for Vivaldi) kept seeing only its first tab. Now it takes every tab of its desktop.
+- Settings > Claude says whether your Claude for Vivaldi is up to date. "Update Claude for Vivaldi" runs no installer, so it works on company PCs that block installer scripts. Vivaldi makes the new zip, a one-line Unzip Line (Command Prompt on Windows, Terminal on Mac) puts it over the old folder, and Reload Claude loads it. The installer's blocked Command Prompt line is gone from the top-right button; the Unzip Line is there instead.
+- Updates of Claude for Vivaldi now really load: Bento OS reloads it properly. Turning it off and on kept Vivaldi running the old code. (An older copy needs its reload arrow in Extensions once.)
+- Settings > Claude and Settings > ChatGPT have a "Show in Tab Bar" switch. ChatGPT's Open / Add to Tab Bar buttons are gone.
+
 ## 1.0.478 (2026-12-06)
 - ChatGPT's logo at its normal weight again (1.0.477 made it too bold): the solid logo, as ChatGPT draws it, sized to fill the icon.
 

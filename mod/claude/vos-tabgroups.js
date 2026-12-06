@@ -5,7 +5,9 @@
    group, so in Vivaldi it found none it could read or control. This file, loaded first in every part of the extension,
    keeps the groups itself (in chrome.storage.session, shared by the service worker and the side panel) and gives every
    tab its groupId back. Nothing else in the extension is changed.
-   1.0.466: Claude's group holds every tab of its desktop; Bento OS's Claude popup picks the page's light / dark. */
+   1.0.466: Claude's group holds every tab of its desktop; Bento OS's Claude popup picks the page's light / dark.
+   1.0.479: a group made before Bento OS said which desktop each tab is on (or by an older copy) now takes its whole desktop
+   too; this copy tells Bento OS its version, and reloads itself when Bento OS asks (after an update by hand). */
 (() => {
   "use strict";
   if (!globalThis.chrome?.tabs || globalThis.__vosTabGroups) return;
@@ -131,16 +133,41 @@
     else if (d && d.main !== id && (d.win !== t.windowId || d.ws !== wsOf(t))) await commit(s => { if (s.tabs[id] === cur) delete s.tabs[id]; });   // (left the desktop)
   }
   S && C.storage.onChanged.addListener((ch, area) => { if (ch[DKEY]) desks = ch[DKEY].newValue || null; });
+  // 1.0.479: every group takes the tabs of its desktop, also one made before Bento OS's tab -> desktop list came (it had
+  // no desktop then, so it stayed one tab) - checked each time the list comes and when the service worker starts
+  async function adopt() {
+    await readyD; if (!desks) return;
+    let all = []; try { all = await orig.query({}); } catch (e) { return; }
+    const byId = new Map(all.map(t => [t.id, t]));
+    await commit(s => {
+      for (const k of Object.keys(s.groups || {})) {
+        const gid = Number(k); let d = s.desk?.[k];
+        if (!d) {
+          const m = Object.keys(s.tabs).filter(t => s.tabs[t] === gid).map(t => byId.get(Number(t))).find(usable); if (!m) continue;
+          d = (s.desk ||= {})[k] = { win: m.windowId, ws: wsOf(m), main: m.id, skip: [] };
+        }
+        for (const t of all) if (usable(t) && t.windowId === d.win && wsOf(t) === d.ws && !d.skip.includes(t.id) && (s.tabs[t.id] == null || !s.groups[s.tabs[t.id]])) s.tabs[t.id] = gid;
+      }
+    });
+  }
+  const SHIM_V = "1.0.479";
+  // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
+  if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
+    ready.then(() => setTimeout(adopt, 500));
     raw.onCreated?.addListener?.(t => ready.then(() => follow(t.id)));
     raw.onAttached?.addListener?.(id => ready.then(() => follow(id)));
     raw.onUpdated?.addListener?.((id, ch) => { if (ch && "url" in ch) ready.then(() => follow(id)); });
     C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => {
-      const nu = msg?.__vosDesks; if (sender?.id !== VIV || !nu || typeof nu !== "object") return;
-      try { reply(true); } catch (e) {}
+      if (sender?.id !== VIV) return;
+      if (msg?.__vosPing) { try { reply({ v: SHIM_V }); } catch (e) {} return; }              // 1.0.479: which Claude for Vivaldi is this
+      if (msg?.__vosReload) { try { reply({ v: SHIM_V }); } catch (e) {} setTimeout(() => C.runtime.reload(), 150); return; }   // (its files were updated)
+      const nu = msg?.__vosDesks; if (!nu || typeof nu !== "object") return;
+      try { reply({ v: SHIM_V }); } catch (e) {}
       ready.then(async () => {
         const old = desks || {}; desks = nu; if (S) await S.set({ [DKEY]: nu }).catch(() => {});
         for (const k of new Set([...Object.keys(old), ...Object.keys(nu)])) if (old[k] !== nu[k]) await follow(Number(k));
+        await adopt();
       });
     });
   }

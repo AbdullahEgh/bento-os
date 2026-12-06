@@ -3235,6 +3235,15 @@
         if (icon === "chatgpt") try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-gpt-logo"></span>'; }); } catch (e) {} }
       h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
+    // 1.0.479: "Show in Tab Bar" - a switch for a tab bar widget (Claude, ChatGPT), the same as Launchpad's Tab Bar tiles
+    const tbSwitch = (host, k, what) => {
+      const tbw = window.vosTabbarWidgets; if (!tbw) return null;
+      const r = el("div", "lp-set-row lp-set-tbrow"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", "Show " + what + " in the tab bar");
+      let st = {}; const on = () => sw.setAttribute("aria-checked", String(!!st[k]));
+      Promise.resolve(tbw.get()).then(v => { st = v || {}; on(); }).catch(() => {});
+      tap(sw, () => { st[k] = !st[k]; on(); Promise.resolve(tbw.set(k, st[k])).catch(() => {}); });
+      r.append(el("span", "", "Show in Tab Bar"), sw); host.append(r); return r;
+    };
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
       const g = el("div", cls); g.setAttribute("role", "radiogroup");
       const paint = v => { for (const b of g.children) { const on = b.__v === v; b.toggleAttribute("data-on", on); b.setAttribute("aria-checked", String(on)); } };
@@ -3301,23 +3310,27 @@
       const part = (title) => { const d = el("div", "lp-set-part"); d.append(el("h4", "lp-set-sub", title)); c.append(d); return d; };
       const p1 = part("In Vivaldi");
       cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
-      manualButton(c, isMac ? "The full installer also makes Claude for Vivaldi and keeps it up to date - copy the line, paste it in Terminal, press Enter:"
-        : "The full installer also makes Claude for Vivaldi and keeps it up to date - copy a line, paste it in PowerShell or Command Prompt, press Enter. Company PCs that block installers: use Make Claude for Vivaldi instead.",
-        () => isMac ? updateLines(window.vosVersion).slice(0, 1)
-          : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Command Prompt", `curl -fsSL -o "%TEMP%\\bento-os.cmd" ${relUrl(window.vosVersion)}BentoOS-Windows.cmd && "%TEMP%\\bento-os.cmd"`]], el, tap);
+      // 1.0.479: company PCs block the installer's Command Prompt line, so the Windows lines are the full installer (PowerShell,
+      // for home PCs) and the Unzip Line (Command Prompt: it only unzips what Update / Make saved in Downloads)
+      manualButton(c, isMac ? "Terminal: the full installer (it also keeps Claude for Vivaldi up to date), or the Unzip Line after Update Claude for Vivaldi (it only unzips the zip from Downloads into its folder)."
+        : "Home PCs: the full installer (PowerShell) also keeps Claude for Vivaldi up to date. Company PCs: click Update Claude for Vivaldi, then paste the Unzip Line in Command Prompt - it only unzips the zip from Downloads into the folder, nothing is installed.",
+        () => isMac ? [["Terminal", updateLines(window.vosVersion)[0][1]], ["Unzip Line", unzipLine]]
+          : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Unzip Line (Command Prompt)", unzipLine]], el, tap);
       // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
       // Vivaldi, like Chrome, lets no program add an extension from a folder - Developer mode and a drag, or Load Unpacked
       const built = window.vosClaudeBuilt;
+      // the line that unzips Claude for Vivaldi.zip (from Make / Update) into its folder - only the system's own unzip runs
+      // (Windows: tar, Mac: ditto), no installer, so company PCs that block installer scripts allow it. Replaces the files
+      const unzipLine = isMac ? `ditto -x -k ~/Downloads/"${CLAUDE_ZIP}" ~/Library/"Application Support"/ && open -R ~/Library/"Application Support/Claude for Vivaldi"`
+        : `tar -xf "%USERPROFILE%\\Downloads\\${CLAUDE_ZIP}" -C "%LOCALAPPDATA%" && explorer "%LOCALAPPDATA%\\Claude for Vivaldi"`;
       const show = x => {
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
-        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); p1.setAttribute("data-ok", ""); return; }
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
         // 1.0.474: NOT MADE YET - "Make Claude for Vivaldi": Vivaldi makes it itself (claudeMake: no installer, nothing run - for PCs
         // whose company rules block installer scripts) and saves Claude for Vivaldi.zip in Downloads; you unzip it and add the folder.
         // The full installer's lines (it also makes it, and keeps it up to date) moved to the top-right button, as on the Update card
         if (!built) {
-          const unzipLine = isMac ? `ditto -x -k ~/Downloads/"${CLAUDE_ZIP}" ~/Library/"Application Support"/ && open -R ~/Library/"Application Support/Claude for Vivaldi"`
-            : `tar -xf "%USERPROFILE%\\Downloads\\${CLAUDE_ZIP}" -C "%LOCALAPPDATA%" && explorer "%LOCALAPPDATA%\\Claude for Vivaldi"`;
           const made = async (r) => {
             line.textContent = `Claude for Vivaldi (Claude ${r.ver}) is saved in Downloads as “${CLAUDE_ZIP}”. Add it to Vivaldi once:`;
             how.textContent = ""; btns.textContent = "";
@@ -3357,10 +3370,43 @@
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
         p1.append(how, btns);
       };
+      // 1.0.479: IS IT CURRENT? Its Bento fix (Claude for Vivaldi says which, when asked; an old one says nothing - its Claude
+      // may see only one tab) and Claude itself (the Web Store's newest). Update: Vivaldi makes the new zip (no installer),
+      // the Unzip Line puts it over the old folder, Reload Claude loads it (a current one reloads itself; an old one: its
+      // reload arrow in Extensions). Works on company PCs that block installer scripts
+      async function checkCurrent(x) {
+        const [rv, latest] = await Promise.all([claudePing(), claudeLatest()]);
+        if (!c.isConnected || line.textContent.indexOf("Claude can read") !== 0) return;
+        const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
+        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Claude for Vivaldi is out of date: Claude may see only one tab, not the whole desktop. Update it here - no installer runs:"; }
+        else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
+        else line.textContent += " Up to date.";
+        btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
+      }
+      async function update(rv) {
+        how.textContent = ""; btns.textContent = "";
+        const b = btn("Making…", () => {}, true); b.disabled = true; p1.append(btns);
+        let r; try { r = await claudeMake(t => (line.textContent = t)); }
+        catch (e) { line.textContent = "Couldn't make Claude for Vivaldi: " + (e?.message || e) + ". Try again in a moment."; btns.textContent = ""; btn("Try Again", () => update(rv), true); return; }
+        line.textContent = `The new Claude for Vivaldi (Claude ${r.ver}) is saved in Downloads as “${CLAUDE_ZIP}”. Put it over the old one:`;
+        btns.textContent = "";
+        for (const t of [isMac ? "Copy the Unzip Line, paste it in Terminal and press Enter - it replaces the files in ~/Library/Application Support/Claude for Vivaldi."
+                           : "Copy the Unzip Line, paste it in Command Prompt and press Enter - it replaces the files in AppData\\Local\\Claude for Vivaldi (it only unzips; nothing is installed).",
+                         "Added Claude for Vivaldi from another folder? Unzip the zip there instead, replacing its files.",
+                         "Then click Reload Claude."]) how.append(el("li", "", t));
+        btn("Copy Unzip Line", bb => navigator.clipboard.writeText(unzipLine).then(() => { bb.textContent = "Copied ✓"; setTimeout(() => (bb.textContent = "Copy Unzip Line"), 1800); }, () => {}), true);
+        btn("Reload Claude", () => {
+          if (rv) { claudeReload(); line.textContent = "Reloading Claude for Vivaldi…"; setTimeout(recheck, 3500); }
+          else { line.textContent = "In Extensions, click the reload arrow on Claude for Vivaldi (this older one can't reload itself). Then open Settings again."; open("vivaldi://extensions"); }
+        });
+        if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
+        p1.append(how, btns);
+      }
       const recheck = () => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) {} };
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
+      tbSwitch(c, "claude", "Claude");
       // 1.0.454: THE CLAUDE APP - the Bento OS connector (installed by the installer as "Bento OS.mcpb"; the Claude app asks
       // once to add it). Connected = a connector answered Bento OS in the last minute
       if (window.vosBridgeKey) {
@@ -3383,7 +3429,7 @@
       const cl = cols[0].querySelector(".lp-set-card"); if (cl && cl !== c) cl.after(c);   // right under Claude
       c.append(line, btns);
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      const tbw = window.vosTabbarWidgets;
+      tbSwitch(c, "chatgpt", "ChatGPT");                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
       const show = x => {
         line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (!x) {
@@ -3393,11 +3439,6 @@
         }
         if (!x.enabled) { line.textContent = "The ChatGPT extension is turned off."; btn("Turn On", () => chrome.management.setEnabled(GPT_ID, true, () => { void chrome.runtime.lastError; recheck(); }), true); return; }
         line.textContent = "ChatGPT opens in a window over your desktop from the tab bar." + (x.version ? " ChatGPT " + x.version + "." : ""); c.setAttribute("data-ok", "");
-        if (window.vosGptChat) btn("Open ChatGPT", () => { closeSettings(); setTimeout(() => window.vosGptChat?.open?.(), 250); }, true);
-        if (tbw) tbw.get().then(st => {
-          const b = btn("", () => { st.chatgpt = !st.chatgpt; paint(); Promise.resolve(tbw.set("chatgpt", st.chatgpt)).catch(() => {}); });
-          const paint = () => (b.textContent = st.chatgpt ? "Remove from Tab Bar" : "Add to Tab Bar"); paint();
-        }).catch(() => {});
       };
       const recheck = () => { try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) { show(null); } };
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === GPT_ID && c.isConnected) recheck(); }); } catch (e) {}
@@ -3634,6 +3675,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
+  const CLAUDE_SHIM = "1.0.479";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   const GPT_ID = "hehggadaopoacecdllhhajmbjkdcmajg", GPT_STORE = "https://chromewebstore.google.com/detail/" + GPT_ID;   // 1.0.476: the ChatGPT extension (OpenAI's, from the Chrome Web Store)
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -3677,6 +3719,24 @@
   const extId = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 16)].map(x => String.fromCharCode(97 + (x >> 4), 97 + (x & 15))).join("");
   const hex = async u => [...new Uint8Array(await crypto.subtle.digest("SHA-256", u))].map(x => x.toString(16).padStart(2, "0")).join("");
   const b64 = u => { let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  // 1.0.479: the newest Claude on the Chrome Web Store (Google's update check only, no download); null when offline
+  let claudeLatestP = null;
+  function claudeLatest() {
+    return claudeLatestP ||= (async () => { try {
+      const pv = (navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || "145.0.0.0";
+      const x = await (await fetch(`https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=${pv}&x=id%3D${CLAUDE_ID}%26v%3D0.0.0%26uc`, { cache: "no-store" })).text();
+      return (x.match(/<updatecheck[^>]*\sversion="([0-9.]+)"/) || [])[1] || null; } catch (e) { claudeLatestP = null; return null; } })();
+  }
+  // which Claude for Vivaldi is loaded: its Bento fix's version ({v}), or null (an older one answers nothing)
+  // (asked up to 3 times: a sleeping extension can miss the first one while it starts)
+  const claudePing1 = () => new Promise(res => { try { chrome.runtime.sendMessage(CLAUDE_ID, { __vosPing: 1 }, r => { void chrome.runtime.lastError; res(r?.v ? r : null); }); } catch (e) { res(null); } setTimeout(() => res(null), 3000); });
+  const claudePing = async () => { for (let i = 0; i < 3; i++) { const r = await claudePing1(); if (r) return r; await new Promise(w => setTimeout(w, 1200)); } return null; };
+  // 1.0.479: reload Claude for Vivaldi from its folder - it reloads itself when asked (turning it off and on does NOT load
+  // new files, and Vivaldi keeps running its old service worker), then Bento turns it back on (Vivaldi leaves it off)
+  function claudeReload() {
+    try { chrome.runtime.sendMessage(CLAUDE_ID, { __vosReload: 1 }, () => void chrome.runtime.lastError); } catch (e) {}
+    setTimeout(() => { try { chrome.management.setEnabled(CLAUDE_ID, true, () => void chrome.runtime.lastError); } catch (e) {} }, 1500);
+  }
   async function claudeMake(say = () => {}) {
     const get = async (url, what) => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(what + ": " + r.status); return r; };
     say("Asking Google for the newest Claude…");
@@ -4334,6 +4394,8 @@
     const key = x.version !== v ? v : sp;
     if (!key || await vstore.get("vosClaudeReloaded") === key) return;
     await vstore.set("vosClaudeReloaded", key);
+    // 1.0.479: a real reload (its new files, new service worker) when it can do it; an older copy: off and on, as before
+    if (await claudePing()) return claudeReload();
     chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
   }, 8000);
 
