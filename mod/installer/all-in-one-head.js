@@ -11,6 +11,7 @@
 (() => {
   "use strict";
   const VERSION = "__VERSION__";
+  window.vosAllInOne = true;   // 1.0.470: installed by the one-line way (no installer ran: no Claude for Vivaldi, no Automatic Updates)
   const CSS = __CSS__;
   const CFG = __SETTINGS__;
 

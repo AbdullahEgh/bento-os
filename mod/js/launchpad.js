@@ -3303,6 +3303,11 @@
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); p1.setAttribute("data-ok", ""); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
+        if (!built && window.vosAllInOne && !isMac) {   // 1.0.470: the one-line install ran no installer - its updates would not make it either
+          line.textContent = "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. Run the full installer once: copy the line, paste it in PowerShell (Start > type PowerShell), press Enter. Then add Claude here.";
+          btn("Copy PowerShell Line", b => { navigator.clipboard.writeText(updateLines(window.vosVersion)[0][1]).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy PowerShell Line"), 1500); }, () => {}); }, true);
+          p1.append(btns); return;
+        }
         if (!built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }   // (1.0.451: Windows too)
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
@@ -3850,6 +3855,7 @@
     const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
     let x = await get();
     if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
+    if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { updateNotice(null, "Claude for Vivaldi", "This PC has the one-line install, which can't make Claude for Vivaldi. Settings > Claude: copy the PowerShell line, run it once, then Set Up again."); return "later"; }   // 1.0.470
     if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "Bento OS makes it with its next update (it downloads Claude by itself). Then Set Up again."); return "later"; }
     // (1.0.462: no more restart through the Bento OS app - you keep Vivaldi's own Dock icon; added once, it stays)
     let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)

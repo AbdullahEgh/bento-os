@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.470 (2026-12-06)
+- Windows, one-line Command Prompt install: Settings > Claude now says why Claude for Vivaldi isn't made there and gives a Copy PowerShell Line button to run the full installer once (it used to promise it "with the next update", which never came).
+
 ## 1.0.469 (2026-12-06)
 - Deleting an app or folder in the Launchpad: Cancel is the button in focus (Enter no longer deletes), and Undo puts it back where it was.
 - App Sleep is off until you pick a time in Settings, and it never puts a muted or still-loading page to sleep.
