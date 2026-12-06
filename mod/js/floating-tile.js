@@ -9,6 +9,8 @@
   };
   go();
 })(function () {
+/* 1.0.481: THE GRAY BUTTON HELD - one list of page sizes, for an app's button and the Claude / ChatGPT popups' alike */
+const SCALE_STEPS = window.vosScaleSteps = [1, 0.85, 0.7];
 /* REDUCE MOTION (the system's accessibility setting): every animation Bento OS starts is made instant (it still ends,
    so what waits for it goes on) - only while the setting is on */
 (() => {
@@ -2247,7 +2249,7 @@ window.vosBeat = window.vosBeat || (() => {
   function pageAct(what, page) {
     const id = page.dataset.id, w = winOf(id);
     if (what === "res") {                           // only this page's scale
-      const steps = [1, 0.85, 0.7], now = pageZoom[id] ?? zoomOf[w] ?? 1;
+      const steps = SCALE_STEPS, now = pageZoom[id] ?? zoomOf[w] ?? 1;
       const i = steps.findIndex(z => Math.abs(z - now) < 0.02);
       const z = steps[(i + 1) % steps.length] ?? 1;
       pageZoom[id] = z;
@@ -3227,7 +3229,7 @@ window.vosBeat = window.vosBeat || (() => {
         render();
         return;
       }
-      const steps = [1, 0.85, 0.7], now = zoomOf[id] || 1;
+      const steps = SCALE_STEPS, now = zoomOf[id] || 1;
       const i = steps.findIndex(z => Math.abs(z - now) < 0.02);
       const z = steps[(i + 1) % steps.length] ?? 1;                // any other scale: back to 100%
       if (z === 1) delete zoomOf[id]; else zoomOf[id] = z;
@@ -3335,7 +3337,7 @@ window.vosBeat = window.vosBeat || (() => {
      page scaled with it) into a stack at the bottom-left corner, above every other
      window: the newest at the bottom, the earlier ones moving up behind it.
      Held again, its green button, or a double-click on its title bar: back as it was. */
-  const BTN_HOLD = 450;
+  const BTN_HOLD = window.vosBtnHold = 450;
   function pipGesture(e, el, id, how) {
     e.preventDefault(); e.stopPropagation();
     raise(id); activate(splitFocus.get(id) || id); render();
@@ -10009,8 +10011,10 @@ function vosChatPopup(K) {
   };
   store.get(K.pre + "Size").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
   // 1.0.463: the chat's page size - 100% / 85% / 70%; kept (1.0.466: the gray button held)
-  const ZOOMS = [1, 0.85, 0.7]; let zoom = 1;
-  store.get(K.pre + "Zoom").then(v => { if (ZOOMS.includes(v)) zoom = v; });
+  // 1.0.481: the sizes are an app's gray button's own (window.vosScaleSteps), not a list of its own
+  const steps = () => window.vosScaleSteps || [1], nextZoom = () => { const s = steps(), i = s.findIndex(z => Math.abs(z - zoom) < 0.02); return s[(i + 1) % s.length] ?? 1; };
+  let zoom = 1;
+  store.get(K.pre + "Zoom").then(v => { if (typeof v === "number" && v > 0 && v <= 1) { zoom = v; for (const f of frames.values()) zoomFrame(f); } });
   const zoomFrame = f => { try { f.setZoomMode?.("per-view"); f.setZoom(zoom); } catch (e) {} };
   // 1.0.466: click = light / dark (as the Settings window's gray), hold = page size. Claude for Vivaldi's own file
   // (mod/claude/vos-tabgroups.js) makes the page take the look it is told.
@@ -10030,7 +10034,13 @@ function vosChatPopup(K) {
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
   const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
     chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
-  const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };
+  const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark();
+    if (win) {                                                         // the new size, briefly in the middle (as an app's)
+      win.querySelector(":scope > .vos-chat-scale")?.remove();
+      const label = document.createElement("div"); label.className = "vos-chat-scale"; label.textContent = Math.round(z * 100) + "%"; win.appendChild(label);
+      label.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1100, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => label.remove());
+      setTimeout(() => label.remove(), 2500);
+    } };
   store.get(K.pre + "At").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-" + K.key);
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
@@ -10166,9 +10176,9 @@ function vosChatPopup(K) {
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
-    lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); }, 450); });
+    lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(nextZoom()); }, window.vosBtnHold || 450); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lGry.addEventListener(t, () => clearTimeout(grayT));
-    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } K.look ? setChatLook() : setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); });
+    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } K.look ? setChatLook() : setChatZoom(nextZoom()); });
     lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
     lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();

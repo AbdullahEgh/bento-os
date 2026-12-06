@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.481 (2026-12-06)
+- The Claude and ChatGPT popups' gray button held now takes its page sizes from an app's gray button (one shared list, the same hold time), and shows the new size in the middle, as an app does.
+
 ## 1.0.480 (2026-12-06)
 - The ChatGPT popup's gray button now works like an app's: click to switch light / dark, hold to change the page size (100% / 85% / 70%). Its look is kept, also after ChatGPT reloads.
 
