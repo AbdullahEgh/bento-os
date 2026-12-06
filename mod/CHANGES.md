@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.485 (2026-12-06)
+- **Claude:** every chat sees every app on its desktop, inner splits included, also apps opened later.
+- **Windows:** Vivaldi's icon follows Light / Dark (taskbar, Start, desktop).
+- **Windows:** Claude for Vivaldi updates itself in the background.
+
 ## 1.0.484 (2026-12-06)
 - **Claude:** works with Launchpad or Settings in front.
 - **Claude for Vivaldi:** updates itself in the background. Settings: one-click Update, no Unzip Line (Mac).

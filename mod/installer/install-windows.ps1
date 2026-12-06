@@ -258,6 +258,13 @@ function Register-AutoUpdate {
     if (-not (Test-Path $src)) { return }
     $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
     $au = Join-Path $vo 'auto-update-windows.ps1'; Copy-Item $src $au -Force
+    # 1.0.485: Vivaldi's shortcuts wear the Bento OS icon of Bento OS's look (light / dark), switched by the updater
+    try {
+      $icd = Join-Path $vo 'icons'; New-Item -ItemType Directory -Force $icd | Out-Null
+      foreach ($m in 'light', 'dark') { Copy-Item (Join-Path $pkg "installer\launcher-icon\bento-$m.ico") (Join-Path $icd "bento-$m.ico") -Force }
+      & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $au -Icon
+      Write-Host 'icon: Bento OS (follows Light / Dark)'
+    } catch { Write-Host "(icon: not set - $($_.Exception.Message))" }
     # 1.0.469: the Update Now link first, on its own - a task that can't be made no longer takes it down too
     try {
       # 1.0.451: UPDATE NOW in the background - Bento OS opens vivaldios://update, Windows runs the same checked updater, now,
@@ -322,6 +329,17 @@ if ($Uninstall) {
   if (Test-Path $prefPath) { $prefs = Read-Json $prefPath; Remove-JsonPath $prefs 'vivaldi.appearance.css_ui_mods_directory'; Write-Json $prefPath $prefs }
   Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'css') -Recurse -Force -ErrorAction SilentlyContinue
   if (-not $TestProfile) { try { Unregister-ScheduledTask -TaskName 'Bento OS Automatic Updates' -Confirm:$false -ErrorAction Stop } catch {}; Remove-Item 'HKCU:\Software\Classes\vivaldios' -Recurse -Force -ErrorAction SilentlyContinue }
+  if (-not $TestProfile) {                                          # 1.0.485: Vivaldi's own icon back on its shortcuts
+    try {
+      $ws = New-Object -ComObject WScript.Shell
+      foreach ($l in @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
+                       (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))) {
+        if (-not (Test-Path $l)) { continue }; $sc = $ws.CreateShortcut($l)
+        if ($sc.TargetPath -like '*vivaldi.exe' -and $sc.IconLocation -like '*bento-*.ico*') { $sc.IconLocation = "$($sc.TargetPath),0"; $sc.Save() }
+      }
+      Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'icons') -Recurse -Force -ErrorAction SilentlyContinue
+    } catch {}
+  }
   Write-Host 'settings applied (CSS mods off)'
   Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session')
   Write-Host 'Done. Bento OS is removed.'

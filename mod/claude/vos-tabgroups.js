@@ -81,9 +81,14 @@
     let gid = o.groupId;
     if (gid != null && !st.groups[gid]) return fail("No group with id: " + gid + ".");
     const first = await tabInfo(ids[0]);
+    await readyD;
+    // 1.0.485: ONE GROUP PER DESKTOP - a second Claude chat on a desktop joins the group that desktop already has (it made a
+    // group of its own tab only, and the first chat lost that tab), so every chat sees every app of the desktop
+    if (gid == null && usable(first)) for (const [g, d] of Object.entries(st.desk || {})) if (st.groups[g] && d.win === first.windowId && d.ws === wsOf(first)) { gid = Number(g); break; }
     if (gid == null) { do gid = 1 + Math.floor(Math.random() * 2e9); while (st.groups[gid]); }
-    await readyD; const fresh = !st.groups[gid], mates = fresh && first ? await deskMates(first) : [];
+    const fresh = !st.groups[gid], mates = fresh && first ? await deskMates(first) : [];
     await commit(s => {
+      const d0 = s.desk?.[gid]; if (d0) d0.skip = d0.skip.filter(t => !ids.includes(t));   // (asked for again: back in)
       if (!s.groups[gid]) s.groups[gid] = { id: gid, title: "", color: "grey", collapsed: false, windowId: o.createProperties?.windowId ?? first?.windowId ?? -1 };
       for (const t of ids) s.tabs[t] = gid;
       if (fresh && first && usable(first)) {                          // 1.0.466: and the other tabs of its desktop
@@ -150,7 +155,7 @@
       }
     });
   }
-  const SHIM_V = "1.0.479";
+  const SHIM_V = "1.0.485";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

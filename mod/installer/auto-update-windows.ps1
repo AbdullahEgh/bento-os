@@ -5,7 +5,7 @@
 # Update Now). Off: Bento OS Settings > Update > Automatic Updates (Bento OS's own note in Vivaldi's Preferences).
 # 1.0.451: -Now is Update Now (Bento OS opens vivaldios://update): it runs even with Automatic Updates off, and an update
 # that needs a restart is installed too - Vivaldi closes and comes back with your windows and tabs
-param([switch]$Now)
+param([switch]$Now, [switch]$Icon)
 $ErrorActionPreference = 'Stop'
 $vo = $PSScriptRoot                                                          # (User Data\VivaldiOS)
 $userData = Split-Path $vo -Parent
@@ -15,6 +15,30 @@ try {
   # 1.0.469: Bento OS's notes found by a quick text search (Vivaldi writes Preferences as one compact line) - no parsing it all
   $prefs = ''; try { $prefs = [IO.File]::ReadAllText((Join-Path $userData 'Default\Preferences')) } catch {}
   $flag = { param($k) $m = [regex]::Match($prefs, '"' + [regex]::Escape($k) + '":(true|false)'); if ($m.Success) { $m.Groups[1].Value -eq 'true' } else { $null } }
+  # 1.0.485: VIVALDI'S ICON FOLLOWS BENTO OS'S LOOK (as on the Mac) - your Vivaldi shortcuts (taskbar, Start menu, desktop)
+  # show the light or dark Bento OS icon (VivaldiOS\icons, from the installer). Bento OS notes its look in Vivaldi's
+  # Preferences as bento-os-dark; without it, Windows' own app look. -Icon: only this (the installer)
+  try {
+    $icd = Join-Path $vo 'icons'
+    if (Test-Path (Join-Path $icd 'bento-dark.ico')) {
+      $dk = & $flag 'bento-os-dark'
+      if ($null -eq $dk) { try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme') -eq 0 } catch { $dk = $false } }
+      $m = if ($dk) { 'dark' } else { 'light' }; $mf = Join-Path $icd 'mode'
+      $was = if (Test-Path $mf) { (Get-Content $mf -Raw).Trim() } else { '' }
+      if ($Icon -or $was -ne $m) {
+        $ico = Join-Path $icd "bento-$m.ico"; $ws = New-Object -ComObject WScript.Shell; $n = 0
+        foreach ($l in @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
+                         (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))) {
+          if (-not (Test-Path $l)) { continue }
+          $sc = $ws.CreateShortcut($l); if ($sc.TargetPath -notlike '*vivaldi.exe') { continue }
+          if ($sc.IconLocation -ne "$ico,0") { $sc.IconLocation = "$ico,0"; $sc.Save(); $n++ }
+        }
+        Set-Content -Path $mf -Value $m
+        if ($n) { try { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden } catch {}; Say "icon: $m ($n shortcuts)" }   # (Windows draws them again)
+      }
+    }
+  } catch { Say "icon: $($_.Exception.Message)" }
+  if ($Icon) { exit 0 }
   if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)
@@ -55,7 +79,19 @@ try {
   $rq = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest"); $rq.Method = 'HEAD'; $rq.AllowAutoRedirect = $false; $rq.Timeout = 20000; $rq.UserAgent = 'BentoOS-Updater'
   $rs = $rq.GetResponse(); $loc = $rs.Headers['Location']; $rs.Close()
   $v = [regex]::Match([string]$loc, '/tag/v?([0-9]+(\.[0-9]+)+)$').Groups[1].Value
-  if (-not $v -or [version]$v -le [version]$have) { exit 0 }
+  # 1.0.485: a NEWER CLAUDE on the Chrome Web Store (Claude for Vivaldi made here): this Bento OS is installed again, which
+  # makes the new Claude for Vivaldi - Bento OS then reloads it. No zip, no Unzip Line
+  $cl = ''
+  try {
+    $bf = Join-Path $vo 'claude-for-vivaldi.built'
+    if (Test-Path $bf) {
+      $cb = ((Get-Content $bf -Raw).Trim().Split(' ')[0] -split '_')[0]
+      $x = (New-Object Net.WebClient).DownloadString('https://clients2.google.com/service/update2/crx?response=updatecheck&acceptformat=crx3&prodversion=145.0.0.0&x=id%3Dfcoeoabgfenejglbffodgkkbkcdhcgfn%26v%3D0.0.0%26uc')
+      $cv = [regex]::Match($x, '<updatecheck[^>]* version="([0-9.]+)"').Groups[1].Value
+      if ($cv -and $cb -and [version]$cv -gt [version]$cb) { $cl = $cv }
+    }
+  } catch {}
+  if (-not $v -or [version]$v -le [version]$have) { if ($cl -and -not $missing) { $v = $have; Say "Claude $cl is out: Claude for Vivaldi made again" } else { exit 0 } }
 
   # the same version tried less than 30 minutes ago (it needed a restart, or failed): again only once Vivaldi is closed
   $tried = Join-Path $vo 'auto-update.tried'
