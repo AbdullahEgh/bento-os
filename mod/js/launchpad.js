@@ -3305,12 +3305,19 @@
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + ", kept up to date by Bento OS." : ""); p1.setAttribute("data-ok", ""); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
-        if (!built && window.vosAllInOne && !isMac) {   // 1.0.470: the one-line install ran no installer - its updates would not make it either
-          line.textContent = "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. Run the full installer once: copy the line, paste it in PowerShell (Start > type PowerShell), press Enter. Then add Claude here.";
-          btn("Copy PowerShell Line", b => { navigator.clipboard.writeText(updateLines(window.vosVersion)[0][1]).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy PowerShell Line"), 1500); }, () => {}); }, true);
+        // 1.0.472: not made yet - the line that runs the full installer (it makes Claude for Vivaldi): Terminal on a Mac, PowerShell or
+        // Command Prompt on Windows (the one-line Command Prompt install ran no installer, so its updates never make it)
+        if (!built) {
+          const R = relUrl(window.vosVersion);
+          const lines = isMac ? updateLines(window.vosVersion).slice(0, 1)
+            : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Command Prompt", `curl -fsSL -o "%TEMP%\\bento-os.cmd" ${R}BentoOS-Windows.cmd && "%TEMP%\\bento-os.cmd"`]];
+          line.textContent = (window.vosAllInOne && !isMac ? "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. " : "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. ")
+            + "Run the full installer once - copy the line, paste it in " + (isMac ? "Terminal" : "PowerShell or Command Prompt (Start > type its name)") + ", press Enter. Then add Claude here.";
+          for (const [where, text] of lines) btn(where, b => {
+            navigator.clipboard.writeText(text).then(() => { b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = where), 1800); }, () => {});
+          }, where === lines[0][0]);
           p1.append(btns); return;
         }
-        if (!built) { line.textContent = "Bento OS makes Claude for Vivaldi with its next update: it downloads Claude by itself. Then add it here once."; return; }   // (1.0.451: Windows too)
         line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
         if (x) steps.push("Set Up removes the Web Store Claude first (Vivaldi asks; you sign in again after).");
