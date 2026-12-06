@@ -5010,6 +5010,7 @@ window.vosBeat = window.vosBeat || (() => {
     { key: "vosdark", label: "OS · Dark Mode" },
     { key: "vossettings", label: "OS · Settings", late: true },        // 1.0.430: off by default - its chain is made when it is turned on
     { key: "vosclaude", label: "OS · Claude", late: true },            // 1.0.444: Claude for Vivaldi's chat (made when turned on)
+    { key: "vosgpt", label: "OS · ChatGPT", late: true },              // 1.0.476: the ChatGPT extension's chat (made when turned on)
   ];
   const chainName = c => "COMMAND_" + c.key;
   const editingToolbar = () => !!document.querySelector("#browser.toolbar-edit-mode");   // Vivaldi's toolbar editor is open
@@ -5097,7 +5098,8 @@ window.vosBeat = window.vosBeat || (() => {
   const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
   const TIMER_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke="currentColor" opacity="0.3"/><path d="M10 2.5a7.5 7.5 0 1 1-7.13 5.18" stroke="#ff9f0a"/></svg>';   // only the ring
   const DARK_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 0 1 0-15zM9 3.8a5.2 5.2 0 0 1 0 10.4z"/></svg>';   // Ubuntu style: solid - a thick ring, its left half filled
-  const CLAUDE_ICON = '<span class="vos-claude-ic" aria-hidden="true"></span>';   // 1.0.448: Claude's own icon - your installed extension's (Bento OS ships none of it)
+  const CLAUDE_ICON = '<span class="vos-claude-ic" aria-hidden="true"></span>';
+  const GPT_ICON = '<span class="vos-gpt-ic" aria-hidden="true"></span>';   // 1.0.476: ChatGPT's own icon - the installed extension's (Bento OS ships none of it)   // 1.0.448: Claude's own icon - your installed extension's (Bento OS ships none of it)
   const GEAR_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="9" r="4.1" stroke-width="2.6"/><path stroke-width="2.6" d="M9 2.9v.6M9 14.5v.6M2.9 9h.6M14.5 9h.6M4.69 4.69l.42.42M12.89 12.89l.42.42M4.69 13.31l.42-.42M12.89 5.11l.42-.42"/></svg>';
   const DATE_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4.6 3h8.8A2.6 2.6 0 0 1 16 5.6v7.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 13.4V5.6A2.6 2.6 0 0 1 4.6 3zM4.9 7.4a1 1 0 0 0-1 1v4.7a1 1 0 0 0 1 1h8.2a1 1 0 0 0 1-1V8.4a1 1 0 0 0-1-1z"/><rect x="4.9" y="1.2" width="2" height="3.4" rx="1"/><rect x="11.1" y="1.2" width="2" height="3.4" rx="1"/><rect x="10.2" y="10.2" width="2.6" height="2.6" rx="0.7"/></svg>';   // Ubuntu style: a solid calendar
   /* THE DATE by the tab bar clock: Fri / Fri 20 / Fri 20 Nov */
@@ -5160,11 +5162,11 @@ window.vosBeat = window.vosBeat || (() => {
     return prefSet("vivaldi.chained_commands.command_list", [...list, { category: "CATEGORY_COMMAND_CHAIN", chain: [], key: o.key, label: o.label, name }]);
   }
   /* THE TAB BAR WIDGETS - Desktops, Bento, Timer - on or off from the Launchpad's widget gallery */
-  const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude" };
+  const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
   const TB_BARS = ["navigation", "panel", "status", "tabbar_after", "tabbar_before"];
   const tbBars = async () => Object.fromEntries(await Promise.all(TB_BARS.map(async b => [b, await prefGet("vivaldi.toolbars." + b)])));
   window.vosTabbarWidgets = {
-    icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON },
+    icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
     dateFmt: () => dateFmt,
     dateText: f => dateText(f),
     setDateFmt(f) { if (!["d", "dd", "ddm"].includes(f)) return; dateFmt = f; vstore.set("vosDateFmt", f); paintDate(); },
@@ -5184,10 +5186,11 @@ window.vosBeat = window.vosBeat || (() => {
       }
       if (Object.values(bars).some(v => Array.isArray(v) && v.includes(name))) return true;
       if (!(await ensureChain(name))) return false;
-      if (key === "timer" || key === "date" || key === "dark" || key === "settings" || key === "claude") {   // by the clock, at its left (the date right next to it; Dark Mode first)
+      if (key === "timer" || key === "date" || key === "dark" || key === "settings" || key === "claude" || key === "chatgpt") {   // by the clock, at its left (the date right next to it; Dark Mode first)
         const ta = Array.isArray(bars.tabbar_after) ? [...bars.tabbar_after] : [];
         const first = n => ta.indexOf(n) >= 0 ? ta.indexOf(n) : null;
-        const at = key === "claude" ? (first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+        const at = key === "chatgpt" ? (first(TB_WIDGETS.claude) ?? first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "claude" ? (first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "settings" ? (first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "dark" ? (first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "timer" && ta.includes(TB_WIDGETS.date) ? ta.indexOf(TB_WIDGETS.date) : ta.indexOf("Clock");
@@ -5213,7 +5216,8 @@ window.vosBeat = window.vosBeat || (() => {
                                     ["vosdate", '<span class="vos-date-tx"></span>', b => window.vosClockPop?.(b)],
                                     ["vosdark", DARK_ICON, () => window.vosAppearance?.toggle()],
                                     ["vossettings", GEAR_ICON, () => window.vosSettings?.()],
-                                    ["vosclaude", CLAUDE_ICON, b => window.vosClaudeChat?.toggle(b)]]) {
+                                    ["vosclaude", CLAUDE_ICON, b => window.vosClaudeChat?.toggle(b)],
+                                    ["vosgpt", GPT_ICON, b => window.vosGptChat?.toggle(b)]]) {
       const btn = found[key];
       if (!btn) continue;
       const wrap = btn.closest(".button-toolbar") || btn;
@@ -5225,7 +5229,8 @@ window.vosBeat = window.vosBeat || (() => {
       }
       if (key === "vosmission") { if (!btn.querySelector(":scope > .vos-desks-ic")) setTimeout(() => { try { deskIndicatorNow(); } catch (e) {} }); }   // the Desktops widget: the dots (this desktop a line)
       else if (!btn.querySelector(":scope > .vos-chain-ic")) { const ic = document.createElement("span"); ic.className = "vos-chain-ic"; ic.innerHTML = icon; btn.appendChild(ic); if (key === "vosdate") paintDate(); }
-      if (key === "vosclaude") window.vosClaudeChat?.mark?.();       // (its open / put-away mark, on a button made anew)
+      if (key === "vosclaude") window.vosClaudeChat?.mark?.();
+      if (key === "vosgpt") window.vosGptChat?.mark?.();       // (its open / put-away mark, on a button made anew)
       if (key === "vostimer" && !wrap.previousElementSibling?.classList?.contains("vos-tm-mini")) window.vosTimer?.paint?.();   // the ring takes its place
     }
   }
@@ -9989,38 +9994,44 @@ window.vosBeat = window.vosBeat || (() => {
 /* 1.0.444: CLAUDE - Claude for Vivaldi's side panel page in a frame, for the app in front - one per app (the last few kept),
    as Chrome keeps one per tab; it works on (reads, clicks, opens) that app's tabs. 1.0.451: shown as a popup pinned to the tab
    bar's Claude widget (no title bar or buttons): the widget brings it out and puts it away, its edges size it */
-(() => {
-  const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", PAGE = "sidepanel.html", KEEP = 3;
+/* 1.0.476: ONE POPUP FOR EACH CHAT EXTENSION - Claude's (since 1.0.451) and ChatGPT's: the same popup, pinned to its tab bar
+   widget. K: id, page (its side panel page), key (its widget), api (window.<api>), pre (its kept size/place), name,
+   perTab (a chat per desktop, told its tab: Claude) - else one page that follows the app in front itself (ChatGPT's does),
+   desks (tell it the desktops: Claude for Vivaldi), storeNote (the "store Claude" note), look (its page takes light/dark),
+   once / wkey (its widget added once, when it is there) */
+function vosChatPopup(K) {
+  const CID = K.id, PAGE = K.page, KEEP = K.perTab ? 3 : 1;
   const frames = new Map();                                           // app tab id -> its frame (most recent last)
   let win = null, body = null, activeTab = null, size = { w: 400, h: 600 }, at = null;   // at: where it was moved to ({cx, y}), or pinned (null)
   const store = {                                                     // (Vivaldi's window has no localStorage)
     get: k => new Promise(r => { try { chrome.storage.local.get(k, o => { void chrome.runtime.lastError; r(o ? o[k] : undefined); }); } catch (e) { r(undefined); } }),
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
-  store.get("vosChatSize").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
+  store.get(K.pre + "Size").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
   // 1.0.463: the chat's page size - 100% / 85% / 70%; kept (1.0.466: the gray button held)
   const ZOOMS = [1, 0.85, 0.7]; let zoom = 1;
-  store.get("vosChatZoom").then(v => { if (ZOOMS.includes(v)) zoom = v; });
+  store.get(K.pre + "Zoom").then(v => { if (ZOOMS.includes(v)) zoom = v; });
   const zoomFrame = f => { try { f.setZoomMode?.("per-view"); f.setZoom(zoom); } catch (e) {} };
   // 1.0.466: click = light / dark (as the Settings window's gray), hold = page size. Claude for Vivaldi's own file
   // (mod/claude/vos-tabgroups.js) makes the page take the look it is told.
   let chatLook = "";                                                  // "" = as Bento OS, or "light" / "dark"
-  store.get("vosChatLook").then(v => { if (v === "light" || v === "dark") { chatLook = v; tellLook(); } });
+  store.get(K.pre + "Look").then(v => { if (v === "light" || v === "dark") { chatLook = v; tellLook(); } });
   const lookNow = () => chatLook || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
   const lookFrame = f => { try { f.contentWindow?.postMessage({ __vosLook: lookNow() }, "*"); } catch (e) {} };
-  const grayTitle = () => "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
+  const grayTitle = () => !K.look ? "Page size (now " + Math.round(zoom * 100) + "%)" : "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
   function tellLook() { for (const f of frames.values()) lookFrame(f); grayMark(); }
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
   const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
-    chatLook = v === os ? "" : v; store.set("vosChatLook", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
-  const setChatZoom = z => { zoom = z; store.set("vosChatZoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };
-  store.get("vosChatAt").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
-  const widget = () => document.querySelector("#browser .vos-chain-vosclaude");
+    chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(); };   // (back to Bento OS's look: it follows Bento OS again)
+  const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };
+  store.get(K.pre + "At").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
+  const widget = () => document.querySelector("#browser .vos-chain-" + K.key);
   const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
   // 1.0.466: Claude for Vivaldi's group takes every tab of its desktop (mod/claude/vos-tabgroups.js). Vivaldi tells only
   // its own window which desktop a tab is on, so this window tells Claude (tab -> desktop) whenever that changes.
+  if (K.desks) {
   let deskSent = "", deskT = 0;
   const sendDesks = () => { clearTimeout(deskT); deskT = setTimeout(() => { try { chrome.tabs.query({}, tabs => {
     void chrome.runtime.lastError; const map = {};
@@ -10031,11 +10042,12 @@ window.vosBeat = window.vosBeat || (() => {
   for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached", "onReplaced"]) try { chrome.tabs[ev].addListener(sendDesks); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } }); } catch (e) {}
   setTimeout(sendDesks, 3000);
+  }
   function frameFor(tab) {
     let f = frames.get(tab);
     if (!f) {
       f = document.createElement("webview"); f.className = "vos-chat-frame";
-      f.setAttribute("src", `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}`);
+      f.setAttribute("src", K.perTab ? `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}` : `chrome-extension://${CID}/${PAGE}`);
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
       f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); setTimeout(show, 300); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
       f.addEventListener("newwindow", e => { try { chrome.tabs.create({ url: e.targetUrl, openerTabId: tab }); } catch (x) {} });
@@ -10054,6 +10066,7 @@ window.vosBeat = window.vosBeat || (() => {
     for (const g of frames.values()) g.toggleAttribute("data-on", g === f);
   }
   function setActive() {
+    if (!K.perTab) { activeTab = 0; return show(); }                 // (one page: it follows the app in front itself)
     chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
       const t = tabs?.[0]; if (chrome.runtime.lastError || !t) return;
       const panelTab = (() => { try { return JSON.parse(t.vivExtData || "{}").panelId != null; } catch (e) { return false; } })();
@@ -10113,7 +10126,7 @@ window.vosBeat = window.vosBeat || (() => {
       x = Math.max(8, x); y = Math.max(8, y); w = Math.min(w, innerWidth - 8 - x); hh = Math.min(hh, innerHeight - 8 - y);
       at = { x: Math.round(x), y: Math.round(y) }; size = { w: Math.round(w), h: Math.round(hh) }; place(); };
     const up = e => { if (e.pointerId !== pid) return; h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
-      win?.removeAttribute("data-sizing"); if (!win) return; size = { w: win.offsetWidth, h: win.offsetHeight }; store.set("vosChatSize", size); if (at) store.set("vosChatAt", at); };
+      win?.removeAttribute("data-sizing"); if (!win) return; size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
     h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
   };
   let ctlT = 0, big = null;
@@ -10127,7 +10140,7 @@ window.vosBeat = window.vosBeat || (() => {
     box.append(body); win.appendChild(box);
     // 1.0.453: its handle (the bar on top) moves it anywhere; double-click: back by the widget. 1.0.454: a click (no drag)
     // shows the window buttons: red closes the chat, yellow puts it away in the widget, green makes it bigger (and back)
-    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the Claude widget";
+    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the " + K.name + " widget";
     hd.addEventListener("pointerdown", ev => {
       if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
       const r = win.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
@@ -10137,26 +10150,26 @@ window.vosBeat = window.vosBeat || (() => {
         if (!moved) { moved = true; win.setAttribute("data-sizing", ""); }
         at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
       const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
-        win?.removeAttribute("data-sizing"); if (moved) { if (at) store.set("vosChatAt", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
+        win?.removeAttribute("data-sizing"); if (moved) { if (at) store.set(K.pre + "At", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
       hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
     });
-    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set("vosChatAt", null); place(); });
+    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set(K.pre + "At", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the Claude widget"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the ' + K.name + ' widget"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
     lGry.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; grayHeld = false; clearTimeout(grayT); grayT = setTimeout(() => { grayHeld = true; setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); }, 450); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lGry.addEventListener(t, () => clearTimeout(grayT));
-    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } setChatLook(); });
+    lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } K.look ? setChatLook() : setChatZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]); });
     lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
     lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();
       if (big) { size = big.size; at = big.at; big = null; }
       else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
       win.toggleAttribute("data-big", !!big); lGrn.title = big ? "Back to its size" : "Bigger";
-      store.set("vosChatSize", size); store.set("vosChatAt", at); place(); });
+      store.set(K.pre + "Size", size); store.set(K.pre + "At", at); place(); });
     win.appendChild(lights);
     lights.addEventListener("pointerenter", () => clearTimeout(ctlT));
     lights.addEventListener("pointerleave", e => { if (win?.hasAttribute("data-ctl")) ctlLater(e.pointerType === "mouse" ? 900 : 4000); });
@@ -10164,12 +10177,12 @@ window.vosBeat = window.vosBeat || (() => {
     const note = document.createElement("div"); note.className = "vos-chat-note";
     note.innerHTML = '<span>Claude can chat, but can\'t open or use your tabs yet: Vivaldi has the Chrome Web Store Claude. Add Claude for Vivaldi once.</span><button type="button">Set Up</button>';
     note.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); minimize(); if (window.vosClaudeSetup) window.vosClaudeSetup(); else setTimeout(() => window.vosSettings?.(), 200); });   // 1.0.454: in one go
-    box.prepend(note);
+    if (K.storeNote) box.prepend(note);
     // 1.0.454: every edge and corner sizes it, as a window's
     for (const k of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
       const g = document.createElement("div"); g.className = "vos-chat-grip"; g.dataset.edge = k;
       g.addEventListener("pointerdown", ev => grow(ev, k));
-      g.addEventListener("dblclick", ev => { ev.stopPropagation(); size = { w: 400, h: 600 }; store.set("vosChatSize", size); place(); });
+      g.addEventListener("dblclick", ev => { ev.stopPropagation(); size = { w: 400, h: 600 }; store.set(K.pre + "Size", size); place(); });
       win.appendChild(g);
     }
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) win.addEventListener(t, ev => ev.stopPropagation());
@@ -10185,6 +10198,7 @@ window.vosBeat = window.vosBeat || (() => {
   };
   async function open() {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
+    for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
     if (!win) build();
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
@@ -10198,6 +10212,7 @@ window.vosBeat = window.vosBeat || (() => {
     win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 160); mark();
   }
   function checkKind() {                                              // Claude for Vivaldi (has Bento OS's tab fix) or the store one
+    if (!K.storeNote) return;
     try { chrome.management.get(CID, x => { void chrome.runtime.lastError; win?.toggleAttribute("data-store", !!x && x.installType !== "development"); }); } catch (e) {}
   }
   try {                                                               // Claude turned off / on, removed, added: its pages start again
@@ -10209,7 +10224,7 @@ window.vosBeat = window.vosBeat || (() => {
     const w = win; win = null; body = null; frames.clear(); mark();
     w.remove();
   }
-  window.vosClaudeChat = {
+  window[K.api] = {
     toggle() { if (!win || win.hasAttribute("data-min")) open(); else minimize(); },   // the widget: out of it, back into it
     open, minimize, close, mark, isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
@@ -10218,11 +10233,16 @@ window.vosBeat = window.vosBeat || (() => {
   chrome.tabs.onRemoved.addListener(tab => { const f = frames.get(tab); if (f) { f.remove(); frames.delete(tab); } });
   // once: the widget in the tab bar when Claude for Vivaldi is there (taken off later, it stays off)
   setTimeout(async function claudeWidgetOnce() {
-    if (await store.get("vosClaudeWidget1")) return;
+    if (await store.get(K.once)) return;
     if (!window.vosTabbarWidgets) return setTimeout(claudeWidgetOnce, 3000);
     if (!(await installed())) return;
-    try { if (await window.vosTabbarWidgets.set("claude", true)) store.set("vosClaudeWidget1", true); } catch (e) {}
+    try { if (await window.vosTabbarWidgets.set(K.wkey, true)) store.set(K.once, true); } catch (e) {}
   }, 9000);
-})();
+}
+vosChatPopup({ id: "fcoeoabgfenejglbffodgkkbkcdhcgfn", page: "sidepanel.html", key: "vosclaude", api: "vosClaudeChat", pre: "vosChat", name: "Claude",
+  perTab: true, desks: true, storeNote: true, look: true, once: "vosClaudeWidget1", wkey: "claude" });
+// 1.0.476: ChatGPT (OpenAI's extension, from the Chrome Web Store): its side panel page in the same popup
+vosChatPopup({ id: "hehggadaopoacecdllhhajmbjkdcmajg", page: "codex-work-sidepanel.html", key: "vosgpt", api: "vosGptChat", pre: "vosGptChat", name: "ChatGPT",
+  perTab: false, desks: false, storeNote: false, look: false, once: "vosGptWidget1", wkey: "chatgpt" });
 
 });

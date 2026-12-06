@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.476 (2026-12-06)
+- ChatGPT in the tab bar: a ChatGPT widget opens OpenAI's ChatGPT extension in a popup over your desktop, the same way the Claude widget does. Its icon is ChatGPT's own, mono, in the tab bar's colour. One chat popup at a time: opening ChatGPT puts Claude away, and the other way round.
+- Settings > ChatGPT: with the extension installed, Open ChatGPT and Add to / Remove from Tab Bar. Without it, Get ChatGPT opens its Chrome Web Store page (Add to Vivaldi), and the card updates once it is added. Nothing of OpenAI's is in Bento OS.
+
 ## 1.0.475 (2026-12-06)
 - Claude in Vivaldi's side panel: one chat per desktop. It made a chat for each app window and swapped chats as the app in front changed, so Claude seemed tied to one tab. Now every app on a desktop shares that desktop's chat, and Claude sees and controls all of its tabs (checked with Claude's own tab list: every app on the desktop, also ones opened later). Another desktop has its own chat. (The Claude widget's popup has worked this way since 1.0.467.)
 

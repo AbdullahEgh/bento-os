@@ -2611,7 +2611,7 @@
     galHead(body, "Tab Bar", "Tap one to show or hide it in the tab bar");
     const g = document.createElement("div"); g.className = "lp-gal-row lp-tb-tiles";
     body.append(g);
-    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"]];
+    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["chatgpt", "ChatGPT"]];
     tbw.get().then(st => {
       for (const [k, name] of items) {
         const row = document.createElement("button"); row.type = "button"; row.className = "lp-tb-tile";
@@ -3222,14 +3222,17 @@
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
     const SET_IC = { wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
-      update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"] };
+      update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"],
+      chatgpt: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>', "#000"] };
     const card = (col, title, sub, icon) => {
       const c = el("section", "lp-set-card"), h = el("h3");
       if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i);
         // 1.0.458: Claude's own logo (its shape from the Claude extension in this Vivaldi, at run time); none there: the drawn one
         if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>';
           // 1.0.471: no Claude extension here: Claude's own app icon, from claude.ai at run time (nothing of Anthropic's in Bento OS); offline: the drawn one
-          else { const im = new Image(); im.className = "lp-set-claude-img"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onload = () => { i.replaceChildren(im); i.setAttribute("data-img", ""); }; im.src = "https://claude.ai/apple-touch-icon.png"; } }); } catch (e) {} }
+          else { const im = new Image(); im.className = "lp-set-claude-img"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onload = () => { i.replaceChildren(im); i.setAttribute("data-img", ""); }; im.src = "https://claude.ai/apple-touch-icon.png"; } }); } catch (e) {}
+        // 1.0.476: ChatGPT's own icon, from the ChatGPT extension in this Vivaldi (none there: the drawn bubble)
+        if (icon === "chatgpt") try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-gpt-logo"></span>'; }); } catch (e) {} }
       h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
@@ -3373,6 +3376,32 @@
         const b = el("button", "lp-set-btn", "Show Connector"); tap(b, () => { try { vivaldi.utilities.openFolder(vo); } catch (e) {} }); row.append(b);
         part("Claude App").append(app, row); paint(); tm = setInterval(paint, 5000);
       }
+    }
+    { // 1.0.476: CHATGPT - OpenAI's ChatGPT extension (from the Chrome Web Store; nothing of OpenAI's in Bento OS). Installed:
+      // Open ChatGPT (the tab bar widget's popup) and the widget on/off. Not there: Get ChatGPT opens its Chrome Web Store page
+      const c = card(0, "ChatGPT", "", "chatgpt"), line = el("p", "lp-set-ver"), btns = el("div", "lp-set-btnrow");
+      const cl = cols[0].querySelector(".lp-set-card"); if (cl && cl !== c) cl.after(c);   // right under Claude
+      c.append(line, btns);
+      const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
+      const tbw = window.vosTabbarWidgets;
+      const show = x => {
+        line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
+        if (!x) {
+          line.textContent = "Get the ChatGPT extension from the Chrome Web Store (Add to Vivaldi). Then open ChatGPT from the tab bar, next to your windows.";
+          btn("Get ChatGPT", () => chrome.tabs.create({ url: GPT_STORE, active: true }, () => { void chrome.runtime.lastError; closeSettings(); }), true);
+          return;
+        }
+        if (!x.enabled) { line.textContent = "The ChatGPT extension is turned off."; btn("Turn On", () => chrome.management.setEnabled(GPT_ID, true, () => { void chrome.runtime.lastError; recheck(); }), true); return; }
+        line.textContent = "ChatGPT opens in a window over your desktop from the tab bar." + (x.version ? " ChatGPT " + x.version + "." : ""); c.setAttribute("data-ok", "");
+        if (window.vosGptChat) btn("Open ChatGPT", () => { closeSettings(); setTimeout(() => window.vosGptChat?.open?.(), 250); }, true);
+        if (tbw) tbw.get().then(st => {
+          const b = btn("", () => { st.chatgpt = !st.chatgpt; paint(); Promise.resolve(tbw.set("chatgpt", st.chatgpt)).catch(() => {}); });
+          const paint = () => (b.textContent = st.chatgpt ? "Remove from Tab Bar" : "Add to Tab Bar"); paint();
+        }).catch(() => {});
+      };
+      const recheck = () => { try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) { show(null); } };
+      try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === GPT_ID && c.isConnected) recheck(); }); } catch (e) {}
+      recheck();
     }
     if (window.vosVersion) {
       const c = card(0, "Update", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
@@ -3605,6 +3634,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
+  const GPT_ID = "hehggadaopoacecdllhhajmbjkdcmajg", GPT_STORE = "https://chromewebstore.google.com/detail/" + GPT_ID;   // 1.0.476: the ChatGPT extension (OpenAI's, from the Chrome Web Store)
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   async function unzip(u, want = () => true) {     // a zip's files: name -> bytes (stored or deflated; the central directory is the truth)

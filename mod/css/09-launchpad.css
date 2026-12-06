@@ -1920,6 +1920,14 @@
 #browser .vos-claude-ic { display: block !important; width: 16px !important; height: 16px !important; pointer-events: none !important; background: currentColor !important;
   -webkit-mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/fcoeoabgfenejglbffodgkkbkcdhcgfn/32/1") center / contain no-repeat !important; }
 #browser .lp-tb-ic .vos-claude-ic { width: 22px !important; height: 22px !important; }
+/* 1.0.476: the ChatGPT widget - ChatGPT's own icon (the installed extension's, at run time), mono, in the tab bar's colour, open or not (no colour of its own).
+   Its icon is a white knot with black outlines: a luminance mask keeps the knot (an alpha mask would fill it in) */
+#browser .vos-chain-vosgpt .vos-chain-ic { position: relative !important; }
+#browser .vos-gpt-ic { display: block !important; width: 16px !important; height: 16px !important; pointer-events: none !important; background: currentColor !important;
+  -webkit-mask: url("chrome://extension-icon/hehggadaopoacecdllhhajmbjkdcmajg/32/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/hehggadaopoacecdllhhajmbjkdcmajg/32/1") center / contain no-repeat luminance !important; }
+#browser .lp-tb-ic .vos-gpt-ic { width: 22px !important; height: 22px !important; }
+#browser .lp-set-ic .lp-set-gpt-logo { display: block !important; width: 20px !important; height: 20px !important; margin: 0 !important; background: #fff !important;
+  -webkit-mask: url("chrome://extension-icon/hehggadaopoacecdllhhajmbjkdcmajg/32/1") center / contain no-repeat !important; mask: url("chrome://extension-icon/hehggadaopoacecdllhhajmbjkdcmajg/32/1") center / contain no-repeat luminance !important; }
 
 /* 1.0.454: a notice with steps (Set Up Claude for Vivaldi) */
 #browser .vos-upd-steps { margin: 8px 0 2px !important; padding-left: 20px !important; font: 400 12.5px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif !important; text-align: left !important; }
