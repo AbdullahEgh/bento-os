@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.473 (2026-12-06)
+- Desktop: an app, or a search (address, web search or a suggestion), now opens its window at once. From the empty desktop it took over the hidden Start Page tab, and no window showed until the site had loaded - a slow site or a redirecting bookmark looked like the first click (or Enter) did nothing.
+
 ## 1.0.472 (2026-12-06)
 - Settings > Claude, when Claude for Vivaldi isn't made yet: copy the line that runs the full installer (which makes it) - Terminal on a Mac; PowerShell or Command Prompt on Windows.
 
