@@ -3635,7 +3635,10 @@
     }
     w.addEventListener("pointerdown", () => setFront(true), true);
     w.addEventListener("focusin", () => setFront(true));
-    w.addEventListener("focusout", ev => { if (!ev.relatedTarget || !w.contains(ev.relatedTarget)) setFront(false); });
+    w.addEventListener("focusout", ev => {           // 1.0.492: behind only when the focus really went somewhere else (a control inside that redraws drops it to nowhere: not a click away)
+      if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
+      setTimeout(() => { const a = document.activeElement; if (setWin === w && a && a !== document.body && a !== document.documentElement && !w.contains(a)) setFront(false); }, 0);
+    });
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) w.addEventListener(t, ev => ev.stopPropagation());
     addEventListener("pointerdown", setWinOut, true);
     addEventListener("keydown", setWinKey, true);

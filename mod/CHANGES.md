@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.492 (2026-12-07)
+- **Settings:** no longer disappears when you click something inside it.
+
 ## 1.0.491 (2026-12-07)
 - **Settings:** a window like the others - an app you click comes over it; the gear brings it back to the front.
 
