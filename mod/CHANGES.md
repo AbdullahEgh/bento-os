@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.495 (2026-12-07)
+- **Claude:** a chat opened before Claude for Vivaldi updated loads again with the new version (it kept seeing one tab).
+
 ## 1.0.494 (2026-12-07)
 - **Company PCs:** Update shows only the Command Prompt line (no blocked script), and says to close Vivaldi first.
 - **Claude for Vivaldi:** Set Up opens Settings > Claude to make it in Vivaldi; says which folder to pick after Extract All.

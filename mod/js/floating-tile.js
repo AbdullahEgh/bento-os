@@ -10108,10 +10108,14 @@ function vosChatPopup(K) {
   let reviveN = 0;
   const revive = (n = 0) => installed().then(on => { if (on) { if (reviveN++ < 8) setTimeout(show, 400); } else if (n < 40) setTimeout(() => revive(n + 1), 750); });
   try { chrome.management.onEnabled?.addListener(x => { if (x?.id !== CID) return; reviveN = 0; for (const f of frames.values()) try { f.reload(); } catch (e) {} }); } catch (e) {}
+  // 1.0.495: a chat page keeps the Claude for Vivaldi it was loaded with - an update (new files, new fix) reloaded the extension,
+  // but a page opened before it could live on with the old code (Claude then saw one tab): made again from the new files
+  const stampNow = () => K.api === "vosClaudeChat" ? (window.vosClaudeBuilt || "") + "|" + (window.vosClaudeStamp || "") : "";
   function frameFor(tab) {
     let f = frames.get(tab);
+    if (f && f.__stamp !== stampNow()) { frames.delete(tab); f.remove(); f = null; }
     if (!f) {
-      f = document.createElement("webview"); f.className = "vos-chat-frame";
+      f = document.createElement("webview"); f.className = "vos-chat-frame"; f.__stamp = stampNow();
       f.setAttribute("src", K.perTab ? `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}` : `chrome-extension://${CID}/${PAGE}`);
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
       f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); revive(); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
