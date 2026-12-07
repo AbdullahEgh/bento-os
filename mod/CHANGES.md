@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.496 (2026-12-07)
+- **Settings:** shorter, clearer text, with no extra words.
+
 ## 1.0.495 (2026-12-07)
 - **Claude:** a chat opened before Claude for Vivaldi updated loads again with the new version (it kept seeing one tab).
 

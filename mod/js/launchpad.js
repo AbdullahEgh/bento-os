@@ -3288,7 +3288,7 @@
       isDarkNow().then(d => paint(!!d));
     }
     if (window.vosSleepMin) {
-      const c = card(1, "App Sleep", "Apps on a desktop you are not using go to sleep after this time. A sleeping app reloads when you come back, so text you typed in it is lost. Off unless you pick a time.", "sleep");
+      const c = card(1, "App Sleep", "Apps on desktops you aren't using sleep after this time. A sleeping app reloads, so unsaved text is lost.", "sleep");
       choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
     }
     {
@@ -3312,8 +3312,8 @@
       cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
       // 1.0.479: company PCs block the installer's Command Prompt line, so the Windows lines are the full installer (PowerShell,
       // for home PCs) and the Unzip Line (Command Prompt: it only unzips what Update / Make saved in Downloads)
-      manualButton(c, isMac ? "Terminal: the full installer (it also makes Claude for Vivaldi). Claude for Vivaldi updates by itself."
-        : "Home PCs: the full installer (PowerShell) also keeps Claude for Vivaldi up to date. Company PCs: click Update Claude for Vivaldi, then paste the Unzip Line in Command Prompt - it only unzips the zip from Downloads into the folder, nothing is installed.",
+      manualButton(c, isMac ? "The full installer, for Terminal. It also makes Claude for Vivaldi."
+        : "Home PCs: run the full installer in PowerShell. Company PCs: click Update Claude for Vivaldi, then paste the Unzip Line in Command Prompt.",
         () => isMac ? [["Terminal", updateLines(window.vosVersion)[0][1]], ["Unzip Line", unzipLine]]
           : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Unzip Line (Command Prompt)", unzipLine]], el, tap);
       // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
@@ -3325,19 +3325,19 @@
         : `tar -xf "%USERPROFILE%\\Downloads\\${CLAUDE_ZIP}" -C "%LOCALAPPDATA%" && explorer "%LOCALAPPDATA%\\Claude for Vivaldi"`;
       const show = x => {
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
-        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can read and use your Vivaldi tabs." + (x.version ? " Claude for Vivaldi " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can see your tabs." + (x.version ? " Version " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
         // 1.0.474: NOT MADE YET - "Make Claude for Vivaldi": Vivaldi makes it itself (claudeMake: no installer, nothing run - for PCs
         // whose company rules block installer scripts) and saves Claude for Vivaldi.zip in Downloads; you unzip it and add the folder.
         // The full installer's lines (it also makes it, and keeps it up to date) moved to the top-right button, as on the Update card
         if (!built) {
           const made = async (r) => {
-            line.textContent = `Claude for Vivaldi (Claude ${r.ver}) is saved in Downloads as “${CLAUDE_ZIP}”. Add it to Vivaldi once:`;
+            line.textContent = `“${CLAUDE_ZIP}” (Claude ${r.ver}) is in Downloads. Add it to Vivaldi once:`;
             how.textContent = ""; btns.textContent = "";
-            for (const t of [isMac ? "Double-click the zip in Downloads (or copy the Unzip Line into Terminal) - move the “Claude for Vivaldi” folder where it can stay." :
-                               "Unzip it: right-click the zip > Extract All (or copy the Unzip Line into Command Prompt - it puts the folder in AppData\\Local).",
-                             "Open Extensions, turn on Developer mode, click Load Unpacked and choose the “Claude for Vivaldi” folder that has manifest.json in it (after Extract All: the one inside the other).",
-                             "If Developer mode is greyed out, your company's Vivaldi rules don't allow it."]) how.append(el("li", "", t));
+            for (const t of [isMac ? "Double-click the zip, then move the “Claude for Vivaldi” folder somewhere it can stay." :
+                               "Right-click the zip > Extract All, or paste the Unzip Line in Command Prompt.",
+                             "In Extensions, turn on Developer mode, click Load Unpacked and pick the “Claude for Vivaldi” folder that has manifest.json in it.",
+                             "Developer mode greyed out? Your company blocks it."]) how.append(el("li", "", t));
             btn("Open Extensions", () => open("vivaldi://extensions"), true);
             if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
             btn("Copy Unzip Line", b => navigator.clipboard.writeText(unzipLine).then(() => { b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = "Copy Unzip Line"), 1800); }, () => {}));
@@ -3352,16 +3352,15 @@
           };
           vstore.get("vosClaudeMade").then(r => {
             if (r?.ver && !c.__making) return made(r);
-            line.textContent = "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. "
-              + "Make it here: Vivaldi downloads Claude from the Chrome Web Store, adds Bento's fix and saves it in Downloads - no installer runs, so it works on company " + (isMac ? "Macs" : "PCs") + " too.";
+            line.textContent = "Claude can't see your tabs yet. Make Claude for Vivaldi here: no installer runs.";
             btns.textContent = ""; btn("Make Claude for Vivaldi", () => make(), true); p1.append(btns);
           });
           return;
         }
-        line.textContent = (x ? "Claude can't see Vivaldi's tabs yet. " : "Claude for Vivaldi is ready" + (built ? " (Claude " + built + ")" : "") + ". ") + "Add it to Vivaldi once - after that it updates by itself:";
+        line.textContent = (x ? "Claude can't see your tabs yet. " : "Claude for Vivaldi is ready. ") + "Add it to Vivaldi once:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
-        if (x) steps.push("Set Up removes the Web Store Claude first (Vivaldi asks; you sign in again after).");
-        steps.push("Turn on Developer mode, click Load Unpacked and paste the folder (Set Up copies it).");
+        if (x) steps.push("Set Up removes the Web Store Claude. You sign in again after.");
+        steps.push("Turn on Developer mode, click Load Unpacked and paste the folder.");
         for (const t of steps) how.append(el("li", "", t));
         // 1.0.454: Set Up does it all in one go (Web Store Claude out, folder copied, Extensions opened, the steps shown)
         if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(); }, true);
@@ -3376,10 +3375,10 @@
       // reload arrow in Extensions). Works on company PCs that block installer scripts
       async function checkCurrent(x) {
         const [rv, latest] = await Promise.all([claudePing(), claudeLatest()]);
-        if (!c.isConnected || line.textContent.indexOf("Claude can read") !== 0) return;
+        if (!c.isConnected || line.textContent.indexOf("Claude can see your") !== 0) return;
         // 1.0.488: a newer Bento OS may carry a newer fix - this Bento OS can't tell, so: not "up to date" then
         const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
-        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Claude for Vivaldi is out of date: Claude may see only one tab." + (isMac ? "" : " Update it here - no installer runs:"); }
+        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Out of date: Claude may see only one tab."; }
         else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
         else line.textContent += " Up to date.";
         btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
@@ -3394,16 +3393,16 @@
         const b = btn("Making…", () => {}, true); b.disabled = true; p1.append(btns);
         let r; try { r = await claudeMake(t => (line.textContent = t)); }
         catch (e) { line.textContent = "Couldn't make Claude for Vivaldi: " + (e?.message || e) + ". Try again in a moment."; btns.textContent = ""; btn("Try Again", () => update(rv), true); return; }
-        line.textContent = `The new Claude for Vivaldi (Claude ${r.ver}) is saved in Downloads as “${CLAUDE_ZIP}”. Put it over the old one:`;
+        line.textContent = `The new “${CLAUDE_ZIP}” (Claude ${r.ver}) is in Downloads. Put it over the old one:`;
         btns.textContent = "";
-        for (const t of [isMac ? "Copy the Unzip Line, paste it in Terminal and press Enter - it replaces the files in ~/Library/Application Support/Claude for Vivaldi."
-                           : "Copy the Unzip Line, paste it in Command Prompt and press Enter - it replaces the files in AppData\\Local\\Claude for Vivaldi (it only unzips; nothing is installed).",
-                         "Added Claude for Vivaldi from another folder? Copy the files from inside the zip's “Claude for Vivaldi” folder over that folder's files.",
+        for (const t of [isMac ? "Paste the Unzip Line in Terminal and press Enter."
+                           : "Paste the Unzip Line in Command Prompt and press Enter.",
+                         "Using another folder? Copy the zip's “Claude for Vivaldi” files into it.",
                          "Then click Reload Claude."]) how.append(el("li", "", t));
         btn("Copy Unzip Line", bb => navigator.clipboard.writeText(unzipLine).then(() => { bb.textContent = "Copied ✓"; setTimeout(() => (bb.textContent = "Copy Unzip Line"), 1800); }, () => {}), true);
         btn("Reload Claude", () => {
           if (rv) { claudeReload(); line.textContent = "Reloading Claude for Vivaldi…"; setTimeout(recheck, 3500); }
-          else { line.textContent = "In Extensions, click the reload arrow on Claude for Vivaldi (this older one can't reload itself). Then open Settings again."; open("vivaldi://extensions"); }
+          else { line.textContent = "In Extensions, click the reload arrow on Claude for Vivaldi, then open Settings again."; open("vivaldi://extensions"); }
         });
         if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
         p1.append(how, btns);
@@ -3421,8 +3420,8 @@
         let tm = 0; const paint = () => {
           if (!app.isConnected && tm) return clearInterval(tm);
           const st = window.vosBridgeState || {}, on = st.connected && Date.now() - st.at < 60000;
-          app.textContent = on ? "Connected. Ask Claude to open apps, make desktops, split windows or switch desktops in Bento OS."
-            : "Add Bento OS to the Claude app once - open \u201cBento OS.mcpb\u201d (Show Connector) with the Claude app and choose Install. Then keep the Claude app open.";
+          app.textContent = on ? "Connected. Claude can open apps, desktops and split views."
+            : "Open \u201cBento OS.mcpb\u201d with the Claude app and click Install. Keep the Claude app open.";
           row.hidden = on; app.parentElement?.toggleAttribute("data-ok", on);
         };
         const b = el("button", "lp-set-btn", "Show Connector"); tap(b, () => { try { vivaldi.utilities.openFolder(vo); } catch (e) {} }); row.append(b);
@@ -3439,12 +3438,12 @@
       const show = x => {
         line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (!x) {
-          line.textContent = "Get the ChatGPT extension from the Chrome Web Store (Add to Vivaldi). Then open ChatGPT from the tab bar, next to your windows.";
+          line.textContent = "Get the ChatGPT extension, then open it from the tab bar.";
           btn("Get ChatGPT", () => chrome.tabs.create({ url: GPT_STORE, active: true }, () => { void chrome.runtime.lastError; closeSettings(); }), true);
           return;
         }
         if (!x.enabled) { line.textContent = "The ChatGPT extension is turned off."; btn("Turn On", () => chrome.management.setEnabled(GPT_ID, true, () => { void chrome.runtime.lastError; recheck(); }), true); return; }
-        line.textContent = "ChatGPT opens in a window over your desktop from the tab bar." + (x.version ? " ChatGPT " + x.version + "." : ""); c.setAttribute("data-ok", "");
+        line.textContent = "Opens from the tab bar." + (x.version ? " Version " + x.version + "." : ""); c.setAttribute("data-ok", "");
       };
       const recheck = () => { try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) { show(null); } };
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === GPT_ID && c.isConnected) recheck(); }); } catch (e) {}
@@ -3466,7 +3465,7 @@
       c.append(line, b);
       // 1.0.471: UPDATE BY HAND - the small button at the top right (as on the update notice): the one line to copy. On Windows the
       // PowerShell line is the full installer (it also makes Claude for Vivaldi, which the one-line Command Prompt way can't)
-      manualButton(c, isMac ? "Copy the line, paste it in Terminal, press Enter:" : "Copy a line and paste it - PowerShell runs the full installer (it also makes Claude for Vivaldi); Command Prompt is for PCs that block PowerShell:",
+      manualButton(c, isMac ? "Paste this in Terminal and press Enter:" : "PowerShell runs the full installer. Use Command Prompt if PowerShell is blocked:",
         () => updateLines(tag || window.vosVersion), el, tap);
       // 1.0.433: Automatic Updates and Beta Updates (read by the background updater too), and the Update Log
       for (const [k, label, sub] of [["bento-os-auto-update", "Automatic Updates", "New versions install by themselves"], ["bento-os-beta", "Beta Updates", "Get new versions early"]]) {
