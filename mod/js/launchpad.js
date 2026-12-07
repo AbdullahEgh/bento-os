@@ -3336,7 +3336,7 @@
             how.textContent = ""; btns.textContent = "";
             for (const t of [isMac ? "Double-click the zip in Downloads (or copy the Unzip Line into Terminal) - move the “Claude for Vivaldi” folder where it can stay." :
                                "Unzip it: right-click the zip > Extract All (or copy the Unzip Line into Command Prompt - it puts the folder in AppData\\Local).",
-                             "Open Extensions, turn on Developer mode, click Load Unpacked and choose the “Claude for Vivaldi” folder.",
+                             "Open Extensions, turn on Developer mode, click Load Unpacked and choose the “Claude for Vivaldi” folder that has manifest.json in it (after Extract All: the one inside the other).",
                              "If Developer mode is greyed out, your company's Vivaldi rules don't allow it."]) how.append(el("li", "", t));
             btn("Open Extensions", () => open("vivaldi://extensions"), true);
             if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
@@ -3352,7 +3352,7 @@
           };
           vstore.get("vosClaudeMade").then(r => {
             if (r?.ver && !c.__making) return made(r);
-            line.textContent = (window.vosAllInOne && !isMac ? "This PC has Bento OS from the one-line Command Prompt install, which can't make Claude for Vivaldi. " : "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. ")
+            line.textContent = "Claude for Vivaldi isn't made on this " + (isMac ? "Mac" : "PC") + " yet. "
               + "Make it here: Vivaldi downloads Claude from the Chrome Web Store, adds Bento's fix and saves it in Downloads - no installer runs, so it works on company " + (isMac ? "Macs" : "PCs") + " too.";
             btns.textContent = ""; btn("Make Claude for Vivaldi", () => make(), true); p1.append(btns);
           });
@@ -3398,7 +3398,7 @@
         btns.textContent = "";
         for (const t of [isMac ? "Copy the Unzip Line, paste it in Terminal and press Enter - it replaces the files in ~/Library/Application Support/Claude for Vivaldi."
                            : "Copy the Unzip Line, paste it in Command Prompt and press Enter - it replaces the files in AppData\\Local\\Claude for Vivaldi (it only unzips; nothing is installed).",
-                         "Added Claude for Vivaldi from another folder? Unzip the zip there instead, replacing its files.",
+                         "Added Claude for Vivaldi from another folder? Copy the files from inside the zip's “Claude for Vivaldi” folder over that folder's files.",
                          "Then click Reload Claude."]) how.append(el("li", "", t));
         btn("Copy Unzip Line", bb => navigator.clipboard.writeText(unzipLine).then(() => { bb.textContent = "Copied ✓"; setTimeout(() => (bb.textContent = "Copy Unzip Line"), 1800); }, () => {}), true);
         btn("Reload Claude", () => {
@@ -3683,7 +3683,7 @@
   /* 1.0.427: the public releases page shows only the two installers; what updates download (the one-file installers and their
      signatures) is on the beta repo, which has every release under the same version */
   const relUrl = tag => `https://github.com/AbdullahEgh/bento-os-beta/releases/download/v${tag}/`;
-  const MANUAL_LINE = "(for /f \"delims=\" %Z in ('dir /b /o:d \"%USERPROFILE%\\Downloads\\BentoOS*Manual*.zip\"') do tar -xf \"%USERPROFILE%\\Downloads\\%Z\" -C \"%USERPROFILE%\\Documents\") & (for /d %D in (\"%LOCALAPPDATA%\\Vivaldi\\Application\\*.*.*.*\") do (copy /y \"%USERPROFILE%\\Documents\\BentoOS\\custom-vivaldi-os*.*\" \"%D\\resources\\vivaldi\\\" >nul & (if not exist \"%D\\resources\\vivaldi\\window.html.orig\" copy \"%D\\resources\\vivaldi\\window.html\" \"%D\\resources\\vivaldi\\window.html.orig\" >nul) & (findstr /v /l /x /c:\"</body>\" /c:\"</html>\" \"%D\\resources\\vivaldi\\window.html.orig\" & echo   ^<script src=\"custom-vivaldi-os.js\"^>^</script^>& echo ^</body^>& echo ^</html^>) > \"%D\\resources\\vivaldi\\window.html\" & echo Bento OS installed in %D)) & start \"\" \"%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe\"";
+  const MANUAL_LINE = "(for /f \"delims=\" %Z in ('dir /b /o:d \"%USERPROFILE%\\Downloads\\BentoOS*Manual*.zip\"') do tar -xf \"%USERPROFILE%\\Downloads\\%Z\" -C \"%USERPROFILE%\\Documents\") & (for /d %D in (\"%LOCALAPPDATA%\\Vivaldi\\Application\\*.*.*.*\") do (copy /y \"%USERPROFILE%\\Documents\\BentoOS\\custom-vivaldi-os*.*\" \"%D\\resources\\vivaldi\\\" >nul & (if not exist \"%D\\resources\\vivaldi\\window.html.orig\" copy \"%D\\resources\\vivaldi\\window.html\" \"%D\\resources\\vivaldi\\window.html.orig\" >nul) & (findstr /v /l /x /c:\"</body>\" /c:\"</html>\" \"%D\\resources\\vivaldi\\window.html.orig\" & echo   ^<script src=\"custom-vivaldi-os.js\"^>^</script^>& echo ^</body^>& echo ^</html^>) > \"%D\\resources\\vivaldi\\window.html\" & echo Bento OS installed in %D)) & (if exist \"%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe\" (start \"\" \"%LOCALAPPDATA%\\Vivaldi\\Application\\vivaldi.exe\") else (echo. & echo Bento OS was NOT installed: Vivaldi on this PC is installed for all users, in Program Files, and needs IT rights to change. Install Vivaldi again and choose Install per user, or ask IT.))";
   function updateLines(tag) {
     const R = relUrl(tag);
     return isMac
@@ -4102,15 +4102,16 @@
     const close = () => { n.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%, -8px)" }], { duration: 130, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => n.remove()) && setTimeout(() => n.remove(), 2500); if (updEl === n) updEl = null; };
  noteX(n, () => { if (tag) vstore.set(UPD_KEY, tag); close(); });   // (an update: not again until a newer one - as Later was)
     if (tag) {
-      const auto = isMac || chrome.downloads?.download;
+      const oneLine = !isMac && !!window.vosAllInOne && !window.vosWinUpdater;   // 1.0.494: the one-line install (company PCs): no script runs there - only the Command Prompt line
+      const auto = !oneLine && (isMac || chrome.downloads?.download);
       if (auto) btn("Update", b => (isMac || window.vosWinUpdater ? macUpdate(b, p, tag) : winUpdate(b, p, tag)), "vos-upd-main");
       // copying the line: a row of its own, apart from Update Now
       const copyRow = document.createElement("div"); copyRow.className = "vos-upd-copy";
       const cap = document.createElement("span"); cap.className = "vos-upd-copy-cap";
-      cap.textContent = auto ? "Update manually: copy the line for" : "Copy the update line for:";
+      cap.textContent = oneLine ? "Copy the line, close Vivaldi, then paste it in Command Prompt and press Enter:" : auto ? "Update manually: copy the line for" : "Copy the update line for:";
       copyRow.appendChild(cap);
-      for (const [where, line] of updateLines(tag)) {
-        const label = where;
+      for (const [where, line] of updateLines(tag).filter(([w]) => !oneLine || w === "Command Prompt")) {
+        const label = oneLine ? "Copy Line" : where;
         const b = document.createElement("button"); b.type = "button";
         b.className = "vos-upd-btn vos-upd-copybtn" + (auto ? "" : " vos-upd-main");
         b.textContent = label;
@@ -4157,7 +4158,7 @@
     const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
     let x = await get();
     if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
-    if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { updateNotice(null, "Claude for Vivaldi", "This PC has the one-line install, which can't make Claude for Vivaldi. Settings > Claude: copy the PowerShell line, run it once, then Set Up again."); return "later"; }   // 1.0.470
+    if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { settingsWindow(); return "later"; }   // 1.0.470 (1.0.494: straight to Settings > Claude, where it is made in Vivaldi - not the blocked PowerShell line)
     if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "Bento OS makes it with its next update (it downloads Claude by itself). Then Set Up again."); return "later"; }
     // (1.0.462: no more restart through the Bento OS app - you keep Vivaldi's own Dock icon; added once, it stays)
     let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)

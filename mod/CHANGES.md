@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.494 (2026-12-07)
+- **Company PCs:** Update shows only the Command Prompt line (no blocked script), and says to close Vivaldi first.
+- **Claude for Vivaldi:** Set Up opens Settings > Claude to make it in Vivaldi; says which folder to pick after Extract All.
+- **Install line:** says so when Vivaldi is installed for all users (Program Files) instead of failing quietly.
+
 ## 1.0.493 (2026-12-07)
 - **Claude:** every chat sees every open tab, new tabs too - also chats on other desktops and the Start Page (Windows included). Update Claude for Vivaldi in Settings > Claude.
 
