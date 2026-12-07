@@ -62,10 +62,13 @@ opendir(my $d, $x) or die; for my $h (grep { /\.html$/i } readdir $d) {
 # 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
 # gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
 sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !/^\.\.?$/ } readdir $dh) { my $f = "$dir/$e";
-  if (-d $f) { walk($f) } elsif ($f =~ /\.js$/i) { my $t = rd($f); next if index($t, "__vosAll") >= 0;
-    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0;
-    $t =~ s/(async getValidTabIds\((\w+)\)\{)/$1if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}/;
-    $t =~ s/(async isTabInSameGroup\((\w+),(\w+)\)\{)/$1if(globalThis.__vosAll)return!0;/;
+  if (-d $f) { walk($f) } elsif ($f =~ /\.js$/i) { my $t = rd($f);
+    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0 || index($t, "TabContext(") >= 0;
+    $t =~ s/(async getValidTabIds\((\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}/;
+    $t =~ s/(async isTabInSameGroup\((\w+),(\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)return!0;/;
+    # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
+    $t =~ s/(async getOrCreateSessionTabContext\((\w+),(\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"session");if(_r)return _r}catch(_){}/;
+    $t =~ s/(async getOrCreateMcpTabContext\((\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}/;
     wr($f, $t) } } }
 walk($x);
 print "Claude for Vivaldi $m->{version}\n";

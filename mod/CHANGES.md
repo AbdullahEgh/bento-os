@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.497 (2026-12-07)
+- **Claude:** Work mode sees every open tab too, and new tabs join Claude's tab group (it saw only one).
+- **Icon:** the Bento OS icon follows the Mac's Light / Dark switch.
+
 ## 1.0.496 (2026-12-07)
 - **Settings:** shorter, clearer text, with no extra words.
 

@@ -3696,7 +3696,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.493";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.497";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   const GPT_ID = "hehggadaopoacecdllhhajmbjkdcmajg", GPT_STORE = "https://chromewebstore.google.com/detail/" + GPT_ID;   // 1.0.476: the ChatGPT extension (OpenAI's, from the Chrome Web Store)
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -3797,9 +3797,12 @@
     // 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
     // gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
     for (const n of [...files.keys()].filter(n => /\.js$/i.test(n))) {
-      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(")) continue; if (t.includes("__vosAll")) continue;
-      t = t.replace(/async getValidTabIds\((\w+)\)\{/, m => m + "if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}")
-           .replace(/async isTabInSameGroup\((\w+),(\w+)\)\{/, m => m + "if(globalThis.__vosAll)return!0;");
+      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(")) continue;
+      t = t.replace(/async getValidTabIds\((\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}")
+           .replace(/async isTabInSameGroup\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)return!0;")
+           // 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
+           .replace(/async getOrCreateSessionTabContext\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + 'if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"session");if(_r)return _r}catch(_){}')
+           .replace(/async getOrCreateMcpTabContext\((\w+)\)\{(?!if\(globalThis)/, m => m + 'if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}');
       files.set(n, enc.encode(t));
     }
     files.set("vos-tabgroups.js", shim);

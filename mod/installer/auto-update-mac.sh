@@ -14,9 +14,14 @@ flag() { grep -oE "\"$1\":(true|false)" "$P" 2>/dev/null | head -1 | cut -d: -f2
 # lets only it change Vivaldi). "icon": only this - run by com.vivaldios.icon each time Vivaldi's Preferences change (seconds)
 icon_check() {
   [[ -f "$VO/icons/mode" && -d "$UPD" ]] || return 0
-  local m f; f="$(flag bento-os-dark)"
-  if [[ "$f" == true ]]; then m=dark; elif [[ "$f" == false ]]; then m=light
-  else m=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && m=dark; fi
+  local m f os O; f="$(flag bento-os-dark)"
+  os=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && os=dark
+  # 1.0.497: THE MAC'S OWN LIGHT / DARK switched (com.vivaldios.icon also watches it): the icon follows it at once, and for a
+  # minute (Bento OS follows the Mac too, and notes it in Vivaldi's Preferences a few seconds later); after that, Bento OS's look
+  O="$VO/icons/os"
+  if [[ "$(cut -d' ' -f1 "$O" 2>/dev/null)" != "$os" ]]; then echo "$os $(date +%s)" > "$O"; m=$os
+  elif (( $(date +%s) - $(cut -d' ' -f2 "$O" 2>/dev/null || echo 0) < 60 )); then m=$os
+  elif [[ "$f" == true ]]; then m=dark; elif [[ "$f" == false ]]; then m=light; else m=$os; fi
   [[ "$(cat "$VO/icons/mode")" == "$m" ]] && return 0
   local T="$VO/icons/tried"                                          # (the same look tried in the last 2 minutes: not again yet)
   [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) < 120 )) && return 0

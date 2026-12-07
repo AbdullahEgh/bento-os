@@ -136,7 +136,7 @@
     if (!usable(first)) return [];
     try { return (await orig.query(ALL ? {} : { windowId: first.windowId })).filter(t => usable(t) && t.id !== first.id && wsOf(t) === wsOf(first)).map(t => t.id); } catch (e) { return []; }
   }
-  const deskFor = t => { for (const [gid, d] of Object.entries(st.desk || {})) if (st.groups[gid] && sameWin(d, t) && d.ws === wsOf(t) && !d.skip.includes(t.id)) return Number(gid); return null; };
+  const deskFor = t => { if (ALL && st.allG != null && st.groups[st.allG]) return st.allG; for (const [gid, d] of Object.entries(st.desk || {})) if (st.groups[gid] && sameWin(d, t) && d.ws === wsOf(t) && !d.skip.includes(t.id)) return Number(gid); return null; };
   async function follow(id) {                                         // a tab opened, moved or changed desktop
     await readyD;
     const t = await tabInfo(id); if (!usable(t)) return;
@@ -162,7 +162,23 @@
       }
     });
   }
-  const SHIM_V = "1.0.493";
+  // 1.0.497: WORK MODE - Claude's session / MCP tab group (the builders make getOrCreateSessionTabContext and
+  // getOrCreateMcpTabContext ask this first). With ALL it is ONE group holding every open tab; new tabs join it (deskFor)
+  globalThis.__vosAllCtx = async (mgr, kind) => {
+    if (!ALL) return null; await ready;
+    let all = []; try { all = (await orig.query({})).filter(usable); } catch (e) { return null; }
+    if (!all.length) return null;
+    let act = null; try { [act] = await orig.query({ active: true, lastFocusedWindow: true }); } catch (e) {}
+    const cur = all.find(t => t.id === act?.id) || all[0];
+    let g = st.allG != null && st.groups[st.allG] ? st.allG : NONE;
+    if (g === NONE) g = all.map(t => gOf(t.id)).find(x => x !== NONE) ?? NONE;
+    if (g === NONE) { try { const r = await mgr.createGroup(cur.id, "mcp"); g = r?.chromeGroupId ?? gOf(cur.id); } catch (e) { g = gOf(cur.id); } }
+    if (g === NONE || g == null) return null;
+    await commit(s => { if (!s.groups[g]) return; s.allG = g; for (const t of all) s.tabs[t.id] = g; });
+    if (kind === "mcp") { try { mgr.mcpTabGroupId = g; await mgr.saveMcpTabGroupId(); } catch (e) {} }
+    return { currentTabId: cur.id, availableTabs: all.map(t => ({ id: t.id, title: t.title || "", url: t.url || "" })), tabCount: all.length, tabGroupId: g };
+  };
+  const SHIM_V = "1.0.497";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

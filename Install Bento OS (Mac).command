@@ -249,6 +249,7 @@ PL
     else rm -f "$NEW"; fi
     echo "automatic updates: on (GitHub checked every 30 minutes)"
     # 1.0.463: Vivaldi's Bento OS icon follows Bento OS's Light / Dark within seconds: looked at when Vivaldi's Preferences change
+    # 1.0.497: and when the Mac's own Light / Dark changes (its global preferences)
     LI="$HOME/Library/LaunchAgents/com.vivaldios.icon.plist"; NEW="$(mktemp)"
     cat > "$NEW" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -256,7 +257,7 @@ PL
 <plist version="1.0"><dict>
   <key>Label</key><string>com.vivaldios.icon</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$AU</string><string>icon</string></array>
-  <key>WatchPaths</key><array><string>$USERDATA/Default/Preferences</string></array>
+  <key>WatchPaths</key><array><string>$USERDATA/Default/Preferences</string><string>$HOME/Library/Preferences/.GlobalPreferences.plist</string></array>
   <key>ThrottleInterval</key><integer>5</integer>
   <key>ProcessType</key><string>Background</string>
   <key>LowPriorityIO</key><true/>
