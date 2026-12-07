@@ -128,6 +128,7 @@
   // 1.0.486: ALL TABS - the user wants Claude to see every tab Vivaldi has (every desktop, every window, inner splits), as
   // ChatGPT does: one group for all of them. (false: back to one group per desktop and window)
   const ALL = true;
+  globalThis.__vosAll = ALL;                         // 1.0.493: read by the two lines the builders add to Claude (every open tab is Claude's: see build-mac.sh)
   const wsOf = t => ALL ? 0 : !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
   const sameWin = (d, t) => ALL || d.win === t.windowId;
   const usable = t => t && typeof t.id === "number" && wsOf(t) !== undefined && !/^(devtools|chrome-extension):/.test(t.url || t.pendingUrl || "");
@@ -161,7 +162,7 @@
       }
     });
   }
-  const SHIM_V = "1.0.487";
+  const SHIM_V = "1.0.493";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

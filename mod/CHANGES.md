@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.493 (2026-12-07)
+- **Claude:** every chat sees every open tab, new tabs too - also chats on other desktops and the Start Page (Windows included). Update Claude for Vivaldi in Settings > Claude.
+
 ## 1.0.492 (2026-12-07)
 - **Settings:** no longer disappears when you click something inside it.
 

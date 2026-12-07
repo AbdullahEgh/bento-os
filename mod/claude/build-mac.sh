@@ -59,6 +59,15 @@ opendir(my $d, $x) or die; for my $h (grep { /\.html$/i } readdir $d) {
   my $t = rd("$x/$h"); next if index($t, "vos-tabgroups") >= 0;
   ($t =~ s/(<head[^>]*>)/$1\n    <script src="\/vos-tabgroups.js"><\/script>/i) or ($t = "<script src=\"/vos-tabgroups.js\"></script>\n" . $t);
   wr("$x/$h", $t) }
+# 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
+# gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
+sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !/^\.\.?$/ } readdir $dh) { my $f = "$dir/$e";
+  if (-d $f) { walk($f) } elsif ($f =~ /\.js$/i) { my $t = rd($f); next if index($t, "__vosAll") >= 0;
+    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0;
+    $t =~ s/(async getValidTabIds\((\w+)\)\{)/$1if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}/;
+    $t =~ s/(async isTabInSameGroup\((\w+),(\w+)\)\{)/$1if(globalThis.__vosAll)return!0;/;
+    wr($f, $t) } } }
+walk($x);
 print "Claude for Vivaldi $m->{version}\n";
 PL
 mkdir -p "$OUT" "$UD/VivaldiOS" && rsync -a --delete "$TMP/x/" "$OUT/" && echo "$STAMP" > "$SF"

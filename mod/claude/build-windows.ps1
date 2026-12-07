@@ -99,6 +99,15 @@ try {
       if ($rx.IsMatch($t)) { $t = $rx.Replace($t, '$1' + "`n    <script src=`"/vos-tabgroups.js`"></script>", 1) } else { $t = "<script src=`"/vos-tabgroups.js`"></script>`n$t" }
       [IO.File]::WriteAllText($hf.FullName, $t, $utf8)
     }
+    # 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
+    # gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
+    foreach ($jf in Get-ChildItem $x -Filter *.js -Recurse) {
+      $t = [IO.File]::ReadAllText($jf.FullName, [Text.Encoding]::UTF8)
+      if ($t.Contains('__vosAll') -or -not ($t.Contains('async getValidTabIds(') -or $t.Contains('async isTabInSameGroup('))) { continue }
+      $t = ([regex]'async getValidTabIds\((\w+)\)\{').Replace($t, '$&if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}', 1)
+      $t = ([regex]'async isTabInSameGroup\((\w+),(\w+)\)\{').Replace($t, '$&if(globalThis.__vosAll)return!0;', 1)
+      [IO.File]::WriteAllText($jf.FullName, $t, $utf8)
+    }
     if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }
     New-Item -ItemType Directory -Force $out | Out-Null; Copy-Item (Join-Path $x '*') $out -Recurse -Force
     New-Item -ItemType Directory -Force (Split-Path $sf) | Out-Null; Set-Content -Path $sf -Value $stamp
