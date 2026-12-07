@@ -3551,7 +3551,17 @@
   let setWin = null, setWinAt = null;
   function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true); removeEventListener("pointerdown", setWinOut, true);
     w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => w.remove()); setTimeout(() => w.remove(), 600); return true; }
-  const setFront = on => { if (setWin && setWin.hasAttribute("data-back") === on) setWin.toggleAttribute("data-back", !on); };   // 1.0.458
+  let setFrontAt = 0;
+  const setLayer = back => {                         // 1.0.491: behind, it goes into the windows' layer (their stacking is theirs alone: from outside, nothing can be under them)
+    const st = document.getElementById("webpage-stack"), b = document.getElementById("browser"), w = setWin;
+    if (!w || !st || !b) return;
+    const a = document.activeElement;
+    if (back && w.parentElement !== st) { const r = st.getBoundingClientRect(); w.style.setProperty("--vos-sw-dx", -r.left + "px"); w.style.setProperty("--vos-sw-dy", -r.top + "px"); st.append(w); }
+    else if (!back && w.parentElement !== b) b.append(w);
+    if (a && w.contains(a) && document.activeElement !== a) try { a.focus({ preventScroll: true }); } catch (e) {}
+  };
+  const setFront = on => { if (on) setFrontAt = Date.now(); if (setWin && setWin.hasAttribute("data-back") === on) { setWin.toggleAttribute("data-back", !on); setLayer(!on); } };   // 1.0.458
+  addEventListener("vos-raise", () => { if (Date.now() - setFrontAt > 300) setFront(false); });   // 1.0.491: a window brought to the front covers Settings (a window like the others)
   let setBackAt = 0; const setWinOut = ev => { if (setWin && !setWin.contains(ev.target) && !setWin.hasAttribute("data-back")) { setFront(false); setBackAt = Date.now(); } };
   try { chrome.tabs.onActivated.addListener(() => setFront(false)); } catch (e) {}
   /* 1.0.490: a full-screen app covers Settings (behind it, out of sight - the gear brings it back over the app) */
@@ -3630,7 +3640,7 @@
     addEventListener("pointerdown", setWinOut, true);
     addEventListener("keydown", setWinKey, true);
     w.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
-    setWin = w; w.focus({ preventScroll: true });
+    setWin = w; setFrontAt = Date.now(); w.focus({ preventScroll: true });
   }
   window.vosSettings = () => {   // the tab bar's widget (1.0.458: behind the windows: to the front; put behind by this very click: it was in front - close)
     if (setWin && setWin.hasAttribute("data-back") && Date.now() - setBackAt > 400) { setFront(true); setWin.focus({ preventScroll: true }); setWin.animate([{ transform: "scale(0.985)" }, { transform: "none" }], { duration: 160 }); }

@@ -432,7 +432,7 @@ window.vosBeat = window.vosBeat || (() => {
   const tabIdOf = id => { const n = Number(id); return Number.isFinite(n) && n > 0 ? n : null; };
   const raisedAt = new Map();                      // window -> when it last came to the front
   let focusInAt = 0;                                // when the keyboard focus last went into a window (a click there)
-  const raise = id => { zOrder = zOrder.filter(z => z !== id); zOrder.push(id); raisedAt.set(id, Date.now()); };
+  const raise = id => { const was = zOrder[zOrder.length - 1] === id; zOrder = zOrder.filter(z => z !== id); zOrder.push(id); raisedAt.set(id, Date.now()); if (!was) dispatchEvent(new CustomEvent("vos-raise", { detail: id })); };   // 1.0.491: (Settings goes behind a window brought to the front)
   const vivaldiClose = page => { const b = $$(".mosaic-tile .controls > button", page); return b[b.length - 1]; };
   const topWindow = except => [...zOrder].reverse().find(z => z !== except && floating.has(z) && !minimized.has(z) && pageOf(z) && !awayWs(z));
 

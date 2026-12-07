@@ -1704,9 +1704,9 @@
 #browser #vivaldi-tooltip .tooltip { z-index: 2147483200 !important; }
 
 /* 1.0.437: Bento OS Settings - a window of its own (moves by its title bar, red button closes it) */
-#browser > .vos-setwin { position: fixed !important; z-index: 2147482000 !important; outline: none !important; }
-#browser > .vos-setwin > .lp-ios.lp-settings { position: relative !important; margin: 0 !important; box-shadow: inset 0 0 0 0.5px var(--lp-glass-ring), 0 22px 70px rgba(0, 0, 0, 0.34) !important; }
-#browser > .vos-setwin .lp-ios-head { position: relative !important; cursor: default !important; user-select: none !important; }
+#browser .vos-setwin { position: fixed !important; z-index: 5000 !important; outline: none !important; }   /* 1.0.491: a window - over the apps (130+, held 1000+, pinned 1950), under Bento's menus, the desktops and the Launchpad */
+#browser .vos-setwin > .lp-ios.lp-settings { position: relative !important; margin: 0 !important; box-shadow: inset 0 0 0 0.5px var(--lp-glass-ring), 0 22px 70px rgba(0, 0, 0, 0.34) !important; }
+#browser .vos-setwin .lp-ios-head { position: relative !important; cursor: default !important; user-select: none !important; }
 /* 1.0.437: switches - smaller (Mac size, not iPhone) */
 #browser .lp-switch { width: 36px !important; height: 21px !important; border-radius: 11px !important; }
 #browser .lp-switch::after { top: 2px !important; left: 2px !important; width: 17px !important; height: 17px !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important; }
@@ -1770,72 +1770,72 @@
 
 /* 1.0.441: Settings' title bar, as every window's (the lights, a centred title, the grey one: light / dark for this window),
    and its own colours (it is not inside the Launchpad any more) */
-#browser > .vos-setwin { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
+#browser .vos-setwin { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
   --lp-ios-bg: rgba(242, 242, 247, 0.96); --lp-ios-group: #fff; --lp-ios-sep: rgba(60, 60, 67, 0.18); --lp-ios-sub: rgba(60, 60, 67, 0.6); --lp-chip: rgba(118, 118, 128, 0.12);
   --lp-blue: #007aff; --lp-red: #ff3b30; --lp-orange: #ff9500; --lp-green: #34c759; --vos-sw-bar: rgba(246, 246, 248, 0.9); color-scheme: light; }
-#browser.theme-dark > .vos-setwin { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
+#browser.theme-dark .vos-setwin { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
   --lp-ios-bg: rgba(28, 28, 30, 0.96); --lp-ios-group: #2c2c2e; --lp-ios-sep: rgba(84, 84, 88, 0.6); --lp-ios-sub: rgba(235, 235, 245, 0.6); --lp-chip: rgba(118, 118, 128, 0.24);
   --lp-blue: #0a84ff; --lp-red: #ff453a; --lp-orange: #ff9f0a; --lp-green: #30d158; --vos-sw-bar: rgba(44, 44, 48, 0.9); color-scheme: dark; }
-#browser > .vos-setwin.vos-setwin[data-look="dark"] { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
+#browser .vos-setwin.vos-setwin[data-look="dark"] { --lp-text: #fff; --lp-card: rgba(40, 40, 44, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.18); --lp-field-ring: rgba(255, 255, 255, 0.14); --lp-field: rgba(255, 255, 255, 0.14);
   --lp-ios-bg: rgba(28, 28, 30, 0.96); --lp-ios-group: #2c2c2e; --lp-ios-sep: rgba(84, 84, 88, 0.6); --lp-ios-sub: rgba(235, 235, 245, 0.6); --lp-chip: rgba(118, 118, 128, 0.24);
   --lp-blue: #0a84ff; --lp-red: #ff453a; --lp-orange: #ff9f0a; --lp-green: #30d158; --vos-sw-bar: rgba(44, 44, 48, 0.9); color-scheme: dark; }
-#browser > .vos-setwin.vos-setwin[data-look="light"] { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
+#browser .vos-setwin.vos-setwin[data-look="light"] { --lp-text: #1d1d1f; --lp-card: rgba(246, 246, 248, 0.82); --lp-glass-ring: rgba(255, 255, 255, 0.7); --lp-field-ring: rgba(0, 0, 0, 0.1); --lp-field: rgba(0, 0, 0, 0.07);
   --lp-ios-bg: rgba(242, 242, 247, 0.96); --lp-ios-group: #fff; --lp-ios-sep: rgba(60, 60, 67, 0.18); --lp-ios-sub: rgba(60, 60, 67, 0.6); --lp-chip: rgba(118, 118, 128, 0.12);
   --lp-blue: #007aff; --lp-red: #ff3b30; --lp-orange: #ff9500; --lp-green: #34c759; --vos-sw-bar: rgba(246, 246, 248, 0.9); color-scheme: light; }
-#browser > .vos-setwin > .lp-ios.lp-settings { transition: width 0.2s ease, max-height 0.2s ease !important; }
-#browser > .vos-setwin[data-big] > .lp-ios.lp-settings { width: min(1040px, 96vw) !important; max-height: 92vh !important; }
-#browser > .vos-setwin .lp-ios-head { height: 40px !important; min-height: 40px !important; padding: 0 96px !important; display: flex !important; align-items: center !important; justify-content: center !important;
+#browser .vos-setwin > .lp-ios.lp-settings { transition: width 0.2s ease, max-height 0.2s ease !important; }
+#browser .vos-setwin[data-big] > .lp-ios.lp-settings { width: min(1040px, 96vw) !important; max-height: 92vh !important; }
+#browser .vos-setwin .lp-ios-head { height: 40px !important; min-height: 40px !important; padding: 0 96px !important; display: flex !important; align-items: center !important; justify-content: center !important;
   background: var(--vos-sw-bar) !important; border-bottom: 0.5px solid var(--lp-ios-sep) !important; }
-#browser > .vos-setwin .lp-ios-title { font: 600 13px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-text) !important; opacity: 0.85 !important; }
-#browser > .vos-setwin .vos-setwin-lights { position: absolute !important; left: 14px !important; top: 50% !important; translate: 0 -50% !important; display: flex !important; gap: 8px !important; z-index: 2 !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl { width: 12px !important; height: 12px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 50% !important; cursor: default !important;
+#browser .vos-setwin .lp-ios-title { font: 600 13px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-text) !important; opacity: 0.85 !important; }
+#browser .vos-setwin .vos-setwin-lights { position: absolute !important; left: 14px !important; top: 50% !important; translate: 0 -50% !important; display: flex !important; gap: 8px !important; z-index: 2 !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl { width: 12px !important; height: 12px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 50% !important; cursor: default !important;
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 2px rgba(0, 0, 0, 0.22) !important;
   background-size: 12px 12px, 100% 100% !important; background-position: center, center !important; background-repeat: no-repeat !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl-gray { background-color: #a1a1a6 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6a3.4 3.4 0 0 0 0 6.8z' fill='%23333'/%3E%3Ccircle cx='6' cy='6' r='3.4' fill='none' stroke='%23333' stroke-width='1'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
-#browser > .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
-#browser > .vos-setwin .lp-ios-head .lp-set-back { left: 100px !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl-gray { background-color: #a1a1a6 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6a3.4 3.4 0 0 0 0 6.8z' fill='%23333'/%3E%3Ccircle cx='6' cy='6' r='3.4' fill='none' stroke='%23333' stroke-width='1'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
+#browser .vos-setwin .lp-ios-head .lp-set-back { left: 100px !important; }
 
 /* (the window lights' colours and signs, shown on hover) */
-#browser > .vos-setwin .vos-setwin-lights .vos-sl-red { background-color: #ff5f57 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.6 3.6l4.8 4.8M8.4 3.6l-4.8 4.8' stroke='%234d0000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl-yellow { background-color: #febc2e !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.2 6h5.6' stroke='%23985700' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl-green { background-color: #28c840 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3h4.4L3 7.4z M9 9H4.6L9 4.6z' fill='%23005a00'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl:hover { filter: brightness(0.92) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl-red { background-color: #ff5f57 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.6 3.6l4.8 4.8M8.4 3.6l-4.8 4.8' stroke='%234d0000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl-yellow { background-color: #febc2e !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.2 6h5.6' stroke='%23985700' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl-green { background-color: #28c840 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3h4.4L3 7.4z M9 9H4.6L9 4.6z' fill='%23005a00'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl:hover { filter: brightness(0.92) !important; }
 
 /* 1.0.442: Settings' title bar exactly as an app window's: 24px, flat, the lights at 11px, a centred title with its icon,
    the grey button (light / dark) on the right; dimmed while another window is in use */
-#browser > .vos-setwin > .lp-ios.lp-settings { border-radius: 17px !important; overflow: hidden !important;
+#browser .vos-setwin > .lp-ios.lp-settings { border-radius: 17px !important; overflow: hidden !important;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 22px rgba(0, 0, 0, 0.22), 0 22px 60px rgba(0, 0, 0, 0.18) !important; }
-#browser > .vos-setwin .lp-ios-head { height: 24px !important; min-height: 24px !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
+#browser .vos-setwin .lp-ios-head { height: 24px !important; min-height: 24px !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
   background: #ececec !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.16) !important; }
-#browser > .vos-setwin .lp-ios-title { position: absolute !important; left: 92px !important; right: 36px !important; top: 0 !important; height: 24px !important; margin: 0 !important; text-align: center !important;
+#browser .vos-setwin .lp-ios-title { position: absolute !important; left: 92px !important; right: 36px !important; top: 0 !important; height: 24px !important; margin: 0 !important; text-align: center !important;
   white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; pointer-events: none !important;
   font: 600 12.5px/24px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important; color: #3c3c3c !important; opacity: 1 !important; transition: opacity 0.16s ease, color 0.16s ease !important; }
-#browser > .vos-setwin .lp-ios-title::before { content: "" !important; display: inline-block !important; width: 15px !important; height: 15px !important; margin-right: 6px !important; vertical-align: -3px !important; border-radius: 4px !important;
+#browser .vos-setwin .lp-ios-title::before { content: "" !important; display: inline-block !important; width: 15px !important; height: 15px !important; margin-right: 6px !important; vertical-align: -3px !important; border-radius: 4px !important;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3Cpath d='M12 4v2.4M12 17.6V20M4 12h2.4M17.6 12H20M6.3 6.3L8 8M16 16l1.7 1.7M6.3 17.7L8 16M16 8l1.7-1.7'/%3E%3C/svg%3E") center / 13px no-repeat, linear-gradient(180deg, #a1a1a6, #75757a) !important; }
-#browser > .vos-setwin .vos-setwin-lights { left: 11px !important; right: 11px !important; top: 6px !important; translate: none !important; height: 12px !important; align-items: center !important; gap: 8px !important; pointer-events: none !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl { pointer-events: auto !important; flex: none !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18) !important; }
-#browser > .vos-setwin .vos-setwin-lights .vos-sl-gray { margin-left: auto !important; background-color: #8e8e93 !important; }
-#browser > .vos-setwin .lp-ios-head .lp-set-back { left: 76px !important; font-size: 13px !important; }
-#browser > .vos-setwin .lp-ios-head .lp-set-back b { font-size: 18px !important; margin-top: -2px !important; }
+#browser .vos-setwin .vos-setwin-lights { left: 11px !important; right: 11px !important; top: 6px !important; translate: none !important; height: 12px !important; align-items: center !important; gap: 8px !important; pointer-events: none !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl { pointer-events: auto !important; flex: none !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl-gray { margin-left: auto !important; background-color: #8e8e93 !important; }
+#browser .vos-setwin .lp-ios-head .lp-set-back { left: 76px !important; font-size: 13px !important; }
+#browser .vos-setwin .lp-ios-head .lp-set-back b { font-size: 18px !important; margin-top: -2px !important; }
 /* not in use: lighter bar, grey lights, faded title (as the other windows) */
-#browser > .vos-setwin:not(:focus-within) .lp-ios-head { background: #f6f6f6 !important; }
-#browser > .vos-setwin:not(:focus-within) .lp-ios-title { opacity: 0.45 !important; }
-#browser > .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl { background-color: #cdcdcd !important; }
+#browser .vos-setwin:not(:focus-within) .lp-ios-head { background: #f6f6f6 !important; }
+#browser .vos-setwin:not(:focus-within) .lp-ios-title { opacity: 0.45 !important; }
+#browser .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl { background-color: #cdcdcd !important; }
 /* dark (Bento OS dark, or this window set to dark) */
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]), #browser > .vos-setwin[data-look="dark"]) .lp-ios-head { background: #2c2c2e !important; box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.6) !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]), #browser > .vos-setwin[data-look="dark"]) .lp-ios-title { color: #e5e5e7 !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]), #browser > .vos-setwin[data-look="dark"]) .vos-setwin-lights .vos-sl { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08) !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]), #browser > .vos-setwin[data-look="dark"]) > .lp-ios.lp-settings { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .lp-ios-head { background: #252527 !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl { background-color: #4a4a4c !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]), #browser .vos-setwin[data-look="dark"]) .lp-ios-head { background: #2c2c2e !important; box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.6) !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]), #browser .vos-setwin[data-look="dark"]) .lp-ios-title { color: #e5e5e7 !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]), #browser .vos-setwin[data-look="dark"]) .vos-setwin-lights .vos-sl { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08) !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]), #browser .vos-setwin[data-look="dark"]) > .lp-ios.lp-settings { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.3), 0 22px 60px rgba(0, 0, 0, 0.25) !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]):not(:focus-within), #browser .vos-setwin[data-look="dark"]:not(:focus-within)) .lp-ios-head { background: #252527 !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]):not(:focus-within), #browser .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl { background-color: #4a4a4c !important; }
 
 /* 1.0.444: Settings' grey button exactly as the apps' (on the right): the same grey, and only a circle as its icon (shown on hover, as the lights') */
-#browser > .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-gray { background-color: #a1a1a6 !important;
+#browser .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-gray { background-color: #a1a1a6 !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.8' fill='none' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important;
   background-size: 12px 12px, 100% 100% !important; }
-#browser > .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
-#browser > .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #cdcdcd !important; }
-:is(#browser.theme-dark > .vos-setwin:not([data-look="light"]):not(:focus-within), #browser > .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #4a4a4c !important; }
+#browser .vos-setwin .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
+#browser .vos-setwin:not(:focus-within) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #cdcdcd !important; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]):not(:focus-within), #browser .vos-setwin[data-look="dark"]:not(:focus-within)) .vos-setwin-lights:not(:hover) .vos-sl.vos-sl-gray { background-color: #4a4a4c !important; }
 
 /* 1.0.451: the Claude popup (Claude for Vivaldi's side panel, in a popup): no title bar, pinned to the widget, edges size it */
 #browser > .vos-chatwin { position: fixed !important; z-index: 2147482000 !important; outline: none !important; width: 400px; height: 600px; }
@@ -1940,24 +1940,24 @@
 #browser .vos-upd-steps li { margin: 3px 0 !important; }
 
 /* 1.0.457: Settings' minimize button is off (grey, no sign, no click), as in a Mac settings window */
-#browser > .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-yellow[disabled] { background-color: rgba(128, 128, 128, 0.32) !important; background-image: none !important; filter: none !important; cursor: default !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12) !important; }
+#browser .vos-setwin .vos-setwin-lights .vos-sl.vos-sl-yellow[disabled] { background-color: rgba(128, 128, 128, 0.32) !important; background-image: none !important; filter: none !important; cursor: default !important; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12) !important; }
 
 /* 1.0.458: Settings - sized from any edge or corner (data-sized: its own size), and behind the windows when another is used */
-#browser > .vos-setwin[data-sized] > .lp-ios.lp-settings { width: var(--vos-sw-w) !important; height: var(--vos-sw-h) !important; max-width: none !important; max-height: none !important; transition: none !important; display: flex !important; flex-direction: column !important; }
-#browser > .vos-setwin[data-sized] > .lp-ios.lp-settings > .lp-ios-body { flex: 1 1 auto !important; min-height: 0 !important; overflow: auto !important; }
-#browser > .vos-setwin[data-back] { z-index: 129 !important; }
-#browser > .vos-setwin > .vos-setwin-grip { position: absolute !important; z-index: 5 !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="n"], #browser > .vos-setwin > .vos-setwin-grip[data-edge="s"] { left: 10px !important; right: 10px !important; height: 8px !important; cursor: ns-resize !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="e"], #browser > .vos-setwin > .vos-setwin-grip[data-edge="w"] { top: 10px !important; bottom: 10px !important; width: 8px !important; cursor: ew-resize !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="n"] { top: -4px !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="s"] { bottom: -4px !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="e"] { right: -4px !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="w"] { left: -4px !important; }
-#browser > .vos-setwin > .vos-setwin-grip:is([data-edge="nw"], [data-edge="ne"], [data-edge="sw"], [data-edge="se"]) { width: 14px !important; height: 14px !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="nw"] { top: -4px !important; left: -4px !important; cursor: nwse-resize !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="se"] { bottom: -4px !important; right: -4px !important; cursor: nwse-resize !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="ne"] { top: -4px !important; right: -4px !important; cursor: nesw-resize !important; }
-#browser > .vos-setwin > .vos-setwin-grip[data-edge="sw"] { bottom: -4px !important; left: -4px !important; cursor: nesw-resize !important; }
+#browser .vos-setwin[data-sized] > .lp-ios.lp-settings { width: var(--vos-sw-w) !important; height: var(--vos-sw-h) !important; max-width: none !important; max-height: none !important; transition: none !important; display: flex !important; flex-direction: column !important; }
+#browser .vos-setwin[data-sized] > .lp-ios.lp-settings > .lp-ios-body { flex: 1 1 auto !important; min-height: 0 !important; overflow: auto !important; }
+#browser .vos-setwin[data-back] { z-index: 129 !important; }
+#browser .vos-setwin > .vos-setwin-grip { position: absolute !important; z-index: 5 !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="n"], #browser .vos-setwin > .vos-setwin-grip[data-edge="s"] { left: 10px !important; right: 10px !important; height: 8px !important; cursor: ns-resize !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="e"], #browser .vos-setwin > .vos-setwin-grip[data-edge="w"] { top: 10px !important; bottom: 10px !important; width: 8px !important; cursor: ew-resize !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="n"] { top: -4px !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="s"] { bottom: -4px !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="e"] { right: -4px !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="w"] { left: -4px !important; }
+#browser .vos-setwin > .vos-setwin-grip:is([data-edge="nw"], [data-edge="ne"], [data-edge="sw"], [data-edge="se"]) { width: 14px !important; height: 14px !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="nw"] { top: -4px !important; left: -4px !important; cursor: nwse-resize !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="se"] { bottom: -4px !important; right: -4px !important; cursor: nwse-resize !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="ne"] { top: -4px !important; right: -4px !important; cursor: nesw-resize !important; }
+#browser .vos-setwin > .vos-setwin-grip[data-edge="sw"] { bottom: -4px !important; left: -4px !important; cursor: nesw-resize !important; }
 
 /* 1.0.458: the Claude card - one card, two parts (In Vivaldi / Claude App) */
 #browser .lp-settings .lp-set-part { display: flex !important; flex-direction: column !important; gap: 6px !important; }
@@ -1989,9 +1989,12 @@
 #browser .vos-upd > .vos-upd-prog[data-bad] > i { background: #ff3b30 !important; }
 
 /* 1.0.488: the Launchpad blurs the AI popups and Settings too (they sit above it, so they blur themselves) */
-#browser > :is(.vos-chatwin, .vos-setwin) { transition: filter .16s ease-out, opacity .16s ease-out !important; }
-#browser[data-launchpad] > :is(.vos-chatwin, .vos-setwin) { filter: blur(22px) saturate(1.3) !important; opacity: .45 !important; pointer-events: none !important; }
+#browser > .vos-chatwin, #browser .vos-setwin { transition: filter .16s ease-out, opacity .16s ease-out !important; }
+#browser[data-launchpad] > .vos-chatwin, #browser[data-launchpad] .vos-setwin { filter: blur(22px) saturate(1.3) !important; opacity: .45 !important; pointer-events: none !important; }
 
 /* 1.0.490: a full-screen app covers Settings when it is behind (the gear brings it back over the app) */
-#browser > .vos-setwin { transition: filter .16s ease-out, opacity .16s ease-out, visibility 0s linear 0s !important; }
-#browser:is([data-ft-maxpage], [data-vos-fullsplit]) > .vos-setwin[data-back] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity .16s ease-in, visibility 0s linear .16s !important; }
+#browser .vos-setwin { transition: filter .16s ease-out, opacity .16s ease-out, visibility 0s linear 0s !important; }
+#browser:is([data-ft-maxpage], [data-vos-fullsplit]) .vos-setwin[data-back] { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity .16s ease-in, visibility 0s linear .16s !important; }
+
+/* 1.0.491: Settings behind: in the windows' own layer (#webpage-stack), under the windows (130+) - where it was on the screen */
+#browser #webpage-stack > .vos-setwin { translate: var(--vos-sw-dx, 0px) var(--vos-sw-dy, 0px) !important; }

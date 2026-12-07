@@ -2809,8 +2809,8 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* 1.0.469: ACCESSIBILITY - the window buttons are 12 px to see but easier to hit (an invisible margin round each), and the
    keyboard sees where it is (a ring on the window buttons, the desktop cards and the Launchpad's dialogs) */
-#browser .ft-lights .ft-light, #browser .ft-right .ft-light, #browser > .vos-setwin .vos-setwin-lights .vos-sl { position: relative; }
-#browser .ft-lights .ft-light::after, #browser .ft-right .ft-light::after, #browser > .vos-setwin .vos-setwin-lights .vos-sl::after {
+#browser .ft-lights .ft-light, #browser .ft-right .ft-light, #browser .vos-setwin .vos-setwin-lights .vos-sl { position: relative; }
+#browser .ft-lights .ft-light::after, #browser .ft-right .ft-light::after, #browser .vos-setwin .vos-setwin-lights .vos-sl::after {
   content: "" !important; position: absolute !important; inset: -6px -4px !important; pointer-events: auto !important;
 }
 #browser#browser#browser :is(.ft-light, .vos-sl, .vos-pc, .vos-ws-card, .lp-alert-btns button, .vos-upd-btn, .lp-app):focus-visible {   /* (outranks their outline: none) */
