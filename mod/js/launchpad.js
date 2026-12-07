@@ -3377,6 +3377,7 @@
       async function checkCurrent(x) {
         const [rv, latest] = await Promise.all([claudePing(), claudeLatest()]);
         if (!c.isConnected || line.textContent.indexOf("Claude can read") !== 0) return;
+        // 1.0.488: a newer Bento OS may carry a newer fix - this Bento OS can't tell, so: not "up to date" then
         const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
         if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Claude for Vivaldi is out of date: Claude may see only one tab." + (isMac ? "" : " Update it here - no installer runs:"); }
         else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
@@ -3762,7 +3763,9 @@
     if (cid !== CLAUDE_ID || !key) throw new Error("this download is not Claude");
     say("Adding Bento's fix…");
     const files = await unzip(crx.subarray(12 + hl), n => !n.startsWith("_metadata/"));
-    const rel = await unzip(new Uint8Array(await (await get(relUrl(window.vosVersion) + "BentoOS-Windows.zip", "Bento OS release")).arrayBuffer()), n => n.endsWith("mod/claude/vos-tabgroups.js"));
+    // 1.0.488: Bento's fix from the NEWEST release (an older Bento OS on this PC made an older fix, and called it up to date)
+    let tag = window.vosVersion; try { const lt = await latestTag(); if (lt && newer(lt, tag)) tag = lt; } catch (e) {}
+    const rel = await unzip(new Uint8Array(await (await get(relUrl(tag) + "BentoOS-Windows.zip", "Bento OS release")).arrayBuffer()), n => n.endsWith("mod/claude/vos-tabgroups.js"));
     const shim = [...rel.values()][0]; if (!shim) throw new Error("Bento's fix is missing from the release");
     const dec = new TextDecoder(), enc = new TextEncoder(), txt = n => dec.decode(files.get(n)).replace(/^﻿/, "");
     const m = JSON.parse(txt("manifest.json"));

@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.488 (2026-12-07)
+- **Claude:** Update Claude for Vivaldi always builds with the newest fix.
+- **Launchpad:** blurs the AI popups too.
+
 ## 1.0.487 (2026-12-07)
 - **Claude:** keeps seeing every tab when another Claude chat closes, reloads or goes idle.
 
