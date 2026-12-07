@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.487 (2026-12-07)
+- **Claude:** keeps seeing every tab when another Claude chat closes, reloads or goes idle.
+
 ## 1.0.486 (2026-12-06)
 - **Claude:** sees every tab in Vivaldi - all desktops, windows and splits.
 - **AI icons:** dim like the Timer ring when closed, the tab bar's colour when open.

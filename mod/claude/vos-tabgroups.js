@@ -98,7 +98,9 @@
     });
     return gid;
   }));
-  put(T, "ungroup", api(async ids => { const list = [].concat(ids ?? []).map(Number); await commit(s => { for (const t of list) { const d = s.desk?.[s.tabs[t]]; if (d && !d.skip.includes(t)) d.skip.push(t); delete s.tabs[t]; } }); }));   // (taken out by Claude: it stays out)
+  // 1.0.487: with ALL, every chat shares one group - a chat that closes (or reloads, or sits idle) ungroups every tab of
+  // its group, which took all tabs away from the chats still open (they then saw only their own tab). So: kept in
+  put(T, "ungroup", api(async ids => { if (ALL) return; const list = [].concat(ids ?? []).map(Number); await commit(s => { for (const t of list) { const d = s.desk?.[s.tabs[t]]; if (d && !d.skip.includes(t)) d.skip.push(t); delete s.tabs[t]; } }); }));   // (taken out by Claude: it stays out)
   put(T, "get", api(async id => mark(await orig.get(id))));
   put(T, "query", api(async (q = {}) => {
     const { groupId, ...rest } = q || {};
@@ -159,7 +161,7 @@
       }
     });
   }
-  const SHIM_V = "1.0.486";
+  const SHIM_V = "1.0.487";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
