@@ -10306,6 +10306,22 @@ function vosChatPopup(K) {
     toggle() { if (!win || win.hasAttribute("data-min")) open(); else minimize(); },   // the widget: out of it, back into it
     open, minimize, close, mark, isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
+  /* 1.0.490: a full-screen app covers the chat popup - it goes into its icon, and comes back out when you leave the app
+     (opened from the icon while there, it stays over the app) */
+  (function fullCover() {
+    const b = document.getElementById("browser");
+    if (!b) return setTimeout(fullCover, 500);
+    let auto = false, was = false, t = 0;
+    const full = () => b.hasAttribute("data-ft-maxpage") || b.hasAttribute("data-vos-fullsplit");
+    const check = () => {
+      const now = full() && !b.hasAttribute("data-launchpad");
+      if (now === was) return; was = now;
+      if (now) { if (win && !win.hasAttribute("data-min")) { auto = true; minimize(); } }
+      else if (auto) { auto = false; if (win && win.hasAttribute("data-min")) open(); }
+    };
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 250); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit", "data-launchpad"] });
+    was = full();
+  })();
   chrome.tabs.onActivated.addListener(() => { if (win) setActive(); });
   chrome.windows.onFocusChanged.addListener(() => { if (win) setActive(); });
   chrome.tabs.onRemoved.addListener(tab => { const f = frames.get(tab); if (f) { f.remove(); frames.delete(tab); } });

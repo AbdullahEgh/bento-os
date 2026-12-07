@@ -3554,10 +3554,13 @@
   const setFront = on => { if (setWin && setWin.hasAttribute("data-back") === on) setWin.toggleAttribute("data-back", !on); };   // 1.0.458
   let setBackAt = 0; const setWinOut = ev => { if (setWin && !setWin.contains(ev.target) && !setWin.hasAttribute("data-back")) { setFront(false); setBackAt = Date.now(); } };
   try { chrome.tabs.onActivated.addListener(() => setFront(false)); } catch (e) {}
+  /* 1.0.490: a full-screen app covers Settings (behind it, out of sight - the gear brings it back over the app) */
+  (function fullCover() { const b = document.getElementById("browser"); if (!b) return setTimeout(fullCover, 500);
+    new MutationObserver(() => { if (b.hasAttribute("data-ft-maxpage") || b.hasAttribute("data-vos-fullsplit")) setFront(false); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit"] }); })();
   const setWinKey = ev => { if (ev.key === "Escape" && setWin && setWin.contains(document.activeElement || null)) { ev.stopPropagation(); closeSettings(); } };
   function settingsWindow() {
     if (setWin) {                                                     // open already: to the front (the log, when asked)
-      if (settingsSheet.open === "log") { setWin.remove(); setWin = null; } else { setWin.animate([{ transform: "scale(1.02)" }, { transform: "none" }], { duration: 160 }); return; }
+      if (settingsSheet.open === "log") { setWin.remove(); setWin = null; } else { setFront(true); setWin.focus({ preventScroll: true }); setWin.animate([{ transform: "scale(1.02)" }, { transform: "none" }], { duration: 160 }); return; }
     }
     sheetOnly(settingsSheet);
     const sheet = lp?.sheet, box = sheet?.querySelector(".lp-ios.lp-settings");

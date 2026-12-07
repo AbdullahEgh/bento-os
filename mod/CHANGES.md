@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.490 (2026-12-07)
+- **Full-screen apps:** cover the AI popups and Settings. They come back when you leave the app, or open them from the tab bar.
+
 ## 1.0.489 (2026-12-07)
 - **AI popups:** minimize into their tab bar icon, and open out of it.
 - **Tab bar:** the Timer is the leftmost widget by default.
