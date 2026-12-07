@@ -5166,6 +5166,16 @@ window.vosBeat = window.vosBeat || (() => {
   /* THE TAB BAR WIDGETS - Desktops, Bento, Timer - on or off from the Launchpad's widget gallery */
   const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
   const TB_BARS = ["navigation", "panel", "status", "tabbar_after", "tabbar_before"];
+  const TB_RIGHT = ["chatgpt", "claude", "settings", "dark", "date"].map(k => TB_WIDGETS[k]);   // the widgets right of the Timer
+  /* 1.0.489: once, the Timer moves to the left of the other widgets (it had been put right of AI / Settings / Dark) */
+  vstore.get("vosTimerLeft").then(async done => {
+    if (done) return;
+    const ta = await prefGet("vivaldi.toolbars.tabbar_after");
+    if (!Array.isArray(ta)) return;
+    const t = ta.indexOf(TB_WIDGETS.timer), xs = TB_RIGHT.map(n => ta.indexOf(n)).filter(i => i >= 0), m = xs.length ? Math.min(...xs) : -1;
+    if (t > m && m >= 0) { const v = ta.filter(x => x !== TB_WIDGETS.timer); v.splice(m, 0, TB_WIDGETS.timer); if (!(await prefSet("vivaldi.toolbars.tabbar_after", v))) return; }
+    vstore.set("vosTimerLeft", true);
+  }).catch(() => {});
   const tbBars = async () => Object.fromEntries(await Promise.all(TB_BARS.map(async b => [b, await prefGet("vivaldi.toolbars." + b)])));
   window.vosTabbarWidgets = {
     icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
@@ -5191,11 +5201,13 @@ window.vosBeat = window.vosBeat || (() => {
       if (key === "timer" || key === "date" || key === "dark" || key === "settings" || key === "claude" || key === "chatgpt") {   // by the clock, at its left (the date right next to it; Dark Mode first)
         const ta = Array.isArray(bars.tabbar_after) ? [...bars.tabbar_after] : [];
         const first = n => ta.indexOf(n) >= 0 ? ta.indexOf(n) : null;
-        const at = key === "chatgpt" ? (first(TB_WIDGETS.claude) ?? first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
-                 : key === "claude" ? (first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
-                 : key === "settings" ? (first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
-                 : key === "dark" ? (first(TB_WIDGETS.timer) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
-                 : key === "timer" && ta.includes(TB_WIDGETS.date) ? ta.indexOf(TB_WIDGETS.date) : ta.indexOf("Clock");
+        // 1.0.489: the Timer is the leftmost widget by default (the rest go right of it; your own order in Vivaldi's toolbar editor stays)
+        const leftmost = () => { const xs = TB_RIGHT.map(first).filter(x => x !== null); return xs.length ? Math.min(...xs) : null; };
+        const at = key === "chatgpt" ? (first(TB_WIDGETS.claude) ?? first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "claude" ? (first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "settings" ? (first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "dark" ? (first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
+                 : key === "timer" ? (leftmost() ?? ta.indexOf("Clock")) : ta.indexOf("Clock");
         ta.splice(at >= 0 ? at : ta.length, 0, name);
         const ok = await prefSet("vivaldi.toolbars.tabbar_after", ta);
         setTimeout(() => { osWidgets(); paintDate(); }, 400);
@@ -10252,9 +10264,15 @@ function vosChatPopup(K) {
   addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
   const motion = (show) => {
     const o = `var(--vos-caret) ${below() ? "0" : "100%"}`;
-    return win.animate(show ? [{ opacity: 0, transformOrigin: o, transform: "scale(0.92)" }, { opacity: 1, transformOrigin: o, transform: "none" }]
-      : [{ opacity: 1, transformOrigin: o, transform: "none" }, { opacity: 0, transformOrigin: o, transform: "scale(0.92)" }],
-      { duration: show ? 200 : 150, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "ease-in", fill: show ? "none" : "forwards" });
+    // 1.0.489: out of its tab bar icon and back into it (the icon's centre, shrunk to the icon's size)
+    const ic = widget()?.getBoundingClientRect(), r = win.getBoundingClientRect();
+    const gone = ic && ic.width && r.width
+      ? `translate(${Math.round(ic.left + ic.width / 2 - (r.left + r.width / 2))}px, ${Math.round(ic.top + ic.height / 2 - (r.top + r.height / 2))}px) scale(${Math.max(0.04, ic.width / r.width).toFixed(3)})`
+      : "scale(0.92)";
+    const go = ic && ic.width ? "50% 50%" : o;
+    return win.animate(show ? [{ opacity: 0, transformOrigin: go, transform: gone }, { opacity: 1, transformOrigin: go, transform: "none" }]
+      : [{ opacity: 1, transformOrigin: go, transform: "none" }, { opacity: 0.35, transformOrigin: go, transform: gone, offset: 0.85 }, { opacity: 0, transformOrigin: go, transform: gone }],
+      { duration: show ? 260 : 240, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.5, 0, 0.75, 0.4)", fill: show ? "none" : "forwards" });
   };
   async function open() {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
@@ -10269,7 +10287,7 @@ function vosChatPopup(K) {
     if (!win || win.hasAttribute("data-min")) return;
     const a = motion(false);
     a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); };
-    win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 160); mark();
+    win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 250); mark();
   }
   function checkKind() {                                              // Claude for Vivaldi (has Bento OS's tab fix) or the store one
     if (!K.storeNote) return;

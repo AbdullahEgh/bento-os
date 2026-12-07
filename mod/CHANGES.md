@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.489 (2026-12-07)
+- **AI popups:** minimize into their tab bar icon, and open out of it.
+- **Tab bar:** the Timer is the leftmost widget by default.
+
 ## 1.0.488 (2026-12-07)
 - **Claude:** Update Claude for Vivaldi always builds with the newest fix.
 - **Launchpad:** blurs the AI popups too.
