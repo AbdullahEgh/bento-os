@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.498 (2026-12-08)
+- **Icon:** the Bento OS icon also follows the Mac's Auto appearance (Light by day, Dark at night).
+
 ## 1.0.497 (2026-12-07)
 - **Claude:** Work mode sees every open tab too, and new tabs join Claude's tab group (it saw only one).
 - **Icon:** the Bento OS icon follows the Mac's Light / Dark switch.

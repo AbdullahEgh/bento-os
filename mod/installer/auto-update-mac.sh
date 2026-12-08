@@ -15,7 +15,9 @@ flag() { grep -oE "\"$1\":(true|false)" "$P" 2>/dev/null | head -1 | cut -d: -f2
 icon_check() {
   [[ -f "$VO/icons/mode" && -d "$UPD" ]] || return 0
   local m f os O; f="$(flag bento-os-dark)"
-  os=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && os=dark
+  # 1.0.498: the Mac's look as it is now - also in Auto (Light by day, Dark at night), where AppleInterfaceStyle is not written
+  os=light; case "$(osascript -l JavaScript -e 'ObjC.import("AppKit");$.NSApplication.sharedApplication;ObjC.unwrap($.NSApp.effectiveAppearance.name)' 2>/dev/null)" in
+    *Dark*) os=dark ;; *) [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && os=dark ;; esac
   # 1.0.497: THE MAC'S OWN LIGHT / DARK switched (com.vivaldios.icon also watches it): the icon follows it at once, and for a
   # minute (Bento OS follows the Mac too, and notes it in Vivaldi's Preferences a few seconds later); after that, Bento OS's look
   O="$VO/icons/os"
