@@ -21,8 +21,8 @@ try {
   try {
     $icd = Join-Path $vo 'icons'
     if (Test-Path (Join-Path $icd 'bento-dark.ico')) {
-      $dk = & $flag 'bento-os-dark'
-      if ($null -eq $dk) { try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme') -eq 0 } catch { $dk = $false } }
+      # 1.0.499: Windows' own app look, always (as on the Mac: Bento OS's look no longer holds the icon)
+      try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme') -eq 0 } catch { $dk = $false }
       $m = if ($dk) { 'dark' } else { 'light' }; $mf = Join-Path $icd 'mode'
       $was = if (Test-Path $mf) { (Get-Content $mf -Raw).Trim() } else { '' }
       if ($Icon -or $was -ne $m) {

@@ -69,6 +69,10 @@ sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !
     # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
     $t =~ s/(async getOrCreateSessionTabContext\((\w+),(\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"session");if(_r)return _r}catch(_){}/;
     $t =~ s/(async getOrCreateMcpTabContext\((\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}/;
+    # 1.0.499: the claude.ai chat in the panel (cowork iframe) starts with createIsolatedGroup(its tab), which insists the group
+    # holds ONLY that tab - with every tab in Claude's one group it failed ("anchor tab-group initialization failed") and that
+    # chat could not see or use any tab but its own. With __vosAll that check is skipped (the group is every tab)
+    $t =~ s/if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup/if(!globalThis.__vosAll&&(1!==$1.memberTabs.length||$2))throw new Error(`createIsolatedGroup/;
     wr($f, $t) } } }
 walk($x);
 print "Claude for Vivaldi $m->{version}\n";

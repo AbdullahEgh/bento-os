@@ -109,6 +109,8 @@ try {
       # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
       $t = ([regex]'async getOrCreateSessionTabContext\((\w+),(\w+)\)\{(?!if\(globalThis)').Replace($t, '$&if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"session");if(_r)return _r}catch(_){}', 1)
       $t = ([regex]'async getOrCreateMcpTabContext\((\w+)\)\{(?!if\(globalThis)').Replace($t, '$&if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}', 1)
+      # 1.0.499: the claude.ai chat in the panel (cowork iframe): createIsolatedGroup's "only this tab" check is skipped with __vosAll
+      $t = ([regex]'if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup').Replace($t, 'if(!globalThis.__vosAll&&(1!==$1.memberTabs.length||$2))throw new Error(`createIsolatedGroup', 1)
       [IO.File]::WriteAllText($jf.FullName, $t, $utf8)
     }
     if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }

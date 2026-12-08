@@ -99,6 +99,7 @@ if [[ "$MODE" == "--uninstall" ]]; then
   [[ -f "$P" ]] && osascript -l JavaScript -e 'ObjC.import("Foundation"); function run(a) { const p = a[0], s = $.NSString.stringWithContentsOfFileEncodingError(p, 4, null).js, o = JSON.parse(s); if (o.vivaldi?.appearance) delete o.vivaldi.appearance.css_ui_mods_directory; $(JSON.stringify(o)).writeToFileAtomicallyEncodingError(p, true, 4, null); return "ok"; }' "$P" >/dev/null
   launchctl bootout "gui/$(id -u)/com.vivaldios.autoupdate" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.autoupdate.plist"
   launchctl bootout "gui/$(id -u)/com.vivaldios.icon" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.icon.plist"
+  launchctl bootout "gui/$(id -u)/com.vivaldios.look" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/com.vivaldios.look.plist" "$USERDATA/VivaldiOS/look-watch"
   rm -rf "$USERDATA/VivaldiOS/css" "$HOME/Applications/Vivaldi OS Updater.app" "$USERDATA/VivaldiOS/auto-update-mac.sh"
   echo "settings applied (CSS mods off)"
   open -a Vivaldi --args --restore-last-session
@@ -266,6 +267,28 @@ PL
     if ! cmp -s "$NEW" "$LI" || ! launchctl print "gui/$(id -u)/com.vivaldios.icon" >/dev/null 2>&1; then
       mv "$NEW" "$LI"; launchctl bootout "gui/$(id -u)/com.vivaldios.icon" 2>/dev/null || true; launchctl bootstrap "gui/$(id -u)" "$LI" 2>/dev/null || true
     else rm -f "$NEW"; fi
+    # 1.0.499: and AT ONCE on every Light / Dark switch of the Mac (the toggle, and Auto at sunset and sunrise): the look watch,
+    # a tiny background helper (no window) that macOS tells about each switch - it runs auto-update-mac.sh icon <look>
+    if [[ -f "$PKG/installer/look-watch" ]]; then
+      LW="$USERDATA/VivaldiOS/look-watch"; LWCH=""
+      if ! cmp -s "$PKG/installer/look-watch" "$LW"; then cp "$PKG/installer/look-watch" "$LW.new" && chmod 755 "$LW.new" && mv -f "$LW.new" "$LW"; LWCH=1; fi
+      LL="$HOME/Library/LaunchAgents/com.vivaldios.look.plist"; NEW="$(mktemp)"
+      cat > "$NEW" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.vivaldios.look</string>
+  <key>ProgramArguments</key><array><string>$LW</string><string>$AU</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+</dict></plist>
+PL
+      if [[ -n "$LWCH" ]] || ! cmp -s "$NEW" "$LL" || ! launchctl print "gui/$(id -u)/com.vivaldios.look" >/dev/null 2>&1; then
+        mv "$NEW" "$LL"; launchctl bootout "gui/$(id -u)/com.vivaldios.look" 2>/dev/null || true; launchctl bootstrap "gui/$(id -u)" "$LL" 2>/dev/null || true
+      else rm -f "$NEW"; fi
+      echo "icon: follows the Mac's Light / Dark"
+    fi
   fi
 fi
 

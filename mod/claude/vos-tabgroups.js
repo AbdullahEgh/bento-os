@@ -178,7 +178,7 @@
     if (kind === "mcp") { try { mgr.mcpTabGroupId = g; await mgr.saveMcpTabGroupId(); } catch (e) {} }
     return { currentTabId: cur.id, availableTabs: all.map(t => ({ id: t.id, title: t.title || "", url: t.url || "" })), tabCount: all.length, tabGroupId: g };
   };
-  const SHIM_V = "1.0.497";
+  const SHIM_V = "1.0.499";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

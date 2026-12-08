@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.499 (2026-12-08)
+- **Claude:** the Claude chat in Bento's popup sees and lists every open tab again (it only knew its own tab). Claude for Vivaldi updates by itself.
+- **Icon:** the Bento OS icon follows the Mac's Light / Dark every time, within seconds, also when you switch back and forth (it could stay dark).
+
 ## 1.0.498 (2026-12-08)
 - **Icon:** the Bento OS icon also follows the Mac's Auto appearance (Light by day, Dark at night).
 
