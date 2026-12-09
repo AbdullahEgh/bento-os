@@ -320,21 +320,15 @@ if [[ -f "$PKG/installer/launcher-mac.applescript" && -f "$PKG/installer/launch-
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$LAUNCH" 2>/dev/null || true
     touch "$LAUNCH"
   fi
-  # 1.0.462: Vivaldi wears the Bento OS icon (white in Light mode, black in Dark) - in the Dock, Finder, Launchpad, while it runs.
-  # It is the custom icon macOS keeps for any app (as Finder's Get Info > paste): Vivaldi's program and Info.plist stay as they
-  # are. A Vivaldi update brings Vivaldi's icon back with it: Bento OS puts its own back as it puts itself back.
-  # Automatic Updates follows Light / Dark (VivaldiOS/icon.go -> Vivaldi OS Updater)
+  # 1.0.513: Vivaldi wears the ADAPTIVE Bento OS icon - white in Light, black in Dark, switched by macOS itself at once (Dock,
+  # Finder, Launchpad, while it runs). Bento OS's Assets.car (launcher-icon, Icon Composer) goes in Vivaldi's Resources (Vivaldi's
+  # own kept as Assets.car.vivaldi), put there by Vivaldi OS Updater (macOS lets only it change Vivaldi). A Vivaldi update
+  # brings Vivaldi's icon back: Automatic Updates puts Bento OS's again (auto-update-mac.sh icon_check)
   VIC="$USERDATA/VivaldiOS/icons"; mkdir -p "$VIC"
-  if [[ -f "$PKG/installer/launcher-icon/bento-light.icns" && -f "$PKG/installer/launcher-icon/set-icon.js" ]]; then
-    cp "$PKG/installer/launcher-icon/bento-light.icns" "$PKG/installer/launcher-icon/bento-dark.icns" "$PKG/installer/launcher-icon/set-icon.js" "$VIC/"
-    MODE=light; F="$(plutil -extract vivaldi.context_dialogs.seen.bento-os-dark raw -o - "$USERDATA/Default/Preferences" 2>/dev/null || true)"   # (1.0.463: Bento OS's look, else the Mac's)
-    if [[ "$F" == true ]]; then MODE=dark; elif [[ "$F" != false && "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]]; then MODE=dark; fi
-    if [[ "$(cat "$VIC/mode" 2>/dev/null)" != "$MODE" || ! -e "/Applications/Vivaldi.app/Icon"$'\r' ]]; then
-      if [[ "$(osascript -l JavaScript "$VIC/set-icon.js" "$VIC/bento-$MODE.icns" /Applications/Vivaldi.app 2>/dev/null)" == ok ]]; then
-        echo "$MODE" > "$VIC/mode"; echo "Vivaldi: the Bento OS icon ($MODE)"
-        pgrep -x Vivaldi >/dev/null && killall Dock 2>/dev/null   # 1.0.483: (the Dock draws a running Vivaldi's new icon)
-      else echo "Vivaldi: its icon stays (macOS did not let it change)"; fi
-    fi
+  if [[ -f "$PKG/installer/launcher-icon/Assets.car" && -f "$USERDATA/VivaldiOS/auto-update-mac.sh" ]]; then
+    cp "$PKG/installer/launcher-icon/Assets.car" "$VIC/Bento.car"; rm -f "$VIC/tried" "$VIC/want" "$VIC/os" "$VIC/bento-light.icns" "$VIC/bento-dark.icns" "$VIC/set-icon.js"
+    bash "$USERDATA/VivaldiOS/auto-update-mac.sh" icon
+    if cmp -s "$VIC/Bento.car" "/Applications/Vivaldi.app/Contents/Resources/Assets.car"; then echo "Vivaldi: the Bento OS icon (follows Light / Dark)"; else echo "Vivaldi: its icon stays (macOS did not let Vivaldi OS Updater change it yet)"; fi
   fi
   # 1.0.462: ONE icon - Vivaldi's own in the Dock again (a running Vivaldi always shows its own icon, so the Bento OS app's tile
   # made two). Where 1.0.459 put the Bento OS app in Vivaldi's place, Vivaldi goes back there (once). The app stays in

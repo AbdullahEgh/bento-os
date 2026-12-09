@@ -967,11 +967,11 @@ window.vosBeat = window.vosBeat || (() => {
     return { x, y, w, h };
   }
   // 1.0.256: pinned apps on this desktop (other than the full-screen one): full screen then fills only the room beside them
-  const pinsLive = except => pip.some(p => p !== except && floating.has(p) && !minimized.has(p) && !awayWs(p));
+  const pinsLive = except => pipReserve.size > 0 || pip.some(p => p !== except && floating.has(p) && !minimized.has(p) && !awayWs(p));   // 1.0.513: a pinned AI chat too
   const roomPrev = new Map();                        // 1.0.258: id -> where it was before it filled the room beside the pinned apps
   const roomOn = new Set();                          // 1.0.259: windows filling that room now - a one-app Bento: they follow the pins,
   const roomActive = () => !bento.on && [...roomOn].some(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && pinsLive(id));   // share an edge with them
-  const coverBeside = () => pip.some(p => p !== cover && floating.has(p) && !minimized.has(p) && !awayWs(p));
+  const coverBeside = () => pipReserve.size > 0 || pip.some(p => p !== cover && floating.has(p) && !minimized.has(p) && !awayWs(p));   // 1.0.513: a pinned AI chat too
   function pxRect(id, s = stackRect()) {
     if (bentoDrag?.id === id) return bentoDrag.rect;              // Bento: being dragged
     if (cover === id) return coverBeside() ? bArea(s, true) : { x: -s.left, y: -s.top, w: innerWidth, h: innerHeight };   // the whole Vivaldi window (1.0.256: pinned apps here - the room beside them, as one app in Bento)
@@ -1050,7 +1050,10 @@ window.vosBeat = window.vosBeat || (() => {
     if (host && !mission && !cover) {
       const o = fixedOrigin(host);
       for (const side of ["l", "r"]) {
-        const col = [...pipSide(side, s)].sort((a, b) => a[1].y - b[1].y);
+        const col = [...pipSide(side, s)];
+        for (const [key, v] of pipReserve) if (v.c[1] === side) {     // 1.0.513: a pinned AI chat - its line with the pinned app next to it
+          const w = v.w || PIP_START_W; col.push(["ai:" + key, { x: side === "r" ? s.width - MARGIN - w : MARGIN, y: v.c[0] === "t" ? MARGIN : s.height - MARGIN - v.h, w, h: v.h, k: 1 }]); }
+        col.sort((a, b) => a[1].y - b[1].y);
         for (let i = 0; i + 1 < col.length; i++) {
           const [a, ra] = col[i], [b, rb] = col[i + 1], gap = rb.y - (ra.y + ra.h);
           if (gap < 0 || gap > PIP_GAP + 2) continue;               // not neighbours (the top and the bottom stack apart)
@@ -1067,6 +1070,7 @@ window.vosBeat = window.vosBeat || (() => {
     for (const el of document.querySelectorAll(".vos-pip-hdiv")) if (!want.has(el.dataset.key)) el.remove();
   }
   function pipRowResize(e, a, b, k) {
+    if (String(a).startsWith("ai:") || String(b).startsWith("ai:")) return aiRowResize(e, String(a), String(b));
     const pid = e.pointerId, y0 = e.clientY, s0 = stackRect(), avail = s0.height - 2 * MARGIN;
     // 1.0.405 fix: a FULL column shows its pins shrunk to fit (and the one resized last at its own height) - the drag worked on
     // their unshrunk heights, so the line ran ahead of (or lagged behind) the finger. The column's pins take the heights they
@@ -1116,6 +1120,27 @@ window.vosBeat = window.vosBeat || (() => {
       persist(a); persist(b);
     };
     shield.__end = () => { try { up({ pointerId: pid, type: "pointercancel", clientX: 0, clientY: 0 }); } catch (err) {} };   // 1.0.405 fix: a stale drag can always be ended (its listeners went on resizing after unstick)
+    addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  }
+  /* 1.0.513: THE LINE BETWEEN A PINNED AI CHAT AND THE PINNED APP NEXT TO IT - one edge, as between two pinned apps: one
+     grows, the other gives the same room */
+  function aiRowResize(e, a, b) {
+    const pid = e.pointerId, y0 = e.clientY, chatTop = a.startsWith("ai:"), ck = (chatTop ? a : b).slice(3), app = chatTop ? b : a;
+    const v = pipReserve.get(ck); if (!v?.set) return;
+    const side = v.c[1], col = pipSide(side, stackRect()), h0 = v.h, ha = col.get(app)?.h || pipH.get(app) || 200;
+    const shield = document.createElement("div"); shield.className = "ft-shield"; shield.style.cursor = "ns-resize"; document.body.appendChild(shield);
+    const line = () => document.querySelector(`#webpage-stack > .vos-pip-hdiv[data-key="${a}:${b}"]`);
+    line()?.setAttribute("data-held", "");
+    let frame = 0, last = null;
+    const apply = () => { if (!last) return; const dy = last.clientY - y0, d = Math.max(100 - (chatTop ? h0 : ha), Math.min((chatTop ? ha : h0) - 100, dy));
+      const hc = Math.round(chatTop ? h0 + d : h0 - d), hp = Math.round(chatTop ? ha - d : ha + d);
+      pipH.set(app, hp); pipAspect.set(app, hp / Math.max(1, pipW.get(app) || 1)); v.set(hc); };
+    const move = ev => { if (ev.pointerId !== pid) return; if (ev.pointerType === "mouse" && ev.buttons === 0) return up(ev); last = ev; if (!frame) frame = requestAnimationFrame(() => { frame = 0; apply(); }); };
+    const up = ev => { if (ev.pointerId !== pid) return;
+      removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
+      shield.remove(); cancelAnimationFrame(frame); frame = 0; if (ev.type === "pointerup") { last = ev; apply(); }
+      line()?.removeAttribute("data-held"); v.set(pipReserve.get(ck)?.h || h0, true); persist(app); };
+    shield.__end = () => { try { up({ pointerId: pid, type: "pointercancel", clientX: 0, clientY: 0 }); } catch (err) {} };
     addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   }
   /* a window dragged to a corner of the desktop, or onto the pinned windows of a side: let go there - pinned */
@@ -3631,8 +3656,12 @@ window.vosBeat = window.vosBeat || (() => {
     sideW: side => { const o = pip.find(p => (pipCorner.get(p) || "bl")[1] === side && pipW.has(p) && !awayWs(p) && !minimized.has(p)); return o ? Math.round(pipW.get(o)) : null; },
     setSideW: (side, W) => { let n = 0; for (const p of pip) if ((pipCorner.get(p) || "bl")[1] === side && !awayWs(p)) { pipW.set(p, W); if (pipH.has(p)) pipAspect.set(p, pipH.get(p) / W); n++; } if (n) render(); },
     slot: (c, w) => slotShow(c ? emptySlot(c, Math.round(w)) : null),   // the line where it will sit (as a pinned app's drag shows)
-    reserve: (key, v) => { const o = pipReserve.get(key); if (!v && !o) return; if (v && o && o.c === v.c && Math.abs(o.h - v.h) < 1) return;
-      if (v) pipReserve.set(key, { c: v.c, h: Math.round(v.h) }); else pipReserve.delete(key); render(); },
+    reserve: (key, v) => { const o = pipReserve.get(key); if (!v && !o) return; if (v && o && o.c === v.c && Math.abs(o.h - v.h) < 1 && Math.abs((o.w || 0) - (v.w || 0)) < 1) return;
+      if (v) pipReserve.set(key, { c: v.c, h: Math.round(v.h), w: Math.round(v.w || 0) || null, set: v.set }); else pipReserve.delete(key); render(); },
+    line: (key, ev) => { const el = document.querySelector(`.vos-pip-hdiv[data-a="ai:${key}"], .vos-pip-hdiv[data-b="ai:${key}"]`); if (!el) return false; aiRowResize(ev, el.dataset.a, el.dataset.b); return true; },   // 1.0.513: its inner edge, on the line with a pinned app: that line
+    area: () => { const s = stackRect(), a = bArea(s, true); return { left: s.left + a.x, top: s.top + a.y, width: a.w, height: a.h }; },   // 1.0.513: full screen (beside the pinned apps)
+    edge: (x, y) => { const s = stackRect(); if (y < s.top || y > s.bottom) return null; const side = x - s.left < 28 ? "l" : s.right - x < 28 ? "r" : null;   // 1.0.513: a popup dragged to a side: pinned there
+      return side ? (y - s.top < s.height / 2 ? "t" : "b") + side : null; },
   };
   window.vosPinApp = async id => {
     id = String(id);
@@ -4527,6 +4556,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const bArea = (s = stackRect(), keep = false) => {       // the corner stack's side stays free (Bento never under it)
     let l = MARGIN, r = MARGIN;
+    for (const v of pipReserve.values()) { const w = MARGIN + (v.w || PIP_START_W) + BGAP; if (v.c[1] === "r") r = Math.max(r, w); else l = Math.max(l, w); }   // 1.0.513: a pinned AI chat, as a pinned app
     for (const p of pip) {
       if (!floating.has(p) || minimized.has(p) || awayWs(p)) continue;
       const w = MARGIN + pipRect(p, s).w + BGAP;
@@ -10195,8 +10225,19 @@ function vosChatPopup(K) {
   const MIN_W = 320, MIN_H = 360, GAP = 8;
   const below = () => !document.getElementById("browser")?.classList.contains("tabs-bottom");
   const dockEdges = () => dock ? (dock.c[1] === "r" ? "w" : "e") + (dock.c[0] === "b" ? "n" : "s") : "";
+  // 1.0.513: the line between the pinned chat and the pinned app next to it sets its height (end: kept)
+  function setDockH(h, end) { if (!dock) return; dock.h = Math.round(h); place(); if (end) store.set(K.pre + "Dock", dock); }
   function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
+    if (big) {                                                         // 1.0.513: FULL SCREEN (green) - the desktop, beside the pinned apps
+      window.vosPipDock?.reserve(K.key, null);                         // (its own corner first given back)
+      const A = window.vosPipDock?.area() || { left: 8, top: 8, width: innerWidth - 16, height: innerHeight - 16 };
+      win.dataset.dock = ""; win.setAttribute("data-free", "");
+      for (const g of win.querySelectorAll(":scope > .vos-chat-grip")) g.removeAttribute("data-off");
+      win.style.width = A.width + "px"; win.style.height = A.height + "px"; win.style.left = A.left + "px"; win.style.top = A.top + "px"; win.style.bottom = "";
+      win.dataset.side = "below"; win.style.setProperty("--vos-caret", A.width / 2 + "px");
+      return;
+    }
     const de = dockEdges();
     win.dataset.dock = dock && !dock.drag ? dock.c : "";
     for (const g of win.querySelectorAll(":scope > .vos-chat-grip")) g.toggleAttribute("data-off", !!de && ![...g.dataset.edge].every(c => de.includes(c)));
@@ -10208,7 +10249,7 @@ function vosChatPopup(K) {
       win.style.left = (dock.c[1] === "r" ? s.left + s.width - M - W : s.left + M) + "px";
       win.style.top = (dock.c[0] === "b" ? s.top + s.height - M - H : s.top + M) + "px"; win.style.bottom = "";
       win.dataset.side = "below"; win.style.setProperty("--vos-caret", W / 2 + "px");
-      if (!win.hasAttribute("data-min")) window.vosPipDock?.reserve(K.key, { c: dock.c, h: H });
+      if (!win.hasAttribute("data-min")) window.vosPipDock?.reserve(K.key, { c: dock.c, h: H, w: W, set: setDockH });
       return;
     }
     window.vosPipDock?.reserve(K.key, null);
@@ -10235,12 +10276,30 @@ function vosChatPopup(K) {
   }
   // 1.0.454: its edges and corners size it as any window's do (the edge you pull moves, the other stays); sized, it stays
   // where it is (not pinned to the widget any more - double-click the bar on top to pin it back)
+  // 1.0.513: A PRESS IS FOLLOWED ON THE WHOLE WINDOW (a shield over the pages) AND ALWAYS ENDS - let go anywhere, the
+  // button seen up on a move, Vivaldi left: 1.0.508 followed it on the handle alone, lost it sometimes, and the chat stayed stuck
+  let dragEnd = null;
+  function track(pid, mv, end, cur) {
+    dragEnd?.();
+    const sh = document.createElement("div"); sh.className = "ft-shield"; if (cur) sh.style.cursor = cur; document.body.appendChild(sh);
+    let done = false;
+    const fin = (e, ok) => { if (done) return; done = true; dragEnd = null;
+      removeEventListener("pointermove", m, true); removeEventListener("pointerup", u, true); removeEventListener("pointercancel", c, true); removeEventListener("blur", bl);
+      sh.remove(); try { end(e, ok); } catch (x) {} };
+    const m = e => { if (e.pointerId !== pid) return; if (e.pointerType !== "touch" && e.pointerType !== "pen" && e.buttons === 0) return fin(e, true); mv(e); };
+    const u = e => { if (e.pointerId === pid) fin(e, true); };
+    const c = e => { if (e.pointerId === pid) fin(e, false); };
+    const bl = () => fin({ type: "pointercancel", clientX: 0, clientY: 0 }, false);
+    addEventListener("pointermove", m, true); addEventListener("pointerup", u, true); addEventListener("pointercancel", c, true); addEventListener("blur", bl);
+    dragEnd = () => fin({ type: "pointercancel", clientX: 0, clientY: 0 }, false);
+  }
   const grow = (ev, edge) => {
     if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
-    const h = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, r0 = win.getBoundingClientRect();
-    try { h.setPointerCapture(pid); } catch (e) {}
+    if (big) { big = null; win.removeAttribute("data-big"); grnMark(); }   // (full screen, sized: a popup of that size)
+    if (dock && (edge === "n" || edge === "s") && window.vosPipDock?.line(K.key, ev)) return;   // 1.0.513: pinned, its inner edge on a pinned app: the line between them
+    const pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, r0 = win.getBoundingClientRect();
     win.setAttribute("data-sizing", "");
-    const mv = e => { if (e.pointerId !== pid) return;
+    const mv = e => {
       const dx = e.clientX - x0, dy = e.clientY - y0; let { left: x, top: y, width: w, height: hh } = r0;
       if (dock) {                                                     // pinned: its inner edges, as a pinned app's (the side's width)
         if (edge.includes("w")) w = r0.width - dx; if (edge.includes("e")) w = r0.width + dx;
@@ -10253,15 +10312,16 @@ function vosChatPopup(K) {
       if (edge.includes("s")) hh = Math.max(MIN_H, r0.height + dy);
       x = Math.max(8, x); y = Math.max(8, y); w = Math.min(w, innerWidth - 8 - x); hh = Math.min(hh, innerHeight - 8 - y);
       at = { x: Math.round(x), y: Math.round(y) }; size = { w: Math.round(w), h: Math.round(hh) }; place(); };
-    const up = e => { if (e.pointerId !== pid) return; h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
-      win?.removeAttribute("data-sizing"); if (!win) return; if (dock) return store.set(K.pre + "Dock", dock); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
-    h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+    const up = () => { win?.removeAttribute("data-sizing"); if (!win) return; if (dock) return store.set(K.pre + "Dock", dock); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
+    track(pid, mv, up, getComputedStyle(ev.currentTarget).cursor);
   };
   let ctlT = 0, big = null;
   const controls = on => { if (!win) return; clearTimeout(ctlT); win.toggleAttribute("data-ctl", on); if (on) ctlLater(4000); };   // 1.0.460: as a split pane's buttons
   const ctlLater = ms => { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), ms); };
   addEventListener("pointerdown", e => { if (win?.hasAttribute("data-ctl") && !e.target.closest?.(".vos-chat-lights, .vos-chat-handle")) controls(false); }, true);
   const yelTitle = () => "Put it away in the " + K.name + " widget - hold: " + (dock ? "unpin it" : "pin it, as a pinned app");
+  const yelMark = () => { const y = win?.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle(); };
+  const grnMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="green"]'); if (g) g.title = big ? "Back to its size" : "Full screen"; };
   function build() {
     win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key);   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
     const box = document.createElement("div"); box.className = "vos-chat-box";
@@ -10272,36 +10332,45 @@ function vosChatPopup(K) {
     const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the " + K.name + " widget";
     hd.addEventListener("pointerdown", ev => {
       if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
-      const r = win.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
-      let moved = false;
-      try { hd.setPointerCapture(pid); } catch (e) {}
-      const mv = e => { if (e.pointerId !== pid) return; if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
-        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); if (dock) { dock.drag = { gx: dx / r.width, gy: dy / r.height, pw: r.width, ph: r.height }; window.vosPipDock?.reserve(K.key, null); } }
+      const r = win.getBoundingClientRect(), pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
+      let dx = ev.clientX - r.left, dy = ev.clientY - r.top, moved = false, edgeTo = null;
+      const D = () => window.vosPipDock;
+      const mv = e => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
+        if (!moved) { moved = true; win.setAttribute("data-sizing", "");
+          if (big) { size = big.size; big = null; win.removeAttribute("data-big"); grnMark(); dx = dx / r.width * Math.min(size.w, innerWidth - 16); dy = Math.min(dy, 40); }   // 1.0.513: full screen, dragged: its own size again, under the pointer
+          if (dock) { dock.drag = { gx: dx / r.width, gy: dy / r.height, pw: r.width, ph: r.height }; D()?.reserve(K.key, null); } }
         if (dock?.drag) {                                              // 1.0.508: PINNED, DRAGGED - as a pinned app: at a side (its outer 20%) its
-          const D = window.vosPipDock, S = D?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };   // pinned size and the line where it
+          const S = D()?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };   // pinned size and the line where it
           const f = (e.clientX - S.left) / S.width, side = f <= 0.2 ? "l" : f >= 0.8 ? "r" : null, g = dock.drag;   // will sit; in the middle (60%)
-          const W = side ? (D?.sideW(side) || g.pw) : Math.min(size.w, innerWidth - 16), H = side ? g.ph : Math.min(size.h, innerHeight - 16);   // its popup again
+          const W = side ? (D()?.sideW(side) || g.pw) : Math.min(size.w, innerWidth - 16), H = side ? g.ph : Math.min(size.h, innerHeight - 16);   // its popup again
           g.to = side ? (e.clientY - S.top < S.height / 2 ? "t" : "b") + side : null;
           win.style.width = W + "px"; win.style.height = H + "px";
           win.style.left = Math.round(e.clientX - g.gx * W) + "px"; win.style.top = Math.round(e.clientY - g.gy * H) + "px";
-          win.toggleAttribute("data-unpin", !side); D?.slot(g.to, W);
+          win.toggleAttribute("data-unpin", !side); D()?.slot(g.to, W);
           return; }
-        at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
-      const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
-        win?.removeAttribute("data-sizing");
-        if (moved && dock?.drag) { const r0 = win.getBoundingClientRect(), to = dock.drag.to; window.vosPipDock?.slot(null); win.removeAttribute("data-unpin");
-          if (!to || e.type !== "pointerup") {                         // let go in the middle: not pinned any more - a popup, where it is
-            if (e.type !== "pointerup") { delete dock.drag; place(); return; }
+        at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place();
+        // 1.0.513: AS A WINDOW - brought to a side of the desktop, the line shows where it will be pinned; let go there: pinned
+        const to = D()?.edge(e.clientX, e.clientY) || null;
+        if (to !== edgeTo) { edgeTo = to; D()?.slot(to, D()?.sideW(to?.[1]) || D()?.startW || 300); win.toggleAttribute("data-topin", !!to); } };
+      const end = (e, ok) => {
+        win?.removeAttribute("data-sizing"); if (!win) return;
+        if (edgeTo) { D()?.slot(null); win.removeAttribute("data-topin"); }
+        if (moved && dock?.drag) { const r0 = win.getBoundingClientRect(), to = dock.drag.to; D()?.slot(null); win.removeAttribute("data-unpin");
+          if (!to || !ok) {                                            // let go in the middle: not pinned any more - a popup, where it is
+            if (!ok) { delete dock.drag; place(); return; }
             dock = null; store.set(K.pre + "Dock", null); at = { x: Math.round(r0.left), y: Math.round(r0.top) }; store.set(K.pre + "At", at);
-            const y = win.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle(); place(); return; }
+            yelMark(); place(); return; }
           dock.c = to; delete dock.drag; store.set(K.pre + "Dock", dock); store.set(K.pre + "DockAt", to); place(); glide(r0); return; }
-        if (moved) { if (at) store.set(K.pre + "At", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
-      hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
+        if (moved && edgeTo && ok) {                                   // 1.0.513: let go at a side: pinned in that corner
+          const r0 = win.getBoundingClientRect(); if (at) store.set(K.pre + "At", at);
+          dock = { c: edgeTo, w: null, h: null }; store.set(K.pre + "Dock", dock); store.set(K.pre + "DockAt", edgeTo); yelMark(); place(); glide(r0); return; }
+        if (moved) { if (at) store.set(K.pre + "At", at); } else if (ok && e.type === "pointerup") controls(!win.hasAttribute("data-ctl")); };
+      track(pid, mv, end);
     });
-    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); if (dock) return pinOut(); at = null; store.set(K.pre + "At", null); place(); });
+    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); if (big) return win.querySelector('.vos-chat-lights > [data-l="green"]')?.click(); if (dock) return pinOut(); at = null; store.set(K.pre + "At", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="' + yelTitle() + '"></button><button type="button" data-l="green" disabled aria-disabled="true" title="Full screen is off for the chat"></button><button type="button" data-l="gray"></button>';
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="' + yelTitle() + '"></button><button type="button" data-l="green" title="Full screen"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
@@ -10313,12 +10382,12 @@ function vosChatPopup(K) {
     lYel.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; yelHeld = false; clearTimeout(yelT); yelT = setTimeout(() => { yelHeld = true; controls(false); pinOut(); }, window.vosBtnHold || 450); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lYel.addEventListener(t, () => clearTimeout(yelT));
     lYel.addEventListener("click", ev => { ev.stopPropagation(); if (yelHeld) { yelHeld = false; return; } controls(false); minimize(); });
-    lGrn.addEventListener("click", ev => { ev.stopPropagation(); if (lGrn.disabled) return;   // 1.0.508: there, grayed out - the chat has no full screen
-      if (dock) { dock = null; store.set(K.pre + "Dock", null); lYel.title = yelTitle(); }   // (pinned: bigger is a popup again)
-      if (big) { size = big.size; at = big.at; big = null; }
-      else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
-      win.toggleAttribute("data-big", !!big); lGrn.title = big ? "Back to its size" : "Bigger";
-      store.set(K.pre + "Size", size); store.set(K.pre + "At", at); place(); });
+    // 1.0.513: FULL SCREEN AGAIN - the desktop beside the pinned apps (as an app's green); again: back where it was - pinned in
+    // its corner, or the popup at its size and place
+    lGrn.addEventListener("click", ev => { ev.stopPropagation(); const r0 = win.getBoundingClientRect();
+      if (big) { const b = big; big = null; if (b.dock) dock = b.dock; else { size = b.size; at = b.at; } }
+      else { big = { size: { ...size }, at: at && { ...at }, dock }; dock = null; }
+      win.toggleAttribute("data-big", !!big); grnMark(); yelMark(); place(); glide(r0); });
     win.appendChild(lights);
     lights.addEventListener("pointerenter", () => clearTimeout(ctlT));
     lights.addEventListener("pointerleave", e => { if (win?.hasAttribute("data-ctl")) ctlLater(e.pointerType === "mouse" ? 900 : 4000); });
@@ -10391,6 +10460,7 @@ function vosChatPopup(K) {
   }
   function close() {
     if (!win) return;
+    dragEnd?.(); big = null;
     if (dock) { dock = null; store.set(K.pre + "Dock", null); }        // (closed: not pinned any more)
     window.vosPipDock?.reserve(K.key, null);
     const w = win; win = null; body = null; frames.clear(); mark();
@@ -10412,7 +10482,7 @@ function vosChatPopup(K) {
     const check = () => {
       const now = full() && !b.hasAttribute("data-launchpad");
       if (now === was) return; was = now;
-      if (now) { if (win && !win.hasAttribute("data-min")) { auto = true; minimize(); } }
+      if (now) { if (win && !win.hasAttribute("data-min") && !dock) { auto = true; minimize(); } }   // 1.0.513: pinned, it stays beside it
       else if (auto) { auto = false; if (win && win.hasAttribute("data-min")) open(); }
     };
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 250); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit", "data-launchpad"] });

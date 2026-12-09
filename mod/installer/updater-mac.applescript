@@ -30,7 +30,8 @@ on open location theURL
 end open location
 
 on run
-	-- 1.0.462: Light / Dark changed - Vivaldi's Bento OS icon follows (1.0.499: the look auto-update-mac.sh wrote to icons/want) (only the two icons the installer put in VivaldiOS/icons)
+	-- 1.0.513: Vivaldi wears the ADAPTIVE Bento OS icon (white in Light, black in Dark, switched by macOS itself, no lag): Bento OS's
+	-- Assets.car in Vivaldi (icons/Bento.car), Vivaldi's own kept as Assets.car.vivaldi. A Vivaldi update brings its own back: put again
 	set vo to (POSIX path of (path to home folder)) & "Library/Application Support/Vivaldi/VivaldiOS/"
 	set iconGo to false
 	try
@@ -39,7 +40,7 @@ on run
 	end try
 	if iconGo then
 		try
-			do shell script "d=" & quoted form of (vo & "icons") & "; m=$(cat \"$d/want\" 2>/dev/null); if [ \"$m\" != light ] && [ \"$m\" != dark ]; then m=light; [ \"$(defaults read -g AppleInterfaceStyle 2>/dev/null)\" = Dark ] && m=dark; fi; [ \"$(osascript -l JavaScript \"$d/set-icon.js\" \"$d/bento-$m.icns\" /Applications/Vivaldi.app)\" = ok ] && echo $m > \"$d/mode\""
+			do shell script "d=" & quoted form of (vo & "icons") & "; A=/Applications/Vivaldi.app; R=$A/Contents/Resources; [ -f \"$d/Bento.car\" ] || exit 0; if ! cmp -s \"$d/Bento.car\" \"$R/Assets.car\"; then [ -f \"$R/Assets.car.vivaldi\" ] || cp \"$R/Assets.car\" \"$R/Assets.car.vivaldi\"; cp \"$d/Bento.car\" \"$R/Assets.car\"; fi; rm -f \"$A\"/Icon?; xattr -d com.apple.FinderInfo \"$A\" 2>/dev/null; touch \"$A\"; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f \"$A\"; cmp -s \"$d/Bento.car\" \"$R/Assets.car\" && echo adaptive > \"$d/mode\""
 		end try
 		return
 	end if

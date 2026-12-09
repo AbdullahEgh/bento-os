@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.513 (2026-12-09)
+- **Icon (Mac):** Vivaldi's Bento OS icon is adaptive now: white in Light, black in Dark, switched by macOS itself.
+
 ## 1.0.512 (2026-12-09)
 - **Icon:** follows Light / Dark right away, with no Dock blink (Mac) and on the taskbar (Windows).
 

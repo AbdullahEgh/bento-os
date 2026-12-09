@@ -15,19 +15,16 @@ flag() { grep -oE "\"$1\":(true|false)" "$P" 2>/dev/null | head -1 | cut -d: -f2
 # "icon [light|dark]": only this - run by com.vivaldios.look (it hears every Mac switch and passes the look) and by
 # com.vivaldios.icon (a fallback: the Mac's preferences or Vivaldi's changed)
 icon_check() {
-  [[ -f "$VO/icons/mode" && -d "$UPD" ]] || return 0
-  local m="${1:-}"
-  # (the Mac's look as it is now: AppleInterfaceStyle is Dark in Dark - Auto at night too - and missing in Light)
-  [[ "$m" == light || "$m" == dark ]] || { m=light; [[ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" == Dark ]] && m=dark; }
-  echo "$m $(date +%s)" > "$VO/icons/os"
-  [[ "$(cat "$VO/icons/mode")" == "$m" ]] && return 0
-  # (the same look asked for in the last 20 s and not on yet: the Updater is still at it - not twice. A switch to the
-  # other look always goes through at once; 1.0.497's 2-minute lock dropped quick switches back)
+  # 1.0.513: the icon is ADAPTIVE now (Bento OS's Assets.car in Vivaldi: macOS shows white in Light, black in Dark, by itself).
+  # This only checks it is in Vivaldi (a Vivaldi update brings Vivaldi's own back) and asks Vivaldi OS Updater to put it
+  # there - at most once a minute. Then the Dock draws it again (look-watch --nudge: no Dock restart)
+  local C="$VO/icons/Bento.car" A=/Applications/Vivaldi.app
+  [[ -f "$C" && -d "$UPD" && -d "$A" ]] || return 0
+  cmp -s "$C" "$A/Contents/Resources/Assets.car" && [[ ! -e "$A/Icon"$'\r' ]] && return 0
   local T="$VO/icons/tried"
-  [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) < 20 )) && return 0
-  echo "$m" > "$VO/icons/want"; echo "$m $(date +%s)" > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"
-  # 1.0.512: once Vivaldi has it, the Dock draws it again (look-watch --nudge: the Mac's own "look changed" note, no Dock restart)
-  local i; for i in $(seq 40); do sleep 0.5; [[ "$(cat "$VO/icons/mode" 2>/dev/null)" == "$m" ]] && { "$VO/look-watch" --nudge 2>/dev/null; break; }; done
+  (( $(date +%s) - $(awk '{print $NF}' "$T" 2>/dev/null || echo 0) < 60 )) && return 0
+  date +%s > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"
+  local i; for i in $(seq 40); do sleep 0.5; cmp -s "$C" "$A/Contents/Resources/Assets.car" && { "$VO/look-watch" --nudge 2>/dev/null; break; }; done
 }
 if [[ "${1:-}" == icon ]]; then icon_check "${2:-}"; exit 0; fi
 [[ "$(flag bento-os-auto-update)" == false ]] && { icon_check; exit 0; }

@@ -38,6 +38,10 @@ if [[ "$MODE" != "--auto" ]]; then
   P="$UD/Default/Preferences"
   if grep -q "VivaldiOS/css" "$P" 2>/dev/null; then ok "CSS folder setting"; else bad "CSS folder setting"; fi
   if grep -q "vivaldi-css-mods@1" "$UD/Local State" 2>/dev/null; then ok "CSS modifications allowed"; else bad "CSS modifications not allowed"; fi
+  # 1.0.513: the adaptive Bento OS icon is in Vivaldi
+  if [[ -f "$PKG/installer/launcher-icon/Assets.car" ]]; then
+    if cmp -s "$PKG/installer/launcher-icon/Assets.car" /Applications/Vivaldi.app/Contents/Resources/Assets.car; then ok "Vivaldi's icon: Bento OS, adaptive"; else bad "Vivaldi's icon is not the adaptive Bento OS one"; fi
+  fi
   # 1.0.499: the look watch (Vivaldi's Bento OS icon follows the Mac's Light / Dark at once)
   if [[ -f "$PKG/installer/look-watch-mac.swift" || -f "$PKG/installer/look-watch" ]]; then
     if launchctl print "gui/$(id -u)/com.vivaldios.look" 2>/dev/null | grep -q "state = running"; then ok "icon follows the Mac's Light / Dark (look watch running)"; else bad "look watch not running (com.vivaldios.look)"; fi
