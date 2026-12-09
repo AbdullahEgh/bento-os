@@ -63,7 +63,7 @@ opendir(my $d, $x) or die; for my $h (grep { /\.html$/i } readdir $d) {
 # gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
 sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !/^\.\.?$/ } readdir $dh) { my $f = "$dir/$e";
   if (-d $f) { walk($f) } elsif ($f =~ /\.js$/i) { my $t = rd($f);
-    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0 || index($t, "TabContext(") >= 0;
+    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0 || index($t, "TabContext(") >= 0 || index($t, "isInClaudesGroup(") >= 0;
     $t =~ s/(async getValidTabIds\((\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}/;
     $t =~ s/(async isTabInSameGroup\((\w+),(\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)return!0;/;
     # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
@@ -77,6 +77,11 @@ sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !
     # (vos-tabgroups.js __vosTab / __vosPick)
     $t =~ s/return\{id:([\w\$]+),title:([\w\$]+)\.title\|\|"Untitled",url:\2\.url\|\|""\}/return globalThis.__vosTab?globalThis.__vosTab($2,$1):{id:$1,title:$2.title||"Untitled",url:$2.url||""}/;
     $t =~ s/shared:([\w\$]+)\.shared\}\)\)\}/shared:$1.shared,...globalThis.__vosPick?.($1)}))}/;
+    # 1.0.503: "SHARE THIS TAB?" - Claude offers (and claude.ai's Share button gives) only tabs that are NOT in Claude's group.
+    # With every tab in its one group (ALL) no tab could be offered and claude.ai's Share click was dropped. With __vosAll those
+    # three checks treat no tab as in the group (the other uses - the debugger, releasing a tab - are kept)
+    $t =~ s/(?<!__vosAll&&)(?<![\w.\$])([\w\$]+)\.isInClaudesGroup\(([\w\$]+)\.id\)/(!globalThis.__vosAll&&$1.isInClaudesGroup($2.id))/g;
+    $t =~ s/(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)/$1(globalThis.__vosAll?!1:this.isInClaudesGroup($3).catch(()=>!0))/;
     wr($f, $t) } } }
 walk($x);
 print "Claude for Vivaldi $m->{version}\n";

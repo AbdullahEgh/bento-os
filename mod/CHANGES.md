@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.503 (2026-12-09)
+- **Claude:** "Claude is reading: …" now comes out of the Claude widget in the tab bar, and the widget lights up while Claude reads.
+- **AI widgets:** when closed, Claude and ChatGPT are dimmed in low-opacity white, like the desktop dots.
+- **Claude:** "Share this tab?" works again: Claude can offer you a tab, and the Share button on claude.ai is taken. A tab shared with a claude.ai chat stays shared. "Claude is reading" no longer shows when Claude only asks about a tab or lights it up.
+
 ## 1.0.502 (2026-12-09)
 - **Settings:** stays in front when you move the mouse over a window or scroll in it. Only a click in another window, or its tab, puts Settings behind.
 

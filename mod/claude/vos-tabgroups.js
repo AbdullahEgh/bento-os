@@ -214,9 +214,10 @@
   guarded(C.scripting, "executeScript", inj => inj?.target?.tabId);
   guarded(C.debugger, "attach", tg => tg?.tabId);
   guarded(C.debugger, "sendCommand", tg => tg?.tabId);
-  guarded(T, "sendMessage", id => id);
+  // (1.0.503: not tabs.sendMessage - Claude only sends a tab its own on-page signs that way: "Share this tab?", the agent glow,
+  // the cursor. Reading went through it too, so an ask or a glow showed "Claude is reading" for a tab it did not read)
   guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } });
-  const SHIM_V = "1.0.501";
+  const SHIM_V = "1.0.503";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

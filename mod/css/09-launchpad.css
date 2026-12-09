@@ -1916,8 +1916,11 @@
 #browser .vos-chain-vosclaude .vos-chain-ic { position: relative !important; }
 /* 1.0.486: the AI widgets (Claude, ChatGPT) - closed: dim, the Timer ring's colour; open: the tab bar's own text colour
    (white on a dark or coloured tab bar, black on a light one). No colour of their own */
-#browser :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: var(--colorBgIntense, rgba(127, 127, 127, 0.3)) !important; transition: color .2s ease !important; }
-#browser.color-behind-tabs-on:not(.transparent-tabbar) :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: var(--colorAccentBgDark) !important; }
+/* 1.0.503: dim = the tab bar's own text colour at low opacity (low-opacity white on a dark or coloured bar), as the desktop dots */
+#browser :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: color-mix(in srgb, currentColor 35%, transparent) !important; transition: color .2s ease !important; }
+#browser.color-behind-tabs-on:not(.transparent-tabbar) :is(.vos-chain-vosclaude, .vos-chain-vosgpt):not([data-on]) .vos-chain-ic { color: color-mix(in srgb, var(--colorAccentFg, #fff) 35%, transparent) !important; }
+#browser .vos-chain-vosclaude[data-vos-reading]:not([data-on]) .vos-chain-ic { color: inherit !important; }   /* bright while Claude reads a tab */
+#browser.color-behind-tabs-on:not(.transparent-tabbar) .vos-chain-vosclaude[data-vos-reading]:not([data-on]) .vos-chain-ic { color: var(--colorAccentFg, #fff) !important; }
 #browser :is(.vos-chain-vosclaude, .vos-chain-vosgpt)[data-on] .vos-chain-ic { color: inherit !important; transition: color .2s ease !important; }
 
 /* 1.0.451: the Claude widget: Claude's shape (your installed extension's icon), one colour - the tab bar's, as every widget is */
@@ -2006,3 +2009,8 @@
 #browser #vos-claude-reading { position: fixed !important; top: 10px !important; left: 50% !important; transform: translate(-50%, -6px) !important; z-index: 2147483000 !important; max-width: min(60vw, 520px) !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; padding: 6px 14px 6px 26px !important; border-radius: 999px !important; background: rgba(28, 28, 30, 0.82) !important; color: #fff !important; font: 500 12px/1.3 -apple-system, "Segoe UI", system-ui, sans-serif !important; backdrop-filter: blur(14px) saturate(1.4) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important; pointer-events: none !important; opacity: 0 !important; transition: opacity .25s ease, transform .25s ease !important; }
 #browser #vos-claude-reading::before { content: "" !important; position: absolute !important; left: 11px !important; top: 50% !important; width: 8px !important; height: 8px !important; margin-top: -4px !important; border-radius: 50% !important; background: #d97757 !important; }
 #browser #vos-claude-reading[data-on] { opacity: 1 !important; transform: translate(-50%, 0) !important; }
+/* 1.0.503: it comes out of the Claude widget - grows from the widget's icon (left / top set by launchpad.js) */
+#browser #vos-claude-reading[data-from] { transform: scale(.4) !important; transition: opacity .2s ease, transform .28s cubic-bezier(.2, .9, .25, 1.15) !important; }
+#browser #vos-claude-reading[data-from="below"] { transform-origin: var(--vos-rd-ox, 50%) -6px !important; }
+#browser #vos-claude-reading[data-from="above"] { transform-origin: var(--vos-rd-ox, 50%) calc(100% + 6px) !important; }
+#browser #vos-claude-reading[data-from][data-on] { transform: none !important; }

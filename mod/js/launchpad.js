@@ -3700,15 +3700,33 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.501";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.503";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
-  window.vosClaudeReading = { last: null };
+  window.vosClaudeReading = { last: null, show: r => claudeReadingPill(r) };   // (show: for QA)
   function claudeReadingPill(r) {
     let p = document.getElementById("vos-claude-reading");
     if (!p) { p = document.createElement("div"); p.id = "vos-claude-reading"; p.setAttribute("role", "status"); (document.getElementById("browser") || document.body).append(p); }
     p.textContent = "Claude is reading: " + (r.title || r.host || "a tab");
-    p.setAttribute("data-on", ""); clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 3500);
+    // 1.0.503: it comes out of the Claude widget (the shown one): under it, or over it when the tab bar is at the bottom.
+    // No widget shown: at the top of the window, as before.
+    const ic = [...document.querySelectorAll("#browser .vos-chain-vosclaude")].find(w => { const b = w.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; });
+    document.querySelectorAll("#browser .vos-chain-vosclaude[data-vos-reading]").forEach(w => w !== ic && w.removeAttribute("data-vos-reading"));
+    if (ic) {
+      const b = ic.getBoundingClientRect(), up = b.top + b.height / 2 > innerHeight / 2;
+      p.setAttribute("data-from", up ? "below" : "above");
+      p.style.setProperty("left", "0px", "important"); p.style.setProperty("top", "-999px", "important");
+      p.style.setProperty("transform", "none", "important");
+      const pw = p.offsetWidth, ph = p.offsetHeight, cx = b.left + b.width / 2;
+      const x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2));
+      const y = up ? b.top - ph - 6 : b.bottom + 6;
+      p.style.removeProperty("transform");
+      p.style.setProperty("left", x + "px", "important"); p.style.setProperty("top", y + "px", "important");
+      p.style.setProperty("--vos-rd-ox", Math.round(cx - x) + "px");
+      ic.setAttribute("data-vos-reading", "");
+    } else { p.removeAttribute("data-from"); p.style.removeProperty("left"); p.style.removeProperty("top"); p.style.removeProperty("--vos-rd-ox"); }
+    p.removeAttribute("data-on"); void p.offsetWidth;
+    p.setAttribute("data-on", ""); clearTimeout(p.__t); p.__t = setTimeout(() => { p.removeAttribute("data-on"); ic?.removeAttribute("data-vos-reading"); }, 3500);
   }
   try { chrome.runtime.onMessageExternal?.addListener((msg, sender, reply) => {
     if (sender?.id !== CLAUDE_ID) return;
@@ -3816,7 +3834,7 @@
     // 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
     // gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
     for (const n of [...files.keys()].filter(n => /\.js$/i.test(n))) {
-      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(")) continue;
+      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(") && !t.includes("isInClaudesGroup(")) continue;
       t = t.replace(/async getValidTabIds\((\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}")
            .replace(/async isTabInSameGroup\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)return!0;")
            // 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
@@ -3826,7 +3844,10 @@
            .replace(/if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup/, (m, a, b) => "if(!globalThis.__vosAll&&(1!==" + a + ".memberTabs.length||" + b + "))throw new Error(`createIsolatedGroup")
            // 1.0.501: each tab in Claude's tab list also says its window, desktop, active, pinned, audible, asleep, last used
            .replace(/return\{id:([\w$]+),title:([\w$]+)\.title\|\|"Untitled",url:\2\.url\|\|""\}/, (m, a, b) => "return globalThis.__vosTab?globalThis.__vosTab(" + b + "," + a + "):{id:" + a + ",title:" + b + '.title||"Untitled",url:' + b + '.url||""}')
-           .replace(/shared:([\w$]+)\.shared\}\)\)\}/, (m, a) => "shared:" + a + ".shared,...globalThis.__vosPick?.(" + a + ")}))}");
+           .replace(/shared:([\w$]+)\.shared\}\)\)\}/, (m, a) => "shared:" + a + ".shared,...globalThis.__vosPick?.(" + a + ")}))}")
+           // 1.0.503: "Share this tab?": with every tab in Claude's one group, no tab could be offered and claude.ai's Share click was dropped
+           .replace(/(?<!__vosAll&&)(?<![\w.$])([\w$]+)\.isInClaudesGroup\(([\w$]+)\.id\)/g, (m, a, b) => "(!globalThis.__vosAll&&" + a + ".isInClaudesGroup(" + b + ".id))")
+           .replace(/(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)/, (m, a, b, c) => a + "(globalThis.__vosAll?!1:this.isInClaudesGroup(" + c + ").catch(()=>!0))");
       files.set(n, enc.encode(t));
     }
     files.set("vos-tabgroups.js", shim);
