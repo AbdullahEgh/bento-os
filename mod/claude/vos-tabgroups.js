@@ -229,14 +229,17 @@
       const cb = typeof a[a.length - 1] === "function" ? a[a.length - 1] : null;
       if (stillOnce.has(tabId)) { const r = { success: true }; if (cb) { try { cb(r); } catch (e) {} return; } return Promise.resolve(r); }
       stillOnce.add(tabId); msg = { ...msg, outline: false, dismissed: true };   // its soft inner glow (not the hard 4 px line), no pill
-      setTimeout(() => { try { sm0(tabId, { type: "HIDE_STATIC_INDICATOR" }).catch(() => {}); } catch (e) {} }, 2200);
+      const hide = () => setTimeout(() => { try { sm0(tabId, { type: "HIDE_STATIC_INDICATOR" }).catch(() => {}); } catch (e) {} }, 2200);
+      if (cb) { hide(); return sm0(tabId, msg, ...a); }
+      // a new tab: its page is not ready yet and Claude tries again - so it counts once it is shown
+      const p = sm0(tabId, msg, ...a); p.then(hide, () => stillOnce.delete(tabId)); return p;
     }
     return sm0(tabId, msg, ...a);
   });
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.504";
+  const SHIM_V = "1.0.505";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

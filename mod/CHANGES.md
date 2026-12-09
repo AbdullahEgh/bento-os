@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.505 (2026-12-09)
+- **Claude:** a new tab opened while Claude's popup is open gets Claude's glow once, when its page is ready, then it dissolves. No border stays.
+
 ## 1.0.504 (2026-12-09)
 - **AI popups:** as a popup opens, a soft inner glow in the AI's colour (orange for Claude, blue for ChatGPT) plays once, then dissolves. Settings > Claude / ChatGPT > Glow turns it off.
 - **AI popups, pinned:** hold the yellow button to pin the chat as an app of its own, with everything a pinned app does. The widget then brings the pinned chat. Claude's chat works there too.
