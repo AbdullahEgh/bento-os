@@ -207,33 +207,46 @@
   globalThis.__vosPick = e => { const o = {}; if (e) for (const k of XF) if (e[k] !== undefined) o[k] = e[k]; return o; };
   // reading or using a tab: never a sleeping tab (waking it reloads the page: the user says so first);
   // a tab that is not in front: Bento OS shows "Claude is reading …"
+  // 1.0.511: not only reading - what Claude does to a tab (kind: read, look, click, type, scroll, open), on any tab; Bento OS
+  // says it in Claude's own words, in a bubble out of the Claude widget. The same thing on the same tab: once in 8 s
   const told = new Map();
-  const tellRead = t => { const now = Date.now(); if (now - (told.get(t.id) || 0) < 15000) return; told.set(t.id, now);
-    try { C.runtime.sendMessage(VIV, { __vosReading: { tabId: t.id, title: t.title || "", host: hostOf(t.url || "") } }, () => void C.runtime.lastError); } catch (e) {} };
-  async function guard(tabId) {
+  const tellRead = (t, kind = "read") => { const now = Date.now(), k = t.id + ":" + kind; if (now - (told.get(k) || 0) < 8000) return; told.set(k, now);
+    try { C.runtime.sendMessage(VIV, { __vosReading: { tabId: t.id, title: t.title || "", host: hostOf(t.url || ""), kind, front: !!t.active } }, () => void C.runtime.lastError); } catch (e) {} };
+  globalThis.__vosTell = tellRead;
+  async function guard(tabId, kind) {
     if (typeof tabId !== "number") return;
     let t = null; try { t = await orig.get(tabId); } catch (e) { return; }
     if (!t) return;
     if (t.discarded) throw new Error("This tab is asleep (Vivaldi hibernated it). Waking it reloads the page: ask the user first, then open it again with navigate.");
-    if (!t.active) tellRead(t);
+    if (kind) tellRead(t, kind);
   }
-  const guarded = (obj, name, tabOf) => { const f = obj?.[name]; if (typeof f !== "function") return; const b = f.bind(obj);
+  // what a debugger command does, said simply (null: nothing worth saying - attaching, setting up)
+  const kindOf = (m, pr) => !m ? null : m === "Page.captureScreenshot" ? "look"
+    : m === "Input.dispatchMouseEvent" ? (pr?.type === "mousePressed" ? "click" : pr?.type === "mouseWheel" ? "scroll" : null)
+    : m === "Input.insertText" || (m === "Input.dispatchKeyEvent" && pr?.type === "keyDown") ? "type"
+    : m === "Page.navigate" ? "open"
+    : /^(Runtime\.evaluate|DOM\.|Accessibility\.|DOMSnapshot\.)/.test(m) ? "read" : null;
+  const guarded = (obj, name, tabOf, kOf = () => "read") => { const f = obj?.[name]; if (typeof f !== "function") return; const b = f.bind(obj);
     put(obj, name, function (...a) {
       const cb = typeof a[a.length - 1] === "function" ? a[a.length - 1] : null;
-      const p = Promise.resolve().then(() => tabOf(...a)).then(guard);
+      const p = Promise.resolve().then(() => tabOf(...a)).then(id => guard(id, kOf(...a)));
       if (!cb) return p.then(() => b(...a));
       p.then(() => b(...a), e => { console.warn("[Claude for Vivaldi]", e?.message || e); try { cb(); } catch (x) {} });
     }); };
   guarded(C.scripting, "executeScript", inj => inj?.target?.tabId);
-  guarded(C.debugger, "attach", tg => tg?.tabId);
-  guarded(C.debugger, "sendCommand", tg => tg?.tabId);
+  guarded(C.debugger, "attach", tg => tg?.tabId, () => null);
+  guarded(C.debugger, "sendCommand", tg => tg?.tabId, (tg, m, pr) => kindOf(m, pr && typeof pr === "object" ? pr : null));
   // 1.0.506: Claude lets go of a tab it was driving without asking how that went - a tab closed or already let go answered
   // "Debugger is not attached" as an error, every time. Its answer is read for it (Claude still sees it, as before)
   for (const n of ["detach", "attach", "sendCommand"]) { const f = C.debugger?.[n]; if (typeof f !== "function") continue; const b = f.bind(C.debugger);
     put(C.debugger, n, function (...a) { const i = a.length - 1; if (typeof a[i] === "function") { const cb = a[i]; a[i] = (...r) => { void C.runtime.lastError; return cb(...r); }; } return b(...a); }); }
   // (1.0.503: not tabs.sendMessage - Claude only sends a tab its own on-page signs that way: "Share this tab?", the agent glow,
   // the cursor. Reading went through it too, so an ask or a glow showed "Claude is reading" for a tab it did not read)
-  guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } });
+  // 1.0.511: Claude opens a page in a tab (its navigate): "I'm opening …"
+  { const u0 = T.update?.bind(T); if (u0) put(T, "update", function (id, pr, ...a) {
+    try { if (pr && typeof pr === "object" && pr.url && typeof id === "number") orig.get(id).then(t => t && tellRead({ ...t, url: pr.url, title: "" }, "open"), () => {}); } catch (e) {}
+    return u0(id, pr, ...a); }); }
+  guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } }, () => "look");
   // 1.0.504: CLAUDE'S BORDER ON A TAB, ONCE - Claude marks each tab of its group with an orange border that stays. Every tab is in
   // its group here (ALL), so every window kept an orange border. Now it shows once per tab, as Claude's inner glow, then it dissolves
   const sm0 = T.sendMessage?.bind(T), stillOnce = new Set();
@@ -252,7 +265,7 @@
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.506";
+  const SHIM_V = "1.0.511";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

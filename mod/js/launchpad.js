@@ -3708,7 +3708,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.506";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.511";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
   // 1.0.504: the AI popups' glow, as Settings > Claude / ChatGPT > Glow says (on unless turned off), in every window at once
@@ -3716,11 +3716,23 @@
     chrome.storage.local.get("vosAiGlow", o => { void chrome.runtime.lastError; const go = () => document.getElementById("browser") ? glow(o?.vosAiGlow) : setTimeout(go, 500); go(); });
     chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiGlow" in ch) glow(ch.vosAiGlow.newValue); }); } catch (e) {}
   window.vosClaudeReading = { last: null, show: r => claudeReadingPill(r) };   // (show: for QA)
+  function claudeSays(r) {
+    const name = r.title ? "\u201c" + r.title + "\u201d" : r.host || "this tab";
+    switch (r.kind) {
+      case "look": return "I'm looking at " + name;
+      case "click": return "I'm clicking in " + name;
+      case "type": return "I'm typing in " + name;
+      case "scroll": return "I'm scrolling " + name;
+      case "open": return "I'm opening " + (r.host || name);
+      default: return "I'm reading " + name;
+    }
+  }
   function claudeReadingPill(r) {
     let p = document.getElementById("vos-claude-reading");
     if (!p) { p = document.createElement("div"); p.id = "vos-claude-reading"; p.setAttribute("role", "status"); (document.getElementById("browser") || document.body).append(p); }
     // 1.0.509: a chat bubble out of the widget's icon (its tail points at it), in the Claude popup's look (light / dark)
-    p.replaceChildren(Object.assign(document.createElement("span"), { className: "vos-rd-text", textContent: "Claude is reading: " + (r.title || r.host || "a tab") }));
+    // 1.0.511: in Claude's own words, for whatever it does to a tab (r.kind - from Claude for Vivaldi)
+    p.replaceChildren(Object.assign(document.createElement("span"), { className: "vos-rd-text", textContent: claudeSays(r) }));
     p.dataset.look = window.vosClaudeChat?.look?.() || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
     // 1.0.503: it comes out of the Claude widget (the shown one): under it, or over it when the tab bar is at the bottom.
     // No widget shown: at the top of the window, as before.
@@ -3745,13 +3757,14 @@
       p.style.setProperty("--vos-rd-oy", Math.round(Math.max(12, Math.min(ph - 12, cy - y))) + "px");
       ic.setAttribute("data-vos-reading", "");
     } else { p.removeAttribute("data-from"); p.style.removeProperty("left"); p.style.removeProperty("top"); p.style.removeProperty("--vos-rd-ox"); p.style.removeProperty("--vos-rd-oy"); }
-    p.removeAttribute("data-on"); void p.offsetWidth;
-    p.setAttribute("data-on", ""); clearTimeout(p.__t); p.__t = setTimeout(() => { p.removeAttribute("data-on"); ic?.removeAttribute("data-vos-reading"); }, 3500);
+    if (!p.hasAttribute("data-on")) { void p.offsetWidth; p.setAttribute("data-on", ""); }   // (already out: only its words change)
+    clearTimeout(p.__t); p.__t = setTimeout(() => { p.removeAttribute("data-on"); ic?.removeAttribute("data-vos-reading"); }, 3500);
   }
   try { chrome.runtime.onMessageExternal?.addListener((msg, sender, reply) => {
     if (sender?.id !== CLAUDE_ID) return;
     const r = msg?.__vosReading; if (!r || typeof r !== "object") return;
-    window.vosClaudeReading.last = { tabId: r.tabId, title: String(r.title || "").slice(0, 120), host: String(r.host || ""), at: Date.now() };
+    const kind = ["read", "look", "click", "type", "scroll", "open"].includes(r.kind) ? r.kind : "read";
+    window.vosClaudeReading.last = { tabId: r.tabId, title: String(r.title || "").slice(0, 120), host: String(r.host || ""), kind, at: Date.now() };
     if (document.hasFocus()) claudeReadingPill(window.vosClaudeReading.last);
   }); } catch (e) {}
   const GPT_ID = "hehggadaopoacecdllhhajmbjkdcmajg", GPT_STORE = "https://chromewebstore.google.com/detail/" + GPT_ID;   // 1.0.476: the ChatGPT extension (OpenAI's, from the Chrome Web Store)
