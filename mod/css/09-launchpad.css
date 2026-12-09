@@ -2053,6 +2053,19 @@
 
 /* 1.0.514: BUBBLE - the AI chat out of its icon: an arrow to the icon (a click outside puts it away) */
 /* 1.0.516: the bubble has its handle (the bar on top, on hover) and window buttons too: dragged, it becomes the floating popup */
+/* 1.0.516: its handle - the top strip of the bubble: the bar shows only with the pointer there (drag: the floating popup) */
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-handle { top: 0 !important; left: 26px !important; right: 26px !important; width: auto !important; height: 10px !important; margin-left: 0 !important; }
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-handle::after { left: 50% !important; right: auto !important; width: 36px !important; margin-left: -18px !important; top: 3px !important; }
+#browser > .vos-chatwin[data-mode="bubble"]:hover > .vos-chat-handle:not(:hover)::after { opacity: 0 !important; }
+#browser > .vos-chatwin[data-mode="bubble"][data-sizing] > .vos-chat-handle::after { opacity: 1 !important; }
+/* 1.0.516: the arrow wears the chat's own look (its gray button too): the chat page's colour - read from it where it can be,
+   else each chat's own light / dark (Claude's page: #fafafa / #181818, ChatGPT's: #fff / #000) */
+#browser > .vos-chatwin[data-ai="vosclaude"] { --vos-bub-l: #fafafa; --vos-bub-d: #181818; }
+#browser > .vos-chatwin[data-ai="vosgpt"] { --vos-bub-l: #fff; --vos-bub-d: #000; }
+#browser > .vos-chatwin.vos-vars[data-mode="bubble"][data-look="light"]::before { background: var(--vos-bub-bg, var(--vos-bub-l, #fff)) !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1) !important; }
+#browser > .vos-chatwin.vos-vars[data-mode="bubble"][data-look="dark"]::before { background: var(--vos-bub-bg, var(--vos-bub-d, #1f1f21)) !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) !important; }
+#browser > .vos-chatwin.vos-vars[data-look="light"] > .vos-chat-glow .g-fill { fill: var(--vos-bub-bg, var(--vos-bub-l, #fff)) !important; }
+#browser > .vos-chatwin.vos-vars[data-look="dark"] > .vos-chat-glow .g-fill { fill: var(--vos-bub-bg, var(--vos-bub-d, #1f1f21)) !important; }
 #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { border-radius: 16px !important; }
 #browser > .vos-chatwin[data-mode="bubble"]::before { content: "" !important; position: absolute !important; z-index: 0 !important; left: var(--vos-caret, 50%) !important; width: 16px !important; height: 16px !important; margin-left: -8px !important;
   background: #fff !important; border-radius: 3px !important; transform: rotate(45deg) !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1) !important; pointer-events: none !important; }
@@ -2060,12 +2073,23 @@
 #browser > .vos-chatwin[data-mode="bubble"][data-side="below"]::before { top: -7px !important; }
 #browser > .vos-chatwin[data-mode="bubble"][data-side="above"]::before { bottom: -7px !important; }
 #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { z-index: 1 !important; }
-/* 1.0.515: the glow takes in the arrow too - its edge and inner light in the AI's colour, calm as the chat's (bright as it opens) */
-#browser > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .25), inset 0 0 6px 1px rgb(var(--vos-ai-glow) / .23) !important; }
-#browser.theme-dark > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .34), inset 0 0 7px 1px rgb(var(--vos-ai-glow) / .3) !important; }
-#browser > .vos-chatwin[data-mode="bubble"]::before { transition: box-shadow 1.2s ease-out !important; }
-#browser > .vos-chatwin[data-mode="bubble"][data-glow]::before { transition-duration: .35s !important; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 7px 2px rgb(var(--vos-ai-glow) / .65) !important; }
-#browser[data-ai-noglow] > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.15) !important; }
+/* 1.0.516: the bubble's glow - ONE inner glow round the bubble and its arrow (the SVG of floating-tile.js bubGlow): its edge,
+   soft light and wide light in the AI's colour, inside the one outline; bright as it opens, then calm, as the popup's */
+#browser > .vos-chatwin > .vos-chat-glow { display: none !important; }
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-glow { display: block !important; position: absolute !important; left: 0 !important; top: -12px !important; z-index: 2 !important; pointer-events: none !important; overflow: visible !important; }
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box::after { display: none !important; }
+#browser > .vos-chatwin > .vos-chat-glow .g-fill { fill: #fff; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-fill { fill: #1f1f21; }
+#browser > .vos-chatwin > .vos-chat-glow .g-on { opacity: .42; }
+#browser > .vos-chatwin[data-glow] > .vos-chat-glow .g-on { animation: vos-ai-glow 2.2s ease-out both; }
+#browser > .vos-chatwin > .vos-chat-glow path[data-d] { fill: none; stroke: rgb(var(--vos-ai-glow)); }
+#browser > .vos-chatwin > .vos-chat-glow .g-edge { stroke-width: 2; stroke-opacity: .6; }
+#browser > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 36; stroke-opacity: .55; }
+#browser > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 112; stroke-opacity: .25; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-edge { stroke-opacity: .8; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 40; stroke-opacity: .7; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 120; stroke-opacity: .32; }
+#browser[data-ai-noglow] > .vos-chatwin > .vos-chat-glow .g-on { display: none !important; }
 /* 1.0.514: the AI's answer while its chat is away - a message bubble out of its icon (a click opens the chat) */
 #browser #vos-ai-say { position: fixed !important; z-index: 2147483000 !important; max-width: 340px !important; padding: 10px 14px !important; border-radius: 16px !important; cursor: pointer !important;
   background: #fff !important; color: #1d1d1f !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22) !important;

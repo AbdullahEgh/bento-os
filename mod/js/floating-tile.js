@@ -10160,7 +10160,21 @@ function vosChatPopup(K) {
   } catch (e) {} };
   const grayTitle = () => !K.look ? "Page size (now " + Math.round(zoom * 100) + "%)" : "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
-  function tellLook(fade) { for (const f of frames.values()) lookFrame(f, fade); grayMark(); }
+  function tellLook(fade) { for (const f of frames.values()) lookFrame(f, fade); grayMark(); bubLook(); }
+  // 1.0.516: the bubble's arrow wears the chat's own look (the gray button too) - the colour of the chat page where the arrow
+  // meets it, read from the page once it has its look; till then light or dark (data-look)
+  function bubLook() {
+    if (!win) return; if (win.dataset.look !== lookNow()) win.style.removeProperty("--vos-bub-bg"); win.dataset.look = lookNow();   // (the colour read again for the new look)
+    for (const ms of [120, 520, 1100]) setTimeout(() => { try {
+      const f = win?.querySelector(".vos-chat-frame[data-on]"); if (!f || typeof f.executeScript !== "function") return;
+      const fx = Math.min(0.95, Math.max(0.05, (parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2) / (win.offsetWidth || 1))), up = win.dataset.side === "above";
+      f.executeScript({ code: `(() => { let e = document.elementFromPoint(Math.round(innerWidth * ${fx}), ${up} ? innerHeight - 3 : 3);
+        while (e) { const c = getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/rgba\([^)]*, 0\)$/.test(c)) return c; e = e.parentElement; }
+        return getComputedStyle(document.body || document.documentElement).backgroundColor; })()` }, res => {
+        void chrome.runtime.lastError; const c = res?.[0];
+        if (win && typeof c === "string" && /^rgba?\(/.test(c) && !/, 0\)$/.test(c)) win.style.setProperty("--vos-bub-bg", c); });
+    } catch (e) {} }, ms);
+  }
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(true); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();
   const setChatLook = () => { const v = lookNow() === "dark" ? "light" : "dark", os = document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light";
     chatLook = v === os ? "" : v; store.set(K.pre + "Look", chatLook); tellLook(true); };   // (back to Bento OS's look: it follows Bento OS again)
@@ -10280,6 +10294,24 @@ function vosChatPopup(K) {
   const dockEdges = () => dock ? (dock.c[1] === "r" ? "w" : "e") + (dock.c[0] === "b" ? "n" : "s") : "";
   // 1.0.513: the line between the pinned chat and the pinned app next to it sets its height (end: kept)
   function setDockH(h, end) { if (!dock) return; dock.h = Math.round(h); place(); if (end) store.set(K.pre + "Dock", dock); }
+  // 1.0.516: the bubble's glow is ONE inner glow round the bubble and its arrow (one outline, no seam): an SVG over the chat,
+  // its edge and soft light drawn along that outline and kept inside it; the arrow's base is filled so no line crosses it
+  const GO = 12;                                                       // (room above and below the bubble, for its arrow)
+  function bubGlow(W, H, c, dn) {
+    const g = win?.querySelector(":scope > .vos-chat-glow"); if (!g) return;
+    const r = 16, a = 9.5, h = 10.5, t = GO, b = GO + H, f = n => Math.round(n * 10) / 10;
+    let d = `M${r} ${t}`;
+    const tipDn = `L${f(c - h)} ${t}L${f(c - 2)} ${f(t - a + 1.6)}Q${f(c)} ${f(t - a)} ${f(c + 2)} ${f(t - a + 1.6)}L${f(c + h)} ${t}`;
+    const tipUp = `L${f(c + h)} ${b}L${f(c + 2)} ${f(b + a - 1.6)}Q${f(c)} ${f(b + a)} ${f(c - 2)} ${f(b + a - 1.6)}L${f(c - h)} ${b}`;
+    if (dn) d += tipDn;
+    d += `L${W - r} ${t}A${r} ${r} 0 0 1 ${W} ${t + r}L${W} ${b - r}A${r} ${r} 0 0 1 ${W - r} ${b}`;
+    if (!dn) d += tipUp;
+    d += `L${r} ${b}A${r} ${r} 0 0 1 0 ${b - r}L0 ${t + r}A${r} ${r} 0 0 1 ${r} ${t}Z`;
+    const tip = dn ? `M${f(c - h)} ${t}` + tipDn.slice(tipDn.indexOf("L", 1)) + "Z" : `M${f(c + h)} ${b}` + tipUp.slice(tipUp.indexOf("L", 1)) + "Z";
+    g.setAttribute("width", W); g.setAttribute("height", H + 2 * GO); g.setAttribute("viewBox", `0 0 ${W} ${H + 2 * GO}`);
+    for (const e of g.querySelectorAll("[data-d]")) e.setAttribute("d", d);
+    g.querySelector(".g-fill").setAttribute("d", tip);
+  }
   function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
     if (bub()) {                                                       // 1.0.514: a bubble - always out of its icon, its own size
@@ -10294,7 +10326,9 @@ function vosChatPopup(K) {
       else if (dn) { win.style.top = b.bottom + GAP + 6 + "px"; win.style.bottom = ""; }
       else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + GAP + 6 + "px"; }
       win.dataset.side = dn ? "below" : "above";
-      win.style.setProperty("--vos-caret", Math.min(Math.max(22, cx - x), W - 22) + "px");
+      const cr = Math.min(Math.max(22, cx - x), W - 22);
+      win.style.setProperty("--vos-caret", cr + "px");
+      bubGlow(W, H, cr, dn);
       return;
     }
     if (big) {                                                         // 1.0.513: FULL SCREEN (green) - the desktop, beside the pinned apps
@@ -10398,6 +10432,11 @@ function vosChatPopup(K) {
     const box = document.createElement("div"); box.className = "vos-chat-box";
     body = document.createElement("div"); body.className = "vos-chat-body";
     box.append(body); win.appendChild(box);
+    { const id = "vos-glow-" + K.key, NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"); g.setAttribute("class", "vos-chat-glow"); g.setAttribute("aria-hidden", "true");
+      g.innerHTML = `<defs><clipPath id="${id}-c"><path data-d=""/></clipPath><filter id="${id}-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>`
+        + `<filter id="${id}-w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs><path class="g-fill"/>`
+        + `<g class="g-on" clip-path="url(#${id}-c)"><path data-d="" class="g-wide" filter="url(#${id}-w)"/><path data-d="" class="g-soft" filter="url(#${id}-s)"/><path data-d="" class="g-edge"/></g>`;
+      win.appendChild(g); }   // 1.0.516: the bubble's one glow (bubGlow)
     // 1.0.453: its handle (the bar on top) moves it anywhere; double-click: back by the widget. 1.0.454: a click (no drag)
     // shows the window buttons: red closes the chat, yellow puts it away in the widget, green makes it bigger (and back)
     const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the " + K.name + " widget";
@@ -10478,6 +10517,7 @@ function vosChatPopup(K) {
     }
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) win.addEventListener(t, ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(win);
+    try { new ResizeObserver(() => { if (win && bub() && !win.hasAttribute("data-min")) bubGlow(win.offsetWidth, win.offsetHeight, parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2, win.dataset.side !== "above"); }).observe(win); } catch (e) {}
     place();
   }
   addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
@@ -10504,7 +10544,7 @@ function vosChatPopup(K) {
     { const p = document.getElementById("vos-ai-say"); if (p?.dataset.ai === K.key) p.removeAttribute("data-on"); }   // 1.0.514: the full bubble now
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
-    motion(true);
+    motion(true); bubLook();
     win.removeAttribute("data-glow"); void win.offsetWidth; win.setAttribute("data-glow", ""); clearTimeout(win.__glowT); win.__glowT = setTimeout(() => win?.removeAttribute("data-glow"), 2400);   // 1.0.506: bright once, then calm (it stays)
     win.focus({ preventScroll: true });
   }

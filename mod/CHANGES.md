@@ -4,9 +4,14 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.517 (2026-12-09)
+- **AI bubble:** one glow round the bubble and its arrow; the arrow follows the chat's light / dark; the grab bar shows at the top edge only.
+
 ## 1.0.516 (2026-12-09)
 - **AI bubble:** a grab handle on hover and the window buttons; drag it out to make it a floating popup, put it away and it is a bubble again.
 - **Settings:** ChatGPT's real logo.
+- **Full screen apps:** the title bar keeps the page's width while you resize the Vivaldi window (it lagged up to half a second behind).
+- **Claude:** a new chat's tab group is the one with every tab from the start, never a group of its own tab alone.
 
 ## 1.0.515 (2026-12-09)
 - **AI bubble:** the glow takes in its arrow too.
