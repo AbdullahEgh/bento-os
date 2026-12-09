@@ -3719,7 +3719,9 @@
   function claudeReadingPill(r) {
     let p = document.getElementById("vos-claude-reading");
     if (!p) { p = document.createElement("div"); p.id = "vos-claude-reading"; p.setAttribute("role", "status"); (document.getElementById("browser") || document.body).append(p); }
-    p.textContent = "Claude is reading: " + (r.title || r.host || "a tab");
+    // 1.0.509: a chat bubble out of the widget's icon (its tail points at it), in the Claude popup's look (light / dark)
+    p.replaceChildren(Object.assign(document.createElement("span"), { className: "vos-rd-text", textContent: "Claude is reading: " + (r.title || r.host || "a tab") }));
+    p.dataset.look = window.vosClaudeChat?.look?.() || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
     // 1.0.503: it comes out of the Claude widget (the shown one): under it, or over it when the tab bar is at the bottom.
     // No widget shown: at the top of the window, as before.
     const ic = [...document.querySelectorAll("#browser .vos-chain-vosclaude")].find(w => { const b = w.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; });
@@ -3731,7 +3733,7 @@
       p.style.setProperty("transform", "none", "important");
       const pw = p.offsetWidth, ph = p.offsetHeight, cx = b.left + b.width / 2;
       const x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2));
-      const y = up ? b.top - ph - 6 : b.bottom + 6;
+      const y = up ? b.top - ph - 10 : b.bottom + 10;                 // (room for its tail)
       p.style.removeProperty("transform");
       p.style.setProperty("left", x + "px", "important"); p.style.setProperty("top", y + "px", "important");
       p.style.setProperty("--vos-rd-ox", Math.round(cx - x) + "px");

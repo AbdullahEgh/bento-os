@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.509 (2026-12-09)
+- **Claude:** "Claude is reading: …" is now a chat bubble out of the Claude widget, with a small tail pointing at the icon. It takes the Claude popup's look, light or dark.
+
 ## 1.0.508 (2026-12-09)
 - **AI popups, pinned:** dragging works like a pinned app's. Drag the chat to an outer edge and the line shows where it will sit, then it docks in that corner. Drop it in the middle of the screen and it is unpinned: a normal popup at its own size, where you dropped it.
 - **AI popups:** the green full-screen button is still there, but grayed out and turned off.

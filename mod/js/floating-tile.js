@@ -10400,7 +10400,7 @@ function vosChatPopup(K) {
     async toggle() {                                                  // the widget: out of it, back into it
       if (!win || win.hasAttribute("data-min")) open(); else minimize();
     },
-    open, minimize, close, mark, pinOut, pinned: () => !!dock, isOpen: () => !!win && !win.hasAttribute("data-min"),
+    open, minimize, close, mark, pinOut, pinned: () => !!dock, look: () => lookNow(), isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
   /* 1.0.490: a full-screen app covers the chat popup - it goes into its icon, and comes back out when you leave the app
      (opened from the icon while there, it stays over the app) */
