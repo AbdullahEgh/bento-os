@@ -992,18 +992,23 @@ window.vosBeat = window.vosBeat || (() => {
   /* the corner stacks of one side (left or right): the newest at its corner, the earlier ones pushed away from it.
      Never on top of each other: when they no longer fit the height - or the top stack and the bottom stack meet -
      the side is ONE column: one width, the heights shrunk alike to fit, one gap between each */
+  const pipReserve = new Map();                     // 1.0.506: AI chat key -> { c: its corner, h: its height } (pinned in a corner)
   let pipSideCache = null;                          // (during a redraw: each side's column worked out once)
   function pipSide(side, s, ws) {                   // (ws: another desktop's - for its preview)
     if (pipSideCache) { const k = side + s.width + "x" + s.height + "@" + ws, c = pipSideCache.get(k); if (c) return c; const m = pipSideNow(side, s, ws); pipSideCache.set(k, m); return m; }
     return pipSideNow(side, s, ws);
   }
   function pipSideNow(side, s, ws) {
-    const out = new Map(), avail = s.height - 2 * MARGIN;
+    const out = new Map();
     const live = ws !== undefined ? p => !minimized.has(p) && sameWs(wsOfTab.get(String(p)), ws)
       : p => !awayWs(p) && !minimized.has(p) && p !== pipDrag?.id;   // (one being dragged: the others close up)
     const on = c => [...pip].reverse().filter(p => live(p) && (pipCorner.get(p) || "bl") === c);   // newest first (at the corner)
     const tops = on("t" + side), bots = on("b" + side), all = [...tops, ...bots];
     if (!all.length) return out;
+    // 1.0.506: an AI chat pinned in a corner of this side: the side's pinned apps make room for it (above / below it)
+    let topOff = 0, botOff = 0;
+    if (ws === undefined) for (const v of pipReserve.values()) if (v.c[1] === side) { if (v.c[0] === "t") topOff += v.h + PIP_GAP; else botOff += v.h + PIP_GAP; }
+    const avail = s.height - 2 * MARGIN - topOff - botOff;
     const wOf0 = p => Math.max(160, Math.min(s.width - 2 * MARGIN, pipW.get(p) || 360));
     // 1.0.405: ONE width for a side's pinned apps, always (one pinned again from memory, or after a restart, kept its own: a
     // wider one stuck out and the divider between them was off) - the width most of them have (a tie: the wider)
@@ -1020,9 +1025,9 @@ window.vosBeat = window.vosBeat || (() => {
     const xOf = w => side === "r" ? s.width - MARGIN - w : MARGIN;
     const need = all.reduce((a, p) => a + hOf(p), 0) + PIP_GAP * (all.length - 1);
     if (need <= avail) {                                            // they fit: each at its corner, its own size
-      let y = MARGIN;
+      let y = MARGIN + topOff;
       for (const p of tops) { const w = wOf(p), h = hOf(p); out.set(p, { x: xOf(w), y, w, h, k: 1 }); y += h + PIP_GAP; }
-      let yb = s.height - MARGIN;
+      let yb = s.height - MARGIN - botOff;
       for (const p of bots) { const w = wOf(p), h = hOf(p); yb -= h; out.set(p, { x: xOf(w), y: yb, w, h, k: 1 }); yb -= PIP_GAP; }
       return out;
     }
@@ -1031,9 +1036,9 @@ window.vosBeat = window.vosBeat || (() => {
     // the one you resized last keeps its height (as far as the others' smallest allows); the others share what is left
     const hp = prio ? Math.min(hOf(prio), room - 60 * (order.length - 1)) : 0;
     const k = (room - hp) / Math.max(1, order.reduce((a, p) => a + (p === prio ? 0 : hOf(p)), 0));
-    let y = MARGIN;
+    let y = MARGIN + topOff;
     order.forEach((p, i) => {
-      const h = i === order.length - 1 ? s.height - MARGIN - y : p === prio ? Math.round(hp) : Math.max(40, Math.round(hOf(p) * k));
+      const h = i === order.length - 1 ? s.height - MARGIN - botOff - y : p === prio ? Math.round(hp) : Math.max(40, Math.round(hOf(p) * k));
       out.set(p, { x: xOf(W), y, w: W, h: Math.max(40, h), k }); y += h + PIP_GAP;
     });
     return out;
@@ -3618,6 +3623,16 @@ window.vosBeat = window.vosBeat || (() => {
   }
   // 1.0.504: PIN AN APP FROM ELSEWHERE - as its yellow button held: an AI popup held on its yellow button becomes a pinned app
   // (its chat page in a tab of its own), with all a pinned app's ways. Waits for the new tab to be a window first
+  // 1.0.506: AN AI CHAT PINNED - still its popup (not an app), at a pinned app's size: its side's width (the pinned apps'),
+  // in a corner; the pinned apps of that side make room for it, and its width is theirs (one width a side)
+  window.vosPipDock = {
+    rect: () => { const r = stackRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; },
+    margin: MARGIN, startW: PIP_START_W,
+    sideW: side => { const o = pip.find(p => (pipCorner.get(p) || "bl")[1] === side && pipW.has(p) && !awayWs(p) && !minimized.has(p)); return o ? Math.round(pipW.get(o)) : null; },
+    setSideW: (side, W) => { let n = 0; for (const p of pip) if ((pipCorner.get(p) || "bl")[1] === side && !awayWs(p)) { pipW.set(p, W); if (pipH.has(p)) pipAspect.set(p, pipH.get(p) / W); n++; } if (n) render(); },
+    reserve: (key, v) => { const o = pipReserve.get(key); if (!v && !o) return; if (v && o && o.c === v.c && Math.abs(o.h - v.h) < 1) return;
+      if (v) pipReserve.set(key, { c: v.c, h: Math.round(v.h) }); else pipReserve.delete(key); render(); },
+  };
   window.vosPinApp = async id => {
     id = String(id);
     for (let i = 0; i < 80 && !(floating.has(id) && targetOf(pageOf(id))); i++) await new Promise(r => setTimeout(r, 100));
@@ -10058,6 +10073,10 @@ function vosChatPopup(K) {
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get(K.pre + "Size").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
+  // 1.0.506: PINNED - the popup held on its yellow button stays a popup, docked in a corner at a pinned app's size (its side's
+  // width, the pinned apps' own), sized from its inner edges as they are, kept after a restart. dock: { c: corner, w, h }
+  let dock = null;
+  store.get(K.pre + "Dock").then(v => { if (v && /^[tb][lr]$/.test(v.c)) { dock = v; setTimeout(async () => { if (dock && !win && await installed()) open(); }, 1500); } });
   // 1.0.463: the chat's page size - 100% / 85% / 70%; kept (1.0.466: the gray button held)
   // 1.0.481: the sizes are an app's gray button's own (window.vosScaleSteps), not a list of its own
   const steps = () => window.vosScaleSteps || [1], nextZoom = () => { const s = steps(), i = s.findIndex(z => Math.abs(z - zoom) < 0.02); return s[(i + 1) % s.length] ?? 1; };
@@ -10174,8 +10193,24 @@ function vosChatPopup(K) {
   // at the bottom), its edges pull to size it (kept). The widget brings it out and puts it away; the chat goes on.
   const MIN_W = 320, MIN_H = 360, GAP = 8;
   const below = () => !document.getElementById("browser")?.classList.contains("tabs-bottom");
+  const dockEdges = () => dock ? (dock.c[1] === "r" ? "w" : "e") + (dock.c[0] === "b" ? "n" : "s") : "";
   function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
+    const de = dockEdges();
+    win.dataset.dock = dock && !dock.drag ? dock.c : "";
+    for (const g of win.querySelectorAll(":scope > .vos-chat-grip")) g.toggleAttribute("data-off", !!de && ![...g.dataset.edge].every(c => de.includes(c)));
+    if (dock && !dock.drag) {
+      const D = window.vosPipDock, s = D?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight }, M = D?.margin || 12;
+      const W = Math.round(Math.max(240, Math.min(s.width * 0.6, D?.sideW(dock.c[1]) || dock.w || D?.startW || 300)));
+      const H = Math.round(Math.max(200, Math.min(s.height - 2 * M, dock.h || W * (size.h / Math.max(1, size.w)))));
+      win.style.width = W + "px"; win.style.height = H + "px";
+      win.style.left = (dock.c[1] === "r" ? s.left + s.width - M - W : s.left + M) + "px";
+      win.style.top = (dock.c[0] === "b" ? s.top + s.height - M - H : s.top + M) + "px"; win.style.bottom = "";
+      win.dataset.side = "below"; win.style.setProperty("--vos-caret", W / 2 + "px");
+      if (!win.hasAttribute("data-min")) window.vosPipDock?.reserve(K.key, { c: dock.c, h: H });
+      return;
+    }
+    window.vosPipDock?.reserve(K.key, null);
     win.toggleAttribute("data-free", !!at);
     if (at) {
       const W = Math.min(size.w, innerWidth - 16), H = Math.max(200, Math.min(size.h, innerHeight - 16));
@@ -10206,6 +10241,11 @@ function vosChatPopup(K) {
     win.setAttribute("data-sizing", "");
     const mv = e => { if (e.pointerId !== pid) return;
       const dx = e.clientX - x0, dy = e.clientY - y0; let { left: x, top: y, width: w, height: hh } = r0;
+      if (dock) {                                                     // pinned: its inner edges, as a pinned app's (the side's width)
+        if (edge.includes("w")) w = r0.width - dx; if (edge.includes("e")) w = r0.width + dx;
+        if (edge.includes("n")) hh = r0.height - dy; if (edge.includes("s")) hh = r0.height + dy;
+        dock.w = Math.round(Math.max(240, Math.min(innerWidth * 0.6, w))); dock.h = Math.round(Math.max(200, Math.min(innerHeight - 24, hh)));
+        window.vosPipDock?.setSideW(dock.c[1], dock.w); place(); return; }
       if (edge.includes("w")) { w = Math.max(MIN_W, r0.width - dx); x = r0.right - w; }
       if (edge.includes("e")) w = Math.max(MIN_W, r0.width + dx);
       if (edge.includes("n")) { hh = Math.max(MIN_H, r0.height - dy); y = r0.bottom - hh; }
@@ -10213,13 +10253,14 @@ function vosChatPopup(K) {
       x = Math.max(8, x); y = Math.max(8, y); w = Math.min(w, innerWidth - 8 - x); hh = Math.min(hh, innerHeight - 8 - y);
       at = { x: Math.round(x), y: Math.round(y) }; size = { w: Math.round(w), h: Math.round(hh) }; place(); };
     const up = e => { if (e.pointerId !== pid) return; h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
-      win?.removeAttribute("data-sizing"); if (!win) return; size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
+      win?.removeAttribute("data-sizing"); if (!win) return; if (dock) return store.set(K.pre + "Dock", dock); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
     h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
   };
   let ctlT = 0, big = null;
   const controls = on => { if (!win) return; clearTimeout(ctlT); win.toggleAttribute("data-ctl", on); if (on) ctlLater(4000); };   // 1.0.460: as a split pane's buttons
   const ctlLater = ms => { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), ms); };
   addEventListener("pointerdown", e => { if (win?.hasAttribute("data-ctl") && !e.target.closest?.(".vos-chat-lights, .vos-chat-handle")) controls(false); }, true);
+  const yelTitle = () => "Put it away in the " + K.name + " widget - hold: " + (dock ? "unpin it" : "pin it, as a pinned app");
   function build() {
     win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key);   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
     const box = document.createElement("div"); box.className = "vos-chat-box";
@@ -10234,16 +10275,21 @@ function vosChatPopup(K) {
       let moved = false;
       try { hd.setPointerCapture(pid); } catch (e) {}
       const mv = e => { if (e.pointerId !== pid) return; if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
-        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); }
+        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); if (dock) { dock.drag = { at }; window.vosPipDock?.reserve(K.key, null); } }
+        if (dock) { win.style.left = Math.round(e.clientX - dx) + "px"; win.style.top = Math.round(e.clientY - dy) + "px"; return; }   // pinned: moved to another corner
         at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
       const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
-        win?.removeAttribute("data-sizing"); if (moved) { if (at) store.set(K.pre + "At", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
+        win?.removeAttribute("data-sizing");
+        if (moved && dock?.drag) { const r = win.getBoundingClientRect(), D = window.vosPipDock?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };
+          const r0 = r; dock.c = (r.top + r.height / 2 < D.top + D.height / 2 ? "t" : "b") + (r.left + r.width / 2 < D.left + D.width / 2 ? "l" : "r"); delete dock.drag;
+          store.set(K.pre + "Dock", dock); place(); glide(r0); return; }
+        if (moved) { if (at) store.set(K.pre + "At", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
       hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
     });
-    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set(K.pre + "At", null); place(); });
+    hd.addEventListener("dblclick", ev => { ev.stopPropagation(); if (dock) return pinOut(); at = null; store.set(K.pre + "At", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the ' + K.name + ' widget - hold: pin it, as an app"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="' + yelTitle() + '"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
@@ -10256,6 +10302,7 @@ function vosChatPopup(K) {
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lYel.addEventListener(t, () => clearTimeout(yelT));
     lYel.addEventListener("click", ev => { ev.stopPropagation(); if (yelHeld) { yelHeld = false; return; } controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();
+      if (dock) { dock = null; store.set(K.pre + "Dock", null); lYel.title = yelTitle(); }   // (pinned: bigger is a popup again)
       if (big) { size = big.size; at = big.at; big = null; }
       else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
       win.toggleAttribute("data-big", !!big); lGrn.title = big ? "Back to its size" : "Bigger";
@@ -10299,13 +10346,13 @@ function vosChatPopup(K) {
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
     motion(true);
-    win.removeAttribute("data-glow"); void win.offsetWidth; win.setAttribute("data-glow", ""); clearTimeout(win.__glowT); win.__glowT = setTimeout(() => win?.removeAttribute("data-glow"), 2400);   // 1.0.504: its glow, once
+    win.removeAttribute("data-glow"); void win.offsetWidth; win.setAttribute("data-glow", ""); clearTimeout(win.__glowT); win.__glowT = setTimeout(() => win?.removeAttribute("data-glow"), 2400);   // 1.0.506: bright once, then calm (it stays)
     win.focus({ preventScroll: true });
   }
   function minimize() {                                               // into the widget: the chat goes on
     if (!win || win.hasAttribute("data-min")) return;
     const a = motion(false);
-    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); };
+    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); window.vosPipDock?.reserve(K.key, null); };   // (pinned: the pinned apps take its room back)
     win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 250); mark();
   }
   function checkKind() {                                              // Claude for Vivaldi (has Bento OS's tab fix) or the store one
@@ -10316,30 +10363,32 @@ function vosChatPopup(K) {
     const again = id => { if ((id?.id || id) !== CID || !win) return; for (const f of frames.values()) f.remove(); frames.clear(); checkKind(); if (!win.hasAttribute("data-min")) setTimeout(show, 600); };
     for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(again);
   } catch (e) {}
-  // 1.0.504: PINNED, AS AN APP - the yellow button held: the chat leaves the popup for a tab of its own (the same page), pinned
-  // the way any app is (its corner, its circle, the room beside it, unpinned back to a window...). The widget then brings it
-  const appUrl = `chrome-extension://${CID}/${PAGE}`;
-  const pinnedTab = () => new Promise(r => { try { chrome.tabs.query({}, all => { void chrome.runtime.lastError; r((all || []).find(t => (t.url || t.pendingUrl || "").startsWith(appUrl)) || null); }); } catch (e) { r(null); } });
+  // 1.0.506: PINNED, STILL A POPUP - the yellow button held: docked in a corner at a pinned app's size (1.0.504 made it a tab:
+  // an app - no); held again (or the bar double-clicked): back by its widget. The widget still puts it away and brings it back
+  const glide = r0 => { if (!win || !r0?.width) return; const r1 = win.getBoundingClientRect(); if (!r1.width) return;
+    win.animate([{ transformOrigin: "0 0", transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${r0.width / r1.width}, ${r0.height / r1.height})` }, { transformOrigin: "0 0", transform: "none" }],
+      { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };
   async function pinOut() {
     if (!win) return false;
-    const f = body?.querySelector(".vos-chat-frame[data-on]"), src0 = f?.getAttribute("src") || appUrl, src = src0 + (src0.includes("?") ? "&" : "?") + "vosApp=1";   // (vosApp: Claude for Vivaldi shows its chat there)
-    const t = await new Promise(r => { try { chrome.tabs.create({ url: src, active: true }, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
-    if (!t) return false;
-    close();
-    return !!(await window.vosPinApp?.(t.id));
+    const r0 = win.getBoundingClientRect();
+    if (dock) { dock = null; store.set(K.pre + "Dock", null); }
+    else { big = null; win.removeAttribute("data-big"); dock = { c: (await store.get(K.pre + "DockAt")) || "br", w: null, h: null }; store.set(K.pre + "Dock", dock); store.set(K.pre + "DockAt", dock.c); }
+    const y = win.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle();
+    place(); glide(r0);
+    return !!dock;
   }
   function close() {
     if (!win) return;
+    if (dock) { dock = null; store.set(K.pre + "Dock", null); }        // (closed: not pinned any more)
+    window.vosPipDock?.reserve(K.key, null);
     const w = win; win = null; body = null; frames.clear(); mark();
     w.remove();
   }
   window[K.api] = {
     async toggle() {                                                  // the widget: out of it, back into it
-      const t = !win ? await pinnedTab() : null;                      // 1.0.504: pinned as an app: the widget brings that app
-      if (t) { try { chrome.tabs.update(t.id, { active: true }); chrome.windows.update(t.windowId, { focused: true }); } catch (e) {} return; }
       if (!win || win.hasAttribute("data-min")) open(); else minimize();
     },
-    open, minimize, close, mark, pinOut, isOpen: () => !!win && !win.hasAttribute("data-min"),
+    open, minimize, close, mark, pinOut, pinned: () => !!dock, isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
   /* 1.0.490: a full-screen app covers the chat popup - it goes into its icon, and comes back out when you leave the app
      (opened from the icon while there, it stays over the app) */

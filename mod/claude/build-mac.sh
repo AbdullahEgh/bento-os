@@ -52,6 +52,7 @@ die "no key: the ID would change\n" unless $m->{key};
 $m->{name} = "Claude for Vivaldi"; delete $m->{update_url};             # (loaded from this folder: never swapped for the store one)
 if (ref $m->{externally_connectable} eq "HASH") {                     # 1.0.466: Bento OS's window may tell it which desktop each tab is on
   my $v = "mpognobbkildjkofajifpdfhcoklimli"; my $i = $m->{externally_connectable}{ids} ||= []; push @$i, $v unless grep { $_ eq $v } @$i; }
+for my $cs (@{ $m->{content_scripts} || [] }) { my $j = $cs->{js} or next; unshift @$j, "vos-tabgroups.js" unless grep { $_ eq "vos-tabgroups.js" } @$j; }   # 1.0.506: its pages' scripts too (quiet after an update)
 wr("$x/manifest.json", JSON::PP->new->utf8->pretty->canonical->encode($m));
 my $sw = $m->{background}{service_worker} or die "no service worker\n"; my $p = "$x/$sw"; my $s = rd($p);
 if (index($s, "vos-tabgroups") < 0) { wr($p, ((($m->{background}{type} // "") eq "module") ? "import \"/vos-tabgroups.js\";\n" : "importScripts(\"/vos-tabgroups.js\");\n") . $s) }

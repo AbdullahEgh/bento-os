@@ -1863,13 +1863,15 @@
 #browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
 #browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
 /* 1.0.454: every edge and corner sizes it, as a window's (double-click an edge: the first size) */
-/* 1.0.504: the AI popups' inner glow, in the AI's colour - Claude orange, ChatGPT blue: once, as it opens, then it dissolves
-   (no border stays). Over the chat, never takes a click. Settings > Claude / ChatGPT > Glow off: none */
-#browser > .vos-chatwin > .vos-chat-box::after { content: "" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important; border-radius: inherit !important; pointer-events: none !important; opacity: 0;
+/* 1.0.504: the AI popups' inner glow, in the AI's colour - Claude orange, ChatGPT blue: bright as it opens, then calm (1.0.506: it stays)
+   Over the chat, never takes a click. Settings > Claude / ChatGPT > Glow off: none */
+#browser > .vos-chatwin > .vos-chat-box::after { content: "" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important; border-radius: inherit !important; pointer-events: none !important; opacity: .42;   /* 1.0.506: calm after its bright start - it stays */
   box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .6), inset 0 0 18px 2px rgb(var(--vos-ai-glow) / .55), inset 0 0 56px 10px rgb(var(--vos-ai-glow) / .25) !important; }
 #browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 20px 3px rgb(var(--vos-ai-glow) / .7), inset 0 0 60px 12px rgb(var(--vos-ai-glow) / .32) !important; }
 #browser > .vos-chatwin[data-glow] > .vos-chat-box::after { animation: vos-ai-glow 2.2s ease-out both; }
-@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: 1; } 45% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: 1; } 45% { opacity: 1; } 100% { opacity: .42; } }
+#browser > .vos-chatwin > .vos-chat-grip[data-off] { display: none !important; }   /* 1.0.506: pinned: only its inner edges size it */
+#browser > .vos-chatwin:not([data-dock=""])[data-dock] { --vos-caret: 50%; }
 #browser > .vos-chatwin[data-ai="vosclaude"] { --vos-ai-glow: 217 119 87; }
 #browser > .vos-chatwin[data-ai="vosgpt"] { --vos-ai-glow: 59 130 246; }
 #browser[data-ai-noglow] > .vos-chatwin > .vos-chat-box::after { display: none !important; }   /* Settings > Glow off */
@@ -1902,7 +1904,7 @@
 #browser > .vos-chatwin > .vos-chat-lights > [data-l="green"] { background-color: #28c840 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3h4.4L3 7.4z M9 9H4.6L9 4.6z' fill='%23005a00'/%3E%3C/svg%3E") !important; }
 #browser > .vos-chatwin[data-big] > .vos-chat-lights > [data-l="green"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M5.6 5.6V2.2L2.2 5.6z M6.4 6.4v3.4l3.4-3.4z' fill='%23005a00'/%3E%3C/svg%3E") !important; }
 #browser > .vos-chatwin > .vos-chat-lights > [data-l="gray"] { background-color: #a5a5aa !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.6' fill='none' stroke='%232c2c2e' stroke-width='1.2'/%3E%3C/svg%3E") !important; }   /* 1.0.463: page size (as a split pane's gray) */
-#browser > .vos-chatwin > .vos-chat-lights > [data-l="gray"][data-small] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='1.7' fill='none' stroke='%232c2c2e' stroke-width='1.2'/%3E%3C/svg%3E") !important; }
+
 #browser > .vos-chatwin > .vos-chat-lights > button:active { filter: brightness(0.82) !important; scale: 0.9 !important; }
 #browser > .vos-chatwin[data-ctl] > .vos-chat-handle::after { opacity: 1 !important; }
 /* 1.0.453: the store Claude can't use Vivaldi's tabs: a line above the chat says so (Set Up: Settings > Claude) */

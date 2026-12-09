@@ -90,6 +90,7 @@ try {
     if ($m.externally_connectable) {                                  # 1.0.466: Bento OS's window may tell it which desktop each tab is on
       $vv = 'mpognobbkildjkofajifpdfhcoklimli'; $ids = @($m.externally_connectable.ids | Where-Object { $_ })
       if ($ids -notcontains $vv) { $m.externally_connectable | Add-Member -Force -NotePropertyName ids -NotePropertyValue @($ids + $vv) } }
+    foreach ($cs in @($m.content_scripts | Where-Object { $_ -and $_.js })) { if (@($cs.js) -notcontains 'vos-tabgroups.js') { $cs.js = @('vos-tabgroups.js') + @($cs.js) } }   # 1.0.506: its pages' scripts too
     [IO.File]::WriteAllText($mp, ($m | ConvertTo-Json -Depth 100), $utf8)
     $swp = Join-Path $x $m.background.service_worker; $s = [IO.File]::ReadAllText($swp, [Text.Encoding]::UTF8)
     if ($s -notmatch 'vos-tabgroups') { $first = if ($m.background.type -eq 'module') { 'import "/vos-tabgroups.js";' } else { 'importScripts("/vos-tabgroups.js");' }; [IO.File]::WriteAllText($swp, "$first`n$s", $utf8) }

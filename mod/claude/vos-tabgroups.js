@@ -10,6 +10,15 @@
    too; this copy tells Bento OS its version, and reloads itself when Bento OS asks (after an update by hand). */
 (() => {
   "use strict";
+  // 1.0.506: IN A PAGE (its content scripts: the glow, the cursor...) - an update reloads Claude for Vivaldi, and the scripts
+  // it had put in open pages call it on: "Extension context invalidated", each time. Those calls are let go quietly
+  if (!globalThis.chrome?.tabs && globalThis.chrome?.runtime?.id && typeof addEventListener === "function" && !globalThis.__vosCsQuiet) {
+    globalThis.__vosCsQuiet = true;
+    const gone = r => /Extension context invalidated/i.test(String(r?.message || r || ""));
+    addEventListener("unhandledrejection", e => { if (gone(e.reason)) e.preventDefault(); });
+    addEventListener("error", e => { if (gone(e.error || e.message)) e.preventDefault(); });
+    return;
+  }
   if (!globalThis.chrome?.tabs || globalThis.__vosTabGroups) return;
   globalThis.__vosTabGroups = true;
   const C = globalThis.chrome, NONE = -1, KEY = "__vosTabGroups";
@@ -218,6 +227,10 @@
   guarded(C.scripting, "executeScript", inj => inj?.target?.tabId);
   guarded(C.debugger, "attach", tg => tg?.tabId);
   guarded(C.debugger, "sendCommand", tg => tg?.tabId);
+  // 1.0.506: Claude lets go of a tab it was driving without asking how that went - a tab closed or already let go answered
+  // "Debugger is not attached" as an error, every time. Its answer is read for it (Claude still sees it, as before)
+  for (const n of ["detach", "attach", "sendCommand"]) { const f = C.debugger?.[n]; if (typeof f !== "function") continue; const b = f.bind(C.debugger);
+    put(C.debugger, n, function (...a) { const i = a.length - 1; if (typeof a[i] === "function") { const cb = a[i]; a[i] = (...r) => { void C.runtime.lastError; return cb(...r); }; } return b(...a); }); }
   // (1.0.503: not tabs.sendMessage - Claude only sends a tab its own on-page signs that way: "Share this tab?", the agent glow,
   // the cursor. Reading went through it too, so an ask or a glow showed "Claude is reading" for a tab it did not read)
   guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } });
@@ -239,7 +252,7 @@
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.505";
+  const SHIM_V = "1.0.506";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

@@ -3708,7 +3708,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.505";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.506";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
   // 1.0.504: the AI popups' glow, as Settings > Claude / ChatGPT > Glow says (on unless turned off), in every window at once
@@ -3835,6 +3835,7 @@
     const m = JSON.parse(txt("manifest.json"));
     m.key = m.key || b64(key); m.name = "Claude for Vivaldi"; delete m.update_url;   // (the same ID and sign-in; loaded from the folder, never swapped for the store one)
     if (m.externally_connectable && typeof m.externally_connectable === "object") { const ids = m.externally_connectable.ids = m.externally_connectable.ids || []; if (!ids.includes("mpognobbkildjkofajifpdfhcoklimli")) ids.push("mpognobbkildjkofajifpdfhcoklimli"); }
+    for (const cs of m.content_scripts || []) if (Array.isArray(cs.js) && !cs.js.includes("vos-tabgroups.js")) cs.js.unshift("vos-tabgroups.js");   // 1.0.506: its pages' scripts too (quiet after an update)
     files.set("manifest.json", enc.encode(JSON.stringify(m, null, 2)));
     const sw = m.background?.service_worker?.replace(/^\//, ""); if (!sw || !files.has(sw)) throw new Error("this Claude version is not as expected");
     if (!txt(sw).includes("vos-tabgroups")) files.set(sw, enc.encode((m.background.type === "module" ? 'import "/vos-tabgroups.js";\n' : 'importScripts("/vos-tabgroups.js");\n') + txt(sw)));

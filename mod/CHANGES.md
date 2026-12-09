@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.506 (2026-12-09)
+- **AI popups:** the glow now stays. It shines brightly as the popup opens, then settles to a calm glow.
+- **AI popups, pinned:** holding the yellow button keeps the chat a popup and docks it in a corner at a pinned app's size. It takes the same width as the pinned apps on that side, and they move to make room. You resize it from its inner edges, like a pinned app, and can drag it to another corner. The widget still puts it away and brings it back; hold yellow again to unpin it.
+- **AI popups:** the window buttons match a split pane's, and the gray button keeps its larger inner circle.
+- **Claude for Vivaldi:** no more "Debugger is not attached" or "Extension context invalidated" errors after Claude lets go of a tab or updates.
+
 ## 1.0.505 (2026-12-09)
 - **Claude:** a new tab opened while Claude's popup is open gets Claude's glow once, when its page is ready, then it dissolves. No border stays.
 
