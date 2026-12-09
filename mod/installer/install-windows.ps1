@@ -265,6 +265,20 @@ function Register-AutoUpdate {
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $au -Icon
       Write-Host 'icon: Bento OS (follows Light / Dark)'
     } catch { Write-Host "(icon: not set - $($_.Exception.Message))" }
+    # 1.0.512: the look watch - hears each Windows Light / Dark switch and changes the icon at once (started at sign-in by
+    # HKCU Run, your account only, no admin rights; the old one stops first so an update's new one takes over)
+    try {
+      $lws = Join-Path $pkg 'installer\look-watch-windows.ps1'
+      if (Test-Path $lws) {
+        $lw = Join-Path $vo 'look-watch-windows.ps1'
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*look-watch-windows.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Copy-Item $lws $lw -Force
+        $lwa = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$lw`" -Au `"$au`""
+        Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Bento OS Look' -Value "conhost.exe $lwa"
+        Start-Process -FilePath 'conhost.exe' -ArgumentList $lwa -WindowStyle Hidden
+        Write-Host 'icon: follows Windows Light / Dark at once'
+      }
+    } catch { Write-Host "(look watch: not set up - $($_.Exception.Message))" }
     # 1.0.469: the Update Now link first, on its own - a task that can't be made no longer takes it down too
     try {
       # 1.0.451: UPDATE NOW in the background - Bento OS opens vivaldios://update, Windows runs the same checked updater, now,
@@ -338,6 +352,8 @@ if ($Uninstall) {
         if ($sc.TargetPath -like '*vivaldi.exe' -and $sc.IconLocation -like '*bento-*.ico*') { $sc.IconLocation = "$($sc.TargetPath),0"; $sc.Save() }
       }
       Remove-Item (Join-Path (Join-Path $userData 'VivaldiOS') 'icons') -Recurse -Force -ErrorAction SilentlyContinue
+      Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Bento OS Look' -ErrorAction SilentlyContinue   # 1.0.512: the look watch out
+      Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*look-watch-windows.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     } catch {}
   }
   Write-Host 'settings applied (CSS mods off)'

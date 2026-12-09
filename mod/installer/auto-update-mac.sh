@@ -26,8 +26,8 @@ icon_check() {
   local T="$VO/icons/tried"
   [[ "$(cut -d' ' -f1 "$T" 2>/dev/null)" == "$m" ]] && (( $(date +%s) - $(cut -d' ' -f2 "$T" 2>/dev/null || echo 0) < 20 )) && return 0
   echo "$m" > "$VO/icons/want"; echo "$m $(date +%s)" > "$T"; : > "$VO/icon.go"; open -g -j "$UPD"
-  # 1.0.483: the Dock keeps showing a running app's old icon - once Vivaldi has its new one, the Dock draws it again
-  local i; for i in $(seq 40); do sleep 0.5; [[ "$(cat "$VO/icons/mode" 2>/dev/null)" == "$m" ]] && { pgrep -x Vivaldi >/dev/null && killall Dock 2>/dev/null; break; }; done
+  # 1.0.512: once Vivaldi has it, the Dock draws it again (look-watch --nudge: the Mac's own "look changed" note, no Dock restart)
+  local i; for i in $(seq 40); do sleep 0.5; [[ "$(cat "$VO/icons/mode" 2>/dev/null)" == "$m" ]] && { "$VO/look-watch" --nudge 2>/dev/null; break; }; done
 }
 if [[ "${1:-}" == icon ]]; then icon_check "${2:-}"; exit 0; fi
 [[ "$(flag bento-os-auto-update)" == false ]] && { icon_check; exit 0; }

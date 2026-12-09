@@ -5,7 +5,7 @@
 # Update Now). Off: Bento OS Settings > Update > Automatic Updates (Bento OS's own note in Vivaldi's Preferences).
 # 1.0.451: -Now is Update Now (Bento OS opens vivaldios://update): it runs even with Automatic Updates off, and an update
 # that needs a restart is installed too - Vivaldi closes and comes back with your windows and tabs
-param([switch]$Now, [switch]$Icon)
+param([switch]$Now, [switch]$Icon, [switch]$Look)   # (1.0.512 -Look: the look watch - the icon only, when Windows' look changed)
 $ErrorActionPreference = 'Stop'
 $vo = $PSScriptRoot                                                          # (User Data\VivaldiOS)
 $userData = Split-Path $vo -Parent
@@ -21,24 +21,32 @@ try {
   try {
     $icd = Join-Path $vo 'icons'
     if (Test-Path (Join-Path $icd 'bento-dark.ico')) {
-      # 1.0.499: Windows' own app look, always (as on the Mac: Bento OS's look no longer holds the icon)
-      try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme') -eq 0 } catch { $dk = $false }
+      # 1.0.512: Windows' own look, as the taskbar wears it (SystemUsesLightTheme: Windows mode; apps can differ)
+      try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme') -eq 0 } catch { $dk = $false }
       $m = if ($dk) { 'dark' } else { 'light' }; $mf = Join-Path $icd 'mode'
       $was = if (Test-Path $mf) { (Get-Content $mf -Raw).Trim() } else { '' }
       if ($Icon -or $was -ne $m) {
         $ico = Join-Path $icd "bento-$m.ico"; $ws = New-Object -ComObject WScript.Shell; $n = 0
+        $done = @()
         foreach ($l in @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
                          (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))) {
           if (-not (Test-Path $l)) { continue }
           $sc = $ws.CreateShortcut($l); if ($sc.TargetPath -notlike '*vivaldi.exe') { continue }
-          if ($sc.IconLocation -ne "$ico,0") { $sc.IconLocation = "$ico,0"; $sc.Save(); $n++ }
+          if ($sc.IconLocation -ne "$ico,0") { $sc.IconLocation = "$ico,0"; $sc.Save(); $n++; $done += $l }
         }
         Set-Content -Path $mf -Value $m
-        if ($n) { try { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\ie4uinit.exe') -ArgumentList '-show' -WindowStyle Hidden } catch {}; Say "icon: $m ($n shortcuts)" }   # (Windows draws them again)
+        # 1.0.512: Windows draws just those shortcuts again (SHChangeNotify: item updated) - Explorer is not restarted
+        if ($n) {
+          try {
+            if (-not ('Vos.Shell' -as [type])) { Add-Type -Namespace Vos -Name Shell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, IntPtr b);' }
+            foreach ($l in $done) { [Vos.Shell]::SHChangeNotify(0x2000, 0x1005, $l, [IntPtr]::Zero) }   # (SHCNE_UPDATEITEM, SHCNF_PATHW | FLUSH)
+          } catch {}
+          Say "icon: $m ($n shortcuts)"
+        }
       }
     }
   } catch { Say "icon: $($_.Exception.Message)" }
-  if ($Icon) { exit 0 }
+  if ($Icon -or $Look) { exit 0 }
   if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)

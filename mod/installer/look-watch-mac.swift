@@ -5,6 +5,12 @@
 // Usage: look-watch <path to auto-update-mac.sh>
 import AppKit
 
+// 1.0.512: "look-watch --nudge" - after Vivaldi gets its new icon, tell the Mac's apps the look changed: the Dock draws the
+// icon again (it redraws on the switch itself, before the new icon is on - and so showed the other look's icon). No Dock restart.
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--nudge" {
+  DistributedNotificationCenter.default().postNotificationName(Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, userInfo: nil, deliverImmediately: true)
+  exit(0)
+}
 guard CommandLine.arguments.count > 1 else { FileHandle.standardError.write("usage: look-watch <auto-update-mac.sh>\n".data(using: .utf8)!); exit(2) }
 let script = CommandLine.arguments[1]
 let app = NSApplication.shared
