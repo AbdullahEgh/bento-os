@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.514 (2026-12-09)
+- **AI popups:** new Bubble style, on by default. The chat opens as a bubble from its icon, with an arrow to it. Resize it from its edges; click outside to hide it.
+- **AI popups:** while the bubble is hidden, the AI's replies pop out of its icon as short message bubbles. Click one to open the chat.
+- **AI popups:** Settings > Claude / ChatGPT > Bubble off gives the window back.
+- **AI popups (window):** moving never gets stuck. The green full-screen button works again. Drag the chat to a side to pin it. Full-screen apps sit beside a pinned chat.
+
 ## 1.0.513 (2026-12-09)
 - **Icon (Mac):** Vivaldi's Bento OS icon is adaptive now: white in Light, black in Dark, switched by macOS itself.
 

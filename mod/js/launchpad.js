@@ -3244,6 +3244,14 @@
       tap(sw, () => { st[k] = !st[k]; on(); Promise.resolve(tbw.set(k, st[k])).catch(() => {}); });
       r.append(el("span", "", "Show in Tab Bar"), sw); host.append(r); return r;
     };
+    // 1.0.514: "Bubble" - the AI chats open as a bubble out of their icon (on unless turned off; off: a window). One setting for both
+    const bubbleSwitch = host => {
+      const r = el("div", "lp-set-row lp-set-tbrow"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", "Open the AI chats as a bubble");
+      const paint = v => sw.setAttribute("aria-checked", String(v !== "window"));
+      try { chrome.storage.local.get("vosAiMode", o => { void chrome.runtime.lastError; paint(o?.vosAiMode); }); chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiMode" in ch && sw.isConnected) paint(ch.vosAiMode.newValue); }); } catch (e) {}
+      tap(sw, () => { const v = sw.getAttribute("aria-checked") === "true" ? "window" : "bubble"; paint(v); try { chrome.storage.local.set({ vosAiMode: v }); } catch (e) {} });
+      r.append(el("span", "", "Bubble"), sw); host.append(r); return r;
+    };
     // 1.0.504: "Glow" - the AI popups' inner glow (Claude orange, ChatGPT blue): on unless turned off here (one setting for both)
     const glowSwitch = host => {
       const r = el("div", "lp-set-row lp-set-tbrow"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", "Glow round the AI popups");
@@ -3419,7 +3427,7 @@
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
-      tbSwitch(c, "claude", "Claude"); glowSwitch(c);
+      tbSwitch(c, "claude", "Claude"); bubbleSwitch(c); glowSwitch(c);
       // 1.0.454: THE CLAUDE APP - the Bento OS connector (installed by the installer as "Bento OS.mcpb"; the Claude app asks
       // once to add it). Connected = a connector answered Bento OS in the last minute
       if (window.vosBridgeKey) {
@@ -3442,7 +3450,7 @@
       const cl = cols[0].querySelector(".lp-set-card"); if (cl && cl !== c) cl.after(c);   // right under Claude
       c.append(line, btns);
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      tbSwitch(c, "chatgpt", "ChatGPT"); glowSwitch(c);                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
+      tbSwitch(c, "chatgpt", "ChatGPT"); bubbleSwitch(c); glowSwitch(c);                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
       const show = x => {
         line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (!x) {

@@ -2049,3 +2049,25 @@
 #browser #vos-claude-reading[data-from="below"][data-look="light"]::after { box-shadow: 0.5px 0.5px 0 rgba(0, 0, 0, 0.1) !important; }
 #browser #vos-claude-reading[data-from][data-look="dark"]::after { box-shadow: -0.5px -0.5px 0 rgba(255, 255, 255, 0.12) !important; }
 #browser #vos-claude-reading[data-from="below"][data-look="dark"]::after { box-shadow: 0.5px 0.5px 0 rgba(255, 255, 255, 0.12) !important; }
+
+/* 1.0.514: BUBBLE - the AI chat out of its icon: an arrow to the icon, no window buttons or handle (a click outside puts it away) */
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-handle, #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-lights { display: none !important; }
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { border-radius: 16px !important; }
+#browser > .vos-chatwin[data-mode="bubble"]::before { content: "" !important; position: absolute !important; z-index: 0 !important; left: var(--vos-caret, 50%) !important; width: 16px !important; height: 16px !important; margin-left: -8px !important;
+  background: #fff !important; border-radius: 3px !important; transform: rotate(45deg) !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1) !important; pointer-events: none !important; }
+#browser.theme-dark > .vos-chatwin[data-mode="bubble"]::before { background: #1f1f21 !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) !important; }
+#browser > .vos-chatwin[data-mode="bubble"][data-side="below"]::before { top: -7px !important; }
+#browser > .vos-chatwin[data-mode="bubble"][data-side="above"]::before { bottom: -7px !important; }
+#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { z-index: 1 !important; }
+/* 1.0.514: the AI's answer while its chat is away - a message bubble out of its icon (a click opens the chat) */
+#browser #vos-ai-say { position: fixed !important; z-index: 2147483000 !important; max-width: 340px !important; padding: 10px 14px !important; border-radius: 16px !important; cursor: pointer !important;
+  background: #fff !important; color: #1d1d1f !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22) !important;
+  opacity: 0 !important; transform: scale(.5) !important; pointer-events: none !important; transition: opacity .2s ease, transform .28s cubic-bezier(.2, .9, .25, 1.15) !important; }
+#browser #vos-ai-say[data-look="dark"] { background: #2c2c2e !important; color: #f5f5f7 !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.4) !important; }
+#browser #vos-ai-say[data-side="below"] { transform-origin: var(--vos-caret, 50%) -8px !important; }
+#browser #vos-ai-say[data-side="above"] { transform-origin: var(--vos-caret, 50%) calc(100% + 8px) !important; }
+#browser #vos-ai-say[data-on] { opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
+#browser #vos-ai-say > .vos-say-text { display: -webkit-box !important; -webkit-line-clamp: 5 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; white-space: pre-line !important; }
+#browser #vos-ai-say::before { content: "" !important; position: absolute !important; left: var(--vos-caret, 50%) !important; width: 12px !important; height: 12px !important; margin-left: -6px !important; background: inherit !important; border-radius: 2px !important; transform: rotate(45deg) !important; }
+#browser #vos-ai-say[data-side="below"]::before { top: -5px !important; }
+#browser #vos-ai-say[data-side="above"]::before { bottom: -5px !important; }

@@ -10104,6 +10104,15 @@ function vosChatPopup(K) {
     set: (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
   };
   store.get(K.pre + "Size").then(v => { if (v && v.w > 0 && v.h > 0) size = v; });
+  // 1.0.514: BUBBLE (Settings > Claude / ChatGPT > Bubble, on unless turned off) - the chat comes out of its icon as a bubble
+  // with an arrow to the icon, sized from its edges, gone again on a click outside it; while it is away the AI's answers
+  // come out of the icon as message bubbles. Off: the window of 1.0.451-1.0.513 (moved, pinned, full screen)
+  let mode = "bubble", bsize = { w: 380, h: 540 };
+  const bub = () => mode === "bubble";
+  store.get(K.pre + "BubSize").then(v => { if (v && v.w > 0 && v.h > 0) bsize = v; });
+  const setMode = v => { mode = v === "window" ? "window" : "bubble"; if (!win) return; win.dataset.mode = mode; if (bub()) { big = null; win.removeAttribute("data-big"); controls(false); } if (!win.hasAttribute("data-min")) place(); };
+  store.get("vosAiMode").then(setMode);
+  try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiMode" in ch) setMode(ch.vosAiMode.newValue); }); } catch (e) {}
   // 1.0.506: PINNED - the popup held on its yellow button stays a popup, docked in a corner at a pinned app's size (its side's
   // width, the pinned apps' own), sized from its inner edges as they are, kept after a restart. dock: { c: corner, w, h }
   let dock = null;
@@ -10172,6 +10181,36 @@ function vosChatPopup(K) {
   // 1.0.495: a chat page keeps the Claude for Vivaldi it was loaded with - an update (new files, new fix) reloaded the extension,
   // but a page opened before it could live on with the old code (Claude then saw one tab): made again from the new files
   const stampNow = () => K.api === "vosClaudeChat" ? (window.vosClaudeBuilt || "") + "|" + (window.vosClaudeStamp || "") : "";
+  /* 1.0.514: THE AI'S ANSWERS AS MESSAGE BUBBLES - its page is watched: an answer finished (its text still for a moment,
+     not streaming any more) is told to this window, which shows it out of the icon while the chat is away (Bubble) */
+  const SAY_JS = `(() => { if (window.__vosSayOn) return; window.__vosSayOn = 1;
+    const q = s => [...document.querySelectorAll(s)];
+    const pick = () => { let a = q('[data-message-author-role="assistant"]'); if (a.length) return a[a.length - 1];
+      a = q('.font-claude-response-body'); if (a.length) { const b = a[a.length - 1]; return b.closest('[data-is-streaming]') || b.parentElement; }
+      return null; };
+    const text = e => (e && e.innerText || "").replace(/\\n{3,}/g, "\\n\\n").trim();
+    const busy = e => !!e && (e.getAttribute("data-is-streaming") === "true" || !!e.querySelector('[data-is-streaming="true"]') || !!document.querySelector('[data-is-streaming="true"], .result-streaming'));
+    let last = text(pick()), t = 0; const t0 = Date.now();
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { const e = pick(), x = text(e); if (!x || x === last || busy(e)) return; last = x;
+      if (Date.now() - t0 > 4000) console.log("__vosAiMsg " + JSON.stringify(x.slice(0, 1500))); }, 1200); })
+      .observe(document.documentElement, { subtree: true, childList: true, characterData: true }); })()`;
+  function said(text) {
+    if (!bub() || !text || (win && !win.hasAttribute("data-min"))) return;   // (the chat in sight: its own page shows it)
+    let p = document.getElementById("vos-ai-say");
+    if (!p) { p = document.createElement("div"); p.id = "vos-ai-say"; p.setAttribute("role", "status"); (document.getElementById("browser") || document.body).append(p);
+      p.addEventListener("click", ev => { ev.stopPropagation(); const k = p.dataset.ai; p.removeAttribute("data-on"); (k === "vosgpt" ? window.vosGptChat : window.vosClaudeChat)?.open(); });
+      p.addEventListener("pointerenter", () => clearTimeout(p.__t)); p.addEventListener("pointerleave", () => { clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 4000); }); }
+    p.dataset.ai = K.key; p.dataset.look = lookNow(); p.title = "Open the " + K.name + " chat";
+    p.replaceChildren(Object.assign(document.createElement("span"), { className: "vos-say-text", textContent: text }));
+    const ic = widget(), b = ic?.getBoundingClientRect(), dn = below();
+    p.removeAttribute("data-on"); p.style.left = "0px"; p.style.top = "-999px";
+    const pw = p.offsetWidth, ph = p.offsetHeight, cx = b?.width ? b.left + b.width / 2 : innerWidth - 40;
+    const x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2));
+    p.style.left = x + "px"; p.style.top = (b?.width ? (dn ? b.bottom + GAP + 6 : b.top - GAP - 6 - ph) : 56) + "px";
+    p.dataset.side = dn ? "below" : "above"; p.style.setProperty("--vos-caret", Math.round(Math.max(18, Math.min(pw - 18, cx - x))) + "px");
+    void p.offsetWidth; p.setAttribute("data-on", "");
+    clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 9000);
+  }
   function frameFor(tab) {
     let f = frames.get(tab);
     if (f && f.__stamp !== stampNow()) { frames.delete(tab); f.remove(); f = null; }
@@ -10185,6 +10224,8 @@ function vosChatPopup(K) {
       f.addEventListener("permissionrequest", e => { if (e.permission === "media" || e.permission === "fullscreen") e.request.allow(); });
       f.addEventListener("loadcommit", e => { if (e.isTopLevel) zoomFrame(f); });
       f.addEventListener("contentload", () => lookFrame(f));
+      f.addEventListener("contentload", () => { try { f.executeScript({ code: SAY_JS }, () => void chrome.runtime.lastError); } catch (e) {} });   // 1.0.514
+      f.addEventListener("consolemessage", e => { const m = /^__vosAiMsg (.*)$/s.exec(e.message || ""); if (!m) return; try { said(JSON.parse(m[1])); } catch (x) {} });
       body.appendChild(f);
     }
     frames.delete(tab); frames.set(tab, f);
@@ -10229,6 +10270,21 @@ function vosChatPopup(K) {
   function setDockH(h, end) { if (!dock) return; dock.h = Math.round(h); place(); if (end) store.set(K.pre + "Dock", dock); }
   function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
+    if (bub()) {                                                       // 1.0.514: a bubble - always out of its icon, its own size
+      window.vosPipDock?.reserve(K.key, null); win.dataset.dock = ""; win.removeAttribute("data-free");
+      for (const g of win.querySelectorAll(":scope > .vos-chat-grip")) g.removeAttribute("data-off");
+      const b = widget()?.getBoundingClientRect(), dn = below();
+      const W = Math.min(bsize.w, innerWidth - 16), H = Math.max(200, Math.min(bsize.h, innerHeight - 16 - (b?.height ? (dn ? b.bottom : innerHeight - b.top) + GAP + 6 : 0)));
+      win.style.width = W + "px"; win.style.height = H + "px";
+      const cx = b?.width ? b.left + b.width / 2 : innerWidth - 24 - W / 2, x = Math.min(Math.max(8, cx - W / 2), innerWidth - W - 8);
+      win.style.left = x + "px";
+      if (!b?.width) { win.style.top = "56px"; win.style.bottom = ""; }
+      else if (dn) { win.style.top = b.bottom + GAP + 6 + "px"; win.style.bottom = ""; }
+      else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + GAP + 6 + "px"; }
+      win.dataset.side = dn ? "below" : "above";
+      win.style.setProperty("--vos-caret", Math.min(Math.max(22, cx - x), W - 22) + "px");
+      return;
+    }
     if (big) {                                                         // 1.0.513: FULL SCREEN (green) - the desktop, beside the pinned apps
       window.vosPipDock?.reserve(K.key, null);                         // (its own corner first given back)
       const A = window.vosPipDock?.area() || { left: 8, top: 8, width: innerWidth - 16, height: innerHeight - 16 };
@@ -10296,11 +10352,14 @@ function vosChatPopup(K) {
   const grow = (ev, edge) => {
     if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
     if (big) { big = null; win.removeAttribute("data-big"); grnMark(); }   // (full screen, sized: a popup of that size)
-    if (dock && (edge === "n" || edge === "s") && window.vosPipDock?.line(K.key, ev)) return;   // 1.0.513: pinned, its inner edge on a pinned app: the line between them
+    if (dock && !bub() && (edge === "n" || edge === "s") && window.vosPipDock?.line(K.key, ev)) return;   // 1.0.513: pinned, its inner edge on a pinned app: the line between them
     const pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY, r0 = win.getBoundingClientRect();
     win.setAttribute("data-sizing", "");
     const mv = e => {
       const dx = e.clientX - x0, dy = e.clientY - y0; let { left: x, top: y, width: w, height: hh } = r0;
+      if (bub()) {                                                    // 1.0.514: a bubble grows / shrinks round its arrow
+        const W = r0.width + (edge.includes("e") ? dx : edge.includes("w") ? -dx : 0) * 2, H = r0.height + (edge.includes("s") ? dy : edge.includes("n") ? -dy : 0);
+        bsize = { w: Math.round(Math.max(MIN_W, Math.min(innerWidth - 16, W))), h: Math.round(Math.max(MIN_H, Math.min(innerHeight - 16, H))) }; place(); return; }
       if (dock) {                                                     // pinned: its inner edges, as a pinned app's (the side's width)
         if (edge.includes("w")) w = r0.width - dx; if (edge.includes("e")) w = r0.width + dx;
         if (edge.includes("n")) hh = r0.height - dy; if (edge.includes("s")) hh = r0.height + dy;
@@ -10312,7 +10371,7 @@ function vosChatPopup(K) {
       if (edge.includes("s")) hh = Math.max(MIN_H, r0.height + dy);
       x = Math.max(8, x); y = Math.max(8, y); w = Math.min(w, innerWidth - 8 - x); hh = Math.min(hh, innerHeight - 8 - y);
       at = { x: Math.round(x), y: Math.round(y) }; size = { w: Math.round(w), h: Math.round(hh) }; place(); };
-    const up = () => { win?.removeAttribute("data-sizing"); if (!win) return; if (dock) return store.set(K.pre + "Dock", dock); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
+    const up = () => { win?.removeAttribute("data-sizing"); if (!win) return; if (bub()) return store.set(K.pre + "BubSize", bsize); if (dock) return store.set(K.pre + "Dock", dock); size = { w: win.offsetWidth, h: win.offsetHeight }; store.set(K.pre + "Size", size); if (at) store.set(K.pre + "At", at); };
     track(pid, mv, up, getComputedStyle(ev.currentTarget).cursor);
   };
   let ctlT = 0, big = null;
@@ -10323,7 +10382,7 @@ function vosChatPopup(K) {
   const yelMark = () => { const y = win?.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle(); };
   const grnMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="green"]'); if (g) g.title = big ? "Back to its size" : "Full screen"; };
   function build() {
-    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key);   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
+    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key); win.dataset.mode = mode;   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
     const box = document.createElement("div"); box.className = "vos-chat-box";
     body = document.createElement("div"); body.className = "vos-chat-body";
     box.append(body); win.appendChild(box);
@@ -10408,6 +10467,10 @@ function vosChatPopup(K) {
     place();
   }
   addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
+  // 1.0.514: BUBBLE - a click outside it (anywhere in Vivaldi, a page too) puts it back into its icon; its icon does that itself
+  const outside = t => win && bub() && !win.hasAttribute("data-min") && !dragEnd && !win.contains(t) && !t?.closest?.(".vos-chain-" + K.key + ", #vos-ai-say, .vos-setwin, .lp-set");
+  addEventListener("pointerdown", e => { if (outside(e.target)) minimize(); }, true);
+  addEventListener("focusin", e => { const t = e.target; if (t?.tagName === "WEBVIEW" && outside(t)) minimize(); }, true);
   const motion = (show) => {
     const o = `var(--vos-caret) ${below() ? "0" : "100%"}`;
     // 1.0.489: out of its tab bar icon and back into it (the icon's centre, shrunk to the icon's size)
@@ -10424,6 +10487,7 @@ function vosChatPopup(K) {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
     if (!win) build();
+    { const p = document.getElementById("vos-ai-say"); if (p?.dataset.ai === K.key) p.removeAttribute("data-on"); }   // 1.0.514: the full bubble now
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
     motion(true);
