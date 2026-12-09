@@ -10341,6 +10341,42 @@ function vosChatPopup(K) {
 }
 vosChatPopup({ id: "fcoeoabgfenejglbffodgkkbkcdhcgfn", page: "sidepanel.html", key: "vosclaude", api: "vosClaudeChat", pre: "vosChat", name: "Claude",
   perTab: true, desks: true, storeNote: true, look: true, once: "vosClaudeWidget1", wkey: "claude" });
+/* 1.0.500: CLAUDE IS READING ANOTHER TAB - a small notice at the top: "Claude is reading <tab>" (or "using", for a click or
+   typing), when Claude for Vivaldi (mod/claude/vos-tabgroups.js) reads or acts in a tab that is not the one in front.
+   A click on it goes to that tab. It goes away by itself after a few seconds. */
+(function vosClaudeReads() {
+  const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn";
+  if (!globalThis.chrome?.runtime) return;
+  const seen = new Set();
+  let since = Date.now(), pushed = false, on = false, el = null, hideT = 0;
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  function hide() { if (!el) return; const e = el; e.setAttribute("data-out", ""); setTimeout(() => { if (e.hasAttribute("data-out")) e.remove(); }, 260); }
+  function show(r) {
+    if (!r?.id || seen.has(r.id)) return;
+    if (seen.size > 300) seen.clear(); seen.add(r.id); since = Math.max(since, Number(r.at) || 0);
+    if (Date.now() - (Number(r.at) || 0) > 15000) return;            // (old news)
+    const b = document.getElementById("browser"); if (!b) return;
+    if (!el) {
+      el = document.createElement("button"); el.type = "button"; el.className = "vos-claude-read vos-vars"; el.setAttribute("aria-live", "polite");
+      el.addEventListener("click", ev => { ev.stopPropagation(); const id = Number(el.dataset.tab); if (Number.isFinite(id)) try { chrome.tabs.update(id, { active: true }, () => void chrome.runtime.lastError); } catch (e) {} hide(); });
+    }
+    const ic = document.createElement("span"); ic.className = "vos-claude-ic"; ic.setAttribute("aria-hidden", "true");
+    const tx = document.createElement("span"); tx.className = "vos-claude-read-tx";
+    tx.textContent = (r.kind === "use" ? "Claude is using " : "Claude is reading ") + ((r.title || "").trim() || host(r.url) || "another tab");
+    el.replaceChildren(ic, tx); el.title = (host(r.url) ? host(r.url) + " - " : "") + "click to go to this tab"; el.dataset.tab = r.tabId;
+    el.removeAttribute("data-out"); if (!el.isConnected) b.appendChild(el);
+    clearTimeout(hideT); hideT = setTimeout(hide, 4000);
+  }
+  try { chrome.runtime.onMessageExternal?.addListener((msg, sender) => { if (sender?.id === CID && msg?.__vosRead) { pushed = true; show(msg.__vosRead); } }); } catch (e) {}
+  // (Claude for Vivaldi there and turned on: asked now and then)
+  const check = () => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; on = !!x?.enabled; }); } catch (e) {} };
+  check(); setInterval(check, 30000);
+  // if Vivaldi's window is not told (its messages do not reach it), it asks - only while Vivaldi is in front
+  setInterval(() => {
+    if (pushed || !on || document.hidden || !document.hasFocus()) return;
+    try { chrome.runtime.sendMessage(CID, { __vosReads: since }, r => { void chrome.runtime.lastError; for (const x of r?.reads || []) show(x); }); } catch (e) {}
+  }, 3000);
+})();
 // 1.0.477: ChatGPT's logo, solid - made at run time from the ChatGPT extension's own icon (a dark knot on a white disc):
 // its dark band becomes the shape (a mask in --vos-gpt-logo), so the widget and Settings show the logo, not its outline
 function vosGptLogo() {

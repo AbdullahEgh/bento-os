@@ -6,6 +6,7 @@
 
 ## 1.0.500
 - **Launchpad:** the Claude / ChatGPT popup goes under the Launchpad, blurred once by the Launchpad's glass like everything else (it sat on top with a second blur of its own). Settings loses its extra blur too.
+- **Claude:** when Claude reads a tab that isn't the one in front (its text, its layout or a screenshot), or clicks or types in it, a small notice at the top says so: "Claude is reading …". Click it to go to that tab. Update Claude for Vivaldi in Settings > Claude.
 
 ## 1.0.499 (2026-12-08)
 - **Claude:** the Claude chat in Bento's popup sees and lists every open tab again (it only knew its own tab). Claude for Vivaldi updates by itself.

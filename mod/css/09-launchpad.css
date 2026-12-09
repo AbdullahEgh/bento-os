@@ -2000,3 +2000,15 @@
 
 /* 1.0.491: Settings behind: in the windows' own layer (#webpage-stack), under the windows (130+) - where it was on the screen */
 #browser #webpage-stack > .vos-setwin { translate: var(--vos-sw-dx, 0px) var(--vos-sw-dy, 0px) !important; }
+
+/* 1.0.500: "Claude is reading <tab>" - a small pill at the top centre, over everything (floating-tile.js vosClaudeReads) */
+#browser > .vos-claude-read { position: fixed !important; top: calc(var(--vos-note-top, 6px) + 2px) !important; left: 50% !important; z-index: 2147483001 !important;
+  display: flex !important; align-items: center !important; gap: 7px !important; max-width: min(420px, calc(100vw - 32px)) !important; height: 30px !important; padding: 0 13px 0 10px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 15px !important; cursor: pointer !important; color: var(--lp-text, #1d1d1f) !important; background: var(--lp-card, rgba(255, 255, 255, 0.8)) !important;
+  backdrop-filter: blur(30px) saturate(1.8) !important; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22), inset 0 0 0 0.5px var(--lp-glass-ring, rgba(0, 0, 0, 0.1)) !important;
+  font: 500 12.5px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; transform: translateX(-50%) !important;
+  animation: vos-claude-read-in .2s cubic-bezier(0.2, 0.9, 0.3, 1) both !important; transition: opacity .25s ease-in, translate .25s ease-in !important; }
+#browser > .vos-claude-read[data-out] { opacity: 0 !important; translate: 0 -8px !important; pointer-events: none !important; }
+#browser > .vos-claude-read > .vos-claude-ic { flex: none !important; color: #d97757 !important; }
+#browser > .vos-claude-read > .vos-claude-read-tx { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+@keyframes vos-claude-read-in { from { opacity: 0; translate: 0 -8px; } to { opacity: 1; translate: 0 0; } }

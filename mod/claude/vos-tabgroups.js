@@ -7,7 +7,8 @@
    tab its groupId back. Nothing else in the extension is changed.
    1.0.466: Claude's group holds every tab of its desktop; Bento OS's Claude popup picks the page's light / dark.
    1.0.479: a group made before Bento OS said which desktop each tab is on (or by an older copy) now takes its whole desktop
-   too; this copy tells Bento OS its version, and reloads itself when Bento OS asks (after an update by hand). */
+   too; this copy tells Bento OS its version, and reloads itself when Bento OS asks (after an update by hand).
+   1.0.500: tells Bento OS when Claude reads or acts in a tab other than the one in front (Bento OS shows a notice). */
 (() => {
   "use strict";
   if (!globalThis.chrome?.tabs || globalThis.__vosTabGroups) return;
@@ -178,7 +179,27 @@
     if (kind === "mcp") { try { mgr.mcpTabGroupId = g; await mgr.saveMcpTabGroupId(); } catch (e) {} }
     return { currentTabId: cur.id, availableTabs: all.map(t => ({ id: t.id, title: t.title || "", url: t.url || "" })), tabCount: all.length, tabGroupId: g };
   };
-  const SHIM_V = "1.0.499";
+  // ---- 1.0.500: CLAUDE READING ANOTHER TAB - BENTO OS SHOWS IT ----
+  // When Claude reads a tab that is not the one in front (page text, accessibility tree, screenshot) or acts in it (click,
+  // type), Bento OS shows a small notice naming that tab. Told to Bento OS's window as it happens (__vosRead); Bento OS can
+  // also ask for the latest ones (__vosReads: since). The same tab is told at most once every few seconds.
+  const RKEY = "__vosReads", lastRead = new Map();
+  async function noteRead(tabId, kind) {
+    tabId = Number(tabId); if (!Number.isFinite(tabId) || tabId < 0) return;
+    const now = Date.now(), k = tabId + ":" + kind; if (now - (lastRead.get(k) || 0) < 4000) return; lastRead.set(k, now);
+    let act = null; try { [act] = await orig.query({ active: true, lastFocusedWindow: true }); } catch (e) {}
+    if (!act || act.id === tabId) return;                            // (the tab in front: the user sees it already)
+    const t = await tabInfo(tabId); if (!t) return;
+    const url = t.url || t.pendingUrl || ""; if (/^(devtools|chrome-extension):/.test(url)) return;
+    const rec = { id: now + "-" + Math.random().toString(36).slice(2, 8), at: now, tabId, kind, title: t.title || "", url };
+    try { C.runtime.sendMessage(VIV, { __vosRead: rec }, () => void C.runtime.lastError); } catch (e) {}
+    if (S) try { const o = await S.get(RKEY); await S.set({ [RKEY]: (o?.[RKEY] || []).filter(r => now - r.at < 60000).concat(rec).slice(-20) }); } catch (e) {}
+  }
+  const DBG_READ = /^(Page\.captureScreenshot|Accessibility\.|DOMSnapshot\.|DOM\.getDocument|DOM\.getOuterHTML)/, DBG_USE = /^Input\./;
+  const SC = C.scripting, DB = C.debugger;
+  if (typeof SC?.executeScript === "function") { const f = SC.executeScript.bind(SC); put(SC, "executeScript", function (inj, ...a) { try { if (inj?.target?.tabId != null) noteRead(inj.target.tabId, "read"); } catch (e) {} return f(inj, ...a); }); }
+  if (typeof DB?.sendCommand === "function") { const f = DB.sendCommand.bind(DB); put(DB, "sendCommand", function (tgt, method, ...a) { try { const m = String(method || ""); if (tgt?.tabId != null && (DBG_READ.test(m) || DBG_USE.test(m))) noteRead(tgt.tabId, DBG_USE.test(m) ? "use" : "read"); } catch (e) {} return f(tgt, method, ...a); }); }
+  const SHIM_V = "1.0.500";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
@@ -189,6 +210,10 @@
     C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => {
       if (sender?.id !== VIV) return;
       if (msg?.__vosPing) { try { reply({ v: SHIM_V }); } catch (e) {} return; }              // 1.0.479: which Claude for Vivaldi is this
+      if (msg?.__vosReads != null) {                                                            // 1.0.500: the latest reads of other tabs
+        (S ? S.get(RKEY) : Promise.resolve({})).then(o => { try { reply({ v: SHIM_V, reads: (o?.[RKEY] || []).filter(r => r.at > Number(msg.__vosReads)) }); } catch (e) {} }, () => { try { reply({ v: SHIM_V, reads: [] }); } catch (e) {} });
+        return true;
+      }
       if (msg?.__vosReload) { try { reply({ v: SHIM_V }); } catch (e) {} setTimeout(() => C.runtime.reload(), 150); return; }   // (its files were updated)
       const nu = msg?.__vosDesks; if (!nu || typeof nu !== "object") return;
       try { reply({ v: SHIM_V }); } catch (e) {}
