@@ -3630,6 +3630,7 @@ window.vosBeat = window.vosBeat || (() => {
     margin: MARGIN, startW: PIP_START_W,
     sideW: side => { const o = pip.find(p => (pipCorner.get(p) || "bl")[1] === side && pipW.has(p) && !awayWs(p) && !minimized.has(p)); return o ? Math.round(pipW.get(o)) : null; },
     setSideW: (side, W) => { let n = 0; for (const p of pip) if ((pipCorner.get(p) || "bl")[1] === side && !awayWs(p)) { pipW.set(p, W); if (pipH.has(p)) pipAspect.set(p, pipH.get(p) / W); n++; } if (n) render(); },
+    slot: (c, w) => slotShow(c ? emptySlot(c, Math.round(w)) : null),   // the line where it will sit (as a pinned app's drag shows)
     reserve: (key, v) => { const o = pipReserve.get(key); if (!v && !o) return; if (v && o && o.c === v.c && Math.abs(o.h - v.h) < 1) return;
       if (v) pipReserve.set(key, { c: v.c, h: Math.round(v.h) }); else pipReserve.delete(key); render(); },
   };
@@ -10275,21 +10276,32 @@ function vosChatPopup(K) {
       let moved = false;
       try { hd.setPointerCapture(pid); } catch (e) {}
       const mv = e => { if (e.pointerId !== pid) return; if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
-        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); if (dock) { dock.drag = { at }; window.vosPipDock?.reserve(K.key, null); } }
-        if (dock) { win.style.left = Math.round(e.clientX - dx) + "px"; win.style.top = Math.round(e.clientY - dy) + "px"; return; }   // pinned: moved to another corner
+        if (!moved) { moved = true; win.setAttribute("data-sizing", ""); if (dock) { dock.drag = { gx: dx / r.width, gy: dy / r.height, pw: r.width, ph: r.height }; window.vosPipDock?.reserve(K.key, null); } }
+        if (dock?.drag) {                                              // 1.0.508: PINNED, DRAGGED - as a pinned app: at a side (its outer 20%) its
+          const D = window.vosPipDock, S = D?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };   // pinned size and the line where it
+          const f = (e.clientX - S.left) / S.width, side = f <= 0.2 ? "l" : f >= 0.8 ? "r" : null, g = dock.drag;   // will sit; in the middle (60%)
+          const W = side ? (D?.sideW(side) || g.pw) : Math.min(size.w, innerWidth - 16), H = side ? g.ph : Math.min(size.h, innerHeight - 16);   // its popup again
+          g.to = side ? (e.clientY - S.top < S.height / 2 ? "t" : "b") + side : null;
+          win.style.width = W + "px"; win.style.height = H + "px";
+          win.style.left = Math.round(e.clientX - g.gx * W) + "px"; win.style.top = Math.round(e.clientY - g.gy * H) + "px";
+          win.toggleAttribute("data-unpin", !side); D?.slot(g.to, W);
+          return; }
         at = { x: Math.round(e.clientX - dx), y: Math.round(e.clientY - dy) }; place(); };
       const up = e => { if (e.pointerId !== pid) return; hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
         win?.removeAttribute("data-sizing");
-        if (moved && dock?.drag) { const r = win.getBoundingClientRect(), D = window.vosPipDock?.rect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };
-          const r0 = r; dock.c = (r.top + r.height / 2 < D.top + D.height / 2 ? "t" : "b") + (r.left + r.width / 2 < D.left + D.width / 2 ? "l" : "r"); delete dock.drag;
-          store.set(K.pre + "Dock", dock); place(); glide(r0); return; }
+        if (moved && dock?.drag) { const r0 = win.getBoundingClientRect(), to = dock.drag.to; window.vosPipDock?.slot(null); win.removeAttribute("data-unpin");
+          if (!to || e.type !== "pointerup") {                         // let go in the middle: not pinned any more - a popup, where it is
+            if (e.type !== "pointerup") { delete dock.drag; place(); return; }
+            dock = null; store.set(K.pre + "Dock", null); at = { x: Math.round(r0.left), y: Math.round(r0.top) }; store.set(K.pre + "At", at);
+            const y = win.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle(); place(); return; }
+          dock.c = to; delete dock.drag; store.set(K.pre + "Dock", dock); store.set(K.pre + "DockAt", to); place(); glide(r0); return; }
         if (moved) { if (at) store.set(K.pre + "At", at); } else if (e.type === "pointerup") controls(!win?.hasAttribute("data-ctl")); };
       hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
     });
     hd.addEventListener("dblclick", ev => { ev.stopPropagation(); if (dock) return pinOut(); at = null; store.set(K.pre + "At", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="' + yelTitle() + '"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="' + yelTitle() + '"></button><button type="button" data-l="green" disabled aria-disabled="true" title="Full screen is off for the chat"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
@@ -10301,7 +10313,7 @@ function vosChatPopup(K) {
     lYel.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; yelHeld = false; clearTimeout(yelT); yelT = setTimeout(() => { yelHeld = true; controls(false); pinOut(); }, window.vosBtnHold || 450); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lYel.addEventListener(t, () => clearTimeout(yelT));
     lYel.addEventListener("click", ev => { ev.stopPropagation(); if (yelHeld) { yelHeld = false; return; } controls(false); minimize(); });
-    lGrn.addEventListener("click", ev => { ev.stopPropagation();
+    lGrn.addEventListener("click", ev => { ev.stopPropagation(); if (lGrn.disabled) return;   // 1.0.508: there, grayed out - the chat has no full screen
       if (dock) { dock = null; store.set(K.pre + "Dock", null); lYel.title = yelTitle(); }   // (pinned: bigger is a popup again)
       if (big) { size = big.size; at = big.at; big = null; }
       else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
