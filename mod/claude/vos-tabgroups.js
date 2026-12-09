@@ -94,8 +94,12 @@
     // 1.0.485: ONE GROUP PER DESKTOP - a second Claude chat on a desktop joins the group that desktop already has (it made a
     // group of its own tab only, and the first chat lost that tab), so every chat sees every app of the desktop
     if (gid == null && usable(first)) for (const [g, d] of Object.entries(st.desk || {})) if (st.groups[g] && sameWin(d, first) && d.ws === wsOf(first)) { gid = Number(g); break; }
+    // 1.0.516: ALL - a chat that starts asks for a group of its own tab only (claude.ai's panel: "isolated"). With every tab
+    // already in the one group, that made a 2nd group of that tab alone: the chat's first message saw 1 tab, the next all of
+    // them. Now it is the one group, with every tab, from the start
+    if (gid == null && ALL) { const g1 = st.allG != null && st.groups[st.allG] ? st.allG : Object.values(st.tabs).find(g => st.groups[g]); if (g1 != null) gid = Number(g1); }
     if (gid == null) { do gid = 1 + Math.floor(Math.random() * 2e9); while (st.groups[gid]); }
-    const fresh = !st.groups[gid], mates = fresh && first ? await deskMates(first) : [];
+    const fresh = !st.groups[gid], mates = ALL ? await deskMates({ id: -1 }) : fresh && first ? await deskMates(first) : [];
     await commit(s => {
       const d0 = s.desk?.[gid]; if (d0) d0.skip = d0.skip.filter(t => !ids.includes(t));   // (asked for again: back in)
       if (!s.groups[gid]) s.groups[gid] = { id: gid, title: "", color: "grey", collapsed: false, windowId: o.createProperties?.windowId ?? first?.windowId ?? -1 };
@@ -104,6 +108,7 @@
         (s.desk ||= {})[gid] = { win: first.windowId, ws: wsOf(first), main: ids[0], skip: [] };
         for (const t of mates) if (s.tabs[t] == null) s.tabs[t] = gid;
       }
+      if (ALL) { s.allG = gid; for (const t of mates) s.tabs[t] = gid; }   // (1.0.516: every tab, in this one group)
     });
     return gid;
   }));
@@ -265,7 +270,7 @@
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.511";
+  const SHIM_V = "1.0.516";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

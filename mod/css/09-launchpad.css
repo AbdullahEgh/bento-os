@@ -1990,6 +1990,7 @@
 
 /* 1.0.471: Settings > Claude - Claude's app icon (claude.ai) fills the tile; Settings > Update - the update-by-hand button */
 #browser .lp-set-card .lp-set-ic[data-img] { background: none !important; overflow: hidden !important; }
+#browser .lp-set-card .lp-set-ic img.lp-set-gpt-img { display: block !important; width: 20px !important; height: 20px !important; margin: 0 !important; filter: invert(1) !important; }   /* 1.0.516: ChatGPT's logo, white on black */
 #browser .lp-set-card .lp-set-ic img.lp-set-claude-img { display: block !important; width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: inherit !important; }
 #browser .lp-set-card.lp-set-updcard { position: relative !important; }
 #browser .lp-set-card .lp-set-manual { position: absolute !important; top: 14px !important; right: 14px !important; width: 28px !important; height: 28px !important; padding: 5px !important; margin: 0 !important;
@@ -2050,8 +2051,8 @@
 #browser #vos-claude-reading[data-from][data-look="dark"]::after { box-shadow: -0.5px -0.5px 0 rgba(255, 255, 255, 0.12) !important; }
 #browser #vos-claude-reading[data-from="below"][data-look="dark"]::after { box-shadow: 0.5px 0.5px 0 rgba(255, 255, 255, 0.12) !important; }
 
-/* 1.0.514: BUBBLE - the AI chat out of its icon: an arrow to the icon, no window buttons or handle (a click outside puts it away) */
-#browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-handle, #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-lights { display: none !important; }
+/* 1.0.514: BUBBLE - the AI chat out of its icon: an arrow to the icon (a click outside puts it away) */
+/* 1.0.516: the bubble has its handle (the bar on top, on hover) and window buttons too: dragged, it becomes the floating popup */
 #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { border-radius: 16px !important; }
 #browser > .vos-chatwin[data-mode="bubble"]::before { content: "" !important; position: absolute !important; z-index: 0 !important; left: var(--vos-caret, 50%) !important; width: 16px !important; height: 16px !important; margin-left: -8px !important;
   background: #fff !important; border-radius: 3px !important; transform: rotate(45deg) !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1) !important; pointer-events: none !important; }

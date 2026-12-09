@@ -8697,7 +8697,15 @@ window.vosBeat = window.vosBeat || (() => {
     }
   };
   addEventListener("vos-tabicons", () => circlesSync());            // 1.0.355: the tab bar's icons redone - every circle of them in step
-  setInterval(() => { if (document.hidden) return; circlesSync(); fsCtlSync(); hintSync(); }, 450);   // 1.0.332: one light beat for the three (none while not seen)
+  setInterval(() => { if (document.hidden) return; circlesSync(); fsCtlSync(); hintSync(); }, 450);
+  /* 1.0.516: the full screen app's title bar follows the page AS the Vivaldi window is resized - it took its size from the beat
+     above (450 ms) and lagged behind. The page's size change now moves it in the same frame */
+  { let fsRO = null, seen = null;
+    const fit = () => { if (fsctl?.hasAttribute("data-on") && fsctl.dataset.ftPage) fsBarPlace(fsctl.dataset.ftPage); };
+    const watch = () => { const st = document.getElementById("webpage-stack"); if (!st || st === seen) return; seen = st;
+      try { fsRO?.disconnect(); fsRO = new ResizeObserver(fit); fsRO.observe(st); } catch (e) {} };
+    addEventListener("resize", () => { watch(); fit(); });
+    setInterval(watch, 2000); watch(); }   // 1.0.332: one light beat for the three (none while not seen)
   /* 1.0.366: a window whose tab is not in the tab bar now (it is on another desktop): its tab's own icon - the same address the
      tab draws (chrome://favicon2 ?iconUrl=) - never the page's big icon (Claude's cream tile, Calendar's white-rimmed one) */
   const favById = new Map(), favAsk = new Set();
@@ -10108,9 +10116,13 @@ function vosChatPopup(K) {
   // with an arrow to the icon, sized from its edges, gone again on a click outside it; while it is away the AI's answers
   // come out of the icon as message bubbles. Off: the window of 1.0.451-1.0.513 (moved, pinned, full screen)
   let mode = "bubble", bsize = { w: 380, h: 540 };
-  const bub = () => mode === "bubble";
+  // 1.0.516: LOOSE - the bubble taken out by its handle (dragged), or by its window buttons (green: full screen, yellow held:
+  // pinned): the floating popup, as a window. Put away (yellow, the widget, red): a bubble again next time
+  let loose = false;
+  const bub = () => mode === "bubble" && !loose;
+  const setLoose = v => { loose = !!v; if (win) win.dataset.mode = bub() ? "bubble" : "window"; };
   store.get(K.pre + "BubSize").then(v => { if (v && v.w > 0 && v.h > 0) bsize = v; });
-  const setMode = v => { mode = v === "window" ? "window" : "bubble"; if (!win) return; win.dataset.mode = mode; if (bub()) { big = null; win.removeAttribute("data-big"); controls(false); } if (!win.hasAttribute("data-min")) place(); };
+  const setMode = v => { mode = v === "window" ? "window" : "bubble"; loose = false; if (!win) return; win.dataset.mode = mode; if (bub()) { big = null; win.removeAttribute("data-big"); controls(false); } if (!win.hasAttribute("data-min")) place(); };
   store.get("vosAiMode").then(setMode);
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiMode" in ch) setMode(ch.vosAiMode.newValue); }); } catch (e) {}
   // 1.0.506: PINNED - the popup held on its yellow button stays a popup, docked in a corner at a pinned app's size (its side's
@@ -10396,6 +10408,7 @@ function vosChatPopup(K) {
       const D = () => window.vosPipDock;
       const mv = e => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
         if (!moved) { moved = true; win.setAttribute("data-sizing", "");
+          if (bub()) { setLoose(true); dock = null; big = null; size = { w: Math.round(r.width), h: Math.round(r.height) }; }   // 1.0.516: a bubble, dragged: the floating popup, at the bubble's size
           if (big) { size = big.size; big = null; win.removeAttribute("data-big"); grnMark(); dx = dx / r.width * Math.min(size.w, innerWidth - 16); dy = Math.min(dy, 40); }   // 1.0.513: full screen, dragged: its own size again, under the pointer
           if (dock) { dock.drag = { gx: dx / r.width, gy: dy / r.height, pw: r.width, ph: r.height }; D()?.reserve(K.key, null); } }
         if (dock?.drag) {                                              // 1.0.508: PINNED, DRAGGED - as a pinned app: at a side (its outer 20%) its
@@ -10444,6 +10457,7 @@ function vosChatPopup(K) {
     // 1.0.513: FULL SCREEN AGAIN - the desktop beside the pinned apps (as an app's green); again: back where it was - pinned in
     // its corner, or the popup at its size and place
     lGrn.addEventListener("click", ev => { ev.stopPropagation(); const r0 = win.getBoundingClientRect();
+      if (bub()) { setLoose(true); dock = null; size = { w: Math.round(r0.width), h: Math.round(r0.height) }; at = { x: Math.round(r0.left), y: Math.round(r0.top) }; }   // 1.0.516: from the bubble
       if (big) { const b = big; big = null; if (b.dock) dock = b.dock; else { size = b.size; at = b.at; } }
       else { big = { size: { ...size }, at: at && { ...at }, dock }; dock = null; }
       win.toggleAttribute("data-big", !!big); grnMark(); yelMark(); place(); glide(r0); });
@@ -10497,7 +10511,8 @@ function vosChatPopup(K) {
   function minimize() {                                               // into the widget: the chat goes on
     if (!win || win.hasAttribute("data-min")) return;
     const a = motion(false);
-    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); window.vosPipDock?.reserve(K.key, null); };   // (pinned: the pinned apps take its room back)
+    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); window.vosPipDock?.reserve(K.key, null);   // (pinned: the pinned apps take its room back)
+      if (loose && win) { setLoose(false); big = null; win.removeAttribute("data-big"); } };   // 1.0.516: the popup taken out of the bubble: a bubble again
     win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 250); mark();
   }
   function checkKind() {                                              // Claude for Vivaldi (has Bento OS's tab fix) or the store one
@@ -10516,6 +10531,7 @@ function vosChatPopup(K) {
   async function pinOut() {
     if (!win) return false;
     const r0 = win.getBoundingClientRect();
+    if (bub()) { setLoose(true); dock = null; }                         // 1.0.516: a bubble, pinned: as the popup is
     if (dock) { dock = null; store.set(K.pre + "Dock", null); }
     else { big = null; win.removeAttribute("data-big"); dock = { c: (await store.get(K.pre + "DockAt")) || "br", w: null, h: null }; store.set(K.pre + "Dock", dock); store.set(K.pre + "DockAt", dock.c); }
     const y = win.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle();
@@ -10524,7 +10540,7 @@ function vosChatPopup(K) {
   }
   function close() {
     if (!win) return;
-    dragEnd?.(); big = null;
+    dragEnd?.(); big = null; loose = false;                         // (1.0.516: next time a bubble again)
     if (dock) { dock = null; store.set(K.pre + "Dock", null); }        // (closed: not pinned any more)
     window.vosPipDock?.reserve(K.key, null);
     const w = win; win = null; body = null; frames.clear(); mark();

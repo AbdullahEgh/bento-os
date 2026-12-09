@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.516 (2026-12-09)
+- **AI bubble:** a grab handle on hover and the window buttons; drag it out to make it a floating popup, put it away and it is a bubble again.
+- **Settings:** ChatGPT's real logo.
+
 ## 1.0.515 (2026-12-09)
 - **AI bubble:** the glow takes in its arrow too.
 
