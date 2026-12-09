@@ -2778,10 +2778,14 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]::before { content: "" !important; position: absolute !important; inset: 3px -8px !important; border-radius: 7px !important; background: rgba(128, 128, 128, 0.22) !important; transition: background 0.14s ease !important; }   /* a tab */
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]:hover::before { background: rgba(128, 128, 128, 0.4) !important; }
 #browser .ft-titlebar .vos-st-app[data-vos-pane-min]:hover { opacity: 1 !important; }
-/* 1.0.427: A PANE'S TOP CORNERS - square where its top meets the window's title bar (a curve there left a notch of the frame), rounded everywhere else */
-#browser#browser#browser #webpage-stack .tiled[data-ft-float]:not(.webpageview):not([data-ft-pip]) .webpageview.tiled[data-vos-under-bar] { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; clip-path: inset(0 round 0 0 calc(var(--ft-radius) - var(--ft-frame)) calc(var(--ft-radius) - var(--ft-frame))) !important; }
-#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="light"]:not(.webpageview):not([data-ft-pip]) { background-color: #ffffff !important; }   /* (its frame: the title bar's look - they are one shape) */
-#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="dark"]:not(.webpageview):not([data-ft-pip]) { background-color: #1c1c1e !important; }
+/* 1.0.427: A PANE'S TOP CORNERS - square where its top meets the window's title bar. 1.0.507: rounded again, all four. The frame
+   behind them is the title bar's own gentle gray (light or dark, in front or not), so a curve never shows a dark notch under a
+   light bar, and the pages stand out from the split around them */
+#browser#browser#browser #webpage-stack .tiled[data-ft-float]:not(.webpageview):not([data-ft-pip]) .webpageview.tiled[data-vos-under-bar] { border-top-left-radius: calc(var(--ft-radius) - var(--ft-frame)) !important; border-top-right-radius: calc(var(--ft-radius) - var(--ft-frame)) !important; clip-path: inset(0 round calc(var(--ft-radius) - var(--ft-frame))) !important; }
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="light"]:not(.webpageview):not([data-ft-pip]) { background-color: #ececec !important; }   /* (its frame: the title bar's colour - they are one shape) */
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="dark"]:not(.webpageview):not([data-ft-pip]) { background-color: #2c2c2e !important; }
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="light"]:not(.webpageview):not([data-ft-pip]):not([data-ft-front]) { background-color: #f6f6f6 !important; }
+#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-vos-frame="dark"]:not(.webpageview):not([data-ft-pip]):not([data-ft-front]) { background-color: #252527 !important; }
 #browser #webpage-stack .webpageview > .vos-join-photo { position: absolute !important; inset: 0 !important; z-index: 30 !important; pointer-events: none !important; }   /* 1.0.427: its page's photo while Vivaldi moves the page into a new split */
 
 /* 1.0.428: FULL SCREEN, IN AND OUT (floating-tile.js zoomMove) - the wallpaper and the other windows stay behind the window while it

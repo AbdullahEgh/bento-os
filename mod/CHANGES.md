@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.507 (2026-12-09)
+- **Split windows:** each app's top corners are rounded under the title bar now, not just its bottom corners.
+- **Split windows:** the frame around the apps is a soft gray that matches the title bar, in both light and dark. The apps stand out from it, and a corner never shows a dark notch under a light title bar.
+
 ## 1.0.506 (2026-12-09)
 - **AI popups:** the glow now stays. It shines brightly as the popup opens, then settles to a calm glow.
 - **AI popups, pinned:** holding the yellow button keeps the chat a popup and docks it in a corner at a pinned app's size. It takes the same width as the pinned apps on that side, and they move to make room. You resize it from its inner edges, like a pinned app, and can drag it to another corner. The widget still puts it away and brings it back; hold yellow again to unpin it.
