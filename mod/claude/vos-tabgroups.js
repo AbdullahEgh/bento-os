@@ -17,7 +17,7 @@
   const orig = { get: T.get.bind(T), query: T.query.bind(T) };
   let st = { groups: {}, tabs: {} };                                  // groups: id -> {id,title,color,collapsed,windowId}; tabs: tabId -> groupId
   const clone = o => JSON.parse(JSON.stringify(o));
-  const ready = (S ? S.get(KEY).then(o => { if (o?.[KEY]) st = o[KEY]; }).catch(() => {}) : Promise.resolve());
+  const ready = Promise.all([S ? S.get(KEY).then(o => { if (o?.[KEY]) st = o[KEY]; }).catch(() => {}) : null, Promise.resolve().then(() => readyC)]);   // (1.0.500: and the setting, below)
   const save = () => S ? S.set({ [KEY]: st }).catch(() => {}) : Promise.resolve();
   const gOf = id => (st.tabs[id] != null && st.groups[st.tabs[id]]) ? st.tabs[id] : NONE;
   const mark = t => { if (t && typeof t === "object" && typeof t.id === "number") t.groupId = gOf(t.id); return t; };
@@ -127,8 +127,17 @@
   const readyD = S ? S.get(DKEY).then(o => { if (o?.[DKEY]) desks = o[DKEY]; }).catch(() => {}) : Promise.resolve();
   // 1.0.486: ALL TABS - the user wants Claude to see every tab Vivaldi has (every desktop, every window, inner splits), as
   // ChatGPT does: one group for all of them. (false: back to one group per desktop and window)
-  const ALL = true;
-  globalThis.__vosAll = ALL;                         // 1.0.493: read by the two lines the builders add to Claude (every open tab is Claude's: see build-mac.sh)
+  // 1.0.500: a SETTING (Bento OS > Settings > Claude: "See all tabs", and sites Claude may never read). Bento OS sends it
+  // ({__vosCfg}); kept in chrome.storage.local. Off: Claude works as in Chrome (its own tab, and the tabs it opens).
+  // (BLOCK0: the same list as Bento OS's own first list - used only until Bento OS has sent one)
+  const CKEY = "__vosCfg", BLOCK0 = ["chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "usbank.com", "hsbc.com", "barclays.co.uk", "santander.com", "revolut.com", "wise.com", "paypal.com", "americanexpress.com", "schwab.com", "fidelity.com", "vanguard.com", "alrajhibank.com.sa", "alahli.com", "riyadbank.com", "emiratesnbd.com", "1password.com", "bitwarden.com", "lastpass.com", "dashlane.com", "keepersecurity.com", "mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com", "mail.proton.me", "icloud.com", "fastmail.com", "mychart.com", "kp.org", "zocdoc.com", "teladoc.com", "myhealth.va.gov"];
+  let ALL = false, CFG = { all: false, block: BLOCK0 };
+  const useCfg = c => { CFG = { all: !!c?.all, block: Array.isArray(c?.block) ? c.block : BLOCK0 }; ALL = CFG.all; globalThis.__vosAll = ALL; };   // (__vosAll: read by the lines the builders add to Claude, see build-mac.sh)
+  useCfg(null);
+  const readyC = C.storage?.local ? C.storage.local.get(CKEY).then(o => { if (o?.[CKEY]) useCfg(o[CKEY]); }).catch(() => {}) : Promise.resolve();
+  const hostOf = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch (e) { return ""; } };
+  const isBlocked = u => { const h = hostOf(u); if (!h) return false; for (let d of CFG.block || []) { d = String(d).trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/:?#]/)[0]; if (d && (h === d || h.endsWith("." + d))) return true; } return false; };
+  const BLOCKED = "blocked by user setting";
   const wsOf = t => ALL ? 0 : !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
   const sameWin = (d, t) => ALL || d.win === t.windowId;
   const usable = t => t && typeof t.id === "number" && wsOf(t) !== undefined && !/^(devtools|chrome-extension):/.test(t.url || t.pendingUrl || "");

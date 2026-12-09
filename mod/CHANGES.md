@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.500 (2026-12-09)
+- **Launchpad:** the AI popups and Settings are blurred once, by the Launchpad's glass, not twice.
+
 ## 1.0.499 (2026-12-08)
 - **Claude:** the Claude chat in Bento's popup sees and lists every open tab again (it only knew its own tab). Claude for Vivaldi updates by itself.
 - **Icon:** the Bento OS icon follows the Mac's Light / Dark every time, within seconds, also when you switch back and forth (it could stay dark).
