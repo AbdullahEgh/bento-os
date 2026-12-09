@@ -2059,6 +2059,12 @@
 #browser > .vos-chatwin[data-mode="bubble"][data-side="below"]::before { top: -7px !important; }
 #browser > .vos-chatwin[data-mode="bubble"][data-side="above"]::before { bottom: -7px !important; }
 #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box { z-index: 1 !important; }
+/* 1.0.515: the glow takes in the arrow too - its edge and inner light in the AI's colour, calm as the chat's (bright as it opens) */
+#browser > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .25), inset 0 0 6px 1px rgb(var(--vos-ai-glow) / .23) !important; }
+#browser.theme-dark > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .34), inset 0 0 7px 1px rgb(var(--vos-ai-glow) / .3) !important; }
+#browser > .vos-chatwin[data-mode="bubble"]::before { transition: box-shadow 1.2s ease-out !important; }
+#browser > .vos-chatwin[data-mode="bubble"][data-glow]::before { transition-duration: .35s !important; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.1), inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 7px 2px rgb(var(--vos-ai-glow) / .65) !important; }
+#browser[data-ai-noglow] > .vos-chatwin[data-mode="bubble"]::before { box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.15) !important; }
 /* 1.0.514: the AI's answer while its chat is away - a message bubble out of its icon (a click opens the chat) */
 #browser #vos-ai-say { position: fixed !important; z-index: 2147483000 !important; max-width: 340px !important; padding: 10px 14px !important; border-radius: 16px !important; cursor: pointer !important;
   background: #fff !important; color: #1d1d1f !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22) !important;

@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.515 (2026-12-09)
+- **AI bubble:** the glow takes in its arrow too.
+
 ## 1.0.514 (2026-12-09)
 - **AI popups:** new Bubble style, on by default. The chat opens as a bubble from its icon, with an arrow to it. Resize it from its edges; click outside to hide it.
 - **AI popups:** while the bubble is hidden, the AI's replies pop out of its icon as short message bubbles. Click one to open the chat.
