@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.502 (2026-12-09)
+- **Settings:** stays in front when you move the mouse over a window or scroll in it. Only a click in another window, or its tab, puts Settings behind.
+
 ## 1.0.501 (2026-12-09)
 - **Claude:** its list of your tabs now gives each tab's window, desktop, pinned, sound, asleep and last used. It reads any tab without bringing it to the front, and "Claude is reading: …" shows at the top while it does.
 - **Claude:** it never wakes a sleeping tab by itself (that reloads the page): it asks you first.

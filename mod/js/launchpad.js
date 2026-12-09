@@ -3548,24 +3548,26 @@
   /* 1.0.437: SETTINGS, A WINDOW OF ITS OWN - not a sheet over the desktop: it stays open while you use the desktop and
      your windows, moves by its title bar, and closes with its red button (or Escape). Built as before, then lifted out */
   let setWin = null, setWinAt = null;
-  function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true); removeEventListener("pointerdown", setWinOut, true);
+  function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true); removeEventListener("pointerdown", setWinOut, true); removeEventListener("focusin", setWinFocusOut, true);
     w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => w.remove()); setTimeout(() => w.remove(), 600); return true; }
-  let setFrontAt = 0;
+  let setFrontAt = 0, setMoving = false;
   const setLayer = back => {                         // 1.0.491: behind, it goes into the windows' layer (their stacking is theirs alone: from outside, nothing can be under them)
     const st = document.getElementById("webpage-stack"), b = document.getElementById("browser"), w = setWin;
     if (!w || !st || !b) return;
     const a = document.activeElement;
     if (back && w.parentElement !== st) { const r = st.getBoundingClientRect(); w.style.setProperty("--vos-sw-dx", -r.left + "px"); w.style.setProperty("--vos-sw-dy", -r.top + "px"); st.append(w); }
     else if (!back && w.parentElement !== b) b.append(w);
-    if (a && w.contains(a) && document.activeElement !== a) try { a.focus({ preventScroll: true }); } catch (e) {}
+    if (a && w.contains(a) && document.activeElement !== a) { setMoving = true; try { a.focus({ preventScroll: true }); } catch (e) {} setMoving = false; }   // 1.0.502: (its own focus kept - not a click in it)
   };
   const setFront = on => { if (on) setFrontAt = Date.now(); if (setWin && setWin.hasAttribute("data-back") === on) { setWin.toggleAttribute("data-back", !on); setLayer(!on); } };   // 1.0.458
   addEventListener("vos-raise", () => { if (Date.now() - setFrontAt > 300) setFront(false); });   // 1.0.491: a window brought to the front covers Settings (a window like the others)
   let setBackAt = 0; const setWinOut = ev => { if (setWin && !setWin.contains(ev.target) && !setWin.hasAttribute("data-back")) { setFront(false); setBackAt = Date.now(); } };
-  try { chrome.tabs.onActivated.addListener(() => setFront(false)); } catch (e) {}
+  // 1.0.502: NOT on every tab switch - a hover or a scroll over a window makes its tab active without bringing it up, and
+  // Settings went behind it. Only a window really brought to the front (vos-raise: a click in it, its tab, the keys) covers it
   /* 1.0.490: a full-screen app covers Settings (behind it, out of sight - the gear brings it back over the app) */
   (function fullCover() { const b = document.getElementById("browser"); if (!b) return setTimeout(fullCover, 500);
     new MutationObserver(() => { if (b.hasAttribute("data-ft-maxpage") || b.hasAttribute("data-vos-fullsplit")) setFront(false); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit"] }); })();
+  const setWinFocusOut = ev => { const t = ev.target; if (!setWin || setWin.hasAttribute("data-back") || setWin.contains(t) || t?.tagName !== "WEBVIEW") return; if (Date.now() - (window.__vosHoverFocusAt || 0) < 900 || Date.now() - setFrontAt < 300) return; setFront(false); setBackAt = Date.now(); };
   const setWinKey = ev => { if (ev.key === "Escape" && setWin && setWin.contains(document.activeElement || null)) { ev.stopPropagation(); closeSettings(); } };
   function settingsWindow() {
     if (setWin) {                                                     // open already: to the front (the log, when asked)
@@ -3633,13 +3635,15 @@
       });
     }
     w.addEventListener("pointerdown", () => setFront(true), true);
-    w.addEventListener("focusin", () => setFront(true));
+    w.addEventListener("focusin", () => { if (!setMoving) setFront(true); });
     w.addEventListener("focusout", ev => {           // 1.0.492: behind only when the focus really went somewhere else (a control inside that redraws drops it to nowhere: not a click away)
       if (ev.relatedTarget && w.contains(ev.relatedTarget)) return;
-      setTimeout(() => { const a = document.activeElement; if (setWin === w && a && a !== document.body && a !== document.documentElement && !w.contains(a)) setFront(false); }, 0);
+      // 1.0.502: a hover (or a scroll) over a window makes its tab active and Vivaldi gives its page the focus - no click: Settings stays
+      setTimeout(() => { const a = document.activeElement; if (Date.now() - (window.__vosHoverFocusAt || 0) < 900) return; if (setWin === w && a && a !== document.body && a !== document.documentElement && !w.contains(a)) setFront(false); }, 0);
     });
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) w.addEventListener(t, ev => ev.stopPropagation());
     addEventListener("pointerdown", setWinOut, true);
+    addEventListener("focusin", setWinFocusOut, true);   // 1.0.502: a click in a page (its focus, later than a hover's) - Settings goes behind
     addEventListener("keydown", setWinKey, true);
     w.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
     setWin = w; setFrontAt = Date.now(); w.focus({ preventScroll: true });
