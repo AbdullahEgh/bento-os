@@ -103,7 +103,7 @@ try {
     # gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
     foreach ($jf in Get-ChildItem $x -Filter *.js -Recurse) {
       $t = [IO.File]::ReadAllText($jf.FullName, [Text.Encoding]::UTF8)
-      if (-not ($t.Contains('async getValidTabIds(') -or $t.Contains('async isTabInSameGroup(') -or $t.Contains('TabContext(') -or $t.Contains('isInClaudesGroup('))) { continue }
+      if (-not ($t.Contains('async getValidTabIds(') -or $t.Contains('async isTabInSameGroup(') -or $t.Contains('TabContext(') -or $t.Contains('isInClaudesGroup(') -or $t.Contains('get_sidepanel_host_info'))) { continue }
       $t = ([regex]'async getValidTabIds\((\w+)\)\{(?!if\(globalThis)').Replace($t, '$&if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}', 1)
       $t = ([regex]'async isTabInSameGroup\((\w+),(\w+)\)\{(?!if\(globalThis)').Replace($t, '$&if(globalThis.__vosAll)return!0;', 1)
       # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
@@ -117,6 +117,9 @@ try {
       # 1.0.503: "Share this tab?": with every tab in Claude's one group, no tab could be offered and claude.ai's Share click was dropped
       $t = ([regex]'(?<!__vosAll&&)(?<![\w.$])([\w$]+)\.isInClaudesGroup\(([\w$]+)\.id\)').Replace($t, '(!globalThis.__vosAll&&$1.isInClaudesGroup($2.id))')
       $t = ([regex]'(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)').Replace($t, '$1(globalThis.__vosAll?!1:this.isInClaudesGroup($3).catch(()=>!0))', 1)
+      # 1.0.504: Claude pinned as an app (its chat page in a tab, ?vosApp=1): answered as its side panel
+      $t = ([regex]'(get_sidepanel_host_info"===\w+\.type\)try\{const (\w+)=void 0===(\w+)\.tab)(?!\|\|)').Replace($t, '$1||!!globalThis.__vosAppTab?.($3)', 1)
+      $t = ([regex]'if\(void 0!==(\w+)\.tab\|\|!(\w+)\(\1\.origin\)\)return void (\w+)\(\{ok:!1,error:"Action not allowed').Replace($t, 'if((void 0!==$1.tab&&!globalThis.__vosAppTab?.($1))||!$2($1.origin))return void $3({ok:!1,error:"Action not allowed', 1)
       [IO.File]::WriteAllText($jf.FullName, $t, $utf8)
     }
     if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }

@@ -3244,6 +3244,14 @@
       tap(sw, () => { st[k] = !st[k]; on(); Promise.resolve(tbw.set(k, st[k])).catch(() => {}); });
       r.append(el("span", "", "Show in Tab Bar"), sw); host.append(r); return r;
     };
+    // 1.0.504: "Glow" - the AI popups' inner glow (Claude orange, ChatGPT blue): on unless turned off here (one setting for both)
+    const glowSwitch = host => {
+      const r = el("div", "lp-set-row lp-set-tbrow"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", "Glow round the AI popups");
+      const paint = v => sw.setAttribute("aria-checked", String(v !== false));
+      try { chrome.storage.local.get("vosAiGlow", o => { void chrome.runtime.lastError; paint(o?.vosAiGlow); }); chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiGlow" in ch && sw.isConnected) paint(ch.vosAiGlow.newValue); }); } catch (e) {}
+      tap(sw, () => { const on = sw.getAttribute("aria-checked") !== "true"; paint(on); try { chrome.storage.local.set({ vosAiGlow: on }); } catch (e) {} });
+      r.append(el("span", "", "Glow"), sw); host.append(r); return r;
+    };
     const choice = (host, cls, items, now, pick) => {                 // one of several: the chosen one marked
       const g = el("div", cls); g.setAttribute("role", "radiogroup");
       const paint = v => { for (const b of g.children) { const on = b.__v === v; b.toggleAttribute("data-on", on); b.setAttribute("aria-checked", String(on)); } };
@@ -3411,7 +3419,7 @@
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
-      tbSwitch(c, "claude", "Claude");
+      tbSwitch(c, "claude", "Claude"); glowSwitch(c);
       // 1.0.454: THE CLAUDE APP - the Bento OS connector (installed by the installer as "Bento OS.mcpb"; the Claude app asks
       // once to add it). Connected = a connector answered Bento OS in the last minute
       if (window.vosBridgeKey) {
@@ -3434,7 +3442,7 @@
       const cl = cols[0].querySelector(".lp-set-card"); if (cl && cl !== c) cl.after(c);   // right under Claude
       c.append(line, btns);
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      tbSwitch(c, "chatgpt", "ChatGPT");                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
+      tbSwitch(c, "chatgpt", "ChatGPT"); glowSwitch(c);                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
       const show = x => {
         line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (!x) {
@@ -3700,9 +3708,13 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.503";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.504";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
+  // 1.0.504: the AI popups' glow, as Settings > Claude / ChatGPT > Glow says (on unless turned off), in every window at once
+  try { const glow = v => document.getElementById("browser")?.toggleAttribute("data-ai-noglow", v === false);
+    chrome.storage.local.get("vosAiGlow", o => { void chrome.runtime.lastError; const go = () => document.getElementById("browser") ? glow(o?.vosAiGlow) : setTimeout(go, 500); go(); });
+    chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosAiGlow" in ch) glow(ch.vosAiGlow.newValue); }); } catch (e) {}
   window.vosClaudeReading = { last: null, show: r => claudeReadingPill(r) };   // (show: for QA)
   function claudeReadingPill(r) {
     let p = document.getElementById("vos-claude-reading");
@@ -3834,7 +3846,7 @@
     // 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
     // gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
     for (const n of [...files.keys()].filter(n => /\.js$/i.test(n))) {
-      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(") && !t.includes("isInClaudesGroup(")) continue;
+      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(") && !t.includes("isInClaudesGroup(") && !t.includes("get_sidepanel_host_info")) continue;
       t = t.replace(/async getValidTabIds\((\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}")
            .replace(/async isTabInSameGroup\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)return!0;")
            // 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
@@ -3847,7 +3859,10 @@
            .replace(/shared:([\w$]+)\.shared\}\)\)\}/, (m, a) => "shared:" + a + ".shared,...globalThis.__vosPick?.(" + a + ")}))}")
            // 1.0.503: "Share this tab?": with every tab in Claude's one group, no tab could be offered and claude.ai's Share click was dropped
            .replace(/(?<!__vosAll&&)(?<![\w.$])([\w$]+)\.isInClaudesGroup\(([\w$]+)\.id\)/g, (m, a, b) => "(!globalThis.__vosAll&&" + a + ".isInClaudesGroup(" + b + ".id))")
-           .replace(/(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)/, (m, a, b, c) => a + "(globalThis.__vosAll?!1:this.isInClaudesGroup(" + c + ").catch(()=>!0))");
+           .replace(/(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)/, (m, a, b, c) => a + "(globalThis.__vosAll?!1:this.isInClaudesGroup(" + c + ").catch(()=>!0))")
+           // 1.0.504: Claude pinned as an app (its chat page in a tab, ?vosApp=1): answered as its side panel
+           .replace(/(get_sidepanel_host_info"===\w+\.type\)try\{const (\w+)=void 0===(\w+)\.tab)(?!\|\|)/, (m, a, b, c) => a + "||!!globalThis.__vosAppTab?.(" + c + ")")
+           .replace(/if\(void 0!==(\w+)\.tab\|\|!(\w+)\(\1\.origin\)\)return void (\w+)\(\{ok:!1,error:"Action not allowed/, (m, a, b, c) => "if((void 0!==" + a + ".tab&&!globalThis.__vosAppTab?.(" + a + "))||!" + b + "(" + a + ".origin))return void " + c + '({ok:!1,error:"Action not allowed');
       files.set(n, enc.encode(t));
     }
     files.set("vos-tabgroups.js", shim);

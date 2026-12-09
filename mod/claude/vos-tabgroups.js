@@ -111,6 +111,10 @@
     const f = T[n]; if (typeof f !== "function") continue; const b = f.bind(T);
     put(T, n, api(async (...a) => markAll(await b(...a))));
   }
+  // 1.0.504: CLAUDE PINNED AS AN APP - Bento OS opens Claude's chat page in a tab of its own (?vosApp=1) when its popup is
+  // pinned. Claude shows its chat only in a side panel or a popup (no tab of its own): in a tab it said "Claude isn't
+  // available on this page". So that page has no tab of its own here, as in the popup
+  if (typeof window !== "undefined" && globalThis.location && new URLSearchParams(location.search).get("vosApp") === "1") put(T, "getCurrent", api(async () => undefined));
   if (W) for (const n of ["get", "getAll", "getCurrent", "getLastFocused", "create", "update"]) {
     const f = W[n]; if (typeof f !== "function") continue; const b = f.bind(W);
     put(W, n, api(async (...a) => markAll(await b(...a))));
@@ -217,7 +221,22 @@
   // (1.0.503: not tabs.sendMessage - Claude only sends a tab its own on-page signs that way: "Share this tab?", the agent glow,
   // the cursor. Reading went through it too, so an ask or a glow showed "Claude is reading" for a tab it did not read)
   guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } });
-  const SHIM_V = "1.0.503";
+  // 1.0.504: CLAUDE'S BORDER ON A TAB, ONCE - Claude marks each tab of its group with an orange border that stays. Every tab is in
+  // its group here (ALL), so every window kept an orange border. Now it shows once per tab, as Claude's inner glow, then it dissolves
+  const sm0 = T.sendMessage?.bind(T), stillOnce = new Set();
+  if (sm0) put(T, "sendMessage", function (tabId, msg, ...a) {
+    if (ALL && msg?.type === "SHOW_STATIC_INDICATOR" && typeof tabId === "number") {
+      const cb = typeof a[a.length - 1] === "function" ? a[a.length - 1] : null;
+      if (stillOnce.has(tabId)) { const r = { success: true }; if (cb) { try { cb(r); } catch (e) {} return; } return Promise.resolve(r); }
+      stillOnce.add(tabId); msg = { ...msg, outline: false, dismissed: true };   // its soft inner glow (not the hard 4 px line), no pill
+      setTimeout(() => { try { sm0(tabId, { type: "HIDE_STATIC_INDICATOR" }).catch(() => {}); } catch (e) {} }, 2200);
+    }
+    return sm0(tabId, msg, ...a);
+  });
+  T.onRemoved?.addListener(id => stillOnce.delete(id));
+  // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
+  globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
+  const SHIM_V = "1.0.504";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

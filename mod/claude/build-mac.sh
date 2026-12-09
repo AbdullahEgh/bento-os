@@ -63,7 +63,7 @@ opendir(my $d, $x) or die; for my $h (grep { /\.html$/i } readdir $d) {
 # gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
 sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !/^\.\.?$/ } readdir $dh) { my $f = "$dir/$e";
   if (-d $f) { walk($f) } elsif ($f =~ /\.js$/i) { my $t = rd($f);
-    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0 || index($t, "TabContext(") >= 0 || index($t, "isInClaudesGroup(") >= 0;
+    next unless index($t, "async getValidTabIds(") >= 0 || index($t, "async isTabInSameGroup(") >= 0 || index($t, "TabContext(") >= 0 || index($t, "isInClaudesGroup(") >= 0 || index($t, "get_sidepanel_host_info") >= 0;
     $t =~ s/(async getValidTabIds\((\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}/;
     $t =~ s/(async isTabInSameGroup\((\w+),(\w+)\)\{)(?!if\(globalThis)/$1if(globalThis.__vosAll)return!0;/;
     # 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)
@@ -82,6 +82,10 @@ sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !
     # three checks treat no tab as in the group (the other uses - the debugger, releasing a tab - are kept)
     $t =~ s/(?<!__vosAll&&)(?<![\w.\$])([\w\$]+)\.isInClaudesGroup\(([\w\$]+)\.id\)/(!globalThis.__vosAll&&$1.isInClaudesGroup($2.id))/g;
     $t =~ s/(async getSharedTabIds\((\w+)\)\{[^}]*?)(?<!__vosAll\?!1:)this\.isInClaudesGroup\((\w+)\)\.catch\(\(\)=>!0\)/$1(globalThis.__vosAll?!1:this.isInClaudesGroup($3).catch(()=>!0))/;
+    # 1.0.504: CLAUDE PINNED AS AN APP - its chat page in a tab of its own (?vosApp=1, vos-tabgroups.js __vosAppTab): Claude
+    # answers claude.ai inside it as it answers its side panel (else the chat said "Can't reach Claude in Chrome")
+    $t =~ s/(get_sidepanel_host_info"===\w+\.type\)try\{const (\w+)=void 0===(\w+)\.tab)(?!\|\|)/$1||!!globalThis.__vosAppTab?.($3)/;
+    $t =~ s/if\(void 0!==(\w+)\.tab\|\|!(\w+)\(\1\.origin\)\)return void (\w+)\(\{ok:!1,error:"Action not allowed/if((void 0!==$1.tab&&!globalThis.__vosAppTab?.($1))||!$2($1.origin))return void $3({ok:!1,error:"Action not allowed/;
     wr($f, $t) } } }
 walk($x);
 print "Claude for Vivaldi $m->{version}\n";

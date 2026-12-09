@@ -3616,6 +3616,15 @@ window.vosBeat = window.vosBeat || (() => {
       });
     }
   }
+  // 1.0.504: PIN AN APP FROM ELSEWHERE - as its yellow button held: an AI popup held on its yellow button becomes a pinned app
+  // (its chat page in a tab of its own), with all a pinned app's ways. Waits for the new tab to be a window first
+  window.vosPinApp = async id => {
+    id = String(id);
+    for (let i = 0; i < 80 && !(floating.has(id) && targetOf(pageOf(id))); i++) await new Promise(r => setTimeout(r, 100));
+    if (!floating.has(id)) return false;
+    if (!pip.includes(id)) holdAct("minimize", id);
+    return pip.includes(id);
+  };
   /* 1.0.242: the window buttons (title bar hidden, normal and pinned): the pointer just OUTSIDE a top corner - or on the top
      edge near it - shows that corner's buttons (left: the coloured ones, right: the scale one). A press there still resizes;
      they go again once the pointer is neither there nor on them */
@@ -10212,7 +10221,7 @@ function vosChatPopup(K) {
   const ctlLater = ms => { clearTimeout(ctlT); ctlT = setTimeout(() => controls(false), ms); };
   addEventListener("pointerdown", e => { if (win?.hasAttribute("data-ctl") && !e.target.closest?.(".vos-chat-lights, .vos-chat-handle")) controls(false); }, true);
   function build() {
-    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1;
+    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key);   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
     const box = document.createElement("div"); box.className = "vos-chat-box";
     body = document.createElement("div"); body.className = "vos-chat-body";
     box.append(body); win.appendChild(box);
@@ -10234,7 +10243,7 @@ function vosChatPopup(K) {
     hd.addEventListener("dblclick", ev => { ev.stopPropagation(); at = null; store.set(K.pre + "At", null); place(); });
     win.appendChild(hd);
     const lights = document.createElement("div"); lights.className = "vos-chat-lights";
-    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the ' + K.name + ' widget"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
+    lights.innerHTML = '<button type="button" data-l="red" title="Close the chat"></button><button type="button" data-l="yellow" title="Put it away in the ' + K.name + ' widget - hold: pin it, as an app"></button><button type="button" data-l="green" title="Bigger"></button><button type="button" data-l="gray"></button>';
     const [lRed, lYel, lGrn, lGry] = lights.children;
     lGry.title = grayTitle(); lGry.toggleAttribute("data-small", zoom !== 1); lGry.dataset.look = lookNow();
     let grayT = 0, grayHeld = false;
@@ -10242,7 +10251,10 @@ function vosChatPopup(K) {
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) lGry.addEventListener(t, () => clearTimeout(grayT));
     lGry.addEventListener("click", ev => { ev.stopPropagation(); if (grayHeld) { grayHeld = false; return; } K.look ? setChatLook() : setChatZoom(nextZoom()); });
     lRed.addEventListener("click", ev => { ev.stopPropagation(); close(); });
-    lYel.addEventListener("click", ev => { ev.stopPropagation(); controls(false); minimize(); });
+    let yelT = 0, yelHeld = false;                                    // 1.0.504: held: pinned as an app
+    lYel.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; yelHeld = false; clearTimeout(yelT); yelT = setTimeout(() => { yelHeld = true; controls(false); pinOut(); }, window.vosBtnHold || 450); });
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) lYel.addEventListener(t, () => clearTimeout(yelT));
+    lYel.addEventListener("click", ev => { ev.stopPropagation(); if (yelHeld) { yelHeld = false; return; } controls(false); minimize(); });
     lGrn.addEventListener("click", ev => { ev.stopPropagation();
       if (big) { size = big.size; at = big.at; big = null; }
       else { big = { size: { ...size }, at: at && { ...at } }; size = { w: Math.min(720, innerWidth - 16), h: innerHeight - 16 }; at = { x: Math.round((innerWidth - size.w) / 2), y: 8 }; }
@@ -10287,6 +10299,7 @@ function vosChatPopup(K) {
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
     motion(true);
+    win.removeAttribute("data-glow"); void win.offsetWidth; win.setAttribute("data-glow", ""); clearTimeout(win.__glowT); win.__glowT = setTimeout(() => win?.removeAttribute("data-glow"), 2400);   // 1.0.504: its glow, once
     win.focus({ preventScroll: true });
   }
   function minimize() {                                               // into the widget: the chat goes on
@@ -10303,14 +10316,30 @@ function vosChatPopup(K) {
     const again = id => { if ((id?.id || id) !== CID || !win) return; for (const f of frames.values()) f.remove(); frames.clear(); checkKind(); if (!win.hasAttribute("data-min")) setTimeout(show, 600); };
     for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(again);
   } catch (e) {}
+  // 1.0.504: PINNED, AS AN APP - the yellow button held: the chat leaves the popup for a tab of its own (the same page), pinned
+  // the way any app is (its corner, its circle, the room beside it, unpinned back to a window...). The widget then brings it
+  const appUrl = `chrome-extension://${CID}/${PAGE}`;
+  const pinnedTab = () => new Promise(r => { try { chrome.tabs.query({}, all => { void chrome.runtime.lastError; r((all || []).find(t => (t.url || t.pendingUrl || "").startsWith(appUrl)) || null); }); } catch (e) { r(null); } });
+  async function pinOut() {
+    if (!win) return false;
+    const f = body?.querySelector(".vos-chat-frame[data-on]"), src0 = f?.getAttribute("src") || appUrl, src = src0 + (src0.includes("?") ? "&" : "?") + "vosApp=1";   // (vosApp: Claude for Vivaldi shows its chat there)
+    const t = await new Promise(r => { try { chrome.tabs.create({ url: src, active: true }, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
+    if (!t) return false;
+    close();
+    return !!(await window.vosPinApp?.(t.id));
+  }
   function close() {
     if (!win) return;
     const w = win; win = null; body = null; frames.clear(); mark();
     w.remove();
   }
   window[K.api] = {
-    toggle() { if (!win || win.hasAttribute("data-min")) open(); else minimize(); },   // the widget: out of it, back into it
-    open, minimize, close, mark, isOpen: () => !!win && !win.hasAttribute("data-min"),
+    async toggle() {                                                  // the widget: out of it, back into it
+      const t = !win ? await pinnedTab() : null;                      // 1.0.504: pinned as an app: the widget brings that app
+      if (t) { try { chrome.tabs.update(t.id, { active: true }); chrome.windows.update(t.windowId, { focused: true }); } catch (e) {} return; }
+      if (!win || win.hasAttribute("data-min")) open(); else minimize();
+    },
+    open, minimize, close, mark, pinOut, isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
   /* 1.0.490: a full-screen app covers the chat popup - it goes into its icon, and comes back out when you leave the app
      (opened from the icon while there, it stays over the app) */

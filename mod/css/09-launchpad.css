@@ -1863,6 +1863,17 @@
 #browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
 #browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
 /* 1.0.454: every edge and corner sizes it, as a window's (double-click an edge: the first size) */
+/* 1.0.504: the AI popups' inner glow, in the AI's colour - Claude orange, ChatGPT blue: once, as it opens, then it dissolves
+   (no border stays). Over the chat, never takes a click. Settings > Claude / ChatGPT > Glow off: none */
+#browser > .vos-chatwin > .vos-chat-box::after { content: "" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important; border-radius: inherit !important; pointer-events: none !important; opacity: 0;
+  box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .6), inset 0 0 18px 2px rgb(var(--vos-ai-glow) / .55), inset 0 0 56px 10px rgb(var(--vos-ai-glow) / .25) !important; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 20px 3px rgb(var(--vos-ai-glow) / .7), inset 0 0 60px 12px rgb(var(--vos-ai-glow) / .32) !important; }
+#browser > .vos-chatwin[data-glow] > .vos-chat-box::after { animation: vos-ai-glow 2.2s ease-out both; }
+@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: 1; } 45% { opacity: 1; } 100% { opacity: 0; } }
+#browser > .vos-chatwin[data-ai="vosclaude"] { --vos-ai-glow: 217 119 87; }
+#browser > .vos-chatwin[data-ai="vosgpt"] { --vos-ai-glow: 59 130 246; }
+#browser[data-ai-noglow] > .vos-chatwin > .vos-chat-box::after { display: none !important; }   /* Settings > Glow off */
+#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 16px 2px rgb(var(--vos-ai-glow) / .6), inset 0 0 50px 8px rgb(var(--vos-ai-glow) / .26) !important; }
 #browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="n"], [data-edge="s"]) { left: 14px !important; right: 14px !important; height: 8px !important; cursor: ns-resize !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="e"], [data-edge="w"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
