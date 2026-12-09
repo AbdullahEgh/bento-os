@@ -1988,9 +1988,11 @@
 #browser .vos-upd > .vos-upd-prog[data-real] > i { animation: none !important; width: 3%; transition: width .45s ease !important; }
 #browser .vos-upd > .vos-upd-prog[data-bad] > i { background: #ff3b30 !important; }
 
-/* 1.0.488: the Launchpad blurs the AI popups and Settings too (they sit above it, so they blur themselves) */
-#browser > .vos-chatwin, #browser .vos-setwin { transition: filter .16s ease-out, opacity .16s ease-out !important; }
-#browser[data-launchpad] > .vos-chatwin, #browser[data-launchpad] .vos-setwin { filter: blur(22px) saturate(1.3) !important; opacity: .45 !important; pointer-events: none !important; }
+/* 1.0.500: the AI popups go UNDER the Launchpad while it is open (it is in #browser at 100000, the popup at 2147482000):
+   the Launchpad's own frosted glass blurs them, as it blurs everything else - no second blur of their own (1.0.488's, gone).
+   Settings (5000) was already under it: its own blur is gone too */
+#browser[data-launchpad] > .vos-chatwin { z-index: 99999 !important; pointer-events: none !important; }
+#browser[data-launchpad] .vos-setwin { pointer-events: none !important; }
 
 /* 1.0.490: a full-screen app covers Settings when it is behind (the gear brings it back over the app) */
 #browser .vos-setwin { transition: filter .16s ease-out, opacity .16s ease-out, visibility 0s linear 0s !important; }

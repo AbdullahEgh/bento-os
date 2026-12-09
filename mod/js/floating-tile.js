@@ -10278,6 +10278,8 @@ function vosChatPopup(K) {
       : [{ opacity: 1, transformOrigin: go, transform: "none" }, { opacity: 0.35, transformOrigin: go, transform: gone, offset: 0.85 }, { opacity: 0, transformOrigin: go, transform: gone }],
       { duration: show ? 260 : 240, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.5, 0, 0.75, 0.4)", fill: show ? "none" : "forwards" });
   };
+  // 1.0.500: the popup is under the Launchpad while it is open (09-launchpad.css): asked for, it comes out - the Launchpad goes first
+  const lpAway = () => { if (document.getElementById("browser")?.hasAttribute("data-launchpad")) window.vosLaunchpad?.close?.(); };
   async function open() {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
@@ -10307,7 +10309,7 @@ function vosChatPopup(K) {
     w.remove();
   }
   window[K.api] = {
-    toggle() { if (!win || win.hasAttribute("data-min")) open(); else minimize(); },   // the widget: out of it, back into it
+    toggle() { if (!win || win.hasAttribute("data-min")) { lpAway(); open(); } else minimize(); },   // the widget: out of it, back into it
     open, minimize, close, mark, isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
   /* 1.0.490: a full-screen app covers the chat popup - it goes into its icon, and comes back out when you leave the app

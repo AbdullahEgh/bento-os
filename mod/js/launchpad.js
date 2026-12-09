@@ -4181,7 +4181,7 @@
       chrome.management.onInstalled.removeListener(done);
       updateNotice(null, "Claude for Vivaldi is ready", "Claude can now open and use your tabs. It stays up to date by itself.");
       if (tab?.id != null) chrome.tabs.remove(tab.id, () => void chrome.runtime.lastError);
-      setTimeout(() => window.vosClaudeChat?.open?.(), 900);
+      setTimeout(() => { if (lp && !lp.desktop) close(); window.vosClaudeChat?.open?.(); }, 900);   // 1.0.500: (the popup is under the Launchpad: it goes first)
     };
     try { chrome.management.onInstalled.addListener(done); } catch (e) {}
     return "guided";
