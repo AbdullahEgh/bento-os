@@ -3696,7 +3696,22 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.499";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.501";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
+  // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
+  window.vosClaudeReading = { last: null };
+  function claudeReadingPill(r) {
+    let p = document.getElementById("vos-claude-reading");
+    if (!p) { p = document.createElement("div"); p.id = "vos-claude-reading"; p.setAttribute("role", "status"); (document.getElementById("browser") || document.body).append(p); }
+    p.textContent = "Claude is reading: " + (r.title || r.host || "a tab");
+    p.setAttribute("data-on", ""); clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 3500);
+  }
+  try { chrome.runtime.onMessageExternal?.addListener((msg, sender, reply) => {
+    if (sender?.id !== CLAUDE_ID) return;
+    const r = msg?.__vosReading; if (!r || typeof r !== "object") return;
+    window.vosClaudeReading.last = { tabId: r.tabId, title: String(r.title || "").slice(0, 120), host: String(r.host || ""), at: Date.now() };
+    if (document.hasFocus()) claudeReadingPill(window.vosClaudeReading.last);
+  }); } catch (e) {}
   const GPT_ID = "hehggadaopoacecdllhhajmbjkdcmajg", GPT_STORE = "https://chromewebstore.google.com/detail/" + GPT_ID;   // 1.0.476: the ChatGPT extension (OpenAI's, from the Chrome Web Store)
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -3804,7 +3819,10 @@
            .replace(/async getOrCreateSessionTabContext\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + 'if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"session");if(_r)return _r}catch(_){}')
            .replace(/async getOrCreateMcpTabContext\((\w+)\)\{(?!if\(globalThis)/, m => m + 'if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}')
            // 1.0.499: the claude.ai chat in the panel (cowork iframe): createIsolatedGroup's "only this tab" check is skipped with __vosAll
-           .replace(/if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup/, (m, a, b) => "if(!globalThis.__vosAll&&(1!==" + a + ".memberTabs.length||" + b + "))throw new Error(`createIsolatedGroup");
+           .replace(/if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup/, (m, a, b) => "if(!globalThis.__vosAll&&(1!==" + a + ".memberTabs.length||" + b + "))throw new Error(`createIsolatedGroup")
+           // 1.0.501: each tab in Claude's tab list also says its window, desktop, active, pinned, audible, asleep, last used
+           .replace(/return\{id:([\w$]+),title:([\w$]+)\.title\|\|"Untitled",url:\2\.url\|\|""\}/, (m, a, b) => "return globalThis.__vosTab?globalThis.__vosTab(" + b + "," + a + "):{id:" + a + ",title:" + b + '.title||"Untitled",url:' + b + '.url||""}')
+           .replace(/shared:([\w$]+)\.shared\}\)\)\}/, (m, a) => "shared:" + a + ".shared,...globalThis.__vosPick?.(" + a + ")}))}");
       files.set(n, enc.encode(t));
     }
     files.set("vos-tabgroups.js", shim);

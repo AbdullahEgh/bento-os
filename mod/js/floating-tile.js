@@ -10097,7 +10097,9 @@ function vosChatPopup(K) {
     void chrome.runtime.lastError; const map = {};
     for (const t of tabs || []) { let x = null; try { x = JSON.parse(t.vivExtData || "{}"); } catch (e) {} if (x?.panelId != null) continue; map[t.id] = x?.workspaceId ?? null; }
     const j = JSON.stringify(map); if (j === deskSent) return;
-    installed().then(on => { if (on) try { chrome.runtime.sendMessage(CID, { __vosDesks: map }, ok => { if (!chrome.runtime.lastError && ok) deskSent = j; }); } catch (e) {} });
+    installed().then(async on => { if (!on) return; let names = {};   // 1.0.501: and the desktops' names (Claude lists each tab's desktop)
+      try { const l = await new Promise(r => { try { const x = vivaldi.prefs.get("vivaldi.workspaces.list", v => r(v?.value ?? v)); if (x?.then) x.then(v => r(v?.value ?? v), () => r(null)); } catch (e) { r(null); } setTimeout(() => r(null), 1500); }); for (const w of l || []) if (w && w.id != null) names[w.id] = String(w.name || ""); } catch (e) {}
+      try { chrome.runtime.sendMessage(CID, { __vosDesks: map, names }, ok => { if (!chrome.runtime.lastError && ok) deskSent = j; }); } catch (e) {} });
   }); } catch (e) {} }, 400); };
   for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached", "onReplaced"]) try { chrome.tabs[ev].addListener(sendDesks); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } }); } catch (e) {}

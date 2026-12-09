@@ -111,6 +111,9 @@ try {
       $t = ([regex]'async getOrCreateMcpTabContext\((\w+)\)\{(?!if\(globalThis)').Replace($t, '$&if(globalThis.__vosAllCtx)try{const _r=await globalThis.__vosAllCtx(this,"mcp");if(_r)return _r}catch(_){}', 1)
       # 1.0.499: the claude.ai chat in the panel (cowork iframe): createIsolatedGroup's "only this tab" check is skipped with __vosAll
       $t = ([regex]'if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup').Replace($t, 'if(!globalThis.__vosAll&&(1!==$1.memberTabs.length||$2))throw new Error(`createIsolatedGroup', 1)
+      # 1.0.501: each tab in Claude's tab list also says its window, desktop, active, pinned, audible, asleep, last used
+      $t = ([regex]'return\{id:([\w$]+),title:([\w$]+)\.title\|\|"Untitled",url:\2\.url\|\|""\}').Replace($t, 'return globalThis.__vosTab?globalThis.__vosTab($2,$1):{id:$1,title:$2.title||"Untitled",url:$2.url||""}', 1)
+      $t = ([regex]'shared:([\w$]+)\.shared\}\)\)\}').Replace($t, 'shared:$1.shared,...globalThis.__vosPick?.($1)}))}', 1)
       [IO.File]::WriteAllText($jf.FullName, $t, $utf8)
     }
     if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }

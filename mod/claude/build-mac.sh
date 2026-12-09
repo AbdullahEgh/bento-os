@@ -73,6 +73,10 @@ sub walk { my $dir = shift; opendir(my $dh, $dir) or return; for my $e (grep { !
     # holds ONLY that tab - with every tab in Claude's one group it failed ("anchor tab-group initialization failed") and that
     # chat could not see or use any tab but its own. With __vosAll that check is skipped (the group is every tab)
     $t =~ s/if\(1!==(\w+)\.memberTabs\.length\|\|([^;]*?)\)throw new Error\(`createIsolatedGroup/if(!globalThis.__vosAll&&(1!==$1.memberTabs.length||$2))throw new Error(`createIsolatedGroup/;
+    # 1.0.501: each tab in Claude's tab list also says its window, desktop, active, pinned, audible, asleep, last used
+    # (vos-tabgroups.js __vosTab / __vosPick)
+    $t =~ s/return\{id:([\w\$]+),title:([\w\$]+)\.title\|\|"Untitled",url:\2\.url\|\|""\}/return globalThis.__vosTab?globalThis.__vosTab($2,$1):{id:$1,title:$2.title||"Untitled",url:$2.url||""}/;
+    $t =~ s/shared:([\w\$]+)\.shared\}\)\)\}/shared:$1.shared,...globalThis.__vosPick?.($1)}))}/;
     wr($f, $t) } } }
 walk($x);
 print "Claude for Vivaldi $m->{version}\n";

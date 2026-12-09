@@ -2001,3 +2001,8 @@
 
 /* 1.0.491: Settings behind: in the windows' own layer (#webpage-stack), under the windows (130+) - where it was on the screen */
 #browser #webpage-stack > .vos-setwin { translate: var(--vos-sw-dx, 0px) var(--vos-sw-dy, 0px) !important; }
+
+/* 1.0.501: "Claude is reading: …" - Claude read or used a tab that is not in front (shown 3.5 s, at the top of the window) */
+#browser #vos-claude-reading { position: fixed !important; top: 10px !important; left: 50% !important; transform: translate(-50%, -6px) !important; z-index: 2147483000 !important; max-width: min(60vw, 520px) !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; padding: 6px 14px 6px 26px !important; border-radius: 999px !important; background: rgba(28, 28, 30, 0.82) !important; color: #fff !important; font: 500 12px/1.3 -apple-system, "Segoe UI", system-ui, sans-serif !important; backdrop-filter: blur(14px) saturate(1.4) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important; pointer-events: none !important; opacity: 0 !important; transition: opacity .25s ease, transform .25s ease !important; }
+#browser #vos-claude-reading::before { content: "" !important; position: absolute !important; left: 11px !important; top: 50% !important; width: 8px !important; height: 8px !important; margin-top: -4px !important; border-radius: 50% !important; background: #d97757 !important; }
+#browser #vos-claude-reading[data-on] { opacity: 1 !important; transform: translate(-50%, 0) !important; }

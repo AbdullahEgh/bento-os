@@ -17,7 +17,7 @@
   const orig = { get: T.get.bind(T), query: T.query.bind(T) };
   let st = { groups: {}, tabs: {} };                                  // groups: id -> {id,title,color,collapsed,windowId}; tabs: tabId -> groupId
   const clone = o => JSON.parse(JSON.stringify(o));
-  const ready = Promise.all([S ? S.get(KEY).then(o => { if (o?.[KEY]) st = o[KEY]; }).catch(() => {}) : null, Promise.resolve().then(() => readyC)]);   // (1.0.500: and the setting, below)
+  const ready = (S ? S.get(KEY).then(o => { if (o?.[KEY]) st = o[KEY]; }).catch(() => {}) : Promise.resolve());
   const save = () => S ? S.set({ [KEY]: st }).catch(() => {}) : Promise.resolve();
   const gOf = id => (st.tabs[id] != null && st.groups[st.tabs[id]]) ? st.tabs[id] : NONE;
   const mark = t => { if (t && typeof t === "object" && typeof t.id === "number") t.groupId = gOf(t.id); return t; };
@@ -127,17 +127,9 @@
   const readyD = S ? S.get(DKEY).then(o => { if (o?.[DKEY]) desks = o[DKEY]; }).catch(() => {}) : Promise.resolve();
   // 1.0.486: ALL TABS - the user wants Claude to see every tab Vivaldi has (every desktop, every window, inner splits), as
   // ChatGPT does: one group for all of them. (false: back to one group per desktop and window)
-  // 1.0.500: a SETTING (Bento OS > Settings > Claude: "See all tabs", and sites Claude may never read). Bento OS sends it
-  // ({__vosCfg}); kept in chrome.storage.local. Off: Claude works as in Chrome (its own tab, and the tabs it opens).
-  // (BLOCK0: the same list as Bento OS's own first list - used only until Bento OS has sent one)
-  const CKEY = "__vosCfg", BLOCK0 = ["chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "usbank.com", "hsbc.com", "barclays.co.uk", "santander.com", "revolut.com", "wise.com", "paypal.com", "americanexpress.com", "schwab.com", "fidelity.com", "vanguard.com", "alrajhibank.com.sa", "alahli.com", "riyadbank.com", "emiratesnbd.com", "1password.com", "bitwarden.com", "lastpass.com", "dashlane.com", "keepersecurity.com", "mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com", "mail.proton.me", "icloud.com", "fastmail.com", "mychart.com", "kp.org", "zocdoc.com", "teladoc.com", "myhealth.va.gov"];
-  let ALL = false, CFG = { all: false, block: BLOCK0 };
-  const useCfg = c => { CFG = { all: !!c?.all, block: Array.isArray(c?.block) ? c.block : BLOCK0 }; ALL = CFG.all; globalThis.__vosAll = ALL; };   // (__vosAll: read by the lines the builders add to Claude, see build-mac.sh)
-  useCfg(null);
-  const readyC = C.storage?.local ? C.storage.local.get(CKEY).then(o => { if (o?.[CKEY]) useCfg(o[CKEY]); }).catch(() => {}) : Promise.resolve();
-  const hostOf = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch (e) { return ""; } };
-  const isBlocked = u => { const h = hostOf(u); if (!h) return false; for (let d of CFG.block || []) { d = String(d).trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/:?#]/)[0]; if (d && (h === d || h.endsWith("." + d))) return true; } return false; };
-  const BLOCKED = "blocked by user setting";
+  const ALL = true;
+  globalThis.__vosAll = ALL;                         // 1.0.493: read by the two lines the builders add to Claude (every open tab is Claude's: see build-mac.sh)
+  const hostOf = u => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ""; } };
   const wsOf = t => ALL ? 0 : !desks ? null : (String(t.id) in desks ? desks[t.id] : undefined);   // (undefined: not known yet)
   const sameWin = (d, t) => ALL || d.win === t.windowId;
   const usable = t => t && typeof t.id === "number" && wsOf(t) !== undefined && !/^(devtools|chrome-extension):/.test(t.url || t.pendingUrl || "");
@@ -153,7 +145,7 @@
     if (cur === NONE) { const g = deskFor(t); if (g != null) await commit(s => { if (s.tabs[id] == null && s.groups[g]) s.tabs[id] = g; }); }
     else if (d && d.main !== id && (!sameWin(d, t) || d.ws !== wsOf(t))) await commit(s => { if (s.tabs[id] === cur) delete s.tabs[id]; });   // (left the desktop)
   }
-  S && C.storage.onChanged.addListener((ch, area) => { if (ch[DKEY]) desks = ch[DKEY].newValue || null; });
+  S && C.storage.onChanged.addListener((ch, area) => { if (ch[DKEY]) desks = ch[DKEY].newValue || null; if (ch.__vosDeskNames) names = ch.__vosDeskNames.newValue || {}; });
   // 1.0.479: every group takes the tabs of its desktop, also one made before Bento OS's tab -> desktop list came (it had
   // no desktop then, so it stayed one tab) - checked each time the list comes and when the service worker starts
   async function adopt() {
@@ -185,9 +177,46 @@
     if (g === NONE || g == null) return null;
     await commit(s => { if (!s.groups[g]) return; s.allG = g; for (const t of all) s.tabs[t.id] = g; });
     if (kind === "mcp") { try { mgr.mcpTabGroupId = g; await mgr.saveMcpTabGroupId(); } catch (e) {} }
-    return { currentTabId: cur.id, availableTabs: all.map(t => ({ id: t.id, title: t.title || "", url: t.url || "" })), tabCount: all.length, tabGroupId: g };
+    return { currentTabId: cur.id, availableTabs: all.map(t => tabOut(t, t.id)), tabCount: all.length, tabGroupId: g };
   };
-  const SHIM_V = "1.0.499";
+  // ---- 1.0.501: EVERY TAB, WITH WHAT CLAUDE NEEDS TO KNOW OF IT; "CLAUDE IS READING" ----
+  // The builders make Claude's tab list call tabOut (getValidTabsWithMetadata) and keep its fields (tabs_context).
+  const DNKEY = "__vosDeskNames"; let names = {};
+  S && S.get(DNKEY).then(o => { if (o?.[DNKEY]) names = o[DNKEY]; }).catch(() => {});
+  const deskOf = t => { const w = desks && String(t.id) in desks ? desks[t.id] : null; return w == null ? null : (names[w] ?? String(w)); };
+  const tabOut = (t, id) => {
+    const o = { id: id ?? t.id, title: t.title || "Untitled", url: t.url || t.pendingUrl || "", windowId: t.windowId, desktop: deskOf(t), active: !!t.active, pinned: !!t.pinned,
+      audible: !!t.audible, discarded: !!t.discarded, lastAccessed: t.lastAccessed ? new Date(t.lastAccessed).toISOString() : null };
+    return o;
+  };
+  const XF = ["windowId", "desktop", "active", "pinned", "audible", "discarded", "lastAccessed"];
+  globalThis.__vosTab = tabOut;
+  globalThis.__vosPick = e => { const o = {}; if (e) for (const k of XF) if (e[k] !== undefined) o[k] = e[k]; return o; };
+  // reading or using a tab: never a sleeping tab (waking it reloads the page: the user says so first);
+  // a tab that is not in front: Bento OS shows "Claude is reading …"
+  const told = new Map();
+  const tellRead = t => { const now = Date.now(); if (now - (told.get(t.id) || 0) < 15000) return; told.set(t.id, now);
+    try { C.runtime.sendMessage(VIV, { __vosReading: { tabId: t.id, title: t.title || "", host: hostOf(t.url || "") } }, () => void C.runtime.lastError); } catch (e) {} };
+  async function guard(tabId) {
+    if (typeof tabId !== "number") return;
+    let t = null; try { t = await orig.get(tabId); } catch (e) { return; }
+    if (!t) return;
+    if (t.discarded) throw new Error("This tab is asleep (Vivaldi hibernated it). Waking it reloads the page: ask the user first, then open it again with navigate.");
+    if (!t.active) tellRead(t);
+  }
+  const guarded = (obj, name, tabOf) => { const f = obj?.[name]; if (typeof f !== "function") return; const b = f.bind(obj);
+    put(obj, name, function (...a) {
+      const cb = typeof a[a.length - 1] === "function" ? a[a.length - 1] : null;
+      const p = Promise.resolve().then(() => tabOf(...a)).then(guard);
+      if (!cb) return p.then(() => b(...a));
+      p.then(() => b(...a), e => { console.warn("[Claude for Vivaldi]", e?.message || e); try { cb(); } catch (x) {} });
+    }); };
+  guarded(C.scripting, "executeScript", inj => inj?.target?.tabId);
+  guarded(C.debugger, "attach", tg => tg?.tabId);
+  guarded(C.debugger, "sendCommand", tg => tg?.tabId);
+  guarded(T, "sendMessage", id => id);
+  guarded(T, "captureVisibleTab", async w => { try { const [t] = await orig.query(typeof w === "number" ? { active: true, windowId: w } : { active: true, lastFocusedWindow: true }); return t?.id; } catch (e) { return null; } });
+  const SHIM_V = "1.0.501";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
@@ -199,6 +228,7 @@
       if (sender?.id !== VIV) return;
       if (msg?.__vosPing) { try { reply({ v: SHIM_V }); } catch (e) {} return; }              // 1.0.479: which Claude for Vivaldi is this
       if (msg?.__vosReload) { try { reply({ v: SHIM_V }); } catch (e) {} setTimeout(() => C.runtime.reload(), 150); return; }   // (its files were updated)
+      if (msg?.names && typeof msg.names === "object") { names = msg.names; S && S.set({ [DNKEY]: names }).catch(() => {}); }
       const nu = msg?.__vosDesks; if (!nu || typeof nu !== "object") return;
       try { reply({ v: SHIM_V }); } catch (e) {}
       ready.then(async () => {
