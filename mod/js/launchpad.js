@@ -3727,18 +3727,24 @@
     const ic = [...document.querySelectorAll("#browser .vos-chain-vosclaude")].find(w => { const b = w.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; });
     document.querySelectorAll("#browser .vos-chain-vosclaude[data-vos-reading]").forEach(w => w !== ic && w.removeAttribute("data-vos-reading"));
     if (ic) {
-      const b = ic.getBoundingClientRect(), up = b.top + b.height / 2 > innerHeight / 2;
-      p.setAttribute("data-from", up ? "below" : "above");
+      // 1.0.510: out of the icon on ANY side - the tab bar at the top: under it; at the bottom: over it; on the left / right:
+      // beside it. Its tail always points at the icon (also when the bubble is kept inside the window at an edge)
+      const b = ic.getBoundingClientRect(), br = document.getElementById("browser"), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+      const from = br?.classList.contains("tabs-left") ? "left" : br?.classList.contains("tabs-right") ? "right"
+        : br?.classList.contains("tabs-bottom") || cy > innerHeight / 2 ? "below" : "above";   // (from: where the icon is)
+      p.setAttribute("data-from", from);
       p.style.setProperty("left", "0px", "important"); p.style.setProperty("top", "-999px", "important");
       p.style.setProperty("transform", "none", "important");
-      const pw = p.offsetWidth, ph = p.offsetHeight, cx = b.left + b.width / 2;
-      const x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2));
-      const y = up ? b.top - ph - 10 : b.bottom + 10;                 // (room for its tail)
+      const pw = p.offsetWidth, ph = p.offsetHeight, G = 10;
+      let x, y;
+      if (from === "above" || from === "below") { x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2)); y = from === "below" ? b.top - ph - G : b.bottom + G; }
+      else { y = Math.max(8, Math.min(innerHeight - ph - 8, cy - ph / 2)); x = from === "left" ? b.right + G : b.left - pw - G; }
       p.style.removeProperty("transform");
       p.style.setProperty("left", x + "px", "important"); p.style.setProperty("top", y + "px", "important");
-      p.style.setProperty("--vos-rd-ox", Math.round(cx - x) + "px");
+      p.style.setProperty("--vos-rd-ox", Math.round(Math.max(14, Math.min(pw - 14, cx - x))) + "px");
+      p.style.setProperty("--vos-rd-oy", Math.round(Math.max(12, Math.min(ph - 12, cy - y))) + "px");
       ic.setAttribute("data-vos-reading", "");
-    } else { p.removeAttribute("data-from"); p.style.removeProperty("left"); p.style.removeProperty("top"); p.style.removeProperty("--vos-rd-ox"); }
+    } else { p.removeAttribute("data-from"); p.style.removeProperty("left"); p.style.removeProperty("top"); p.style.removeProperty("--vos-rd-ox"); p.style.removeProperty("--vos-rd-oy"); }
     p.removeAttribute("data-on"); void p.offsetWidth;
     p.setAttribute("data-on", ""); clearTimeout(p.__t); p.__t = setTimeout(() => { p.removeAttribute("data-on"); ic?.removeAttribute("data-vos-reading"); }, 3500);
   }

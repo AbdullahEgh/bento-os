@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.510 (2026-12-09)
+- **Claude:** the "Claude is reading" bubble comes out of the Claude icon on whichever side it is: under it with the tab bar at the top, above it at the bottom, beside it with the tab bar on the left or right. Its tail always points at the icon.
+
 ## 1.0.509 (2026-12-09)
 - **Claude:** "Claude is reading: …" is now a chat bubble out of the Claude widget, with a small tail pointing at the icon. It takes the Claude popup's look, light or dark.
 
