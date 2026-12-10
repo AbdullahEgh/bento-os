@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.519 (2026-12-10)
+- **AI popups:** closing is smooth: the bubble shrinks back into its arrow, the window into its icon. The red button animates too.
+
 ## 1.0.518 (2026-12-10)
 - **Windows:** a click anywhere in a window behind another brings it to the front.
 - **Split view:** adding or closing a pane no longer makes the other panes blink.

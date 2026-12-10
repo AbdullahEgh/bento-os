@@ -10587,9 +10587,15 @@ function vosChatPopup(K) {
       ? `translate(${Math.round(ic.left + ic.width / 2 - (r.left + r.width / 2))}px, ${Math.round(ic.top + ic.height / 2 - (r.top + r.height / 2))}px) scale(${Math.max(0.04, ic.width / r.width).toFixed(3)})`
       : "scale(0.92)";
     const go = ic && ic.width ? "50% 50%" : o;
+    if (bub()) {                                                       // 1.0.519: a bubble grows out of its arrow's tip and goes back into it
+      const tip = `${parseFloat(getComputedStyle(win).getPropertyValue("--vos-caret")) || r.width / 2}px ${below() ? "-10px" : `calc(100% + 10px)`}`;
+      return win.animate(show ? [{ opacity: 0, transformOrigin: tip, transform: "scale(0.08)" }, { opacity: 1, transformOrigin: tip, transform: "scale(1.012)", offset: 0.7 }, { opacity: 1, transformOrigin: tip, transform: "none" }]
+        : [{ opacity: 1, transformOrigin: tip, transform: "none" }, { opacity: 1, transformOrigin: tip, transform: "scale(0.5)", offset: 0.55 }, { opacity: 0, transformOrigin: tip, transform: "scale(0.06)" }],
+        { duration: show ? 300 : 230, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)", fill: show ? "none" : "forwards" });
+    }
     return win.animate(show ? [{ opacity: 0, transformOrigin: go, transform: gone }, { opacity: 1, transformOrigin: go, transform: "none" }]
-      : [{ opacity: 1, transformOrigin: go, transform: "none" }, { opacity: 0.35, transformOrigin: go, transform: gone, offset: 0.85 }, { opacity: 0, transformOrigin: go, transform: gone }],
-      { duration: show ? 260 : 240, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.5, 0, 0.75, 0.4)", fill: show ? "none" : "forwards" });
+      : [{ opacity: 1, transformOrigin: go, transform: "none" }, { opacity: 1, transformOrigin: go, transform: "scale(0.6)", offset: 0.4 }, { opacity: 0, transformOrigin: go, transform: gone }],   // 1.0.519: smooth all the way into the icon, fading only at the end
+      { duration: show ? 260 : 260, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)", fill: show ? "none" : "forwards" });
   };
   async function open() {
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
@@ -10637,8 +10643,10 @@ function vosChatPopup(K) {
     dragEnd?.(); big = null; loose = false;                         // (1.0.516: next time a bubble again)
     if (dock) { dock = null; store.set(K.pre + "Dock", null); }        // (closed: not pinned any more)
     window.vosPipDock?.reserve(K.key, null);
-    const w = win; win = null; body = null; frames.clear(); mark();
-    w.remove();
+    const w = win, shown = !w.hasAttribute("data-min");
+    let a = null; if (shown) try { w.setAttribute("data-going", ""); a = motion(false); } catch (e) {}   // 1.0.519: red goes back into its icon too, not a cut
+    win = null; body = null; frames.clear(); mark();
+    if (a) { a.onfinish = () => w.remove(); setTimeout(() => w.isConnected && w.remove(), 600); } else w.remove();
   }
   window[K.api] = {
     async toggle() {                                                  // the widget: out of it, back into it
