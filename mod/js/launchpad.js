@@ -3977,6 +3977,62 @@
     return (win ? "" : "/") + want.join(win ? "\\" : "/");
   }
   window.vosClaudeWrite = claudeWrite;
+  /* 1.0.521: BENTO OS STAYS THROUGH A VIVALDI UPDATE (Windows). Vivaldi installs an update into a new version folder next to
+     the running one (Application\<version>) and uses it at the next start - without Bento OS in it, so Bento OS was gone after
+     the restart (PCs that can't run the installer had no way back but the Command Prompt line). While the old Vivaldi still
+     runs, Bento OS finds that new folder (checked every 10 minutes), copies its own files in and adds them to the new
+     window.html - the same as the installer does - so the restart opens Vivaldi with Bento OS. Nothing is run. Its own
+     window.html first saved as window.html.orig (the installer's uninstall puts it back). Mac: the background updater does it */
+  const verKey = v => v.split(".").map(n => n.padStart(6, "0")).join(".");
+  async function keepBento(appDir) {
+    if (!mailP?.getFilePaths) return { done: 0, why: "no file access" };
+    const probe = await mcall("getFileDirectory", "vos-claude").catch(() => null) || await mcall("createFileDirectory", "vos-claude");
+    const win = /\\/.test(probe), sep = win ? "\\" : "/", sp = x => x.split(/[\\/]+/).filter(Boolean), mail = sp(probe).slice(0, -1);
+    if (!appDir) {
+      if (!win) return { done: 0, why: "mac" };
+      const ud = mail.slice(0, -2);                                            // <...>\Vivaldi\User Data
+      const ap = await mcall("readFileToText", ud.concat("VivaldiOS", "app.path").join(sep)).catch(() => "");
+      appDir = (ap || "").trim() || mail.slice(0, -3).concat("Application").join(sep);
+    }
+    const all = await mcall("getFilePaths", appDir).catch(() => []);
+    const re = /[\\/](\d+(?:\.\d+)+)[\\/][Rr]esources[\\/]vivaldi[\\/]window\.html$/, vers = [];
+    for (const f of all || []) { const m = String(f).match(re); if (m) vers.push({ v: m[1], page: String(f) }); }
+    if (!vers.length) return { done: 0, why: "no Vivaldi folders" };
+    const withB = [];
+    for (const x of vers) { x.html = await mcall("readFileToText", x.page).catch(() => ""); x.has = /src="custom-0-live\.js"/.test(x.html || ""); if (x.has) withB.push(x.v); }
+    const top = withB.sort((a, b) => verKey(b) < verKey(a) ? -1 : 1)[0] || "0";
+    const todo = vers.filter(x => !x.has && x.html && verKey(x.v) > verKey(top));
+    if (!todo.length) return { done: 0, why: "nothing new" };
+    // Bento OS's files, as this Vivaldi has them now (live updates included)
+    const names = [...document.querySelectorAll('script[src^="custom-"]')].map(s => s.getAttribute("src"));
+    if (!names.includes("custom-0-live.js")) return { done: 0, why: "this Vivaldi has no Bento OS" };
+    const files = new Map();
+    for (const n of names.concat("custom-vivaldi-os-page-look.js", "custom-launchpad-seed.js")) {
+      if (files.has(n)) continue;
+      try { const r = await fetch(n + "?t=" + Date.now(), { cache: "no-store" }); if (r.ok) files.set(n, new Uint8Array(await r.arrayBuffer())); } catch (e) {}
+    }
+    if (names.some(n => !files.get(n)?.length)) return { done: 0, why: "a file of Bento OS could not be read" };
+    const enc = new TextEncoder(); let done = 0;
+    for (const x of todo) {
+      const dir = sp(x.page).slice(0, -1);
+      let c = 0; while (c < mail.length && c < dir.length && (win ? mail[c].toLowerCase() === dir[c].toLowerCase() : mail[c] === dir[c])) c++;
+      if (!c) continue;
+      const base = Array(mail.length - c).fill("..").concat(dir.slice(c));
+      for (const [n, d] of files) await mcall("writeBufferToMessageFile", base, n, d.slice().buffer);
+      if (!(await mcall("messageFileExists", base, "window.html.orig").catch(() => false))) await mcall("writeBufferToMessageFile", base, "window.html.orig", enc.encode(x.html).buffer);
+      let html = x.html.replace(/[ \t]*<script src="custom-[^"]*"><\/script>\r?\n?/g, "");
+      const tags = names.map(n => `  <script src="${n}"></script>\n`).join("");
+      html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tags + "</body>") : html + "\n" + tags;
+      await mcall("writeBufferToMessageFile", base, "window.html", enc.encode(html).buffer);   // (last: a stop half-way leaves Vivaldi's own)
+      console.info("Bento OS: put into Vivaldi " + x.v + " (its update)"); done++;
+    }
+    return { done, vers: todo.map(x => x.v) };
+  }
+  window.vosKeepBento = keepBento;
+  if (!/Mac/i.test(navigator.platform)) {                         // (a live update: the old copy's timer stops)
+    const kb = () => window.vosKeepBento === keepBento ? keepBento().catch(() => {}) : clearInterval(kbTm);
+    setTimeout(kb, 60000); const kbTm = setInterval(kb, 600000);
+  }
   /* 1.0.520: UPDATE CLAUDE FOR VIVALDI IN PLACE - make the newest, write it over the loaded folder, reload, and check the
      loaded one is the new one. { ok, ver } / { ok: false, why } (why "elsewhere": it is loaded from another folder) */
   async function claudeUpdateNow(say = () => {}, opt = {}) {

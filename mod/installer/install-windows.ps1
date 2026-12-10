@@ -263,6 +263,8 @@ function Register-AutoUpdate {
       $icd = Join-Path $vo 'icons'; New-Item -ItemType Directory -Force $icd | Out-Null
       foreach ($m in 'light', 'dark') { Copy-Item (Join-Path $pkg "installer\launcher-icon\bento-$m.ico") (Join-Path $icd "bento-$m.ico") -Force }
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $au -Icon
+      # 1.0.521: a new icon in the same file - Windows' icon cache would keep showing the old one until told
+      try { Start-Process -FilePath "$env:SystemRoot\System32\ie4uinit.exe" -ArgumentList '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue } catch {}
       Write-Host 'icon: Bento OS (follows Light / Dark)'
     } catch { Write-Host "(icon: not set - $($_.Exception.Message))" }
     # 1.0.512: the look watch - hears each Windows Light / Dark switch and changes the icon at once (started at sign-in by

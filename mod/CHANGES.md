@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.521 (2026-12-10)
+- **Vivaldi updates (Windows):** Bento OS puts itself into Vivaldi's update before the restart, so it is still there after it; on PCs that can't run the installer too.
+- **Windows icon:** Bento OS's icon fills its square like other Windows icons (it looked small).
+
 ## 1.0.520 (2026-12-10)
 - **Claude for Vivaldi:** updates itself, on Mac and Windows: Vivaldi saves the new Claude straight into its folder (no zip, no Unzip Line, nothing to run). Update in Settings is one click.
 - **Dark mode:** white fades and dividers on sites like Amazon turn dark too.
