@@ -3363,14 +3363,26 @@
             btn("Make Again", () => make());
             p1.append(how, btns);
           };
+          const madeDir = (r) => {                                    // 1.0.520: written straight into its folder - only Load Unpacked is left
+            line.textContent = `Claude for Vivaldi (Claude ${r.ver}) is ready. Add it to Vivaldi once:`;
+            how.textContent = ""; btns.textContent = "";
+            for (const t of ["In Extensions, turn on Developer mode.", "Click Load Unpacked and pick this folder: " + r.dir,
+                             "From then on it updates itself.", "Developer mode greyed out? Your company blocks it."]) how.append(el("li", "", t));
+            btn("Open Extensions", () => open("vivaldi://extensions"), true);
+            btn("Show Folder", () => { try { vivaldi.utilities.openFolder(r.dir); } catch (e) {} });
+            btn("Copy Folder", b2 => navigator.clipboard.writeText(r.dir).then(() => { b2.textContent = "Copied"; setTimeout(() => (b2.textContent = "Copy Folder"), 1500); }, () => {}));
+            btn("Make Again", () => make());
+            p1.append(how, btns);
+          };
           const make = async () => {
             how.textContent = ""; btns.textContent = "";
             const b = btn("Making…", () => {}, true); b.disabled = true; p1.append(btns);
+            try { madeDir(await claudeMake(t => (line.textContent = t), { write: true })); return; } catch (e) {}   // (can't write: the zip, as before)
             try { made(await claudeMake(t => (line.textContent = t))); }
             catch (e) { line.textContent = "Couldn't make Claude for Vivaldi: " + (e?.message || e) + ". Try again in a moment."; btns.textContent = ""; btn("Try Again", () => make(), true); p1.append(btns); }
           };
           vstore.get("vosClaudeMade").then(r => {
-            if (r?.ver && !c.__making) return made(r);
+            if (r?.ver && !c.__making) return r.dir ? madeDir(r) : made(r);
             line.textContent = "Claude can't see your tabs yet. Make Claude for Vivaldi here: no installer runs.";
             btns.textContent = ""; btn("Make Claude for Vivaldi", () => make(), true); p1.append(btns);
           });
@@ -3403,6 +3415,21 @@
         btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
       }
       async function update(rv) {
+        // 1.0.520: one click - Vivaldi makes the newest and writes it over the loaded folder, then reloads it
+        how.textContent = ""; btns.textContent = "";
+        { const b0 = btn("Updating…", () => {}, true); b0.disabled = true; p1.append(btns); }
+        let u = null; try { u = await claudeUpdateNow(t => (line.textContent = t)); } catch (e) { u = null; }
+        btns.textContent = "";
+        if (u?.ok && u.at === "now") { line.textContent = `Updated to Claude ${u.ver}.`; setTimeout(recheck, 1500); return; }
+        if (u?.ok) {                                                  // saved in its folder; Vivaldi loads it at its next start
+          line.textContent = `Claude ${u.ver} is saved. It loads the next time Vivaldi starts.`;
+          for (const t of ["Still out of date after a restart? Vivaldi loads Claude for Vivaldi from another folder.",
+                           "Then, once: in Extensions remove Claude for Vivaldi, click Load Unpacked and pick: " + u.dir]) how.append(el("li", "", t));
+          btn("Open Extensions", () => open("vivaldi://extensions"), true);
+          btn("Show Folder", () => { try { vivaldi.utilities.openFolder(u.dir); } catch (e) {} });
+          btn("Copy Folder", b2 => navigator.clipboard.writeText(u.dir).then(() => { b2.textContent = "Copied"; setTimeout(() => (b2.textContent = "Copy Folder"), 1500); }, () => {}));
+          p1.append(how, btns); return;
+        }
         if (isMac) {                                                  // 1.0.484: Mac - one click, the same updater as Bento OS's
           closeSettings(); updateNotice(null, "Updating Claude for Vivaldi", "Downloading…", false, []);
           const n = updEl; n?.querySelector(".vos-upd-steps")?.remove(); if (n) macUpdate(null, n.querySelector(".vos-upd-sub"), null, "Claude for Vivaldi");
@@ -3839,7 +3866,7 @@
     try { chrome.runtime.sendMessage(CLAUDE_ID, { __vosReload: 1 }, () => void chrome.runtime.lastError); } catch (e) {}
     setTimeout(() => { try { chrome.management.setEnabled(CLAUDE_ID, true, () => void chrome.runtime.lastError); } catch (e) {} }, 1500);
   }
-  async function claudeMake(say = () => {}) {
+  async function claudeMake(say = () => {}, opt = {}) {
     const get = async (url, what) => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(what + ": " + r.status); return r; };
     say("Asking Google for the newest Claude…");
     const pv = (navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || "145.0.0.0";
@@ -3899,6 +3926,12 @@
       files.set(n, enc.encode(t));
     }
     files.set("vos-tabgroups.js", shim);
+    if (opt.write) {                                   // 1.0.520: straight into its folder (no zip, no Unzip Line)
+      say("Saving Claude for Vivaldi…");
+      const dir = await claudeWrite(files);
+      vstore.set("vosClaudeMade", { ver, at: Date.now(), id: null, dir });
+      return { ver, dir, files: files.size };
+    }
     say("Saving Claude for Vivaldi.zip…");
     const zipped = zipStore(new Map([...files].map(([n, d]) => ["Claude for Vivaldi/" + n, d])));
     const href = URL.createObjectURL(zipped); setTimeout(() => URL.revokeObjectURL(href), 120000);
@@ -3911,6 +3944,57 @@
     return { ver, id, size: zipped.size, files: files.size };
   }
   window.vosClaudeMake = claudeMake;
+  /* 1.0.520: VIVALDI WRITES CLAUDE FOR VIVALDI ITSELF, into the folder it is loaded from (Mac: ~/Library/Application Support/
+     Claude for Vivaldi; Windows: %LOCALAPPDATA%\Claude for Vivaldi - the installer's and the Unzip Line's folder), with Vivaldi's
+     own file writer (its Mail one: paths from the profile's Mail folder). Nothing is run, so company PCs that block scripts
+     allow it. Files the last version had and this one hasn't are deleted. Then a reload loads it: one click, or none */
+  const mailP = vivaldi?.mailPrivate;
+  const mcall = (f, ...a) => new Promise((res, rej) => { try { const p = mailP[f](...a, x => { const e = chrome.runtime.lastError; e ? rej(new Error(e.message)) : res(x); }); if (p?.then) p.then(res, rej); } catch (e) { rej(e); } });
+  async function claudeWrite(files) {
+    if (!mailP?.writeBufferToMessageFile) throw new Error("this Vivaldi can't save files");
+    const probe = await mcall("getFileDirectory", "vos-claude").catch(() => null) || await mcall("createFileDirectory", "vos-claude");   // <profile>/Mail/vos-claude: where paths start
+    const win = /\\/.test(probe), sp = x => x.split(/[\\/]+/).filter(Boolean), mail = sp(probe).slice(0, -1);
+    const same = (a, b) => win ? a.toLowerCase() === b.toLowerCase() : a === b;
+    let want = window.vosClaudeDir && !/^~|<you>/.test(window.vosClaudeDir) ? sp(window.vosClaudeDir) : null;
+    if (!want) {                                                             // (not told: next to Vivaldi's own folder)
+      const up = win ? 4 : 3; want = mail.slice(0, mail.length - up).concat("Claude for Vivaldi");
+    }
+    let c = 0; while (c < mail.length && c < want.length && same(mail[c], want[c])) c++;
+    if (!c) throw new Error("Claude for Vivaldi's folder is on another drive");
+    const base = Array(mail.length - c).fill("..").concat(want.slice(c));
+    for (const [n, d] of files) {
+      const parts = n.split("/"), name = parts.pop();
+      await mcall("writeBufferToMessageFile", base.concat(parts), name, d.slice().buffer);
+    }
+    // files the last version had and this one hasn't: deleted at a LATER start (the running Claude may still load them)
+    const old = (await vstore.get("vosClaudeFiles")) || [], gone = (await vstore.get("vosClaudeGone")) || { at: 0, list: [] };
+    if (gone.at && gone.at < performance.timeOrigin) {
+      for (const n of gone.list) if (!files.has(n)) { const parts = n.split("/"), name = parts.pop(); try { await mcall("deleteMessageFile", base.concat(parts), name); } catch (e) {} }
+      gone.list = [];
+    }
+    await vstore.set("vosClaudeGone", { at: Date.now(), list: [...new Set(gone.list.concat(old.filter(n => !files.has(n))))] });
+    await vstore.set("vosClaudeFiles", [...files.keys()]);
+    return (win ? "" : "/") + want.join(win ? "\\" : "/");
+  }
+  window.vosClaudeWrite = claudeWrite;
+  /* 1.0.520: UPDATE CLAUDE FOR VIVALDI IN PLACE - make the newest, write it over the loaded folder, reload, and check the
+     loaded one is the new one. { ok, ver } / { ok: false, why } (why "elsewhere": it is loaded from another folder) */
+  async function claudeUpdateNow(say = () => {}, opt = {}) {
+    const r = await claudeMake(say, { write: true });
+    // a live reload where Vivaldi allows it; where it doesn't (it can keep the old files), the next start loads the new ones
+    const get = () => new Promise(res => chrome.management.get(CLAUDE_ID, e => { void chrome.runtime.lastError; res(e || null); }));
+    const x0 = await get(); if (x0?.version === r.ver && !opt.reload) return { ok: true, ver: r.ver, dir: r.dir, at: "now" };
+    if (opt.quiet) return { ok: true, ver: r.ver, dir: r.dir, at: "start" };
+    say("Reloading Claude…"); claudeReload();
+    for (let i = 0; i < 8; i++) {
+      await new Promise(w => setTimeout(w, 1000));
+      const x = await get();
+      if (x && x.enabled && x.version === r.ver) { const p = await claudePing(); if (p && !newer(CLAUDE_SHIM, p.v)) return { ok: true, ver: r.ver, dir: r.dir, at: "now" }; }
+    }
+    await new Promise(res => chrome.management.setEnabled(CLAUDE_ID, true, () => { void chrome.runtime.lastError; res(); }));   // (never left off)
+    return { ok: true, ver: r.ver, dir: r.dir, at: "start" };
+  }
+  window.vosClaudeUpdateNow = claudeUpdateNow;
   // 1.0.474: the small top-right button of a Settings card (Update, Claude): the lines to copy, shown on a click
   function manualButton(c, cap, lines, el, tap) {    // (el, tap: the Settings page's own helpers)
     c.classList.add("lp-set-updcard");
@@ -4547,6 +4631,7 @@
       if (g("vosClaudeBuilt")) window.vosClaudeBuilt = g("vosClaudeBuilt"); if (g("vosClaudeStamp")) window.vosClaudeStamp = g("vosClaudeStamp"); } catch (e) {}
     // 1.0.452: also when only Bento OS's fix in it changed (window.vosClaudeStamp: Claude's version + the fix's fingerprint)
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt, sp = window.vosClaudeStamp || "";
+    await claudeAutoWrite();
     if (!v || !chrome.management) return;
     const x = await new Promise(r => chrome.management.get(CID, e => { void chrome.runtime.lastError; r(e || null); }));
     if (!x || x.installType !== "development" || !x.enabled) return;
@@ -4556,6 +4641,26 @@
     // 1.0.479: a real reload (its new files, new service worker) when it can do it; an older copy: off and on, as before
     if (await claudePing()) return claudeReload();
     chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
+  }
+  /* 1.0.520: AND ON ITS OWN, Mac and Windows, installer or not: a loaded Claude for Vivaldi older than the Web Store's Claude
+     or than this Bento OS's fix is made again in its folder and reloaded - while no Claude chat is open (a reload ends it).
+     Once per new version (a failed try waits for the next one); the Update button still works any time */
+  let claudeWriting = false;
+  async function claudeAutoWrite() {
+    if (claudeWriting || !chrome.management || !mailP) return;
+    try {
+      claudeWriting = true;
+      const x = await new Promise(r => chrome.management.get(CLAUDE_ID, e => { void chrome.runtime.lastError; r(e || null); }));
+      if (!x || x.installType !== "development" || !x.enabled) return;
+      claudeLatestP = null; const latest = await claudeLatest(); if (!latest) return;
+      const rv = await claudePing();
+      if (!newer(latest, x.version) && rv && !newer(CLAUDE_SHIM, rv.v)) return;
+      const key = latest + "+" + CLAUDE_SHIM; if (await vstore.get("vosClaudeAutoTried") === key) return;
+      if (window.vosClaudeChat?.isOpen?.() || window.vosGptChat?.isOpen?.()) return;          // (next time)
+      await vstore.set("vosClaudeAutoTried", key);
+      const u = await claudeUpdateNow(() => {}, { quiet: true }); console.info("Bento OS: Claude for Vivaldi " + u.ver + " saved; it loads at the next start");
+    } catch (e) { console.warn("Bento OS: Claude for Vivaldi update", e?.message || e); }
+    finally { claudeWriting = false; }
   }
   window.vosClaudeAutoReload = claudeAutoReload; setTimeout(claudeAutoReload, 8000);
   const claudeTm = setInterval(() => window.vosClaudeAutoReload === claudeAutoReload ? claudeAutoReload() : clearInterval(claudeTm), 600000);   // (a live update: the old one stops)

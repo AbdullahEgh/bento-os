@@ -428,11 +428,30 @@
       var el = all[i]; if (el.__vosSw || el.closest("[data-vos-keep]")) continue; el.__vosSw = 1; n++;
       if (/^(IMG|VIDEO|CANVAS|PICTURE|SVG|IFRAME|EMBED|OBJECT)$/i.test(el.tagName)) continue;
       var cs = getComputedStyle(el), b = mapC(cs.backgroundColor, "bg"), f = mapC(cs.color, "fg");
-      if (b || f) todo.push([el, b, f]);
+      /* 1.0.520: GRADIENTS TOO, and the ::before / ::after layers - a site whose style sheets can't be read (Amazon's come
+         from its image server) kept its white fades: its section divider showed as a white bar with a black middle */
+      var g = lightG(cs.backgroundImage);
+      if (b || f || g) todo.push([el, b, f, g]);
+      for (var ps = 0; ps < 2; ps++) {
+        var pn = ps ? "::after" : "::before", pcs = getComputedStyle(el, pn);
+        if (!pcs.content || pcs.content === "none" || pcs.content === "normal") continue;
+        var pg = lightG(pcs.backgroundImage), pb = mapC(pcs.backgroundColor, "bg");
+        if (pg || pb) pseudoRule(el, pn, pg, pb);
+      }
     }
     todo.forEach(function (x) { var el = x[0];
       if (x[1]) { swept.push([el, "background-color", el.style.getPropertyValue("background-color"), el.style.getPropertyPriority("background-color")]); el.style.setProperty("background-color", x[1], "important"); }
-      if (x[2]) { swept.push([el, "color", el.style.getPropertyValue("color"), el.style.getPropertyPriority("color")]); el.style.setProperty("color", x[2], "important"); } });
+      if (x[2]) { swept.push([el, "color", el.style.getPropertyValue("color"), el.style.getPropertyPriority("color")]); el.style.setProperty("color", x[2], "important"); }
+      if (x[3]) { swept.push([el, "background-image", el.style.getPropertyValue("background-image"), el.style.getPropertyPriority("background-image")]); el.style.setProperty("background-image", x[3], "important"); } });
+    if (pq.length) { var ss = pseudoSheet(); ss.textContent += pq.join("\n"); pq = []; }
+  }
+  // (a gradient with a light colour in it, written dark; null: none, or nothing light in it)
+  function lightG(v) { if (!v || v === "none" || !/gradient\(/i.test(v)) return null; var m = mapG(v); return m && m !== v ? m : null; }
+  var pq = [], pN = 0, pEl = null;
+  function pseudoSheet() { if (!pEl || !pEl.isConnected) { pEl = document.createElement("style"); pEl.id = "vos-look-pseudo"; (document.head || document.documentElement).appendChild(pEl); } return pEl; }
+  function pseudoRule(el, pn, g, b) {
+    var id = el.getAttribute("data-vos-ps"); if (!id) { id = String(++pN); el.setAttribute("data-vos-ps", id); }
+    pq.push('[data-vos-ps="' + id + '"]' + pn + "{" + (g ? "background-image:" + g + " !important;" : "") + (b ? "background-color:" + b + " !important;" : "") + "}");
   }
   var lT = 0;
   function later() { if (lT) return; lT = setTimeout(function () { lT = 0; idle(function () { if (gen) { build(); inline(); sweep("input,textarea,select,button"); frames(); leftLight(); mailRedo(); } }); }, 400); }
@@ -475,6 +494,7 @@
     [].slice.call(document.querySelectorAll("img,picture,video")).forEach(function (im) { im.__vosF = 0; });
     inl.concat(swept).forEach(function (x) { try { x[0].style.setProperty(x[1], x[2], x[3]); x[0].__vosInl = null; x[0].__vosSw = 0; } catch (e) {} });
     inl = []; swept = [];
+    if (pEl) { pEl.remove(); pEl = null; } pq = []; [].forEach.call(document.querySelectorAll("[data-vos-ps]"), function (e) { e.removeAttribute("data-vos-ps"); });
   }
   var lumOf = function (c) { var m = (String(c).match(/[\d.]+/g) || []).map(Number); return m.length < 3 || (m.length > 3 && m[3] < 0.5) ? null : 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
   function pageLum() {                                           // how the site itself draws its page (without the written dark)

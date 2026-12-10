@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.520 (2026-12-10)
+- **Claude for Vivaldi:** updates itself, on Mac and Windows: Vivaldi saves the new Claude straight into its folder (no zip, no Unzip Line, nothing to run). Update in Settings is one click.
+- **Dark mode:** white fades and dividers on sites like Amazon turn dark too.
+
 ## 1.0.519 (2026-12-10)
 - **AI popups:** closing is smooth: the bubble shrinks back into its arrow, the window into its icon. The red button animates too.
 
