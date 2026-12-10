@@ -3998,14 +3998,14 @@
     const re = /[\\/](\d+(?:\.\d+)+)[\\/][Rr]esources[\\/]vivaldi[\\/]window\.html$/, vers = [];
     for (const f of all || []) { const m = String(f).match(re); if (m) vers.push({ v: m[1], page: String(f) }); }
     if (!vers.length) return { done: 0, why: "no Vivaldi folders" };
-    const withB = [];
-    for (const x of vers) { x.html = await mcall("readFileToText", x.page).catch(() => ""); x.has = /src="custom-0-live\.js"/.test(x.html || ""); if (x.has) withB.push(x.v); }
+    const withB = [];                                                        // (Bento OS in it: any custom- script - the all-in-one install has one)
+    for (const x of vers) { x.html = await mcall("readFileToText", x.page).catch(() => ""); x.has = /src="custom-[^"]+\.js"/.test(x.html || ""); if (x.has) withB.push(x.v); }
     const top = withB.sort((a, b) => verKey(b) < verKey(a) ? -1 : 1)[0] || "0";
     const todo = vers.filter(x => !x.has && x.html && verKey(x.v) > verKey(top));
     if (!todo.length) return { done: 0, why: "nothing new" };
     // Bento OS's files, as this Vivaldi has them now (live updates included)
     const names = [...document.querySelectorAll('script[src^="custom-"]')].map(s => s.getAttribute("src"));
-    if (!names.includes("custom-0-live.js")) return { done: 0, why: "this Vivaldi has no Bento OS" };
+    if (!names.length) return { done: 0, why: "this Vivaldi has no Bento OS" };
     const files = new Map();
     for (const n of names.concat("custom-vivaldi-os-page-look.js", "custom-launchpad-seed.js")) {
       if (files.has(n)) continue;

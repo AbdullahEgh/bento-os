@@ -4,6 +4,9 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.522 (2026-12-10)
+- **Vivaldi updates (Windows):** keeping Bento OS through an update works with the Command Prompt install too.
+
 ## 1.0.521 (2026-12-10)
 - **Vivaldi updates (Windows):** Bento OS puts itself into Vivaldi's update before the restart, so it is still there after it; on PCs that can't run the installer too.
 - **Windows icon:** Bento OS's icon fills its square like other Windows icons (it looked small).
