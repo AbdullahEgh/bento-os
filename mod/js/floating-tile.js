@@ -432,6 +432,7 @@ window.vosBeat = window.vosBeat || (() => {
   const tabIdOf = id => { const n = Number(id); return Number.isFinite(n) && n > 0 ? n : null; };
   const raisedAt = new Map();                      // window -> when it last came to the front
   let focusInAt = 0;                                // when the keyboard focus last went into a window (a click there)
+  let clickInAt = 0;                                // 1.0.518: when a real click in a page was last told (page-look.js)
   const raise = id => { const was = zOrder[zOrder.length - 1] === id; zOrder = zOrder.filter(z => z !== id); zOrder.push(id); raisedAt.set(id, Date.now()); if (!was) dispatchEvent(new CustomEvent("vos-raise", { detail: id })); };   // 1.0.491: (Settings goes behind a window brought to the front)
   const vivaldiClose = page => { const b = $$(".mosaic-tile .controls > button", page); return b[b.length - 1]; };
   const topWindow = except => [...zOrder].reverse().find(z => z !== except && floating.has(z) && !minimized.has(z) && pageOf(z) && !awayWs(z));
@@ -1542,6 +1543,40 @@ window.vosBeat = window.vosBeat || (() => {
       setTimeout(done, 2500);
     });
   }
+  /* 1.0.518: A PANE CLOSED IN A SPLIT WINDOW, NO BLINK - Vivaldi draws the other panes anew (their pages blank a moment: it
+     looked like a reload). A picture of each, all at once, held over it (following it as it grows) until Vivaldi has drawn
+     it again and it is still; then it fades */
+  const paneWv = m => pageOf(m)?.querySelector("webview");
+  const paneBox = m => { const pg = pageOf(m); return (pg?.querySelector("webview") || pg)?.getBoundingClientRect(); };
+  function paneHold(stay) {
+    if (calm.matches) return null;
+    stay = stay.filter(m => pageOf(m)); if (!stay.length) return null;
+    const olds = stay.map(paneBox);
+    return Promise.all(olds.map(r => r && r.width >= 40 && r.height >= 40 ? zoomShot(r) : null)).then(ims => () => {
+      const b = browserEl(), wv0 = stay.map(paneWv), par0 = wv0.map(w => w?.parentElement), cover = [];
+      const fit = (c, l) => Object.assign(c.style, { left: l.left + "px", top: l.top + "px", width: l.width + "px", height: l.height + "px" });
+      ims.forEach((im, i) => { if (!im || !b) return; const c = document.createElement("div"); c.className = "vos-grow-photo";
+        c.style.cssText = "position:fixed;z-index:2147480000;overflow:hidden;pointer-events:none;"; fit(c, olds[i]);
+        im.style.setProperty("position", "absolute", "important"); c.appendChild(im); b.appendChild(c); cover[i] = c; });
+      if (!cover.some(Boolean)) return;
+      const t0 = performance.now(); let prev = "", calmN = 0, ended = false, freshAt = 0;
+      const end = () => { if (ended) return; ended = true;
+        cover.forEach(c => c?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => c.remove()));
+        setTimeout(() => cover.forEach(c => c?.remove()), 900); };
+      const step = () => {
+        if (ended) return;
+        const rs = stay.map(paneBox); rs.forEach((l, i) => { if (cover[i] && l && l.width > 20 && l.height > 20) fit(cover[i], l); });
+        const key = rs.map(l => l ? [l.left, l.top, l.width, l.height].map(Math.round).join() : "").join(";");
+        calmN = key === prev ? calmN + 1 : 0; prev = key;
+        const fresh = stay.every((m, i) => { const w = paneWv(m); return !w || w !== wv0[i] || w.parentElement !== par0[i]; });
+        if (fresh && !freshAt) freshAt = performance.now();
+        const dt = performance.now() - t0;
+        if ((freshAt && calmN >= 3 && performance.now() - freshAt > 140) || (dt > 900 && calmN >= 6) || dt > 2200) return end();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
   /* 1.0.440: A NEW SPLIT, NO BLINK - Vivaldi draws every pane of a split anew when one joins (blank for ~0.1 s: it looked
      like a reload). A picture of each page just before (its own, ~15 ms): each pane shows it until it is drawn again, and
      the app that joins glides from where it was into its place. */
@@ -1557,29 +1592,33 @@ window.vosBeat = window.vosBeat || (() => {
     const box = m => { const pg = pageOf(m); return (pg?.querySelector("webview") || pg)?.getBoundingClientRect(); };   // (the page itself, not its title bar)
     const olds = new Map(ids.map(m => [m, box(m)]));
     const shots = new Map();
-    for (const m of ids) {                                            // (Vivaldi allows a couple a second: the ones that join first)
-      const f = olds.get(m); if (!f || f.width < 40 || f.height < 40) continue;
-      const u = await pageShot(wvOf(m)); if (u) shots.set(m, u);
-    }
+    // 1.0.518: every pane's picture at once (Vivaldi's own window picture - its page pictures came a couple a second, so in
+    // a split of three or more the last panes had none and blinked)
+    const ims = await Promise.all(ids.map(m => { const f = olds.get(m); return f && f.width >= 40 && f.height >= 40 ? zoomShot(f) : null; }));
+    ids.forEach((m, i) => { if (ims[i]) shots.set(m, ims[i]); });
+    for (const m of ids) if (!shots.has(m)) { const f = olds.get(m); if (!f || f.width < 40 || f.height < 40) continue; const u = await pageShot(wvOf(m)); if (u) shots.set(m, u); }
     if (!shots.size) return null;
+    const wv0 = new Map(ids.map(m => [m, wvOf(m)])), par0 = new Map(ids.map(m => [m, wvOf(m)?.parentElement]));
     return () => {
       const t0 = performance.now(), covers = new Map();
       const key = () => ids.map(m => { const r = box(m); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ""; }).join(";");
-      const start = key(); let prev = start, calmN = 0, done = false;
+      const start = key(); let prev = start, calmN = 0, done = false, freshAt = 0;
       const fit = (c, l) => Object.assign(c.style, { left: l.left + "px", top: l.top + "px", width: l.width + "px", height: l.height + "px" });
       const end = () => { if (done) return; done = true;
         setTimeout(() => covers.forEach(c => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => c.remove())), 110);
         setTimeout(() => covers.forEach(c => c.remove()), 1200); };
       const step = () => {                                            // from the first frame the panes moved: each covered by its own
         const now = key(), moved = now !== start, pgs = ids.map(pageOf);    //  page, following it until it is still (Vivaldi first lays a
-        if (moved && pgs.every(pg => pg && isTiled(pg))) {                  //  new split out over the whole screen, then it goes in its window)
+        const ready = moved && pgs.every(pg => pg && isTiled(pg));          //  new split out over the whole screen, then it goes in its window)
+        { // 1.0.518: the panes already there are covered from the first frame (Vivaldi draws them anew in the same frame they move)
           const b = browserEl();
-          ids.forEach(m => {
+          ids.forEach(m => { if (!ready && m === String(src)) return;
             const u = shots.get(m), f = olds.get(m), l = box(m); if (!u || !l || l.width < 40 || l.height < 40) return;
             let c = covers.get(m);
             if (!c) {
               c = document.createElement("div"); c.className = "vos-split-cover";
-              c.style.cssText = `position:fixed;z-index:2147479000;pointer-events:none;overflow:hidden;background:#fff url("${u}") 0 0 / ${f.width}px ${f.height}px no-repeat;`;
+              if (typeof u === "string") c.style.cssText = `position:fixed;z-index:2147479000;pointer-events:none;overflow:hidden;background:#fff url("${u}") 0 0 / ${f.width}px ${f.height}px no-repeat;`;
+              else { c.style.cssText = "position:fixed;z-index:2147479000;pointer-events:none;overflow:hidden;background:#fff;"; u.style.setProperty("position", "absolute", "important"); c.appendChild(u); }
               b.appendChild(c); covers.set(m, c);
               if (m === String(src)) {                                 // the one that joins: a short glide in, from the side it came from
                 const dx = f.left + f.width / 2 - (l.left + l.width / 2), dy = f.top + f.height / 2 - (l.top + l.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(36, d) / d;
@@ -1588,13 +1627,16 @@ window.vosBeat = window.vosBeat || (() => {
             }
             fit(c, l);
           });
-          calmN = now === prev ? calmN + 1 : 0;
+          if (moved) calmN = now === prev ? calmN + 1 : 0;
         }
         prev = now;
-        if (calmN >= 2 || performance.now() - t0 > 900) return end();
+        // 1.0.518: not before each pane is drawn anew (Vivaldi can draw them twice as one joins): still, then a moment
+        const fresh = covers.size && [...covers.keys()].every(m => { const w = wvOf(m); return !w || w !== wv0.get(m) || w.parentElement !== par0.get(m); });
+        if (fresh && !freshAt) freshAt = performance.now();
+        if ((calmN >= 2 && (freshAt ? performance.now() - freshAt > 140 : performance.now() - t0 > 600)) || performance.now() - t0 > 1500) return end();
         requestAnimationFrame(step);
       };
-      requestAnimationFrame(step);
+      step();                                                         // (1.0.518: at once - before Vivaldi's own add draws)
     };
   }
   let zooming = false;
@@ -2037,7 +2079,9 @@ window.vosBeat = window.vosBeat || (() => {
       if (!has.length) await S.registerContentScripts([{ id: "vos-look", matches: ["<all_urls>"], js: [file], runAt: "document_start", world: "MAIN", allFrames: true, persistAcrossSessions: true }]);
       // 1.0.425: the same file on the extension's side of each page too - there it only tells Bento of a click (a window behind comes up)
       const hasC = await S.getRegisteredContentScripts({ ids: ["vos-click"] }).catch(() => []);
-      if (!hasC.length) await S.registerContentScripts([{ id: "vos-click", matches: ["<all_urls>"], js: [file], runAt: "document_start", world: "ISOLATED", allFrames: true, persistAcrossSessions: true }]).catch(() => {});
+      // 1.0.518: made again at each start (one kept from an older copy could be stale, and a click in a page behind then did nothing)
+      if (hasC.length) await S.unregisterContentScripts({ ids: ["vos-click"] }).catch(() => {});
+      await S.registerContentScripts([{ id: "vos-click", matches: ["<all_urls>"], js: [file], runAt: "document_start", world: "ISOLATED", allFrames: true, persistAcrossSessions: true }]).catch(e => console.warn("Bento OS: click in a page", e));
       lookLive = true;
       // 1.0.303: pages Vivaldi restored before the page-start script was in place (right after a start) get it: one in a
       // window with a look of its own is opened again once (its app picks its look as it starts); any other gets it loaded in
@@ -2772,9 +2816,9 @@ window.vosBeat = window.vosBeat || (() => {
         focusTry = { id: wid, at: Date.now() };
         const hovered = (hover && Date.now() - hover.t < 1500 && (hover.id === wid || winOf(hover.id) === wid)) ||
                         (window.__ftQuietTint != null && (window.__ftQuietTint === wid || winOf(window.__ftQuietTint) === wid));
-        if (hovered) return unfocusPage();                           // only hovered: the focus goes back (the next click is heard)
+        if (hovered && Date.now() - clickInAt > 400) return unfocusPage();   // only hovered: the focus goes back (the next click is heard)
         const fr = topWindow(null);                                  // the front one came AFTER the focus went there (a new tab - also one
-        if (fr && (raisedAt.get(fr) || 0) > focusInAt) return unfocusPage();   // opened in the background): it stays in front; the focus goes
+        if (fr && (raisedAt.get(fr) || 0) > focusInAt && Date.now() - clickInAt > 400) return unfocusPage();   // opened in the background): it stays in front; the focus goes
         raise(wid); activate(groupFloat.has(wid) && inner ? inner : wid); render();   // a click in it (its focus event comes a moment later): it comes up
       }, 0);
     }
@@ -3293,7 +3337,7 @@ window.vosBeat = window.vosBeat || (() => {
     try {
       if (action === "close") {
         const wasFloating = floating.has(id);
-        const grow = tiled && !winOf(id) ? paneGrow(id, page) : null;   // 1.0.438: a full-screen split's pane: the others grow into its place
+        const grow = tiled && !winOf(id) ? paneGrow(id, page) : tiled ? paneHold(membersOf(page).filter(m => m !== id)) : null;   // 1.0.518: a split window's pane: the others held (no blink); 1.0.438: a full-screen split's pane: the others grow into its place
         fade = await animateOut(el, "close");                       // stays invisible (fill) until removed
         if (closingPip) { const w = closingPip; closingPip = null; const ps = pip.filter(p => p !== w).map(p => targetOf(pageOf(p))); if (pipOff(w)) flip(ps, () => render()); }   // gone: the others close up
         if (wasFloating) {
@@ -6716,9 +6760,7 @@ window.vosBeat = window.vosBeat || (() => {
   function newDesk(list, stay, name) {
     const api = vivWs();
     if (!api) return null;
-    const names = new Set(list.map(w => w.name));
-    let n = list.length + 1;
-    while (!name || names.has(name)) name = "Desktop " + n++;
+    if (!name) name = "Desktop";                                     // 1.0.518: no number in a new desktop's name
     const before = new Set(list.map(w => String(w.id)));
     const find = async tries => {
       for (let i = 0; i < tries; i++) {
@@ -6943,9 +6985,7 @@ window.vosBeat = window.vosBeat || (() => {
     try { pages = store?.getPages(wid)?.filter(p => ids.includes(String(p.id))); } catch (e) { pages = null; }
     ntrace("start", { id: key, api: !!api, store: !!store, pages: pages?.size ?? null });
     if (api && pages && pages.size && typeof api.addWorkspace === "function") {
-      const names = new Set(list.map(w => w.name));
-      let n = list.length + 1, name;
-      do { name = "Desktop " + n++; } while (names.has(name));
+      const name = "Desktop";                                       // 1.0.518: no number in a new desktop's name
       await handOver(ids, curWs());                                  // you stay here while it moves (no jump)
       let ws;
       try { ws = await api.addWorkspace(name, undefined, undefined, pages, true); }   // 1. the desktop + 2. the move (Vivaldi's own)
@@ -9109,6 +9149,13 @@ window.vosBeat = window.vosBeat || (() => {
     run();
   }
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) if (!wv.__vosOwaHook) owaHook(wv); });
+  /* 1.0.518: the click file, in every page as it loads - Vivaldi never runs the registered copy in its pages (only pages open
+     at the start got it, by hand), so a click in a page opened later did not bring its window up */
+  const clickHook = wv => { if (wv.__vosClickHook) return; wv.__vosClickHook = true;
+    const go = () => { const tabId = tabOfWv(wv); if (!tabId || !chrome.scripting?.executeScript) return;
+      chrome.scripting.executeScript({ target: { tabId, allFrames: true }, world: "ISOLATED", injectImmediately: true, files: ["custom-vivaldi-os-page-look.js"] }).catch(() => {}); };
+    wv.addEventListener("loadcommit", e => { if (e.isTopLevel) setTimeout(go, 0); }); wv.addEventListener("contentload", go); go(); };
+  (window.vosBeat || (f => setInterval(f, 2500)))(() => { for (const wv of document.querySelectorAll("#webpage-stack webview")) clickHook(wv); });
   /* 1.0.425: A CLICK IN A WINDOW BEHIND ANOTHER brings it to the front - the page-start file, on the extension's own side of
      each page, sends each real click here as a message (with the tab it came from); before, only the keyboard focus moving
      there was heard, and a click soon after the pointer arrived was taken for a hover and ignored (it took a second click) */
@@ -9120,7 +9167,7 @@ window.vosBeat = window.vosBeat || (() => {
     const w = winOf(pid); if (!w || !floating.has(w) || minimized.has(w) || awayWs(w)) return;
     const want = groupFloat.has(w) ? pid : w;
     if (zOrder[zOrder.length - 1] === w && activePage()?.dataset.id === want) return;   // (already the front one)
-    hover = null; focusInAt = Date.now();
+    hover = null; noRaise = null; window.__ftQuietTint = null; focusInAt = clickInAt = Date.now();   // (1.0.518: nothing after it takes it for a hover)
     activate(want);
     if (zOrder[zOrder.length - 1] !== w) raise(w);
     render();
@@ -9536,7 +9583,7 @@ window.vosBeat = window.vosBeat || (() => {
     const id = win.dataset.ftFloat;
     const inner = e.target.closest?.(".webpageview[data-id]")?.dataset.id;
     const want = groupFloat.has(id) && inner ? inner : id;
-    const own = hover && hover.id === want &&
+    const own = hover && hover.id === want && Date.now() - clickInAt > 150 &&
       (hover.landed ? Date.now() - hover.landed < 60 : Date.now() - hover.t < 120);   // (narrow: a quick real click is never mistaken for it)
     if (own) {                                                      // Vivaldi's own focus after a hover:
       hover = null;                                                 // give it back right away, so the
@@ -10160,19 +10207,26 @@ function vosChatPopup(K) {
   } catch (e) {} };
   const grayTitle = () => !K.look ? "Page size (now " + Math.round(zoom * 100) + "%)" : "Click: " + (lookNow() === "dark" ? "light" : "dark") + " - hold: page size (now " + Math.round(zoom * 100) + "%)";
   const grayMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="gray"]'); if (g) { g.title = grayTitle(); g.toggleAttribute("data-small", zoom !== 1); g.dataset.look = lookNow(); } };
-  function tellLook(fade) { for (const f of frames.values()) lookFrame(f, fade); grayMark(); bubLook(); }
+  function tellLook(fade) { for (const f of frames.values()) lookFrame(f, fade); grayMark(); bubLook(fade); }
   // 1.0.516: the bubble's arrow wears the chat's own look (the gray button too) - the colour of the chat page where the arrow
   // meets it, read from the page once it has its look; till then light or dark (data-look)
-  function bubLook() {
-    if (!win) return; if (win.dataset.look !== lookNow()) win.style.removeProperty("--vos-bub-bg"); win.dataset.look = lookNow();   // (the colour read again for the new look)
-    for (const ms of [120, 520, 1100]) setTimeout(() => { try {
+  // 1.0.518: with a fade the arrow keeps its colour till the page starts its own fade (120 ms), then fades with it (CSS .33s)
+  function bubLook(fade) {
+    if (!win) return; const t = lookNow();
+    if (win.dataset.look !== t) {
+      if (fade && win.dataset.mode === "bubble") { const w0 = win, cur = getComputedStyle(w0, "::before").backgroundColor; if (cur && cur !== "rgba(0, 0, 0, 0)") w0.style.setProperty("--vos-bub-bg", cur);
+        clearTimeout(w0.__vosLookT); w0.__vosLookT = setTimeout(() => { w0.dataset.look = lookNow(); }, 120);
+        clearTimeout(w0.__vosLookT2); w0.__vosLookT2 = setTimeout(() => { if (w0.__vosBubRead !== t) w0.style.removeProperty("--vos-bub-bg"); }, 1300); w0.__vosBubRead = "";
+      } else { win.style.removeProperty("--vos-bub-bg"); win.dataset.look = t; }   // (the colour read again for the new look)
+    }
+    for (const ms of [140, 520, 1100]) setTimeout(() => { try {
       const f = win?.querySelector(".vos-chat-frame[data-on]"); if (!f || typeof f.executeScript !== "function") return;
       const fx = Math.min(0.95, Math.max(0.05, (parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2) / (win.offsetWidth || 1))), up = win.dataset.side === "above";
       f.executeScript({ code: `(() => { let e = document.elementFromPoint(Math.round(innerWidth * ${fx}), ${up} ? innerHeight - 3 : 3);
         while (e) { const c = getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/rgba\([^)]*, 0\)$/.test(c)) return c; e = e.parentElement; }
         return getComputedStyle(document.body || document.documentElement).backgroundColor; })()` }, res => {
         void chrome.runtime.lastError; const c = res?.[0];
-        if (win && typeof c === "string" && /^rgba?\(/.test(c) && !/, 0\)$/.test(c)) win.style.setProperty("--vos-bub-bg", c); });
+        if (win && typeof c === "string" && /^rgba?\(/.test(c) && !/, 0\)$/.test(c)) { win.style.setProperty("--vos-bub-bg", c); win.__vosBubRead = lookNow(); } });
     } catch (e) {} }, ms);
   }
   (function watchLook() { const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000); let was = lookNow(); new MutationObserver(() => { if (!chatLook && lookNow() !== was) { was = lookNow(); tellLook(true); } }).observe(b, { attributes: true, attributeFilter: ["class"] }); })();

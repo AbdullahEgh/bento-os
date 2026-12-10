@@ -3719,7 +3719,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.516";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.518";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
   // 1.0.504: the AI popups' glow, as Settings > Claude / ChatGPT > Glow says (on unless turned off), in every window at once

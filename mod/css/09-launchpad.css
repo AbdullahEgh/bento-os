@@ -1865,17 +1865,17 @@
 /* 1.0.454: every edge and corner sizes it, as a window's (double-click an edge: the first size) */
 /* 1.0.504: the AI popups' inner glow, in the AI's colour - Claude orange, ChatGPT blue: bright as it opens, then calm (1.0.506: it stays)
    Over the chat, never takes a click. Settings > Claude / ChatGPT > Glow off: none */
-#browser > .vos-chatwin > .vos-chat-box::after { content: "" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important; border-radius: inherit !important; pointer-events: none !important; opacity: .42;   /* 1.0.506: calm after its bright start - it stays */
-  box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .6), inset 0 0 18px 2px rgb(var(--vos-ai-glow) / .55), inset 0 0 56px 10px rgb(var(--vos-ai-glow) / .25) !important; }
-#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 20px 3px rgb(var(--vos-ai-glow) / .7), inset 0 0 60px 12px rgb(var(--vos-ai-glow) / .32) !important; }
+#browser > .vos-chatwin > .vos-chat-box::after { content: "" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important; border-radius: inherit !important; pointer-events: none !important; opacity: .24;   /* 1.0.518: gentler (was .42); 1.0.506: calm after its bright start - it stays */
+  box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .6), inset 0 0 12px 1px rgb(var(--vos-ai-glow) / .45), inset 0 0 36px 4px rgb(var(--vos-ai-glow) / .18) !important; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 14px 1px rgb(var(--vos-ai-glow) / .55), inset 0 0 40px 5px rgb(var(--vos-ai-glow) / .22) !important; }
 #browser > .vos-chatwin[data-glow] > .vos-chat-box::after { animation: vos-ai-glow 2.2s ease-out both; }
-@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: 1; } 45% { opacity: 1; } 100% { opacity: .42; } }
+@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: .7; } 45% { opacity: .7; } 100% { opacity: .24; } }
 #browser > .vos-chatwin > .vos-chat-grip[data-off] { display: none !important; }   /* 1.0.506: pinned: only its inner edges size it */
 #browser > .vos-chatwin:not([data-dock=""])[data-dock] { --vos-caret: 50%; }
 #browser > .vos-chatwin[data-ai="vosclaude"] { --vos-ai-glow: 217 119 87; }
 #browser > .vos-chatwin[data-ai="vosgpt"] { --vos-ai-glow: 59 130 246; }
 #browser[data-ai-noglow] > .vos-chatwin > .vos-chat-box::after { display: none !important; }   /* Settings > Glow off */
-#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 16px 2px rgb(var(--vos-ai-glow) / .6), inset 0 0 50px 8px rgb(var(--vos-ai-glow) / .26) !important; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 12px 1px rgb(var(--vos-ai-glow) / .5), inset 0 0 36px 4px rgb(var(--vos-ai-glow) / .2) !important; }
 #browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="n"], [data-edge="s"]) { left: 14px !important; right: 14px !important; height: 8px !important; cursor: ns-resize !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="e"], [data-edge="w"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
@@ -2080,16 +2080,19 @@
 #browser > .vos-chatwin[data-mode="bubble"] > .vos-chat-box::after { display: none !important; }
 #browser > .vos-chatwin > .vos-chat-glow .g-fill { fill: #fff; }
 #browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-fill { fill: #1f1f21; }
-#browser > .vos-chatwin > .vos-chat-glow .g-on { opacity: .42; }
+#browser > .vos-chatwin > .vos-chat-glow .g-on { opacity: .24; }   /* 1.0.518: gentler */
 #browser > .vos-chatwin[data-glow] > .vos-chat-glow .g-on { animation: vos-ai-glow 2.2s ease-out both; }
 #browser > .vos-chatwin > .vos-chat-glow path[data-d] { fill: none; stroke: rgb(var(--vos-ai-glow)); }
 #browser > .vos-chatwin > .vos-chat-glow .g-edge { stroke-width: 2; stroke-opacity: .6; }
-#browser > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 36; stroke-opacity: .55; }
-#browser > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 112; stroke-opacity: .25; }
+#browser > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 24; stroke-opacity: .45; }
+#browser > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 72; stroke-opacity: .18; }
 #browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-edge { stroke-opacity: .8; }
-#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 40; stroke-opacity: .7; }
-#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 120; stroke-opacity: .32; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-soft { stroke-width: 28; stroke-opacity: .55; }
+#browser.theme-dark > .vos-chatwin > .vos-chat-glow .g-wide { stroke-width: 80; stroke-opacity: .22; }
 #browser[data-ai-noglow] > .vos-chatwin > .vos-chat-glow .g-on { display: none !important; }
+/* 1.0.518: light / dark: the arrow changes with the chat page (same fade), not before it */
+#browser > .vos-chatwin[data-mode="bubble"]::before { transition: background-color .33s ease, box-shadow .33s ease !important; }
+#browser > .vos-chatwin > .vos-chat-glow .g-fill { transition: fill .33s ease; }
 /* 1.0.514: the AI's answer while its chat is away - a message bubble out of its icon (a click opens the chat) */
 #browser #vos-ai-say { position: fixed !important; z-index: 2147483000 !important; max-width: 340px !important; padding: 10px 14px !important; border-radius: 16px !important; cursor: pointer !important;
   background: #fff !important; color: #1d1d1f !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22) !important;

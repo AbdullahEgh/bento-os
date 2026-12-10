@@ -4,6 +4,15 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.518 (2026-12-10)
+- **Windows:** a click anywhere in a window behind another brings it to the front.
+- **Split view:** adding or closing a pane no longer makes the other panes blink.
+- **Dark mode:** design apps (Figma, Framer, Canva…) and apps with their own dark mode (ChatGPT, Claude, GitHub…) keep their own look.
+- **Title bars:** no line under them.
+- **AI popup:** a gentler glow; in light / dark the arrow changes with the chat.
+- **Desktops:** new desktops have no number.
+- **Claude:** its "working here" notch stays, the orange border round the page is gone; no more errors after an update.
+
 ## 1.0.517 (2026-12-09)
 - **AI bubble:** one glow round the bubble and its arrow; the arrow follows the chat's light / dark; the grab bar shows at the top edge only.
 

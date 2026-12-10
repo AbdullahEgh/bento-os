@@ -14,9 +14,21 @@
   // it had put in open pages call it on: "Extension context invalidated", each time. Those calls are let go quietly
   if (!globalThis.chrome?.tabs && globalThis.chrome?.runtime?.id && typeof addEventListener === "function" && !globalThis.__vosCsQuiet) {
     globalThis.__vosCsQuiet = true;
-    const gone = r => /Extension context invalidated/i.test(String(r?.message || r || ""));
+    // 1.0.518: also the calls made once the extension is gone - chrome.runtime is then undefined ("reading 'sendMessage'")
+    const R = globalThis.chrome, dead = () => { try { return !R?.runtime?.id; } catch (e) { return true; } };
+    const gone = r => { const m = String(r?.message || r || ""); return /Extension context invalidated/i.test(m)
+      || (dead() && /Cannot read propert(y|ies) of undefined \(reading '(sendMessage|connect|getURL|id|onMessage|lastError|runtime|storage)'\)/i.test(m)); };
     addEventListener("unhandledrejection", e => { if (gone(e.reason)) e.preventDefault(); });
     addEventListener("error", e => { if (gone(e.error || e.message)) e.preventDefault(); });
+    // 1.0.518: CLAUDE WORKING IN A PAGE - its "Claude is working here" notch stays, its orange border round the page goes (it
+    // drew over the page's own edges). The border lives in a closed shadow root made by Claude's page script (this same
+    // world): each one it makes gets this style too
+    try { const as0 = Element.prototype.attachShadow, G = "#claude-agent-glow-border#claude-agent-glow-border";
+      const css = `${G} > #claude-agent-glow-border-inner#claude-agent-glow-border-inner { box-shadow: none !important; border: 0 !important; animation: none !important; }
+        ${G}::after, ${G}[data-tag]::after { content: none !important; display: none !important; box-shadow: none !important; }`;
+      Element.prototype.attachShadow = function (init) { const r = as0.call(this, init);
+        try { const st = document.createElement("style"); st.textContent = css; r.appendChild(st); } catch (e) {} return r; };
+    } catch (e) {}
     return;
   }
   if (!globalThis.chrome?.tabs || globalThis.__vosTabGroups) return;
@@ -270,7 +282,7 @@
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.516";
+  const SHIM_V = "1.0.518";
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)

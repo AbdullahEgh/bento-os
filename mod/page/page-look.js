@@ -198,6 +198,11 @@
   var nfetch = W.fetch && W.fetch.bind(W);                       // 1.0.340: the browser's own fetch (taken before the site's scripts can wrap it)
   var gen = null, genT = 0, genObs = null, genWatch = null, inl = [], swept = [], far = {}, probe = null, pc = {};
   var want = function () { return answer("(prefers-color-scheme: dark)"); };
+  /* 1.0.518: APPS WITH A LOOK OF THEIR OWN KEEP IT - design apps (Figma, Framer, Canva...: written dark recoloured the work
+     itself) and apps with their own dark mode (ChatGPT, Claude, GitHub...: written dark over theirs left light patches -
+     ChatGPT's top fade). They follow the browser's light / dark (their "system" setting) or their own choice; never written */
+  var APPS = /(^|[.\/\s])(figma\.com|framer\.com|framer\.website|framercanvas\.com|framerusercontent\.com|canva\.com|miro\.com|excalidraw\.com|photopea\.com|tldraw\.com|whimsical\.com|penpot\.app|diagrams\.net|draw\.io|spline\.design|rive\.app|lucid\.app|kittl\.com|pixlr\.com|webflow\.com|adobe\.com|express\.adobe\.com|sketch\.com|zeplin\.io|uizard\.io|lovable\.dev|v0\.dev|chatgpt\.com|chat\.openai\.com|openai\.com|claude\.ai|gemini\.google\.com|aistudio\.google\.com|perplexity\.ai|grok\.com|copilot\.microsoft\.com|github\.com|notion\.so|linear\.app|slack\.com|discord\.com|youtube\.com|x\.com|reddit\.com|vercel\.com)(?=$|[:\/\s])/i;
+  var designApp = function () { var h = location.hostname; try { var ao = location.ancestorOrigins; if (ao) h += " " + [].join.call(ao, " "); } catch (e) {} return APPS.test(h); };
   function rgbOf(c) {                                            // any CSS colour -> [r, g, b, a] (null: not a plain colour)
     if (!c || /var\(|currentcolor|inherit|initial|unset|transparent|none/i.test(c)) return null;
     if (c in pc) return pc[c];
@@ -511,7 +516,12 @@
         else if (THEMEISH.test(sel)) { var fw = false; for (var k = 0; k < SWITCHES.length; k++) if (SWITCHES[k][0].test(sel)) { fw = true; break; } if (!fw) themed++; } }
       if (r.cssRules) walk(r.cssRules, dk); } };
     for (var i = 0; i < D.styleSheets.length; i++) { var sh = D.styleSheets[i], l = null; try { l = sh.cssRules; } catch (e) { l = far[sh.href] && far[sh.href].cssRules; } if (l) walk(l, false); }
-    return (ownVal = themed >= 12 || media >= 12);
+    // 1.0.518: its sheets made in script count too (not the written dark one), and a page that says it has a dark scheme
+    try { (D.adoptedStyleSheets || []).forEach(function (x) { if (x !== gen) try { walk(x.cssRules, false); } catch (e) {} }); } catch (e) {}
+    var meta = D.querySelector("meta[name='color-scheme']"), mv = "";
+    if (meta) { mv = meta.content || ""; try { var la = W.__vosLook && W.__vosLook.attrs; if (la) for (var j = 0; j < la.length; j++) if (la[j][0] === meta) { mv = la[j][2] || ""; break; } } catch (e) {} }
+    if (/dark/i.test(mv)) return (ownVal = true);
+    return (ownVal = themed >= 12 || media >= 6);
   }
   function findSwitch() {
     var found = null, n = 0;
@@ -556,7 +566,7 @@
     clearTimeout(genT); genT = 0;
     if (!/html/i.test(document.contentType || "")) return;
     if (W !== W.top && (innerWidth < 200 || innerHeight < 120)) return;   // 1.0.340: a tiny frame (an ad, a tracker): nothing to judge
-    if (!want()) { mailOff(); if (mObs) { mObs.disconnect(); mObs = null; } swOff(); swTried = false; return genOff(); }
+    if (!want() || designApp()) { mailOff(); if (mObs) { mObs.disconnect(); mObs = null; } swOff(); swTried = false; return genOff(); }   // (1.0.518: a design app: never written dark)
     mailWatch(); mailSoon();
     if (siteSw && gen) return;
     if (siteSw) return;                                            // (the site's own dark design is on - with written dark for what it leaves light)
