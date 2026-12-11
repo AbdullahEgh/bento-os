@@ -1869,7 +1869,7 @@
   box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .6), inset 0 0 12px 1px rgb(var(--vos-ai-glow) / .45), inset 0 0 36px 4px rgb(var(--vos-ai-glow) / .18) !important; }
 #browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 14px 1px rgb(var(--vos-ai-glow) / .55), inset 0 0 40px 5px rgb(var(--vos-ai-glow) / .22) !important; }
 #browser > .vos-chatwin[data-glow] > .vos-chat-box::after { animation: vos-ai-glow 2.2s ease-out both; }
-@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: .7; } 45% { opacity: .7; } 100% { opacity: .24; } }
+@keyframes vos-ai-glow { 0% { opacity: 0; } 18% { opacity: .38; } 45% { opacity: .38; } 100% { opacity: .24; } }   /* 1.0.524: a softer start (was .7) */
 #browser > .vos-chatwin > .vos-chat-grip[data-off] { display: none !important; }   /* 1.0.506: pinned: only its inner edges size it */
 #browser > .vos-chatwin:not([data-dock=""])[data-dock] { --vos-caret: 50%; }
 #browser > .vos-chatwin[data-ai="vosclaude"] { --vos-ai-glow: 217 119 87; }
@@ -2109,3 +2109,6 @@
 /* 1.0.523: the update's percentage, at the end of its title line */
 #browser .vos-upd .vos-upd-title[data-pct]::after { content: attr(data-pct); float: right; margin-left: 10px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
 #browser .vos-upd > .vos-upd-prog[data-real] > i { transition: width .25s linear !important; }
+
+/* 1.0.524: the AI popup over the full-screen title bar (it opens from that bar's AI button) */
+#browser:not([data-launchpad]) > .vos-chatwin[data-mode="bubble"] { z-index: 2147483002 !important; }

@@ -4,6 +4,10 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.524 (2026-12-11)
+- **AI popup:** opens over the full-screen title bar, not under it.
+- **AI popup:** a softer glow as it opens.
+
 ## 1.0.523 (2026-12-11)
 - **Windows icon:** the bigger icon now shows (Windows kept the old one by its file name).
 - **Claude for Vivaldi:** a background update loads at once, with no restart (while no Claude chat is open).
