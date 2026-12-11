@@ -238,6 +238,7 @@ if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
   <key>Label</key><string>com.vivaldios.autoupdate</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$AU</string></array>
   <key>StartInterval</key><integer>120</integer>
+  <key>WatchPaths</key><array><string>/Applications/Vivaldi.app/Contents/Info.plist</string></array>
   <key>RunAtLoad</key><true/>
   <key>ProcessType</key><string>Background</string>
   <key>LowPriorityIO</key><true/>

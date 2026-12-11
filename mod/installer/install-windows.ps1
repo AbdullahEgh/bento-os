@@ -113,6 +113,10 @@ foreach ($root in $roots) {
   if ($ver) { $app = $root; $res = Join-Path $ver.FullName 'resources\vivaldi'; break }
 }
 if (-not $res) { throw 'Vivaldi not found in AppData\Local or Program Files.' }
+# 1.0.523: LIVE PROGRESS for the open Vivaldi's "Updating Bento OS" notice (as on the Mac): p = percent, s = the step
+function Ust($p, $s) { try { if ($res) { $vv = ''; try { $vv = (Get-Content (Join-Path $pkg 'VERSION') -Raw).Trim() } catch {}
+  [IO.File]::WriteAllText((Join-Path $res 'vos-update.json'), ('{"v":"' + $vv + '","p":' + $p + ',"s":"' + $s + '","t":' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + '}')) } } catch {} }
+Ust 30 'Preparing'
 $userData = Join-Path (Split-Path $app -Parent) 'User Data'      # standalone install
 if (-not (Test-Path $userData)) { $userData = Join-Path $env:LOCALAPPDATA 'Vivaldi\User Data' }
 if ($TestProfile) {
@@ -134,6 +138,7 @@ if (-not $TestProfile) {
     } elseif (Test-Path $pcopy) { $personal = $pcopy }
   } catch {}
 }
+Ust 40 'Claude for Vivaldi'
 # 1.0.439: Claude for Vivaldi (1.0.451: made first, from the newest Claude - the version file below says which)
 if (-not $TestProfile -and -not $SettingsOnly -and -not $Uninstall -and (Test-Path (Join-Path $pkg 'claude\build-windows.ps1'))) { & (Join-Path $pkg 'claude\build-windows.ps1') -UserData $userData }
 # 1.0.454: the Bento OS connector for the Claude app (the Mac installer says more): its key (made once), "Bento OS.mcpb",
@@ -261,7 +266,8 @@ function Register-AutoUpdate {
     # 1.0.485: Vivaldi's shortcuts wear the Bento OS icon of Bento OS's look (light / dark), switched by the updater
     try {
       $icd = Join-Path $vo 'icons'; New-Item -ItemType Directory -Force $icd | Out-Null
-      foreach ($m in 'light', 'dark') { Copy-Item (Join-Path $pkg "installer\launcher-icon\bento-$m.ico") (Join-Path $icd "bento-$m.ico") -Force }
+      # 1.0.523: a new file name for each new icon (Windows keeps an icon by its file's path - the same name kept the old, small one)
+      foreach ($m in 'light', 'dark') { Copy-Item (Join-Path $pkg "installer\launcher-icon\bento-$m.ico") (Join-Path $icd "bento-$m-2.ico") -Force }
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $au -Icon
       # 1.0.521: a new icon in the same file - Windows' icon cache would keep showing the old one until told
       try { Start-Process -FilePath "$env:SystemRoot\System32\ie4uinit.exe" -ArgumentList '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue } catch {}
@@ -320,10 +326,10 @@ if (Test-Live) {
     Set-Content -Path $sumFile -Value $sumNow
   }
   Copy-Version (Join-Path $res 'custom-version.js')      # (last: what the open windows look for)
-  Write-Host 'installed: custom-version.js'
+  Write-Host 'installed: custom-version.js'; Ust 85 'Starting the new version'
   Write-Host 'settings applied (by the open Vivaldi)'
   Register-AutoUpdate
-  Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
+  Ust 100 'Done'; Write-Host 'Done. Bento OS is updated, Vivaldi stayed open.'
   exit 0
 }
 
@@ -365,6 +371,7 @@ if ($Uninstall) {
 }
 
 # 2. JS mods into Vivaldi
+Ust 60 'Installing'
 $win = Join-Path $res 'window.html'
 if (-not $SettingsOnly) {
 if (-not (Test-Path "$win.orig")) { Copy-Item $win "$win.orig" }
@@ -562,4 +569,4 @@ if (-not $TestProfile -and -not $Uninstall -and (Test-Path (Join-Path $clDir 'ma
 
 # 4. start Vivaldi again (Automatic Updates with Vivaldi closed: it stays closed)
 if (-not ($Auto -and -not $wasOpen)) { Start-Process (Join-Path $app 'vivaldi.exe') -ArgumentList ($udArg + '--restore-last-session' + $clArg) }   # your windows and tabs, as they were
-Write-Host 'Done. Vivaldi is now an OS.'
+Ust 100 'Done'; Write-Host 'Done. Vivaldi is now an OS.'

@@ -2105,3 +2105,7 @@
 #browser #vos-ai-say::before { content: "" !important; position: absolute !important; left: var(--vos-caret, 50%) !important; width: 12px !important; height: 12px !important; margin-left: -6px !important; background: inherit !important; border-radius: 2px !important; transform: rotate(45deg) !important; }
 #browser #vos-ai-say[data-side="below"]::before { top: -5px !important; }
 #browser #vos-ai-say[data-side="above"]::before { bottom: -5px !important; }
+
+/* 1.0.523: the update's percentage, at the end of its title line */
+#browser .vos-upd .vos-upd-title[data-pct]::after { content: attr(data-pct); float: right; margin-left: 10px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
+#browser .vos-upd > .vos-upd-prog[data-real] > i { transition: width .25s linear !important; }

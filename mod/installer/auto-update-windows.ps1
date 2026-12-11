@@ -20,13 +20,13 @@ try {
   # Preferences as bento-os-dark; without it, Windows' own app look. -Icon: only this (the installer)
   try {
     $icd = Join-Path $vo 'icons'
-    if (Test-Path (Join-Path $icd 'bento-dark.ico')) {
+    if (Test-Path (Join-Path $icd 'bento-dark-2.ico')) {
       # 1.0.512: Windows' own look, as the taskbar wears it (SystemUsesLightTheme: Windows mode; apps can differ)
       try { $dk = (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme') -eq 0 } catch { $dk = $false }
       $m = if ($dk) { 'dark' } else { 'light' }; $mf = Join-Path $icd 'mode'
       $was = if (Test-Path $mf) { (Get-Content $mf -Raw).Trim() } else { '' }
       if ($Icon -or $was -ne $m) {
-        $ico = Join-Path $icd "bento-$m.ico"; $ws = New-Object -ComObject WScript.Shell; $n = 0
+        $ico = Join-Path $icd "bento-$m-2.ico"; $ws = New-Object -ComObject WScript.Shell; $n = 0
         $done = @()
         foreach ($l in @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
                          (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))) {
@@ -60,6 +60,14 @@ try {
   $missing = -not (Test-Path $vjs)
   # 1.0.469: Vivaldi open without Bento OS: asked (at most every 12 hours) - Restart closes Vivaldi, puts Bento OS back and opens
   # it again with your tabs (launch-windows.ps1 -Restart); Later: Bento OS comes back once Vivaldi is closed
+  # 1.0.523: a Vivaldi its update JUST started (under 3 minutes): restarted at once with Bento OS, without asking (your tabs come back)
+  if ($missing) {
+    $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+    $lw0 = Join-Path $vo 'launch-windows.ps1'
+    if ($first -and ((Get-Date) - $first.StartTime).TotalSeconds -lt 180 -and (Test-Path $lw0)) {
+      Say 'Vivaldi just updated without Bento OS: restarted with it'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw0 -Restart; exit 0
+    }
+  }
   if ($missing -and @(Get-Process vivaldi -ErrorAction SilentlyContinue).Count) {
     $askd = Join-Path $vo 'repair.asked'; $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     if ($Now -or -not (Test-Path $askd) -or ($t0 - [long]((Get-Content $askd -Raw).Trim())) -gt 43200) {
@@ -110,6 +118,10 @@ try {
   }
   $how = if (Get-Process vivaldi -ErrorAction SilentlyContinue) { 'open' } else { 'closed' }
   Set-Content -Path $tried -Value "$v $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) $how"
+  # 1.0.523: live progress for the open Vivaldi's notice (the installer goes on from 30)
+  $resA = Join-Path $ver.FullName 'resources\vivaldi'
+  $ust = { param($p, $s) try { [IO.File]::WriteAllText((Join-Path $resA 'vos-update.json'), ('{"v":"' + $v + '","p":' + $p + ',"s":"' + $s + '","t":' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + '}')) } catch {} }
+  & $ust 6 'Downloading'
 
   $kg = Join-Path $env:WINDIR 'System32\OpenSSH\ssh-keygen.exe'
   if (-not (Test-Path $kg)) { Say "no ssh-keygen: $v left for Update Now"; exit 0 }   # (no way to check the signature: nothing installed)
@@ -118,10 +130,11 @@ try {
     $base = "https://github.com/AbdullahEgh/bento-os-beta/releases/download/v$v/"   # (the beta repo has every release's update files)
     $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'BentoOS-Updater'
     $cmd = Join-Path $tmp 'v.cmd'; $sig = Join-Path $tmp 'v.cmd.sig'; $key = Join-Path $tmp 'k'
-    $wc.DownloadFile($base + 'BentoOS-Windows.cmd', $cmd); $wc.DownloadFile($base + 'BentoOS-Windows.cmd.sig', $sig)
+    $wc.DownloadFile($base + 'BentoOS-Windows.cmd', $cmd); $wc.DownloadFile($base + 'BentoOS-Windows.cmd.sig', $sig); & $ust 20 'Checking the signature'
     [IO.File]::WriteAllText($key, "vivaldi-os ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJJewhzxQTTIQOK45iTV0OoL3VTClELYcOCLU9GvmG3a`n")
     $p = Start-Process -FilePath $kg -ArgumentList @('-q', '-Y', 'verify', '-f', "`"$key`"", '-I', 'vivaldi-os', '-n', 'vivaldi-os-release', '-s', "`"$sig`"") -RedirectStandardInput $cmd -NoNewWindow -Wait -PassThru
-    if ($p.ExitCode -ne 0) { Say "$v NOT installed: its signature did not check out"; exit 0 }
+    if ($p.ExitCode -ne 0) { & $ust -1 'Its signature did not check out'; Say "$v NOT installed: its signature did not check out"; exit 0 }
+    & $ust 25 'Unpacking'
     # the package at the end of the one-file installer, as the installer itself unpacks it
     $text = [IO.File]::ReadAllText($cmd); $m = '::' + 'PAYLOAD' + '::'; $i = $text.LastIndexOf($m)
     [IO.File]::WriteAllBytes((Join-Path $tmp 'p.zip'), [Convert]::FromBase64String(($text.Substring($i + $m.Length) -replace '\s', '')))

@@ -4,6 +4,12 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.523 (2026-12-11)
+- **Windows icon:** the bigger icon now shows (Windows kept the old one by its file name).
+- **Claude for Vivaldi:** a background update loads at once, with no restart (while no Claude chat is open).
+- **Vivaldi updates:** Bento OS comes back by itself - right when Vivaldi updates (Mac), and a Vivaldi its update just restarted restarts once more with Bento OS, without asking.
+- **Updates:** the progress bar shows a real percentage and keeps moving; on Windows too.
+
 ## 1.0.522 (2026-12-10)
 - **Vivaldi updates (Windows):** keeping Bento OS through an update works with the Command Prompt install too.
 

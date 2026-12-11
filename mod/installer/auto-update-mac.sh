@@ -32,13 +32,25 @@ if [[ "${1:-}" == icon ]]; then icon_check "${2:-}"; exit 0; fi
 # 1.0.459: no Bento OS in Vivaldi (Vivaldi updated itself): put it back now (at most every 30 minutes), so the next start has
 # it. 1.0.462: also while Vivaldi is open (you start Vivaldi from its own icon now) - then, once it is back, one question:
 # restart Vivaldi now to see it (Later: it shows at your next start)
+# 1.0.523: run the moment Vivaldi's app changes too (launchd WatchPaths on its Info.plist), not only every 2 minutes - and it
+# waits for the repair, then: a Vivaldi its update has JUST started (under 3 minutes) restarts at once, without asking
+# (nothing of yours is lost: the update restarted it a moment ago, your tabs come back); one in use longer: asked, as before
+vup() { local p; p="$(pgrep -x Vivaldi | head -1)"; [[ -n "$p" ]] || return 1
+  local e; e="$(ps -o etime= -p "$p" | tr -d ' ')"; local d=0 h=0 m=0 s=0
+  [[ "$e" == *-* ]] && { d="${e%%-*}"; e="${e#*-}"; }
+  IFS=: read -r a b c <<< "$e"; if [[ -n "$c" ]]; then h=$a; m=$b; s=$c; else m=$a; s=$b; fi
+  echo $(( 10#$d*86400 + 10#$h*3600 + 10#$m*60 + 10#$s )); }
 if [[ ! -f "$RES/custom-version.js" ]]; then
   S="$VO/auto-update.tried"; (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < 1800 )) && exit 0
   mkdir -p "$VO"; echo "repair $(date +%s)" > "$S"; pgrep -x Vivaldi >/dev/null && : > "$VO/repaired-while-open"
-  : > "$VO/auto-update.go"; open -g -j "$UPD"; exit 0
+  : > "$VO/auto-update.go"; open -g -j "$UPD"
+  for i in $(seq 90); do sleep 1; [[ -f "$RES/custom-version.js" ]] && break; done
+  [[ -f "$RES/custom-version.js" ]] || exit 0
 fi
 if [[ -f "$VO/repaired-while-open" ]]; then
   rm -f "$VO/repaired-while-open"
+  up="$(vup || echo -1)"
+  if (( up >= 0 && up < 180 )) && [[ -x "$VO/launch-mac.sh" ]]; then "$VO/launch-mac.sh" restart >/dev/null 2>&1 & exit 0; fi
   if pgrep -x Vivaldi >/dev/null; then
     a="$(osascript -e 'display dialog "Vivaldi updated itself. Bento OS is back in it - restart Vivaldi to see it (your tabs come back)." with title "Bento OS" buttons {"Later", "Restart Vivaldi"} default button "Restart Vivaldi" giving up after 900' 2>/dev/null)"
     if [[ "$a" == *"Restart Vivaldi"* && -x "$VO/launch-mac.sh" ]]; then "$VO/launch-mac.sh" restart >/dev/null 2>&1 & fi

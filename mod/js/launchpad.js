@@ -4142,6 +4142,7 @@
      it asks, then runs the update line in Terminal. The link carries nothing else. */
   // 1.0.451: Windows too, once its installer set up the vivaldios: link (window.vosWinUpdater): the same checked updater
   // as Automatic Updates runs at once, with no window - and its old way (the installer, downloaded) stays as the fallback
+  window.__vosMacUpdate = (...a) => macUpdate(...a);                // (QA: the notice's progress, with the link stubbed)
   function macUpdate(b, msg, tag, what = "Bento OS") {
     chrome.tabs.query({ active: true, lastFocusedWindow: true }, tabs => {
       const t = tabs?.[0];
@@ -4159,15 +4160,20 @@
       // says what it is doing, the bar is how far it is. Before the installer starts (download, signature check) the bar
       // moves by the time that usually takes
       let seen = false;
-      if (isMac && n) {
+      if (n) {                                                         // 1.0.523: Windows too (its installer writes the same steps)
         const bar = n.querySelector(".vos-upd-prog"), fill = bar?.querySelector("i"); bar?.setAttribute("data-real", "");
-        const put = (pc, text) => { if (fill) fill.style.setProperty("width", Math.max(3, Math.min(100, pc)) + "%", "important"); if (text && msg.textContent !== text) msg.textContent = text; };
+        // 1.0.523: A REAL PERCENTAGE - the number beside the title, and a bar that keeps moving between the installer's steps
+        // (slowly, never past the next step) instead of standing still, then jumps to each step as it is written
+        let shown = 0, goal = 0;
+        const draw = () => { if (fill) fill.style.setProperty("width", Math.max(3, shown) + "%", "important"); if (h) h.setAttribute("data-pct", Math.round(shown) + "%"); };
+        const put = (pc, text) => { goal = Math.max(goal, Math.min(100, pc)); if (shown < goal) shown = goal; draw(); if (text && msg.textContent !== text) msg.textContent = text; };
+        const creep = setInterval(() => { if (!n.isConnected) return clearInterval(creep); const cap = goal >= 100 ? 100 : Math.min(99, goal + 9); if (shown < cap) { shown = Math.min(cap, shown + 0.35); draw(); } }, 250);
         const tick = async () => {
           if (!n.isConnected || window.vosVersion !== was) return;
           let st = null; try { st = await (await fetch("vos-update.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) {}
           if (st && st.t * 1000 >= t0 - 3000) {
             seen = true;
-            if (st.p < 0) { if (h) h.textContent = "Update stopped"; put(100, st.s); bar?.setAttribute("data-bad", ""); return; }
+            if (st.p < 0) { clearInterval(creep); if (h) { h.textContent = "Update stopped"; h.removeAttribute("data-pct"); } goal = shown = 100; draw(); h?.removeAttribute("data-pct"); msg.textContent = st.s; bar?.setAttribute("data-bad", ""); return; }
             put(st.p, st.s === "Done" ? "Done" : st.s + "…");
             if (st.p >= 85) window.__vosLive?.check?.();                // the new version takes over now
             if (st.p >= 100 && !n.__cr) { n.__cr = 1; claudeAutoReload(); }   // 1.0.484: a newer Claude for Vivaldi loads now (once)
@@ -4714,7 +4720,8 @@
       const key = latest + "+" + CLAUDE_SHIM; if (await vstore.get("vosClaudeAutoTried") === key) return;
       if (window.vosClaudeChat?.isOpen?.() || window.vosGptChat?.isOpen?.()) return;          // (next time)
       await vstore.set("vosClaudeAutoTried", key);
-      const u = await claudeUpdateNow(() => {}, { quiet: true }); console.info("Bento OS: Claude for Vivaldi " + u.ver + " saved; it loads at the next start");
+      // 1.0.523: and loaded now (a reload, as Extensions' reload button does - no restart); where Vivaldi keeps the old one, at the next start
+      const u = await claudeUpdateNow(() => {}); console.info("Bento OS: Claude for Vivaldi " + u.ver + (u.at === "now" ? " loaded" : " saved; it loads at the next start"));
     } catch (e) { console.warn("Bento OS: Claude for Vivaldi update", e?.message || e); }
     finally { claudeWriting = false; }
   }
