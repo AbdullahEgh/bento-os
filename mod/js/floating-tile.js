@@ -10343,7 +10343,7 @@ function vosChatPopup(K) {
   try { chrome.tabs.onRemoved.addListener(id => { frameDesk.delete(id); const f = frames.get(id); if (f) { frames.delete(id); f.remove(); if (activeTab === id) { activeTab = null; setActive(); } } }); } catch (e) {}
   // 1.0.451: a popup, not a window: no title bar or buttons, pinned to the widget - under it (above it when the tab bar is
   // at the bottom), its edges pull to size it (kept). The widget brings it out and puts it away; the chat goes on.
-  const MIN_W = 320, MIN_H = 360, GAP = 8;
+  const MIN_W = 260, MIN_H = 300, GAP = 8;   // 1.0.525: narrower allowed (was 320 x 360)
   const below = () => !document.getElementById("browser")?.classList.contains("tabs-bottom");
   const dockEdges = () => dock ? (dock.c[1] === "r" ? "w" : "e") + (dock.c[0] === "b" ? "n" : "s") : "";
   // 1.0.513: the line between the pinned chat and the pinned app next to it sets its height (end: kept)
@@ -10604,6 +10604,9 @@ function vosChatPopup(K) {
     { const p = document.getElementById("vos-ai-say"); if (p?.dataset.ai === K.key) p.removeAttribute("data-on"); }   // 1.0.514: the full bubble now
     win.removeAttribute("data-min"); place();
     setActive(); mark(); checkKind();
+    // 1.0.525: the arrow appears WITH the popup: no colour fade of its own while it opens (its colour, read from the chat page, is
+    // put on at once, not dissolved in after the popup is already there)
+    win.setAttribute("data-opening", ""); clearTimeout(win.__openT); win.__openT = setTimeout(() => win?.removeAttribute("data-opening"), 1300);
     motion(true); bubLook();
     win.removeAttribute("data-glow"); void win.offsetWidth; win.setAttribute("data-glow", ""); clearTimeout(win.__glowT); win.__glowT = setTimeout(() => win?.removeAttribute("data-glow"), 2400);   // 1.0.506: bright once, then calm (it stays)
     win.focus({ preventScroll: true });

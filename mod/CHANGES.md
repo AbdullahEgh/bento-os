@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.525 (2026-12-11)
+- **AI popup:** the arrow appears together with the popup.
+- **AI popup:** its shadow is in the AI's colour, like its glow.
+- **AI popup:** can be made narrower (260 px) and shorter.
+
 ## 1.0.524 (2026-12-11)
 - **AI popup:** opens over the full-screen title bar, not under it.
 - **AI popup:** a softer glow as it opens.

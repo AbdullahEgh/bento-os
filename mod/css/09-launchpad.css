@@ -2112,3 +2112,9 @@
 
 /* 1.0.524: the AI popup over the full-screen title bar (it opens from that bar's AI button) */
 #browser:not([data-launchpad]) > .vos-chatwin[data-mode="bubble"] { z-index: 2147483002 !important; }
+
+/* 1.0.525: the arrow keeps in step with the popup as it opens (no colour fade of its own) */
+#browser > .vos-chatwin[data-opening][data-mode="bubble"]::before, #browser > .vos-chatwin[data-opening] > .vos-chat-glow .g-fill { transition: none !important; }
+/* 1.0.525: the popup's shadow in the colour of its inner glow (the AI's colour) */
+#browser > .vos-chatwin[data-ai] > .vos-chat-box { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 22px rgb(var(--vos-ai-glow) / .2), 0 22px 60px rgb(var(--vos-ai-glow) / .16) !important; }
+#browser.theme-dark > .vos-chatwin[data-ai] > .vos-chat-box { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 22px rgb(var(--vos-ai-glow) / .22), 0 22px 60px rgb(var(--vos-ai-glow) / .18) !important; }
