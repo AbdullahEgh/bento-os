@@ -105,29 +105,53 @@
     addEventListener("vos-appearance", () => setTimeout(look, 200));
     (function watch() { const b = document.getElementById("browser"); if (!b) return setTimeout(watch, 500); look(); new MutationObserver(look).observe(b, { attributes: true, attributeFilter: ["class"] }); })(); }
   /* CHANGE ICON: icons from macOSicons.com, searched by the app's name (with your own free API key - kept on this
-     computer only, never in Bento OS), or an image of your own. Searches are remembered (the free key has 50 a month) */
+     computer only, never in Bento OS), or an image of your own. Searches are remembered - see macIcons (the free key has 50 a month) */
   const MI_KEY = "vosMacIconsKey", MI_CACHE = "vosMacIconsCache", MI_API = "https://api.macosicons.com/api/v1/search";
   const stGet = k => new Promise(r => { try { chrome.storage.local.get(k, o => { void chrome.runtime.lastError; r(o?.[k]); }); } catch (e) { r(undefined); } });
   const stSet = (k, v) => { try { chrome.storage.local.set({ [k]: v }, () => void chrome.runtime.lastError); } catch (e) {} };
-  async function macIcons(q) {
-    const key = String(q || "").trim().toLowerCase();
+  /* 1.0.526 - fewer API calls: the same search in other words ("Google  Calendar", "google-calendar") is one saved search;
+     the same search twice at once is one call; saved searches kept (the 300 used last), never asked again; this month's
+     calls counted, and once the key's limit is reached no call is made until next month */
+  const MI_USE = "vosMacIconsUse", MI_MONTH = 50, MI_KEEP = 300, miBusy = new Map();
+  const miKey = q => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const miMonth = () => new Date().toISOString().slice(0, 7);
+  async function miUse() { const u = (await stGet(MI_USE)) || {}; return u.m === miMonth() ? u : { m: miMonth(), n: 0 }; }
+  async function macIcons(q, info) {
+    const key = miKey(q);
     if (!key) return [];
     const cache = (await stGet(MI_CACHE)) || {};
-    if (cache[key]) return cache[key].hits;
-    const api = await stGet(MI_KEY);
-    if (!api) throw new Error("nokey");
-    const r = await fetch(MI_API, { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": api }, body: JSON.stringify({ query: String(q).trim() }) });
-    if (r.status === 401 || r.status === 403) throw new Error("badkey");
-    if (r.status === 429) throw new Error("limit");
-    if (!r.ok) throw new Error("http " + r.status);
-    const j = await r.json();
-    const hits = (j.hits || []).filter(h => h?.lowResPngUrl).slice(0, 24).map(h => ({ n: h.appName || "", u: h.lowResPngUrl }));
-    cache[key] = { hits, t: Date.now() };
-    const keys = Object.keys(cache).sort((a, b) => cache[b].t - cache[a].t);
-    for (const k of keys.slice(80)) delete cache[k];               // (the last 80 searches)
-    stSet(MI_CACHE, cache);
-    return hits;
+    if (cache[key]) { cache[key].t = Date.now(); stSet(MI_CACHE, cache); if (info) info.saved = true; return cache[key].hits; }   // (used again: kept longer)
+    if (miBusy.has(key)) return miBusy.get(key);
+    const run = (async () => {
+      const api = await stGet(MI_KEY);
+      if (!api) throw new Error("nokey");
+      const use = await miUse();
+      if (use.full && Date.now() - use.full < 6 * 3600e3) throw new Error("limit");   // (just refused: no call that can only fail - tried again after 6 hours, and next month)
+      const r = await fetch(MI_API, { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": api }, body: JSON.stringify({ query: String(q).trim() }) });
+      if (r.status === 401 || r.status === 403) throw new Error("badkey");
+      if (r.status === 429) { stSet(MI_USE, { ...use, full: Date.now() }); throw new Error("limit"); }
+      if (!r.ok) throw new Error("http " + r.status);
+      use.n++; delete use.full; stSet(MI_USE, use); if (info) info.left = Math.max(0, MI_MONTH - use.n);
+      const j = await r.json();
+      const hits = (j.hits || []).filter(h => h?.lowResPngUrl).slice(0, 24).map(h => ({ n: h.appName || "", u: h.lowResPngUrl }));
+      const c = (await stGet(MI_CACHE)) || {};
+      c[key] = { hits, t: Date.now() };
+      for (const k of Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(MI_KEEP)) delete c[k];
+      stSet(MI_CACHE, c);
+      return hits;
+    })();
+    miBusy.set(key, run);
+    try { return await run; } finally { miBusy.delete(key); }
   }
+  window.__vosMacIcons = macIcons;                 // (for the tests)
+  setTimeout(async () => {                          // saved searches from before 1.0.526: under their new names (once)
+    try {
+      if (await stGet("vosMacIconsKeys2")) return;
+      const c = (await stGet(MI_CACHE)) || {}, n = {};
+      for (const [k, v] of Object.entries(c)) { const k2 = miKey(k); if (k2 && (!n[k2] || n[k2].t < v.t)) n[k2] = v; }
+      stSet(MI_CACHE, n); stSet("vosMacIconsKeys2", true);
+    } catch (e) {}
+  }, 7000);
   function iconData(src, trim = 0) {               // a picture -> a 128px icon (only made - not saved)
     return new Promise(res => iconFrom(null, src, null, trim, null, res));
   }
@@ -252,11 +276,14 @@
     box.querySelector(".lp-ip-cancel").addEventListener("click", ev => { ev.stopPropagation(); close(); });
     const esc = ev => { if (!box.isConnected) return close(); if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); } };   // (1.0.403: gone with its Launchpad - its listeners go, nothing swallowed)
     const out = ev => { if (!box.isConnected) return close(); if (box.contains(ev.target)) return; if (lp) lp.swallow = true; ev.stopPropagation(); close(); };   // (only the popup: the Launchpad stays)
+    let seq = 0, autoT = 0, typed = false;
     const search = async () => {
+      clearTimeout(autoT); const my = ++seq;                     // (only the newest search is shown)
       grid.textContent = ""; msg.textContent = "Searching…"; keyRow.hidden = true;
       try {
-        const hits = await macIcons(q.value);
-        msg.textContent = hits.length ? "" : "No icons found.";
+        const info = {}, hits = await macIcons(q.value, info);
+        if (my !== seq || !box.isConnected) return;
+        msg.textContent = !hits.length ? "No icons found." : info.left != null && info.left <= 10 ? `${info.left} searches left this month.` : "";
         for (const h of hits) {
           const b = document.createElement("button"); b.type = "button"; b.className = "lp-ip-cell"; b.title = h.n;
           const im = document.createElement("img"); im.src = h.u; im.alt = ""; im.decoding = "async"; im.loading = "lazy"; b.appendChild(im);
@@ -271,6 +298,7 @@
           grid.appendChild(b);
         }
       } catch (e) {
+        if (my !== seq || !box.isConnected) return;
         const m = String(e?.message || e);
         if (m === "nokey" || m === "badkey") { msg.textContent = m === "nokey" ? "To search macOSicons, add your API key (once):" : "That API key was not accepted - check it:"; keyRow.hidden = false; }
         else msg.textContent = m === "limit" ? "This month's searches are used up - Upload Image… still works." : "Couldn't reach macOSicons.";
@@ -283,7 +311,9 @@
     box.addEventListener("pointerdown", ev => ev.stopPropagation()); box.addEventListener("click", ev => ev.stopPropagation());
     host.appendChild(box);
     setTimeout(() => { addEventListener("keydown", esc, true); addEventListener("pointerdown", out, true); q.focus(); q.select(); }, 0);
-    if (q.value) search(); else stGet(MI_KEY).then(k => { if (!k) { msg.textContent = "To search macOSicons, add your API key (once):"; keyRow.hidden = false; } });
+    if (q.value) { stGet(MI_CACHE).then(c => { if (!box.isConnected || seq || typed) return; if (c?.[miKey(q.value)]) search(); else autoT = setTimeout(search, 450); });   // (saved: shown at once)
+      q.addEventListener("input", () => { typed = true; clearTimeout(autoT); }, { once: true }); }   // (you start typing something else: that first search is never made)
+    else stGet(MI_KEY).then(k => { if (!k) { msg.textContent = "To search macOSicons, add your API key (once):"; keyRow.hidden = false; } });
   }
   function pickIcon(url, done, which, give) {       // (give: the picture handed back - nothing saved)
     const inp = document.createElement("input");

@@ -4,6 +4,11 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.526
+- **Change Icon:** fewer macOSicons calls. A search is saved even when typed differently (case, spaces, dashes).
+- **Change Icon:** a search is made only once, even if it is started twice. Once the month's limit is hit, no more calls until it resets.
+- **Change Icon:** shows how many searches are left once 10 or fewer remain.
+
 ## 1.0.525 (2026-12-11)
 - **AI popup:** the arrow appears together with the popup.
 - **AI popup:** its shadow is in the AI's colour, like its glow.
