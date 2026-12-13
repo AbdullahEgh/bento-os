@@ -1213,7 +1213,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser[data-vos-mission] .vos-ws-back { cursor: default !important; }
 
 /* a full-screen page stays under the floating windows chosen from the tab bar */
-#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-under] { visibility: visible !important; opacity: 1 !important; }
+#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-under]:not([data-vos-ff]) { visibility: visible !important; opacity: 1 !important; }
 /* DESKTOP SWIPE: choosing a desktop slides it (floating-tile.js swipeTo) - the translate property only, so it adds to
    any scale already on a window (Mission Control) and never fights it */
 #browser[data-vos-mission-anim] :is(#webpage-stack [data-ft-float], .ft-frame):is(:not([data-ft-away]), [data-ft-ws-leave]) { will-change: transform, translate; }   /* never the desktop layer: its wallpaper is fixed to the screen   (1.0.405 perf: this desktop's windows only - the others' hidden ones were made layers and undone on each open and close) */
@@ -1338,7 +1338,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-ws-card > .vos-ws-close svg { width: 12px !important; height: 12px !important; display: block !important; }
 
 /* the focus blur is its desktop's: it moves with it when you swipe (the black line and the next desktop stay sharp) */
-#browser[data-vos-dragdesk] #webpage-stack .ft-veil:not([data-vos-incoming]) { translate: calc(var(--vos-dx, 0) * -1px) 0 !important; }
+#browser[data-vos-dragdesk] #webpage-stack :is(.ft-veil, .vos-floor-dim, .vos-freeze):not([data-vos-incoming]) { translate: calc(var(--vos-dx, 0) * -1px) 0 !important; }
 
 /* Mission Control: the window you hold follows the pointer exactly (no easing that would fling it away first) */
 #browser #webpage-stack [data-ft-float][data-ft-mc-held], #browser .ft-frame[data-ft-mc-held] { transition: none !important; }
@@ -2836,14 +2836,17 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 }
 #browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below],
 #browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below] * { pointer-events: none !important; }
-#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="1"] { scale: .88; filter: opacity(.38) brightness(.92); }
-#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="2"] { scale: .77; filter: opacity(.2) brightness(.85); }
-#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="3"] { scale: .67; filter: opacity(.1) brightness(.8); }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="1"] { scale: .88; }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="2"] { scale: .77; }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="3"] { scale: .67; }
+#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-below="1"] { scale: .88; }
+#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-below="2"] { scale: .77; }
+#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-below="3"] { scale: .67; }
+#browser#browser#browser#browser#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-above],
+#browser#browser#browser#browser#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-above] * { visibility: hidden !important; }
 /* floor 3: a focus mode - focus mode's blur (.ft-veil) over the wallpaper and the floors below; they only step back here */
-#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above],
-#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above] * {
-  visibility: hidden !important; pointer-events: none !important;
-}
+#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above]:not([data-vos-mc-out]) { visibility: hidden !important; pointer-events: none !important; }
+#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above]:not([data-vos-mc-out]) * { visibility: inherit !important; pointer-events: none !important; transition-property: none !important; }   /* (its page goes with it, not before it) */
 #browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above] {
   scale: 1.08; filter: opacity(0);
   transition: filter .3s ease-in, scale .3s ease-in, visibility 0s linear .3s !important;
@@ -2858,13 +2861,13 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
   display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px;
   border-radius: 999px; background: rgba(255,255,255,.42); backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 6px 18px rgba(0,0,0,.12);
-  opacity: .7; transition: opacity .2s;
 }
-#browser > .vos-floors:hover { opacity: 1; }
+#browser > .vos-floors button { opacity: .7; }
+#browser > .vos-floors:is(:hover, [data-moving], :has(button[data-drop])) button, #browser > .vos-floors button[data-on] { opacity: 1; }   /* (at rest only its letters are faint: a faint panel let the sharp background through its blur) */
 #browser > .vos-floors button {
   all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center;
   font: 600 12px/1 -apple-system, "Segoe UI", system-ui, sans-serif; color: rgba(0,0,0,.55); cursor: default;
-  transition: height .25s cubic-bezier(.2,.8,.2,1), background .2s, color .2s, box-shadow .2s;
+  transition: height .25s cubic-bezier(.2,.8,.2,1), background .2s, color .2s, box-shadow .2s, opacity .2s;
 }
 #browser > .vos-floors button:hover { background: rgba(255,255,255,.75); }
 #browser#browser > .vos-floors button[data-on] { background: rgba(255,255,255,.95); color: rgba(0,0,0,.85); box-shadow: 0 2px 8px rgba(0,0,0,.14); }
@@ -2879,10 +2882,17 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* THE FLOOR MANAGER (beta): one row per floor, the full width; the floor you are on lighter */
 #browser > .vos-fm {
   position: fixed; inset: 0; z-index: 2147481000; display: flex; padding: 54px 24px 24px; box-sizing: border-box;
-  background: rgba(236,239,244,.38); backdrop-filter: blur(26px) saturate(1.3);
   font-family: -apple-system, "Segoe UI", system-ui, sans-serif; --fm-ink: rgba(0,0,0,.82); --fm-soft: rgba(0,0,0,.45);
 }
-#browser.theme-dark > .vos-fm { background: rgba(14,16,22,.46); --fm-ink: #fff; --fm-soft: rgba(255,255,255,.55); }
+#browser > .vos-fm::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(236,239,244,.38); backdrop-filter: blur(26px) saturate(1.3); }   /* (its own layer: it fades in alone) */
+#browser.theme-dark > .vos-fm::before { background: rgba(14,16,22,.46); }
+#browser > .vos-fm[data-out] { pointer-events: none; }
+#browser#browser[data-vos-fm][data-ft-desktop]:not([data-vos-mission]) #webpage-stack :is([data-ft-float], .vos-vsplit-shell) { filter: opacity(0) !important; }   /* (its tiles are the windows: no white glow of the real ones through the blur) */
+#browser > .vos-fm[data-fly] :is(.vos-fm-lanes, .vos-fm-row) { overflow: visible; }
+#browser > .vos-fm[data-fly] .vos-fm-pic { will-change: transform; }
+#browser > .vos-fm .vos-fm-lane { position: relative; }
+#browser > .vos-fm[data-fly] .vos-fm-lane[data-on] { z-index: 2; }
+#browser.theme-dark > .vos-fm { --fm-ink: #fff; --fm-soft: rgba(255,255,255,.55); }
 #browser > .vos-fm .vos-fm-lanes { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 #browser > .vos-fm .vos-fm-lane {
   flex: 1; min-height: 0; display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-radius: 20px; cursor: default;
@@ -2904,9 +2914,10 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-fm .vos-fm-ics span { width: 22px; height: 22px; border-radius: 6px; }
 #browser > .vos-fm .vos-fm-ics img { width: 15px; height: 15px; object-fit: contain; }
 #browser > .vos-fm .vos-fm-ics i { font: 600 10px/22px inherit; font-style: normal; color: var(--fm-soft); }
-#browser > .vos-fm .vos-fm-row { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 18px; overflow: auto hidden; scrollbar-width: none; }
+#browser > .vos-fm .vos-fm-row { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 18px; scrollbar-width: none; }
+#browser > .vos-fm:not([data-fly]) .vos-fm-row { overflow: auto hidden; }
 #browser > .vos-fm .vos-fm-row::-webkit-scrollbar, #browser > .vos-fm .vos-fm-lanes::-webkit-scrollbar { display: none; width: 0; height: 0; }
-#browser > .vos-fm .vos-fm-lanes { overflow: hidden; }
+#browser > .vos-fm:not([data-fly]) .vos-fm-lanes { overflow: hidden; }
 #browser > .vos-fm .vos-fm-empty { color: var(--fm-soft); font-size: 13px; }
 #browser > .vos-fm .vos-fm-win { flex: none; height: calc(100% - 26px); max-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: default; transition: transform .15s; }
 #browser > .vos-fm .vos-fm-win:hover { transform: scale(1.04); }
@@ -2938,13 +2949,30 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser > .vos-floors button[data-drop] { background: #fff; color: rgba(0,0,0,.9); scale: 1.18; transition: scale .15s, background .15s; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
 #browser#browser.theme-dark > .vos-floors button[data-drop] { background: rgba(255,255,255,.92); color: rgba(0,0,0,.88); }
 #browser#browser > .vos-floors:has(button[data-drop]) { opacity: 1; }
+@property --vos-hold { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+#browser#browser > .vos-floors button[data-drop] { position: relative; }
+#browser#browser > .vos-floors button[data-drop]::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--colorHighlightBg, #0a84ff) var(--vos-hold), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: vos-floor-ring 1.05s linear .15s both; }   /* (with its delay: FLOOR_HOLD) */
+@keyframes vos-floor-ring { to { --vos-hold: 360deg; } }
 #browser#browser > .vos-floors button[data-hold] { animation: vos-floor-hold .5s ease-in-out infinite alternate; }
 @keyframes vos-floor-hold { to { scale: 1.32; box-shadow: 0 0 0 4px rgba(255,255,255,.45); } }
-/* (beta) the dim layer from floor 1: over the floors below, under this floor */
-#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; z-index: 90 !important; pointer-events: none !important; background: #000; opacity: .16; transition: opacity .3s ease; }
-#webpage-stack > .vos-floor-dim[data-level="2"] { opacity: .26; }
-#webpage-stack > .vos-floor-dim[data-level="3"] { opacity: .32; }
-#webpage-stack > .vos-floor-dim[data-off], #browser[data-vos-mission] #webpage-stack > .vos-floor-dim, #browser:not([data-ft-desktop]) #webpage-stack > .vos-floor-dim { opacity: 0 !important; }
+/* a full-screen app on its way to or from its floor (js: fullMove) */
+#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] { visibility: visible !important; pointer-events: none !important; z-index: var(--vos-ffz, 2) !important; transition: none !important; will-change: scale, opacity; }
+#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] * { visibility: inherit !important; }
+/* THE DIM (1.0.536): the whole view behind the floor you are on - wallpaper and windows together; one layer per floor, over
+   the floor under it (js: floorDim - its place between the floors; FLOOR_DIM - the same numbers) */
+#webpage-stack > .vos-floor-wall { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none !important; contain: strict; will-change: opacity; background: var(--browserBackgroundColor); }
+#webpage-stack > .vos-floor-wall[data-off] { opacity: 0; }   /* (on G: kept a while, unseen, for the next time) */
+.vos-fw-in { position: absolute; will-change: scale; transition: scale .42s cubic-bezier(.2,.8,.2,1); }
+.vos-fw-in > i { position: absolute; background-image: var(--browserBackgroundImage); background-repeat: no-repeat; }
+#browser[data-vos-mission] .vos-floor-wall > .vos-fw-in { scale: 1 !important; transition-duration: .26s; }
+@media (prefers-reduced-motion: reduce) { .vos-fw-in { transition: none; } }
+#webpage-stack > .vos-floor-dim:not([data-off]) { will-change: opacity; }
+#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; pointer-events: none !important; background: #000; opacity: .3; transition: opacity .3s ease, visibility 0s linear 0s; }
+#webpage-stack > .vos-floor-dim[data-i="2"] { opacity: .26; }
+#webpage-stack > .vos-floor-dim[data-i="3"] { opacity: .12; }
+#webpage-stack > .vos-floor-dim[data-off], #browser:is([data-vos-fm], [data-vos-mission], :not([data-ft-desktop])) #webpage-stack > .vos-floor-dim:not([data-vos-incoming]) { opacity: 0 !important; visibility: hidden !important; transition: opacity .3s ease, visibility 0s linear .3s; }
 
 /* (beta) a split's panes step back to another floor as one window (js: --vos-fo, the split's centre) */
 #browser[data-ft-desktop] #webpage-stack [data-vos-vsplit], #browser[data-ft-desktop] #webpage-stack .vos-vsplit-shell { transform-origin: var(--vos-fo, 50% 50%); }
@@ -3002,7 +3030,12 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser.theme-light #webpage-stack > .vos-mc-lane[data-over] { background: rgba(255,255,255,.85); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
 #browser.theme-light #webpage-stack > .vos-mc-lane b { color: rgba(0,0,0,.82); }
 #browser.theme-light #webpage-stack > .vos-mc-lane span { color: rgba(0,0,0,.45); }
-#browser:not([data-vos-mission]) #webpage-stack > .vos-mc-lane { display: none; }
+#browser:not([data-vos-mission]) #webpage-stack > .vos-mc-lane:not([data-out]) { display: none; }
+#webpage-stack > .vos-mc-lane { animation: vos-lane-in .22s ease-out both; }
+@keyframes vos-lane-in { from { opacity: 0; translate: 0 6px; } }
+/* (1.0.536) in and out of Mission Control: the windows' new look is set at once - their one move is js's (mcGlide) */
+#browser#browser#browser#browser#browser#browser[data-vos-mc-still] :is(#webpage-stack [data-ft-float], #webpage-stack .webpageview, #webpage-stack .vos-vsplit-shell, .ft-frame) { transition: none !important; }
+#browser#browser#browser#browser#browser#browser [data-vos-mc-gone] { transition: none !important; }
 
 /* (beta) the Floor Manager's pinned apps: beside the floors, on their own side (they are on every floor) */
 #browser > .vos-fm { gap: 16px; }
@@ -3016,3 +3049,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser #tabs-container .tab-position:is([data-vos-splitdrop], :has(.tab.tab-acceptsdrop)) .tab-wrapper { outline-color: currentColor; outline-offset: 1px; }
 #browser #tabs-container .tab.tab-acceptsdrop { filter: none !important; }
 #browser #tabs-container .tab.tab-acceptsdrop::after { outline: none !important; }
+
+/* 1.0.536: the line between two floors' tabs, as thick as the + (its 2.4 of 24, drawn at 18px) */
+#browser#browser#browser #tabs-container .tab-position[data-vos-floor-sep]::after { width: 1.8px !important; margin-left: -0.4px !important; opacity: .32 !important; }
+/* 1.0.536: no scroll bar in the tab bar, whatever scrolls in it */
+#browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper), #browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper) * { scrollbar-width: none !important; }
+#browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper) ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }

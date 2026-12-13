@@ -4,6 +4,24 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.537 — Floors in motion
+
+- **Floors:** the wallpaper zooms out as you go up. Your desktop on G looks as before.
+- **Floors:** lower floors dim as one view, not window by window. On floor 3 they are blurred as they are.
+- **Full screen:** full-screen apps now move with their floor.
+- **Going down a floor:** web pages fade with their window.
+- **Scrolling:** one swipe, one floor. A scroll that started on a web page no longer changes floor.
+- **Floor numbers:** hold a little longer (1.2 s) to open a floor.
+- **Desktops:** each keeps its own floor, and swiping slides exactly what you see.
+- **Floor Manager:** windows fly into place and back.
+- **Mission Control:** no more glitch on the way back to the desktop.
+- **Tab bar:** drop an icon among another floor's tabs and you go there with it. Drag one out of a split to take that app out.
+- **Tab bar:** thicker floor separators, and no scroll bar over the widgets.
+
+## 1.0.536 — Floors in motion (beta)
+
+- The beta of 1.0.537.
+
 ## 1.0.535 — Floors
 
 - **Floors:** each desktop now has four: G, 1, 2 and 3. Switch with the panel on the left, a scroll on the wallpaper, or Ctrl+Option+Up/Down.
