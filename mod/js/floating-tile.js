@@ -264,7 +264,8 @@ window.vosBeat = window.vosBeat || (() => {
      below the panel, roughly where they are (top-left first); each keeps its own shape */
   function missionSlots(list, s) {
     const slots = new Map();
-    if (!mission || !list.length) return slots;
+    if (mission) mission.bands = null;
+    if (!mission || (!list.length && floorsOn === false)) return slots;
     const SHRINK = 0.88;                                             // 1.0.405: every window a little smaller than its cell (more air round each, as macOS)
     const PAD = 24, GAP = 28, top = mission.oy, aw = s.width - 2 * PAD, ah = s.height - top - PAD;
     const all = list.map(({ id, r }) => ({ id, r: r || pxRect(id, s) }));
@@ -284,13 +285,12 @@ window.vosBeat = window.vosBeat || (() => {
     };
     column(L, PAD);
     column(R, PAD + aw - SW);
-    if (!M.length) return slots;
+    if (!M.length && floorsOn === false) return slots;
     const mx = PAD + (L.length ? SW + GAP : 0), mw = aw - (L.length ? SW + GAP : 0) - (R.length ? SW + GAP : 0);
     const items = M.sort((a, b) => (a.r.y + a.r.h / 2) - (b.r.y + b.r.h / 2) || a.r.x - b.r.x);
-    mission.bands = null;
-    { const used = floorsOn !== false ? [...new Set(items.map(it => floorOfW(it.id)))] : [], dragging = !!mission.floorDrag;
-      if (floorsOn !== false && (used.length > 1 || used.some(f => f) || dragging)) {   // (beta) floors in use: a lane per floor (3 at the top), as in the Floor Manager - no empty ones (while a window is dragged: every floor, to drop it on)
-        const fl = dragging ? [3, 2, 1, 0] : used.sort((a, b) => b - a), LW = 70, BG = 12, PV = 16, EH = 58;
+    {
+      if (floorsOn !== false) {                        // a lane per floor (3 at the top), as in the Floor Manager - 1.0.540: every floor, always (an empty one: a slim lane)
+        const fl = [3, 2, 1, 0], LW = 70, BG = 12, PV = 16, EH = 58;
         const groups = fl.map(f => items.filter(it => floorOfW(it.id) === f)), empt = groups.filter(g => !g.length).length;
         const wsum = groups.reduce((t, g) => t + (g.length ? Math.sqrt(g.length) : 0), 0) || 1, avail = ah - BG * (fl.length - 1) - EH * empt;
         let y = top; mission.bands = [];
@@ -334,7 +334,7 @@ window.vosBeat = window.vosBeat || (() => {
     const keep = new Set(), cur = curFloor();
     for (const bd of bands) {
       let e = old.find(x => x.dataset.floor === String(bd.n) && !x.hasAttribute("data-out"));
-      if (!e) { e = document.createElement("div"); e.className = "vos-mc-lane"; e.dataset.floor = String(bd.n); e.innerHTML = `<b>${FLOOR_NAMES[bd.n]}</b><span>Drop here</span>`; host.appendChild(e); }
+      if (!e) { e = document.createElement("div"); e.className = "vos-mc-lane"; e.dataset.floor = String(bd.n); e.innerHTML = `<b>${FLOOR_NAMES[bd.n]}</b><span>Drop windows here</span>`; host.appendChild(e); }
       keep.add(e); e.toggleAttribute("data-empty", !!bd.empty); e.toggleAttribute("data-on", bd.n === cur);
       e.style.left = Math.round(bd.x) + "px"; e.style.top = Math.round(bd.y) + "px"; e.style.width = Math.round(bd.w) + "px"; e.style.height = Math.round(bd.h) + "px";
     }
@@ -4745,7 +4745,7 @@ window.vosBeat = window.vosBeat || (() => {
     fmFly(m);
     m.querySelectorAll(".vos-fm-lane").forEach((ln, i) => {
       const d = i * 28;
-      ln.animate([{ backgroundColor: "transparent", boxShadow: "none" }, {}], { duration: 260, delay: d, easing: "ease-out", fill: "backwards" });
+      ln.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: d, easing: "ease-out", fill: "backwards", pseudoElement: "::before" });
       for (const e of ln.querySelectorAll(".vos-fm-name, .vos-fm-empty")) e.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { ...FM_MOVE, duration: 260, delay: d });
     });
     for (const { t, pic, q, r } of tiles) {
@@ -4768,7 +4768,7 @@ window.vosBeat = window.vosBeat || (() => {
     fmFly(m);
     const go = new Set(fly.map(x => x.t));
     for (const e of m.querySelectorAll(".vos-fm-name, .vos-fm-empty, .vos-fm-title, .vos-fm-ic, .vos-fm-win")) if (!go.has(e)) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out", fill: "forwards" });
-    for (const ln of m.querySelectorAll(".vos-fm-lane")) ln.animate([{}, { backgroundColor: "transparent", boxShadow: "none" }], { duration: 150, easing: "ease-out", fill: "forwards" });
+    for (const ln of m.querySelectorAll(".vos-fm-lane")) ln.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards", pseudoElement: "::before" });
     for (const { pic, r, q } of fly) if (r.width) pic.animate([{ transformOrigin: "0 0", transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { ...fmFrom(q, r), opacity: 0 }], { duration: ms, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
     setTimeout(gone, ms + 20);
   }
@@ -4960,7 +4960,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* THE DIM: the whole view at once - the wallpaper and every window below, as one picture (no window is see-through). One
      layer under each floor (1, 2, 3): deeper floors lie under more of them. Only opacity changes */
   var dims = null;
-  const FLOOR_DIM = [0, 0.42, 0.34, 0.42];             // (css: the same numbers - .vos-floor-dim[data-i]; floor 3 has its blur too)
+  const FLOOR_DIM = [0, 0.58, 0.45, 0.5];             // (css: the same numbers - .vos-floor-dim[data-i]; floor 3 has its blur too)
   /* 1.0.538: each layer is the WALLPAPER ITSELF, see-through, lying exactly over the one behind: the windows under it look
      see-through, all of them as one, and the wallpaper hardly changes (before: a black layer - too dark) */
   function dimFill(e, n, anim) {                      // n: the floor you are on (how far the picture has stepped back)
@@ -4969,8 +4969,8 @@ window.vosBeat = window.vosBeat || (() => {
     if (e.__key !== key) {
       let inn = floorWallMake(b); if (inn === undefined) return;   // (the picture's size is being read: drawn again then)
       if (!inn) { inn = document.createElement("div"); inn.className = "vos-fw-in"; inn.setAttribute("data-plain", ""); }   // (a colour, or a picture that does not step back)
-      Object.assign(inn.style, { left: -hr.left + "px", top: -hr.top + "px", width: innerWidth + "px", height: innerHeight + "px", scale: String(FW_SCALE[e.__at ?? n]) });
-      e.replaceChildren(inn); e.__key = key; e.__at ??= n; if (anim) void inn.offsetWidth;
+      Object.assign(inn.style, { left: -hr.left + "px", top: -hr.top + "px", width: innerWidth + "px", height: innerHeight + "px", scale: String(e.__from ?? FW_SCALE[e.__at ?? n]) });
+      e.__from = undefined; e.replaceChildren(inn); e.__key = key; e.__at ??= n; if (anim) void inn.offsetWidth;
     }
     if (e.__at !== n) { e.__at = n; e.firstChild.style.scale = String(FW_SCALE[n]); }
   }
@@ -5061,7 +5061,7 @@ window.vosBeat = window.vosBeat || (() => {
   function floorDim(cur) {
     if (look) return;
     if (!cur && !floorDim.pre && Object.values(floorNow).some(Boolean)) { floorDim.pre = 1; const b = browserEl(); if (b) floorWallMake(b); }   // (another desktop is on a floor: the picture's size is known before you swipe there)
-    const was = floorWall?.at || 0;
+    const was = floorWall?.at || 0, fwIn = floorWall?.inn, from = fwIn && cur > was ? parseFloat(getComputedStyle(fwIn).scale) || 1 : FW_SCALE[was];   // (1.0.540: as big as the wallpaper is this very moment)
     floorWallTo(cur);
     const host = stack(), on = !mission && !!browserEl()?.hasAttribute("data-ft-desktop");
     if (!host || (!dims && (!on || !cur))) return;
@@ -5072,6 +5072,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     dims.forEach((e, n) => { const i = n + 1, show = on && cur >= i;
       if (e.parentElement !== host) host.appendChild(e);
+      if (show && !e.__key) { e.__at = was; e.__from = from; }   // (its first time: it starts at the wallpaper's size - before: always at full size, two sizes of one picture)
       if (show || e.__key) dimFill(e, cur, true);      // (it steps back with the one behind, at the same moment)
       if (show) setStyle(e, "z-index", DIM_Z(cur, i));   // just over floor i-1's windows (leaving: it stays where it was, and fades)
       if (e.hasAttribute("data-off") === show) e.toggleAttribute("data-off", !show); });
@@ -8719,15 +8720,16 @@ window.vosBeat = window.vosBeat || (() => {
     (browserEl() || document.body).appendChild(strip);
     const top = ss.top;
     strip.style.top = top + "px";
+    if (floorsOn !== false) { panel.setAttribute("data-wide", ""); panel.style.setProperty("width", Math.round(ss.width - 48) + "px", "important"); panel.style.setProperty("margin", "12px 0 0 " + Math.round(ss.left + 24) + "px", "important"); }   // 1.0.540: as wide as the floors' lanes, in line with them
     // the frosted panel itself never moves (a moving blur flickers): it is revealed from the top,
     // and only its desktops slide down
     if (!opts?.refresh) {
-      panel.animate([{ clipPath: "inset(0 0 100% 0 round 18px)" }, { clipPath: "inset(0 0 0 0 round 18px)" }], { duration: 225, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });   // 1.0.401 perf: x0.75 (was 300)
+      panel.animate([{ clipPath: "inset(0 0 100% 0 round 20px)" }, { clipPath: "inset(0 0 0 0 round 20px)" }], { duration: 225, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });   // 1.0.401 perf: x0.75 (was 300)
       row.animate([{ transform: "translateY(-24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 225, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });
     }
     wsStrip = strip; strip.__list = list;
     { const pb = strip.offsetTop + panel.offsetTop + panel.offsetHeight;   // Mission Control: the windows below the panel
-      const oy = Math.max(0, pb - ss.top) + 16, k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
+      const oy = Math.max(0, pb - ss.top) + (floorsOn === false ? 16 : 12), k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
       missionMode({ k, ox: (ss.width - ss.width * k) / 2, oy, urls }, !!opts?.refresh); }
     addEventListener("keydown", wsKey, true);
     setTimeout(() => addEventListener("pointerdown", wsOut, true));

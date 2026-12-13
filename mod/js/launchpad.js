@@ -912,6 +912,8 @@
     add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
+    sep();
+    nestedItem(m, "Background", backItems(), closeMenu);   // 1.0.540
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);
@@ -1352,6 +1354,9 @@
     [/^desktops$/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
     [/^light mode/i, MI('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>')],
     [/^dark mode/i, MI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>')],   // macOS: a circle, its left half dark
+    [/^dim$/i, MI('<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity="0.55"/>')],
+    [/^blur$/i, MI('<circle cx="8" cy="9" r="3" opacity="0.5"/><circle cx="15.5" cy="10.5" r="4" opacity="0.75"/><circle cx="10" cy="16" r="3.2"/>')],
+    [/^background$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M6 16.5l4.3-4.6 3.2 3.2 2-2 3 3.4"/><circle cx="15.5" cy="9.5" r="1.4"/>')],
     [/^both modes/i, MI('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M20 4v12.5a3.5 3.5 0 0 1-3.5 3.5H4z" fill="currentColor" stroke="none"/>')],
     [/^dim wallpaper/i, MI('<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity="0.55"/>')],
     [/^blur wallpaper/i, MI('<circle cx="8" cy="9" r="3" opacity="0.5"/><circle cx="15.5" cy="10.5" r="4" opacity="0.75"/><circle cx="10" cy="16" r="3.2"/>')],
@@ -3063,6 +3068,7 @@
     nestedItem(m, "App Sleep", [["Never", () => window.vosSleepMin(0), cur === 0], "-",
       ...[5, 10, 30, 60].map(n => [`${n} min`, () => window.vosSleepMin(n), cur === n])], done);
   }
+  const backItems = () => [["Dim", () => wallToggle("dim"), wallFx.dim], ["Blur", () => wallToggle("blur"), wallFx.blur]];
   const wallpaperItems = () => [["Light Mode…", () => changeWallpaper("light")], ["Dark Mode…", () => changeWallpaper("dark")],
                                 ["Both Modes…", () => changeWallpaper("both")], "-",
                                 ["Dim Wallpaper", () => wallToggle("dim"), wallFx.dim], ["Blur Wallpaper", () => wallToggle("blur"), wallFx.blur],
@@ -4509,6 +4515,7 @@
     sep();
     const hadDesks = !!deskSub(m);
     const darkItemAt = m.children.length;
+    nestedItem(m, "Background", backItems(), closeDesk);   // 1.0.540: the same switches as in Settings > Wallpaper
     if (window.vosAppearance) add(dark ? "Light Mode" : "Dark Mode", () => window.vosAppearance.set(!dark));   // (beta) the appearance, from the desktop
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });

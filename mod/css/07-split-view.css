@@ -2956,15 +2956,15 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
    the floor under it (js: floorDim - its place between the floors; FLOOR_DIM - the same numbers) */
 #webpage-stack > .vos-floor-wall { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none !important; contain: strict; will-change: opacity; background: var(--browserBackgroundColor); }
 #webpage-stack > .vos-floor-wall[data-off] { opacity: 0; }   /* (on G: kept a while, unseen, for the next time) */
-.vos-fw-in { position: absolute; will-change: scale; transition: scale .42s cubic-bezier(.2,.8,.2,1); }
+.vos-fw-in { position: absolute; will-change: scale; transition: scale .38s cubic-bezier(.2,.8,.2,1); }   /* (with the windows: one length, one curve) */
 .vos-fw-in > i { position: absolute; background-image: var(--browserBackgroundImage); background-repeat: no-repeat; }
-#browser[data-vos-mission] :is(.vos-floor-wall, .vos-floor-dim) > .vos-fw-in { scale: 1 !important; transition-duration: .26s; }
+#browser[data-vos-mission] :is(.vos-floor-wall, .vos-floor-dim) > .vos-fw-in { scale: 1 !important; }
+#browser[data-vos-mission-anim] .vos-fw-in { transition: scale .23s cubic-bezier(.2,.9,.25,1); }   /* (js: MC_MOVE) */
 @media (prefers-reduced-motion: reduce) { .vos-fw-in { transition: none; } }
 #webpage-stack > .vos-floor-dim:not([data-off]) { will-change: opacity; }
-#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none !important; background: var(--browserBackgroundColor); opacity: .42; transition: opacity .3s ease, visibility 0s linear 0s; }
-#webpage-stack > .vos-floor-dim[data-i="2"] { opacity: .34; }
-#webpage-stack > .vos-floor-dim[data-i="3"] { opacity: .42; }
-#webpage-stack > .vos-floor-dim::after { content: ""; position: absolute; inset: 0; background: #000; opacity: .14; }   /* (a touch of shade: it lies deeper) */
+#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none !important; background: var(--browserBackgroundColor); opacity: .58; transition: opacity .3s ease, visibility 0s linear 0s; }
+#webpage-stack > .vos-floor-dim[data-i="2"] { opacity: .45; }
+#webpage-stack > .vos-floor-dim[data-i="3"] { opacity: .5; }
 #browser#browser[data-vos-floor="3"]:not([data-ft-focus]) .ft-veil { backdrop-filter: blur(22px) saturate(1.15) !important; background-color: transparent !important; }   /* (floor 3: blurred, not darker - it is dimmed already) */
 .vos-fw-in[data-plain] { scale: 1 !important; background-color: var(--browserBackgroundColor); background-image: var(--browserBackgroundImage); background-position: var(--browserBackgroundPosition); background-repeat: var(--browserBackgroundRepeat); background-size: var(--browserBackgroundSize); }
 #webpage-stack > .vos-floor-dim[data-off], #browser:is([data-vos-fm], [data-vos-mission], :not([data-ft-desktop])) #webpage-stack > .vos-floor-dim:not([data-vos-incoming]) { opacity: 0 !important; visibility: hidden !important; transition: opacity .3s ease, visibility 0s linear .3s; }
@@ -3050,3 +3050,26 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* 1.0.536: no scroll bar in the tab bar, whatever scrolls in it */
 #browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper), #browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper) * { scrollbar-width: none !important; }
 #browser :is(#tabs-tabbar-container, #tabs-container, .tabbar-wrapper) ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+/* ===== 1.0.540: MISSION CONTROL'S AND THE FLOOR MANAGER'S CONTAINERS in the plots' glass (.bento-preview): blurred, see-through,
+   a faint edge, a soft shadow. One look for the desktops panel and every floor's lane ===== */
+#browser { --vos-gl: rgba(255,255,255,.14); --vos-gl-on: rgba(255,255,255,.27); --vos-gl-over: rgba(255,255,255,.42); --vos-gl-e: rgba(255,255,255,.2); --vos-gl-top: rgba(255,255,255,.6); --vos-gl-ink: rgba(0,0,0,.82); --vos-gl-soft: rgba(0,0,0,.58); --vos-gl-f: blur(24px) saturate(1.5); }
+#browser.theme-dark { --vos-gl: rgba(20,20,24,.34); --vos-gl-on: rgba(66,66,74,.4); --vos-gl-over: rgba(110,110,120,.46); --vos-gl-e: rgba(255,255,255,.09); --vos-gl-top: rgba(104,104,114,.56); }
+#browser.theme-dark, #browser[data-ft-clock-tone="light"] { --vos-gl-ink: rgba(255,255,255,.94); --vos-gl-soft: rgba(255,255,255,.66); }   /* (a dark wallpaper under clear glass: light letters) */
+#browser#browser .vos-ws-panel { background: var(--vos-gl-top) !important; backdrop-filter: var(--vos-gl-f) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 10px 32px rgba(0,0,0,.16) !important; }   /* (the desktops: the one in front - the floors are quieter) */
+#browser#browser.theme-dark .vos-ws-panel { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 10px 32px rgba(0,0,0,.3) !important; }
+#browser#browser .vos-ws-panel[data-wide] { box-sizing: border-box !important; max-width: none !important; border-radius: 20px !important; }
+#browser#browser #webpage-stack > .vos-mc-lane b { color: var(--vos-gl-ink); }
+#browser#browser #webpage-stack > .vos-mc-lane span { color: var(--vos-gl-soft); }
+#browser#browser #webpage-stack > .vos-mc-lane { background: var(--vos-gl); backdrop-filter: var(--vos-gl-f); box-shadow: inset 0 0 0 1px var(--vos-gl-e), 0 8px 28px rgba(0,0,0,.08); }
+#browser#browser #webpage-stack > .vos-mc-lane[data-on] { background: var(--vos-gl-on); }
+#browser#browser #webpage-stack > .vos-mc-lane[data-over] { background: var(--vos-gl-over); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
+#browser#browser > .vos-fm::before { background: transparent; backdrop-filter: none; }
+#browser#browser > .vos-fm .vos-fm-lane { background: none; box-shadow: none; isolation: isolate; }
+#browser > .vos-fm .vos-fm-lane::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--vos-gl); backdrop-filter: var(--vos-gl-f); box-shadow: inset 0 0 0 1px var(--vos-gl-e), 0 8px 28px rgba(0,0,0,.08); transition: background .15s, box-shadow .15s; }
+#browser > .vos-fm .vos-fm-lane:hover::before { background: color-mix(in srgb, var(--vos-gl), var(--vos-gl-on)); }
+#browser > .vos-fm .vos-fm-lane[data-on]::before { background: var(--vos-gl-on); }
+#browser > .vos-fm .vos-fm-lane[data-over]::before { background: var(--vos-gl-over); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); }
+#browser > .vos-fm .vos-fm-side:not(:empty) { border-radius: 20px; background: var(--vos-gl); backdrop-filter: var(--vos-gl-f); box-shadow: inset 0 0 0 1px var(--vos-gl-e), 0 8px 28px rgba(0,0,0,.08); }
+#browser:has(> .vos-fm) > .vos-floors { opacity: 0 !important; pointer-events: none !important; }   /* (the rows are the floors now) */
+#browser#browser > .vos-fm { --fm-ink: var(--vos-gl-ink); --fm-soft: var(--vos-gl-soft); }

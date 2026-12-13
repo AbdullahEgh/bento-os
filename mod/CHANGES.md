@@ -4,6 +4,18 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.541 — Frosted Mission Control
+
+- **Floors:** the wallpaper is no longer dimmed. Windows on lower floors are fainter instead.
+- **Floors:** the wallpaper zooms as one picture, in time with the windows.
+- **Desktop menu:** right-click > Background has Dim and Blur.
+- **Mission Control:** frosted containers in one layout. The desktops panel stands out, and all four floors show.
+- **Floor Manager:** the same frosted look.
+
+## 1.0.540 — Frosted Mission Control (beta)
+
+- The beta of 1.0.541.
+
 ## 1.0.539 — Lighter floors
 
 - **Floors:** no more dark layer. Windows on lower floors turn see-through over your wallpaper, and floor 3 is no longer black.
