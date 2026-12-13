@@ -1285,7 +1285,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 @keyframes ft-hold { to { scale: 1.35; filter: brightness(1.15); } }
 /* full view: its title bar is the Vivaldi window's own (drag it to move the window); on macOS it
    leaves room for the system's window buttons */
-#browser #main [data-ft-float][data-ft-cover] > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
+#browser #main [data-ft-float][data-ft-cover]:not([inert]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
 #browser #main [data-ft-float][data-ft-cover] > .ft-titlebar :is(.ft-lights, .ft-right, button) { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
 #browser.mac #main [data-ft-float][data-ft-cover] > .ft-titlebar { padding-left: 76px !important; }
 /* full view shows no title bar: its thin hidden strip at the top still moves the Vivaldi window, and its
@@ -2245,7 +2245,11 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
    split's look, not Vivaldi's (it showed Vivaldi's dark, then the split's light) ===== */
 #browser#browser #webpage-stack > .vos-vsplit-shell[data-vos-look="light"] { --colorBg: #ffffff; --colorFg: #000000; }
 #browser#browser #webpage-stack > .vos-vsplit-shell[data-vos-look="dark"] { --colorBg: #1c1c1e; --colorFg: #ffffff; }
-#browser .tiled[data-ft-float]:not(.webpageview), #browser #webpage-stack > .vos-vsplit-shell { transition: background-color 0.3s ease, background 0.3s ease !important; }
+#browser .tiled[data-ft-float]:not(.webpageview):not([data-vos-pinlook], [data-ft-mc-held], [data-vos-split-armed]), #browser #webpage-stack > .vos-vsplit-shell:not([data-vos-pinlook]) { transition: background-color 0.3s ease, background 0.3s ease !important; }
+/* (beta) a split changes floor as any window: the same glide and fade */
+#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack :is(.tiled[data-ft-float]:not(.webpageview), .vos-vsplit-shell):not([data-vos-floor-above], [data-vos-pinlook], [data-ft-mc-held], [data-vos-split-armed]) {
+  transition: filter .38s cubic-bezier(.2,.8,.2,1), scale .38s cubic-bezier(.2,.8,.2,1), transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s, background-color .3s ease !important;
+}
 /* 1.0.405: MISSION CONTROL - A SPLIT GLIDES WITH THE OTHER WINDOWS. The colour fade above outranked the Mission Control
    glide (more specific): a split window (Vivaldi's drawn one and the shell behind one not drawn) jumped to its thumbnail
    while the other windows glided. Here both: the glide, and the colour fade. A window held in Mission Control: none, as before */
@@ -2597,18 +2601,18 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar[data-vos-strip-look="dark"] { box-shadow: none !important; }
 }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
-#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle]:not([inert])[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights { left: 80px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-title { left: 160px !important; right: 104px !important; }
-#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle]:not([inert])[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights { right: 150px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-title { left: 104px !important; right: 180px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack .webpageview[data-ft-float][data-ft-notitle][data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights .ft-light { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
-#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not([inert]):not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights { left: 80px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.mac:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-title { left: 160px !important; right: 104px !important; }
-#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not([inert]):not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar { -webkit-app-region: drag !important; app-region: drag !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights { right: 150px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser.win:not(.fullscreen)[data-ft-cover] #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-title { left: 104px !important; right: 180px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack .tiled[data-ft-float][data-ft-notitle]:not(.webpageview)[data-ft-cover]:not([data-ft-pip]) > .ft-titlebar > .ft-lights .ft-light { -webkit-app-region: no-drag !important; app-region: no-drag !important; }
@@ -2820,3 +2824,195 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser :is(.ft-light, .vos-sl, .vos-pc, .vos-ws-card, .lp-alert-btns button, .vos-upd-btn, .lp-app):focus-visible {   /* (outranks their outline: none) */
   outline: 2px solid var(--colorHighlightBg, #0a84ff) !important; outline-offset: 2px !important;
 }
+
+/* ---------- FLOORS (beta): a desktop as a depth line - 3 on top, G (the normal desktop) at the bottom ----------
+   the floors below the one you are on: behind it, smaller and dimmer, not touchable (no blur on 1 and 2; on 3 they
+   are blurred - floor 3 stands alone). The floors above: out of sight, as if you sank past them */
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-ft-float][data-vos-floor-below],
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-ft-float][data-vos-floor-above],
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack .vos-vsplit-shell[data-vos-floor-below],
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-ft-float]:not([data-vos-floor-below],[data-vos-floor-above]) {
+  transition: filter .38s cubic-bezier(.2,.8,.2,1), scale .38s cubic-bezier(.2,.8,.2,1), transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s;
+}
+#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below],
+#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below] * { pointer-events: none !important; }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="1"] { scale: .88; filter: opacity(.38) brightness(.92); }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="2"] { scale: .77; filter: opacity(.2) brightness(.85); }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-below="3"] { scale: .67; filter: opacity(.1) brightness(.8); }
+/* floor 3: a focus mode - focus mode's blur (.ft-veil) over the wallpaper and the floors below; they only step back here */
+#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above],
+#browser#browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above] * {
+  visibility: hidden !important; pointer-events: none !important;
+}
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above] {
+  scale: 1.08; filter: opacity(0);
+  transition: filter .3s ease-in, scale .3s ease-in, visibility 0s linear .3s !important;
+}
+#browser#browser:not([data-vos-mission]) .ft-frame[data-vos-floor-off],
+#browser#browser:not([data-vos-mission]) .ft-frame[data-vos-floor-off] * { visibility: hidden !important; pointer-events: none !important; }
+/* THE FLOORS PANEL, on the left edge of the desktop: a pill of circles - 3 at the top, G at the bottom; the floor you are on
+   a lighter circle (as in the Floor Manager) */
+#browser > .vos-floors {
+  transition: opacity .2s, translate .28s cubic-bezier(.2,.8,.2,1) !important;
+  position: fixed; left: 10px; top: 50%; transform: translateY(-50%); z-index: 1900;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px;
+  border-radius: 999px; background: rgba(255,255,255,.42); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 6px 18px rgba(0,0,0,.12);
+  opacity: .7; transition: opacity .2s;
+}
+#browser > .vos-floors:hover { opacity: 1; }
+#browser > .vos-floors button {
+  all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center;
+  font: 600 12px/1 -apple-system, "Segoe UI", system-ui, sans-serif; color: rgba(0,0,0,.55); cursor: default;
+  transition: height .25s cubic-bezier(.2,.8,.2,1), background .2s, color .2s, box-shadow .2s;
+}
+#browser > .vos-floors button:hover { background: rgba(255,255,255,.75); }
+#browser#browser > .vos-floors button[data-on] { background: rgba(255,255,255,.95); color: rgba(0,0,0,.85); box-shadow: 0 2px 8px rgba(0,0,0,.14); }
+#browser > .vos-floors .vos-floors-fm { margin-top: 2px; color: rgba(0,0,0,.5); }
+#browser.theme-dark > .vos-floors { background: rgba(28,28,32,.5); box-shadow: 0 0 0 .5px rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.35); }
+#browser.theme-dark > .vos-floors button { color: rgba(255,255,255,.6); }
+#browser.theme-dark > .vos-floors button:hover { background: rgba(255,255,255,.2); }
+#browser#browser.theme-dark > .vos-floors button[data-on] { background: rgba(255,255,255,.26); color: #fff; box-shadow: 0 0 0 .5px rgba(255,255,255,.2); }
+#browser.theme-dark > .vos-floors .vos-floors-fm { color: rgba(255,255,255,.55); }
+#browser[data-vos-mission] > .vos-floors, #browser[data-launchpad]:not([data-ft-home]) > .vos-floors { opacity: 0 !important; pointer-events: none !important; }
+
+/* THE FLOOR MANAGER (beta): one row per floor, the full width; the floor you are on lighter */
+#browser > .vos-fm {
+  position: fixed; inset: 0; z-index: 2147481000; display: flex; padding: 54px 24px 24px; box-sizing: border-box;
+  background: rgba(236,239,244,.38); backdrop-filter: blur(26px) saturate(1.3);
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif; --fm-ink: rgba(0,0,0,.82); --fm-soft: rgba(0,0,0,.45);
+}
+#browser.theme-dark > .vos-fm { background: rgba(14,16,22,.46); --fm-ink: #fff; --fm-soft: rgba(255,255,255,.55); }
+#browser > .vos-fm .vos-fm-lanes { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#browser > .vos-fm .vos-fm-lane {
+  flex: 1; min-height: 0; display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-radius: 20px; cursor: default;
+  background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.08); transition: background .15s, box-shadow .15s;
+}
+#browser > .vos-fm .vos-fm-lane:hover { background: rgba(255,255,255,.42); }
+#browser > .vos-fm .vos-fm-lane[data-on] { background: rgba(255,255,255,.78); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.08); }
+#browser > .vos-fm .vos-fm-lane[data-over] { background: rgba(255,255,255,.9); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+#browser.theme-dark > .vos-fm .vos-fm-lane { background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1); }
+#browser.theme-dark > .vos-fm .vos-fm-lane:hover { background: rgba(255,255,255,.1); }
+#browser.theme-dark > .vos-fm .vos-fm-lane[data-on] { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
+#browser.theme-dark > .vos-fm .vos-fm-lane[data-over] { background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }
+#browser > .vos-fm .vos-fm-name { all: unset; flex: none; align-self: flex-start; padding-top: 4px; width: 78px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fm-ink); cursor: default; }
+#browser > .vos-fm .vos-fm-name b { font-size: 34px; font-weight: 600; line-height: 1; }
+#browser > .vos-fm .vos-fm-ics { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 78px; }
+#browser > .vos-fm .vos-fm-ics span, #browser > .vos-fm .vos-fm-ic {
+  display: grid; place-items: center; background: var(--colorBg, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.22), inset 0 0 0 .5px rgba(127,127,127,.35);
+}
+#browser > .vos-fm .vos-fm-ics span { width: 22px; height: 22px; border-radius: 6px; }
+#browser > .vos-fm .vos-fm-ics img { width: 15px; height: 15px; object-fit: contain; }
+#browser > .vos-fm .vos-fm-ics i { font: 600 10px/22px inherit; font-style: normal; color: var(--fm-soft); }
+#browser > .vos-fm .vos-fm-row { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 18px; overflow: auto hidden; scrollbar-width: none; }
+#browser > .vos-fm .vos-fm-row::-webkit-scrollbar, #browser > .vos-fm .vos-fm-lanes::-webkit-scrollbar { display: none; width: 0; height: 0; }
+#browser > .vos-fm .vos-fm-lanes { overflow: hidden; }
+#browser > .vos-fm .vos-fm-empty { color: var(--fm-soft); font-size: 13px; }
+#browser > .vos-fm .vos-fm-win { flex: none; height: calc(100% - 26px); max-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: default; transition: transform .15s; }
+#browser > .vos-fm .vos-fm-win:hover { transform: scale(1.04); }
+#browser > .vos-fm .vos-fm-win[data-lifted] { opacity: .3; }
+#browser > .vos-fm .vos-fm-pic {
+  position: relative; height: 100%; max-width: 260px; border-radius: 10px; background: rgba(255,255,255,.85) center / cover no-repeat;
+  box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.18);
+}
+#browser > .vos-fm .vos-fm-ic { position: absolute; left: 50%; bottom: -18px; width: 40px; height: 40px; margin-left: -20px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.3), inset 0 0 0 .5px rgba(127,127,127,.35); }
+#browser > .vos-fm .vos-fm-ic img { width: 27px; height: 27px; object-fit: contain; }
+#browser > .vos-fm .vos-fm-title { margin-top: 22px; max-width: 200px; color: var(--fm-ink); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#browser > .vos-fm .vos-fm-ghost { position: fixed; z-index: 5; pointer-events: none; height: 110px; transform: scale(1.04); }
+
+/* THE TAB BAR, IN FLOORS (beta): a thin line between two floors' tabs */
+#browser #tabs-container .tab-position[data-vos-floor-sep] { position: relative !important; margin-left: 9px !important; }
+#browser #tabs-container .tab-position[data-vos-floor-sep]::after {
+  content: "" !important; position: absolute !important; left: -6px !important; top: 50% !important; width: 1px !important; height: 16px !important;
+  transform: translateY(-50%) !important; border-radius: 1px !important; background: currentColor !important; opacity: .22 !important; pointer-events: none !important;
+}
+
+/* (beta) the floors panel hides to the left when a window comes over it; held at the left edge, it comes back */
+#browser > .vos-floors[data-hide] { translate: -64px 0; opacity: 0 !important; pointer-events: none; }
+#browser > .vos-floors-edge { position: fixed; left: 0; top: 15%; width: 5px; height: 70%; z-index: 1899; background: transparent; }
+#browser[data-vos-mission] > .vos-floors-edge, #browser[data-launchpad]:not([data-ft-home]) > .vos-floors-edge { display: none; }
+/* (beta) over a full-screen app: held at its edge, the panel comes over it */
+#browser#browser > .vos-floors[data-full] { z-index: 90300; opacity: 1; }
+#browser#browser > .vos-floors-edge[data-full] { z-index: 90299; width: 4px; }
+/* (beta) a window dragged onto a floor's number */
+#browser#browser > .vos-floors button[data-drop] { background: #fff; color: rgba(0,0,0,.9); scale: 1.18; transition: scale .15s, background .15s; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+#browser#browser.theme-dark > .vos-floors button[data-drop] { background: rgba(255,255,255,.92); color: rgba(0,0,0,.88); }
+#browser#browser > .vos-floors:has(button[data-drop]) { opacity: 1; }
+#browser#browser > .vos-floors button[data-hold] { animation: vos-floor-hold .5s ease-in-out infinite alternate; }
+@keyframes vos-floor-hold { to { scale: 1.32; box-shadow: 0 0 0 4px rgba(255,255,255,.45); } }
+/* (beta) the dim layer from floor 1: over the floors below, under this floor */
+#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; z-index: 90 !important; pointer-events: none !important; background: #000; opacity: .16; transition: opacity .3s ease; }
+#webpage-stack > .vos-floor-dim[data-level="2"] { opacity: .26; }
+#webpage-stack > .vos-floor-dim[data-level="3"] { opacity: .32; }
+#webpage-stack > .vos-floor-dim[data-off], #browser[data-vos-mission] #webpage-stack > .vos-floor-dim, #browser:not([data-ft-desktop]) #webpage-stack > .vos-floor-dim { opacity: 0 !important; }
+
+/* (beta) a split's panes step back to another floor as one window (js: --vos-fo, the split's centre) */
+#browser[data-ft-desktop] #webpage-stack [data-vos-vsplit], #browser[data-ft-desktop] #webpage-stack .vos-vsplit-shell { transform-origin: var(--vos-fo, 50% 50%); }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack [data-vos-vsplit]:not([data-vos-floor-below],[data-vos-floor-above]),
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack .vos-vsplit-shell { transition: filter .38s cubic-bezier(.2,.8,.2,1), scale .38s cubic-bezier(.2,.8,.2,1), transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s; }
+#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack .vos-vsplit-shell[data-vos-floor-above] { transition: filter .3s ease-in, scale .3s ease-in, visibility 0s linear .3s !important; }
+/* (beta) the Floor Manager: a split shows its apps; a window grows on hover with room around it (not cut) */
+#browser > .vos-fm .vos-fm-row { padding: 12px 14px; box-sizing: border-box; }
+#browser > .vos-fm .vos-fm-pic[data-split] { display: flex; gap: 3px; padding: 3px; box-sizing: border-box; background: rgba(127,127,127,.35); }
+#browser > .vos-fm .vos-fm-pic[data-split="col"] { flex-direction: column; }
+#browser > .vos-fm .vos-fm-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; border-radius: 7px; background: rgba(255,255,255,.85) center / cover no-repeat; }
+#browser > .vos-fm .vos-fm-pane .vos-fm-ic { width: 32px; height: 32px; margin-left: -16px; bottom: -14px; border-radius: 8px; }
+#browser > .vos-fm .vos-fm-pane .vos-fm-ic img { width: 21px; height: 21px; }
+
+/* (beta) where the floors panel is: left or right edge (data-pos l-/r-), top, middle or bottom (-t/-c/-b) */
+#browser > .vos-floors[data-pos^="r"] { left: auto; right: 10px; }
+#browser > .vos-floors[data-pos$="-t"] { top: 58px; transform: none; }
+#browser > .vos-floors[data-pos$="-b"] { top: auto; bottom: 18px; transform: none; }
+#browser > .vos-floors[data-pos^="r"][data-hide] { translate: 64px 0; }
+#browser > .vos-floors[data-moving] { opacity: 1 !important; cursor: grabbing; transition: none !important; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+#browser > .vos-floors-edge[data-pos^="r"] { left: auto; right: 0; }
+
+/* (beta) Mission Control: each floor's band - its letter and a hairline, nothing more */
+#browser > .vos-mc-floor { position: fixed; z-index: 2147480000; height: 20px; display: flex; align-items: center; gap: 10px; pointer-events: none;
+  font: 600 11px/1 -apple-system, "Segoe UI", system-ui, sans-serif; color: rgba(255,255,255,.85); text-shadow: 0 1px 3px rgba(0,0,0,.4); animation: vos-mc-floor-in .25s ease both; }
+#browser > .vos-mc-floor b { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; background: rgba(255,255,255,.16); backdrop-filter: blur(10px); }
+#browser > .vos-mc-floor i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,.28), rgba(255,255,255,0)); }
+@keyframes vos-mc-floor-in { from { opacity: 0; translate: 0 -4px; } }
+#browser:not([data-vos-mission]) > .vos-mc-floor { display: none; }
+/* (beta) the tab bar's floor line: room on both sides, also next to a split's pill */
+#browser#browser#browser #tabs-container .tab-position[data-vos-floor-sep] { margin-left: 12px !important; }
+#browser#browser#browser #tabs-container .tab-position[data-vos-floor-sep]::after { left: -9px !important; }
+#browser#browser#browser #tabs-container .tab-position[data-vos-floor-sep][data-ft-pill]::after { left: calc(50% - 15px - 9px) !important; }
+
+/* (beta) the Floor Manager's pictures: sized by js (fmFit) in each window's shape; icon and name scale with them */
+#browser > .vos-fm .vos-fm-win { height: auto; max-width: none; justify-content: center; }
+#browser > .vos-fm .vos-fm-pic { flex: none; max-width: none; height: auto; }
+#browser > .vos-fm .vos-fm-ic { width: var(--ic, 40px); height: var(--ic, 40px); margin-left: calc(var(--ic, 40px) / -2); bottom: calc(var(--ic, 40px) * -.45); border-radius: calc(var(--ic, 40px) * .25); }
+#browser > .vos-fm .vos-fm-ic img { width: 66%; height: 66%; }
+#browser > .vos-fm .vos-fm-pane .vos-fm-ic { --ic2: calc(var(--ic, 40px) * .8); width: var(--ic2); height: var(--ic2); margin-left: calc(var(--ic2) / -2); bottom: calc(var(--ic2) * -.45); }
+#browser > .vos-fm .vos-fm-pane .vos-fm-ic img { width: 66%; height: 66%; }
+#browser > .vos-fm .vos-fm-title { margin-top: calc(var(--ic, 40px) * .45 + 4px); max-width: 100%; line-height: 14px; }
+
+/* (beta) Mission Control's floors: a lane per floor, as in the Floor Manager - behind the windows, its letter at its left */
+#webpage-stack > .vos-mc-lane { position: absolute; z-index: 6 !important; box-sizing: border-box; border-radius: 20px; pointer-events: none;
+  background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); transition: background .15s, box-shadow .15s, top .3s cubic-bezier(.2,.8,.2,1), height .3s cubic-bezier(.2,.8,.2,1); }
+#webpage-stack > .vos-mc-lane[data-on] { background: rgba(255,255,255,.14); }
+#webpage-stack > .vos-mc-lane[data-over] { background: rgba(255,255,255,.24); box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
+#webpage-stack > .vos-mc-lane b { position: absolute; left: 0; top: 12px; width: 70px; text-align: center; font: 600 28px/1 -apple-system, "Segoe UI", system-ui, sans-serif; color: #fff; }
+#webpage-stack > .vos-mc-lane span { display: none; position: absolute; left: 86px; top: 50%; transform: translateY(-50%); font: 500 13px -apple-system, "Segoe UI", system-ui, sans-serif; color: rgba(255,255,255,.55); }
+#webpage-stack > .vos-mc-lane[data-empty] b { top: 50%; transform: translateY(-50%); font-size: 22px; }
+#webpage-stack > .vos-mc-lane[data-empty] span { display: block; }
+#browser.theme-light #webpage-stack > .vos-mc-lane { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.08); }
+#browser.theme-light #webpage-stack > .vos-mc-lane[data-on] { background: rgba(255,255,255,.6); }
+#browser.theme-light #webpage-stack > .vos-mc-lane[data-over] { background: rgba(255,255,255,.85); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+#browser.theme-light #webpage-stack > .vos-mc-lane b { color: rgba(0,0,0,.82); }
+#browser.theme-light #webpage-stack > .vos-mc-lane span { color: rgba(0,0,0,.45); }
+#browser:not([data-vos-mission]) #webpage-stack > .vos-mc-lane { display: none; }
+
+/* (beta) the Floor Manager's pinned apps: beside the floors, on their own side (they are on every floor) */
+#browser > .vos-fm { gap: 16px; }
+#browser > .vos-fm .vos-fm-side { flex: none; width: clamp(96px, 11vw, 190px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; }
+/* (beta) a desktop's preview: the floor you are on there */
+#browser .vos-ws-mini .vos-ws-win[data-off-floor] { display: none !important; }
+
+/* 1.0.534: a tab's icon dragged along the bar is under the pointer; the icon it will split with gets a ring */
+#browser#browser#browser #tabs-container .tab-position[data-vos-held] { z-index: 30 !important; position: relative !important; transition: none !important; pointer-events: none !important; }
+#browser #tabs-container .tab-position .tab-wrapper { outline: 2px solid transparent; outline-offset: 5px; border-radius: 50%; transition: outline-color 140ms ease, outline-offset 180ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+#browser #tabs-container .tab-position:is([data-vos-splitdrop], :has(.tab.tab-acceptsdrop)) .tab-wrapper { outline-color: currentColor; outline-offset: 1px; }
+#browser #tabs-container .tab.tab-acceptsdrop { filter: none !important; }
+#browser #tabs-container .tab.tab-acceptsdrop::after { outline: none !important; }

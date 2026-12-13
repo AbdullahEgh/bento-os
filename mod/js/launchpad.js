@@ -1349,6 +1349,7 @@
   /* right-click menus: an icon on the left of every item (like macOS / iOS menus) */
   const MI = (d, fill) => `<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const MENU_ICONS = [                              // one thin line weight (as Vivaldi's own icons)
+    [/^desktops$/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
     [/^light mode/i, MI('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>')],
     [/^dark mode/i, MI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>')],   // macOS: a circle, its left half dark
     [/^both modes/i, MI('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M20 4v12.5a3.5 3.5 0 0 1-3.5 3.5H4z" fill="currentColor" stroke="none"/>')],
@@ -3250,7 +3251,7 @@
     const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
-    const SET_IC = { wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
+    const SET_IC = { desks: [ic("^desktops$"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"],
       chatgpt: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>', "#000"] };
@@ -3335,6 +3336,17 @@
       const paint = choice(c, "lp-set-tiles", [[false, "Light", look("#f4f4f6", "#b9b9c0")], [true, "Dark", look("#232327", "#5a5a62")]],
         null, v => window.vosAppearance.set(v));
       isDarkNow().then(d => paint(!!d));
+    }
+    {   // (beta) Desktops and Floors, each on or off
+      const c = card(1, "Desktops & Floors", "", "desks"), tbw = window.vosTabbarWidgets;
+      const row = (label, get, set) => { const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label);
+        const paint = v => sw.setAttribute("aria-checked", String(!!v));
+        Promise.resolve(get()).then(paint).catch(() => paint(true));
+        tap(sw, () => { const v = sw.getAttribute("aria-checked") !== "true"; paint(v); Promise.resolve(set(v)).catch(() => {}); });
+        r.append(el("span", "", label), sw); c.append(r); };
+      row("Desktops", async () => !desksOff && (tbw ? !!(await tbw.get())?.desktops : true),
+        v => { desksOff = !v; vstore.set("vosDesktopsOff", v ? "0" : "1"); return tbw?.set("desktops", v); });   // (off: no Desktops in the tab bar or the desktop menu)
+      if (window.vosFloors) row("Floors", () => window.vosFloors.enabled, v => window.vosFloors.enable(v));
     }
     if (window.vosSleepMin) {
       const c = card(1, "App Sleep", "Apps on desktops you aren't using sleep after this time. A sleeping app reloads, so unsaved text is lost.", "sleep");
@@ -4466,8 +4478,20 @@
   const deskFocus = ev => { if (deskEl && !deskEl.contains(ev.target)) closeDesk(); };
   const deskOut = ev => { if (!deskEl?.contains(ev.target)) closeDesk(); };
   const deskKey = ev => { if (ev.key === "Escape" && deskEl) { ev.stopPropagation(); closeDesk(); } };
+  let deskList = [], desksOff = false;               // (desksOff: Settings > Desktops & Floors - kept in vstore: this window has no localStorage)
+  Promise.resolve(vstore.get("vosDesktopsOff")).then(v => { desksOff = v === "1"; }).catch(() => {});                                 // (beta) the desktops, for the desktop menu's submenu - kept ready (the menu opens at once)
+  const deskListGet = () => Promise.resolve(window.__vosQA?.prefGet?.("vivaldi.workspaces.list")).then(l => { if (Array.isArray(l)) deskList = l; return deskList; }).catch(() => deskList);
+  setTimeout(deskListGet, 3000);
+  function deskSub(m) {
+    if (!deskList.length || desksOff) return null;
+    let dc = null; try { dc = window.__vosQA?.vivActiveWs?.() ?? window.__vosQA?.curWs?.() ?? null; } catch (e) {}
+    const dl = deskList;
+    nestedItem(m, "Desktops", dl.map((d, i) => [d.name || "Desktop " + (i + 1), () => window.__vosQA?.switchWs?.({ id: d.id, name: d.name }, dl), dc != null && String(d.id) === String(dc)]), closeDesk);
+    return m.lastElementChild;
+  }
   function deskMenu(x, y) {
     closeDesk();
+    const dark = !!document.getElementById("browser")?.classList.contains("theme-dark");
     const m = document.createElement("div");
     m.className = "lp-menu vos-vars vos-desk-menu";
     const add = (label, fn) => {
@@ -4482,6 +4506,10 @@
     add("Add Website…", () => sheetOnly(siteGallery));
     add("Add Widget…", () => sheetOnly(widgetGallery));
     add("Bookmarks…", () => sheetOnly(folderPicker));
+    sep();
+    const hadDesks = !!deskSub(m);
+    const darkItemAt = m.children.length;
+    if (window.vosAppearance) add(dark ? "Light Mode" : "Dark Mode", () => window.vosAppearance.set(!dark));   // (beta) the appearance, from the desktop
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);
@@ -4492,6 +4520,7 @@
     m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + "px";
     m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + "px";
     deskEl = m;
+    deskListGet().then(() => { if (deskEl !== m || hadDesks) return; const it = deskSub(m); const at = m.children[darkItemAt - 0]; if (it && at && at !== it) m.insertBefore(it, at); });   // (the list was not known yet: it comes in now)
     { const a = document.activeElement; if (a && a !== document.body && !m.contains(a)) try { a.blur(); } catch (e) {} }   // (a page that had the focus: a click back in it is heard)
     setTimeout(() => {
       if (deskEl !== m) return;
@@ -4650,6 +4679,7 @@
     noteMotion(n, close)(20000);
   }
   setTimeout(whatsNew, window.__vosLive?.updated ? 900 : 4000);
+  addEventListener("focus", () => setTimeout(whatsNew, 700));   // (beta) an update that came while you were away: its note when you are back
   window.vosWhatsNew = whatsNew;
 
   /* 1.0.433: VIVALDI'S SETTINGS, LIVE - an update that brings other settings (the tab bar, themes, ...) no longer closes

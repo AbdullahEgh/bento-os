@@ -161,6 +161,13 @@ window.vosBeat = window.vosBeat || (() => {
   const floatOnLoad = new Set();    // tabs opened from the desktop: float when a site shows
   const titles = new Map();         // id -> tab title
   let zOrder = [];                  // floating ids, back → front
+  /* FLOORS (beta): each desktop is a depth line - floor 3 on top (nearest), then 2, 1, down to G (the normal desktop).
+     Each window belongs to one floor; only the floor you are on is touchable. The floors below it show behind,
+     smaller and dimmer (on floor 3: also blurred, so 3 stands alone); the floors above it are out of sight */
+  const floorOf = new Map();        // window id -> 0 (G) .. 3
+  const floorNow = {};              // desktop -> the floor you are on (0 = G)
+  const floorFull = new Map();      // a full-screen page -> its floor
+  const floorLast = new Map();      // desktop + floor -> what filled its screen when you left it: { full, under, cover }
   let onDesktop = false;            // was the desktop the last space shown?
   let myWindowId = null;            // only this window's tabs matter
   const siteReady = new Set();      // new tabs whose site URL is known (not the Start Page)
@@ -176,7 +183,7 @@ window.vosBeat = window.vosBeat || (() => {
      and order, full screen, pinned, minimized, splits, Bento. Only plain data (Sets, Maps, objects) */
   const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, bareWins, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
     pipCorner, pipW, pipH, focusSet, zoomOf, titles, siteReady, sawStart, inSplit, groupFloat, groupMemory, splitFocus, lastGroup, startBorn, handStart, deskShown, raisedAt, splitOfTab, tileMeta,
-    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento });
+    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, floorLast });
   function takeOver() {
     const k = window.__vosLive?.kept?.windows; if (!k) return false;
     delete window.__vosLive.kept.windows;
@@ -280,10 +287,26 @@ window.vosBeat = window.vosBeat || (() => {
     if (!M.length) return slots;
     const mx = PAD + (L.length ? SW + GAP : 0), mw = aw - (L.length ? SW + GAP : 0) - (R.length ? SW + GAP : 0);
     const items = M.sort((a, b) => (a.r.y + a.r.h / 2) - (b.r.y + b.r.h / 2) || a.r.x - b.r.x);
+    mission.bands = null;
+    { const used = floorsOn !== false ? [...new Set(items.map(it => floorOfW(it.id)))] : [], dragging = !!mission.floorDrag;
+      if (floorsOn !== false && (used.length > 1 || used.some(f => f) || dragging)) {   // (beta) floors in use: a lane per floor (3 at the top), as in the Floor Manager - no empty ones (while a window is dragged: every floor, to drop it on)
+        const fl = dragging ? [3, 2, 1, 0] : used.sort((a, b) => b - a), LW = 70, BG = 12, PV = 16, EH = 58;
+        const groups = fl.map(f => items.filter(it => floorOfW(it.id) === f)), empt = groups.filter(g => !g.length).length;
+        const wsum = groups.reduce((t, g) => t + (g.length ? Math.sqrt(g.length) : 0), 0) || 1, avail = ah - BG * (fl.length - 1) - EH * empt;
+        let y = top; mission.bands = [];
+        groups.forEach((g, i) => { const bh = g.length ? avail * Math.sqrt(g.length) / wsum : EH;
+          mission.bands.push({ n: fl[i], x: mx, y, w: mw, h: bh, empty: !g.length });
+          if (g.length) gridIn(g, y + PV, bh - 2 * PV, mx + LW, mw - LW - PV);
+          y += bh + BG; });
+        return slots;
+      } }
+    gridIn(items, top, ah);
+    return slots;
+    function gridIn(items, top, ah, gx = mx, gw = mw) {
     const n = items.length;
     let best = null;
     for (let cols = 1; cols <= n; cols++) {                         // the grid that shows them largest
-      const rows = Math.ceil(n / cols), cw = (mw - GAP * (cols - 1)) / cols, ch = (ah - GAP * (rows - 1)) / rows;
+      const rows = Math.ceil(n / cols), cw = (gw - GAP * (cols - 1)) / cols, ch = (ah - GAP * (rows - 1)) / rows;
       if (cw <= 0 || ch <= 0) continue;
       const k = Math.min(...items.map(it => Math.min(cw / it.r.w, ch / it.r.h)));
       if (!best || k > best.k) best = { cols, rows, cw, ch, k };
@@ -296,10 +319,34 @@ window.vosBeat = window.vosBeat || (() => {
       const off = (cols - part.length) * (cw + GAP) / 2;            // a shorter last row is centred
       part.forEach((it, c) => {
         const k = Math.min(0.85, cw / it.r.w, ch / it.r.h) * SHRINK, w = it.r.w * k, h = it.r.h * k;
-        slots.set(it.id, { k, r: it.r, x: mx + off + c * (cw + GAP) + (cw - w) / 2, y: top + row * (ch + GAP) + (ch - h) / 2 });
+        slots.set(it.id, { k, r: it.r, x: gx + off + c * (cw + GAP) + (cw - w) / 2, y: top + row * (ch + GAP) + (ch - h) / 2 });
       });
     }
-    return slots;
+    }
+  }
+  /* (beta) MISSION CONTROL'S FLOORS: a lane per floor (as in the Floor Manager), its letter at its left; the pinned apps
+     stay outside, at the left and right */
+  function missionBands(slots, s) {
+    const host = stack(), bands = slots && mission?.bands;
+    const old = host ? [...host.querySelectorAll(":scope > .vos-mc-lane")] : [];
+    for (const e of document.querySelectorAll("#browser > .vos-mc-floor")) e.remove();
+    if (!bands?.length || !host) { for (const e of old) e.remove(); return; }
+    const keep = new Set(), cur = curFloor();
+    for (const bd of bands) {
+      let e = old.find(x => x.dataset.floor === String(bd.n));
+      if (!e) { e = document.createElement("div"); e.className = "vos-mc-lane"; e.dataset.floor = String(bd.n); e.innerHTML = `<b>${FLOOR_NAMES[bd.n]}</b><span>Drop here</span>`; host.appendChild(e); }
+      keep.add(e); e.toggleAttribute("data-empty", !!bd.empty); e.toggleAttribute("data-on", bd.n === cur);
+      e.style.left = Math.round(bd.x) + "px"; e.style.top = Math.round(bd.y) + "px"; e.style.width = Math.round(bd.w) + "px"; e.style.height = Math.round(bd.h) + "px";
+    }
+    for (const e of old) if (!keep.has(e)) e.remove();
+  }
+  function missionLaneAt(x, y) {                      // (beta) the floor's lane under a point (Mission Control)
+    const sr = stackRect(); x -= sr.left || 0; y -= sr.top || 0;
+    return (mission?.bands || []).find(b => x >= b.x && x <= b.x + b.w && y >= b.y - 6 && y <= b.y + b.h + 6) || null;
+  }
+  function missionLaneOver(id, x, y) {
+    const ln = !pip.includes(id) ? missionLaneAt(x, y) : null, f = floorOfW(id);
+    for (const e of stack()?.querySelectorAll(":scope > .vos-mc-lane") || []) e.toggleAttribute("data-over", !!ln && +e.dataset.floor === ln.n && ln.n !== f);
   }
   const browserEl = () => $("#browser");
   let pageCache = null;                             // 1.0.403 perf: during a redraw, each page looked up once (a query per call before - many per window)
@@ -435,7 +482,7 @@ window.vosBeat = window.vosBeat || (() => {
   let clickInAt = 0;                                // 1.0.518: when a real click in a page was last told (page-look.js)
   const raise = id => { const was = zOrder[zOrder.length - 1] === id; zOrder = zOrder.filter(z => z !== id); zOrder.push(id); raisedAt.set(id, Date.now()); if (!was) dispatchEvent(new CustomEvent("vos-raise", { detail: id })); };   // 1.0.491: (Settings goes behind a window brought to the front)
   const vivaldiClose = page => { const b = $$(".mosaic-tile .controls > button", page); return b[b.length - 1]; };
-  const topWindow = except => [...zOrder].reverse().find(z => z !== except && floating.has(z) && !minimized.has(z) && pageOf(z) && !awayWs(z));
+  const topWindow = except => [...zOrder].reverse().find(z => z !== except && floating.has(z) && !minimized.has(z) && pageOf(z) && !awayWs(z) && !offFloor(z));
 
   function groupOf(page) {                          // ids of all pages in its top-level split
     const root = rootOf(page);
@@ -711,6 +758,7 @@ window.vosBeat = window.vosBeat || (() => {
       setTimeout(() => movedFor.delete(g), 3000);
       const ids = at.map(i => tabIdOf(idOf(tps[i]))).filter(Boolean);
       if (ids.length < 2) continue;
+      floorGatherAt = Date.now();                                    // (beta: Bento's own move - not a tab you dragged)
       chrome.tabs.get(ids[0], first => {
         if (chrome.runtime.lastError || !first || first.pinned) return;
         chrome.tabs.move(ids.slice(1), { index: first.index + 1 }, () => void chrome.runtime.lastError);
@@ -723,6 +771,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (role) { if (tp.getAttribute("data-ft-pill") !== role) tp.setAttribute("data-ft-pill", role); }
       else if (tp.hasAttribute("data-ft-pill")) tp.removeAttribute("data-ft-pill");
     });
+    try { floorTabs(tps, idOf); } catch (e) {}
   }
 
   /* the tab we just asked Vivaldi to activate, until the switch lands */
@@ -811,7 +860,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (fresh) { veil = document.createElement("div"); veil.className = "ft-veil"; }
     if (veil.parentElement !== host) host.appendChild(veil);
     place(veil, { x: 0, y: 0, w: s.width, h: s.height }, s, fixedOrigin(host));
-    setStyle(veil, "z-index", "999");
+    setStyle(veil, "z-index", "990");
     if (fresh) { veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 165, easing: "ease-out" }); if (!lpOverlay()) freezeUnder(); }   /* 1.0.401 perf: x0.75 (was 220) */
   }
 
@@ -844,6 +893,7 @@ window.vosBeat = window.vosBeat || (() => {
                                           dk: lookWins.get(id) || undefined,   // 1.0.273: its own look ("light" / "dark")
                                           lp: !pc && pinMem.has(id) ? pinMem.get(id) : undefined,   // where it was pinned last (pinned again: there)
                                           bare: bareWins.has(id) ? 1 : undefined, wa: keepAwake.has(id) ? 1 : undefined,   // 1.0.405: no title bar / never sleeps
+                                          fl: floorOf.get(id) || undefined,   // its floor (G: none)
  } : undefined;
         const lk = lookWins.get(id) || undefined;                       // 1.0.347: its app's own look, on its own tab (a split's apps: each its own)
         if (JSON.stringify(ext[EXT_KEY]) === JSON.stringify(want) && ext[LOOK_KEY] === lk) return;
@@ -890,6 +940,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (f.r) frac[id] = f.r;
         if (f.bare) bareWins.add(id);                                 // 1.0.405: no title bar / never sleeps - as it was
         if (f.wa) keepAwake.add(id);
+        if (f.fl >= 1 && f.fl <= 3) floorOf.set(id, f.fl);
         if (f.h && !pip.includes(id)) {                               // held small before the restart: so again
           const c = /^[tb][lr]$/.test(f.h.c) ? f.h.c : "bl";
           pipCorner.set(id, c); if (f.h.h) pipH.set(id, f.h.h); if (f.h.w) pipW.set(id, f.h.w);
@@ -1907,7 +1958,7 @@ window.vosBeat = window.vosBeat || (() => {
     setStyle(b, "z-index", b.hasAttribute("data-show") || b.__vosHover || badgeHeld === id ? "2147483000" : focusSet.size && !focusSet.has(id) && !focusLeave.has(id) ? "998" : cover && !coverBeside() ? "2147483000" : isFront ? "1951" : PIN_BADGE_Z);
   }
   addEventListener("pointerdown", e => {                          // 1.0.249: the circle is a handle - pressed, its app moves as if held itself
-    const b = e.button === 0 && e.target?.closest?.("#webpage-stack > .vos-pin-badge"), id = b?.dataset.for;
+    const b = e.button === 0 ? e.target?.closest?.("#webpage-stack > .vos-pin-badge") : null, id = b?.dataset.for;
     if (!id || mission || lpOn() || !pip.includes(id) || e.target.closest(".vos-pin-ctl")) return;   // (its buttons: a click)
     const el = targetOf(pageOf(id)); if (!el) return;
     badgeHeld = id; b.removeAttribute("data-drag"); b.setAttribute("data-held", ""); b.removeAttribute("data-show");   // 1.0.292: held: it stays in sight and goes with its app (1.0.315: only the circle - its buttons away)
@@ -2259,6 +2310,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* ---------------- state → DOM (only what changed) ---------------- */
   function forget(id) {
     const was = floating.has(id);
+    if (was && floorsOn !== false) { const f = floorOfW(id), p = pageOf(id); for (const m of groupFloat.has(id) && p ? membersOf(p) : [String(id)]) floorFull.set(String(m), f); }   // (beta) full screen: on the floor it was on
     if (was) appPlaceSave(id);                                      // 1.0.413: its app opens here next time
     if (zoomOf[id]) { webviewsOf(id).forEach(wv => setWebZoom(wv, 1)); delete zoomOf[id]; }
     floating.delete(id); minimized.delete(id); minKind.delete(id); origin.delete(id); titles.delete(id);
@@ -2269,7 +2321,9 @@ window.vosBeat = window.vosBeat || (() => {
     if (panelTabs.has(String(id))) return;                          // a side panel's page stays in its panel
     origin.set(id, { tiled: isTiled(page), group: isTiled(page) ? groupOf(page) : "" });
     noTitle.add(id);                                              // floating windows never show a title bar
+    if (!floorOf.has(String(id)) && curFloor()) floorOf.set(String(id), curFloor());   // a new window: on the floor you are on
     floating.add(id); minimized.delete(id); raise(id);
+    floorFull.delete(String(id)); for (const m of groupFloat.has(id) && page ? membersOf(page) : []) floorFull.delete(m);
     persist(id);
   }
 
@@ -2278,6 +2332,7 @@ window.vosBeat = window.vosBeat || (() => {
     floating.add(to); groupFloat.add(to); minimized.delete(to);
     frac[to] = { ...(frac[from] || pxFrac(from)) };
     if (noTitle.has(from)) noTitle.add(to);
+    if (floorOf.has(from)) floorOf.set(to, floorOf.get(from));
     origin.set(to, { tiled: true, group: groupOf(pageOf(to)) });
     zOrder = zOrder.filter(z => z !== to);
     const i = zOrder.indexOf(from);
@@ -2689,6 +2744,8 @@ window.vosBeat = window.vosBeat || (() => {
       { const was = (prevGroup.get(id) || "").split(",").filter(Boolean);   // 1.0.435: the last pane of a FULL-SCREEN split (the others closed):
         if (was.length > 1 && !was.some(m => floating.has(m) || groupFloat.has(m) || minimized.has(m)) && was.every(m => m === id || !pageOf(m))) { queueRender(); continue; } }   // it stays full screen
       minKind.delete(id);
+      { const was = (prevGroup.get(id) || "").split(",").filter(Boolean), sw = was.find(m => m !== id && (groupFloat.has(m) || floating.has(m)));   // (beta) out of a split: on that split's floor
+        if (sw != null) { const f = floorOf.get(sw); if (f) floorOf.set(id, f); else floorOf.delete(id); } else if (was.length > 1) floorOf.delete(id); }
       floatNow(id, page);                                          // also clears a minimized tile
       if (!joining.has(id)) requestAnimationFrame(() => popIn(targetOf(pageOf(id))));   // (1.0.427: not one on its way into a split)
     }
@@ -2836,6 +2893,7 @@ window.vosBeat = window.vosBeat || (() => {
         mark(mp, "data-ft-float", id); mark(mp, "data-vos-vsplit", id);
         if (noTitle.has(id)) mark(mp, "data-ft-notitle");               // (no title bar room on any pane: no band at its top)
         if (awayWs(id)) mark(mp, "data-ft-away");
+        floorMark(mark, mp, id);
         for (let p = mp.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
       }
       if (vs) mark(el, "data-vos-vsplit", id);
@@ -2846,6 +2904,8 @@ window.vosBeat = window.vosBeat || (() => {
       if (bareWins.has(id)) { mark(el, "data-vos-bare"); if (vs) for (const mp of vs.pages) if (mp !== el) mark(mp, "data-vos-bare"); }   // 1.0.405: no title bar
       if (!(parked.get(id)?.el === el && awayWs(id))) { stripSync(el); if (vs) for (const mp of vs.pages) if (mp !== el) stripSync(mp); }   // 1.0.384: its title strip   (1.0.405 perf: not for a parked one - unseen)
       if (awayWs(id)) mark(el, "data-ft-away");                     // another workspace: not on this desktop
+      floorMark(mark, el, id);                                        // (beta) another floor: behind, or out of sight
+      if (vs && floorsOn !== false) floorSplitOrigin(id, el, vs);    // (its panes step back as one)
       if (focusSet.has(id)) mark(el, "data-ft-focused");
       for (let p = el.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
       windows.push({ id, el });
@@ -2854,7 +2914,9 @@ window.vosBeat = window.vosBeat || (() => {
     // is chosen from the tab bar (the desktop / Home / its own desktop gone: not any more)
     {
       const a0 = pendingActive ?? activePage()?.dataset.id, ap = pageOf(a0);
-      if (ap && !winOf(a0) && !isStart(ap) && !isTiled(ap)) underId = String(a0);
+      if (floorsOn !== false && a0 != null && isFullPage(a0) && !awayWs(a0) && fullFloorOf(a0) == null) floorFull.set(String(a0), curFloor());   // (beta) its floor: the one it is first seen on
+      if (underId && offFloorFull(underId)) underId = null;
+      if (ap && !winOf(a0) && !isStart(ap) && !isTiled(ap)) { if (!offFloorFull(a0)) underId = String(a0); }
       else if (ap && isStart(ap)) underId = null;
       const up = underId && pageOf(underId);
       if (!up || winOf(underId) || isTiled(up)) underId = null;
@@ -2886,6 +2948,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (upM) mItems.push({ id: upM, r: { x: 0, y: 0, w: s.width, h: s.height } });
     const slots = mission && (b.hasAttribute("data-ft-desktop") || mcOver) ? missionSlots(mItems, s) : null;
     if (mission) mission.slots = slots;
+    missionBands(slots, s);
     missionIcons(slots, s);
     missionMax(s, slots);
     pinBadgesSweep();
@@ -2933,14 +2996,16 @@ window.vosBeat = window.vosBeat || (() => {
       lap("pw_chromePlace");
       pinBadge(el, id, held || mission || holdPlace.has(id) ? null : r, s, origins.get(stack()) || o);   // (Mission Control / held in it / still gliding: none)
       lap("pw_badge");
-      const lifted = focusSet.has(id) || focusLeave.has(id) || (!focusSet.size && focusLift.has(id));   // above the blur
+      const lifted = focusSet.has(id) || focusLeave.has(id) || (!focusSet.size && focusLift.has(id)) || (floorFocus() && !pip.includes(id) && !offFloor(id));   // above the blur (floor 3: its windows)
       setStyle(el, "z-index", bentoDrag?.id === id ? "2000"          // Bento: the dragged window rides above the drop preview
         : cover === id && !mission && !coverBeside() ? "90000"                         // full view: over the tab bar and Vivaldi's buttons (under the Launchpad and alerts); Mission Control: a window like the others
         : pip.includes(id) && focusSet.size && !lifted ? String(500 + pip.indexOf(id))   // focus mode: a pinned app not in it is under the blur, its icon too (1.0.351)
+        : pip.includes(id) && floorFocus() && !focusSet.size ? (id === front ? PIN_FRONT_Z : String(991 + Math.min(7, pip.indexOf(id))))   // (beta) floor 3: the pinned apps over its blur, under its windows
         : pip.includes(id) && cover && !coverBeside() ? String(90100 + (id === front ? 50 : pip.indexOf(id)))   // over a window in full view
         // 1.0.405: the pinned apps sit UNDER the floating windows (apps and splits) - a window moved over them covers them
         // (the one you clicked last comes over everything, the floating windows too, until another window is clicked)
         : pip.includes(id) ? (id === front ? PIN_FRONT_Z : String(PIN_Z + Math.min(27, pip.indexOf(id))))
+        : !mission && curFloor() > floorOfW(id) ? String(10 + (3 - (curFloor() - floorOfW(id))) * 20 + Math.min(19, Math.max(0, zOrder.indexOf(id))))   // (beta) a floor below: under the pinned apps, deeper = further down
         : String((lifted ? 1000 : WIN_Z) + zOrder.indexOf(id)));
       if (vs) {
         for (const mp of vs.pages) if (mp !== el) setStyle(mp, "z-index", el.style.getPropertyValue("z-index"));
@@ -2960,6 +3025,10 @@ window.vosBeat = window.vosBeat || (() => {
       frames.get(id)?.toggleAttribute("data-ft-away", awayWs(id));
       frames.get(id)?.toggleAttribute("data-ft-hide", cover === id);   // full view: not resized there
       frames.get(id)?.toggleAttribute("data-ft-pip", pip.includes(id));
+      frames.get(id)?.toggleAttribute("data-vos-floor-off", offFloor(id) && !pip.includes(id));   // (beta) not this floor: no resize edges
+      { const sh = vsShells.get(id); if (sh) { const d = mission || pip.includes(id) ? 0 : curFloor() - floorOfW(id);
+          if (sh.getAttribute("data-vos-floor-below") !== (d > 0 ? String(d) : null)) d > 0 ? sh.setAttribute("data-vos-floor-below", String(d)) : sh.removeAttribute("data-vos-floor-below");
+          sh.toggleAttribute("data-vos-floor-above", d < 0); sh.toggleAttribute("inert", !!d); } }
     }
     missionPartsOff();
     lap("pw_missionRest");
@@ -2977,8 +3046,9 @@ window.vosBeat = window.vosBeat || (() => {
     lap("splitsRetile");
     wsAnimate(windows);
     lap("wsAnimate");
-    b.toggleAttribute("data-ft-wins", mcOver || windows.some(w => !awayWs(w.id)));   // windows on this desktop (js/launchpad.js)
-    veilFor(focusSet.size > 0, s);
+    b.toggleAttribute("data-ft-wins", mcOver || windows.some(w => !awayWs(w.id)));
+    floorPanel();   // windows on this desktop (js/launchpad.js)
+    veilFor(focusSet.size > 0 || floorFocus(), s);                  // (beta) floor 3 is a focus mode: the wallpaper and the floors below blurred
     bentoAfterPlace(s);
     pipDividers(s);
     {
@@ -3487,7 +3557,7 @@ window.vosBeat = window.vosBeat || (() => {
       cancelAnimationFrame(frame); frame = 0; shield.remove();
       removeEventListener("pointermove", onMove, true); removeEventListener("pointerup", onUp, true); removeEventListener("pointercancel", onUp, true);
       slotShow(null); unlook(); pipDrag = null;
-      const live = pip.filter(p => p === id || (!awayWs(p) && !minimized.has(p))), els = live.map(p => targetOf(pageOf(p))).filter(e2 => e2 && e2 !== el);
+      const live = pip.filter(p => p === id || (!awayWs(p) && !minimized.has(p) && !offFloor(p))), els = live.map(p => targetOf(pageOf(p))).filter(e2 => e2 && e2 !== el);
       glideMark(SPR_GROW.duration + 150);
       flip(els, () => zoomsAfter(() => { for (const p of live) { pipOff(p); persist(p); } }));   // (at their real size, their zooms after it; the one held is placed under the hand just below)
       const s2 = stackRect(), n = frac[id] || { w: 0.5, h: 0.6 }, ww = n.w * s2.width, hh = n.h * s2.height;
@@ -3624,6 +3694,7 @@ window.vosBeat = window.vosBeat || (() => {
   function pipOff(id) {
     const i = pip.indexOf(id);
     if (i < 0) return false;
+    try { const f = curFloor(); if (f) floorOf.set(id, f); else floorOf.delete(id); } catch (e) {}   // (beta) a pin made a window again: on the floor you are on
     { const c = pipCorner.get(id) || "bl"; pinMem.set(id, { c, w: Math.round(pipW.get(id) || 0) || undefined, h: Math.round(pipH.get(id) || 0) || undefined,
         o: pip.filter(p => (pipCorner.get(p) || "bl") === c).indexOf(id) }); }   // its place, for the next time
     pip.splice(i, 1); pipZoom(id, false); pipH.delete(id); pipW.delete(id); pipAspect.delete(id); pipCorner.delete(id);
@@ -3935,7 +4006,7 @@ window.vosBeat = window.vosBeat || (() => {
          the top-most window there, a normal one */
       const X = ev.clientX, Y = ev.clientY;
       for (const z of [...zOrder].reverse()) {
-        const e2 = targetOf(pageOf(z)); if (!e2 || minimized.has(z) || awayWs(z) || !e2.matches("[data-ft-float][data-ft-notitle]") || e2.hasAttribute("data-ft-pip")) continue;
+        const e2 = targetOf(pageOf(z)); if (!e2 || minimized.has(z) || awayWs(z) || offFloor(z) || !e2.matches("[data-ft-float][data-ft-notitle]") || e2.hasAttribute("data-ft-pip")) continue;
         const r = e2.getBoundingClientRect(); if (Y < r.top - 36 || Y > r.top + 2) continue;
         const reachL = Math.min(macLights() && r.top < 44 && r.left < 84 ? 84 - r.left + WCTL_REACH : WCTL_REACH, r.width / 2);
         if (X >= r.left - 24 && X < r.left + reachL) { if (wctlOk(z, e2)) { cornerH = e2.querySelector(":scope > .ft-titlebar"); wctlShow(z); } return; }
@@ -4005,7 +4076,7 @@ window.vosBeat = window.vosBeat || (() => {
   const winLights = () => { const b = browserEl(); return !!b && b.classList.contains("win") && !b.classList.contains("fullscreen"); };   // (1.0.349: Vivaldi's own buttons, top right, on Windows)
   const macLights = () => { const b = browserEl(); return !!b && b.classList.contains("mac") && !b.classList.contains("fullscreen"); };   // (Vivaldi's own buttons on show, top left)                                     // (1.0.308: a pinned app's own circle comes at its corner instead)                  // 1.0.302: pinned apps without their circle (Bento, or a window full beside them):
   const pinsHere = () => pip.some(p => !awayWs(p) && !minimized.has(p));   // 1.0.379: pinned apps on show on this desktop
-  const wctlOk = (id, el) => WCTL_LIVE && floating.has(id) &&   /* 1.0.394: a full screen window has its own title bar now */ el.hasAttribute("data-ft-notitle") && el.hasAttribute("data-ft-cover") && pinsHere() && (!el.hasAttribute("data-ft-pip") || pinBare()) && !minimized.has(id) && !awayWs(id) && el.checkVisibility?.({ visibilityProperty: true }) !== false;   // (1.0.375: not while it is hidden - the Home view over it)   // their corner brings it, as a window's
+  const wctlOk = (id, el) => WCTL_LIVE && floating.has(id) && !offFloor(id) &&   /* 1.0.394: a full screen window has its own title bar now */ el.hasAttribute("data-ft-notitle") && el.hasAttribute("data-ft-cover") && pinsHere() && (!el.hasAttribute("data-ft-pip") || pinBare()) && !minimized.has(id) && !awayWs(id) && el.checkVisibility?.({ visibilityProperty: true }) !== false;   // (1.0.375: not while it is hidden - the Home view over it)   // their corner brings it, as a window's
   function wctlZone(id) {                                            // the corner's area: 30px out from it, 100px along the top
     const el = targetOf(pageOf(id)); if (!el || !wctlXY) return false;
     if (wctlXY[2]?.closest?.("webview") || document.querySelector("webview:hover")) return false;   // (in a page: gone)
@@ -4482,13 +4553,436 @@ window.vosBeat = window.vosBeat || (() => {
     if (w === undefined && bento.ws != null) return bento.ws;      // in the middle of a switch: not known yet, keep it
     return w == null ? "default" : String(w);
   };
+  const FLOOR_KEY = "vivaldiOsFloors", FLOOR_NAMES = ["G", "1", "2", "3"];
+  var floorsOn = true;                                 // (beta) Floors on or off (Bento OS Settings)
+  function curFloor() { if (floorsOn === false) return 0; try { return floorNow[deskKey()] || 0; } catch (e) { return 0; } }
+  function floorKey() { const k = deskKey(), f = curFloor(); return f ? k + "|f" + f : k; }   // a desktop's floor: its own Bento, focus, pins (G: the desktop's own key)   // (functions: safe from any line, before this one has run)
+  function floorOfW(id) { if (floorsOn === false) return 0; id = String(id); if (!floating.has(id)) { const w = winOf(id); if (w) id = w; else { const f = fullFloorOf(id); if (f != null) return f; } } return pip.includes(id) ? curFloor() : (floorOf.get(id) || 0); }   // (a split's pane: its window's floor)   // (a pinned app: on every floor - the one you are on)
+  function floorFocus() { try { return curFloor() === 3 && !mission && !!browserEl()?.hasAttribute("data-ft-desktop"); } catch (e) { return false; } }   // floor 3: a focus mode
+  function offFloor(id) { try { return !mission && floorOfW(id) !== curFloor(); } catch (e) { return false; } }
+  /* (beta) A FULL-SCREEN APP STAYS ON ITS FLOOR: another floor shows its own windows; back on its floor, it fills the screen again */
+  function isFullPage(id) { const p = id != null && pageOf(id); return !!p && !isStart(p) && !/startpage|^chrome:\/\/newtab/i.test(tabUrl.get(String(id)) || p.querySelector("webview")?.getAttribute("src") || "startpage") && !winOf(id) && !minimized.has(String(id)) && !panelTabs.has(String(id)); }
+  function fullFloorOf(id) { id = String(id); if (floorFull.has(id)) return floorFull.get(id); const p = pageOf(id); if (p && isTiled(p)) for (const m of membersOf(p)) if (floorFull.has(m)) return floorFull.get(m); return null; }
+  function offFloorFull(id) { if (floorsOn === false || !isFullPage(id)) return false; const f = fullFloorOf(id); return f != null && f !== curFloor(); }
+  function floorFullMove(id, n) {                     // (the Floor Manager: a full-screen app to another floor)
+    const shown = isFullPage(activePage()?.dataset.id) && !offFloorFull(activePage().dataset.id), ids = isTiled(pageOf(id)) ? membersOf(pageOf(id)) : [String(id)], was = shown && ids.includes(activePage().dataset.id);
+    for (const m of ids) floorFull.set(m, n);
+    for (const st of floorLast.values()) { if (ids.includes(st.full)) st.full = null; if (ids.includes(st.under)) st.under = null; }
+    const k = deskKey() + (n ? "|f" + n : ""); floorLast.set(k, { ...(floorLast.get(k) || {}), full: String(id) });
+    if (ids.includes(underId)) underId = null;
+    if (was && n !== curFloor()) floorShow(null);
+    queueRender();
+  }
+  function floorShow(st) {                            // this floor's front: its full-screen app, else its front window, else the desktop itself
+    const ok = id => id && isFullPage(id) && !awayWs(id) && !offFloorFull(id);
+    if (ok(st?.full)) return activate(st.full);
+    const w = topWindow(null);
+    if (w) return activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w);
+    if (ok(st?.under)) return activate(st.under);
+    if (isFullPage(activePage()?.dataset.id)) return showDesktop();
+    unfocusPage();
+  }
+  function setFloor(n, opts) {                        // go to floor n on this desktop
+    n = Math.max(0, Math.min(3, n | 0));
+    if (floorsOn === false || n === curFloor()) return;
+    { const a = pendingActive ?? activePage()?.dataset.id;
+      floorLast.set(floorKey(), { full: isFullPage(a) && !offFloorFull(a) ? String(a) : null, under: underId, cover }); }
+    floorNow[deskKey()] = n; vstore.set(FLOOR_KEY, JSON.stringify(floorNow));
+    const st = floorLast.get(floorKey());
+    underId = st?.under && isFullPage(st.under) && !awayWs(st.under) && !offFloorFull(st.under) ? st.under : null;
+    cover = null;
+    if (st?.cover && floating.has(st.cover) && !minimized.has(st.cover) && !awayWs(st.cover) && !offFloor(st.cover) && !pip.includes(st.cover) && (!opts?.keepActive || winOf(activePage()?.dataset.id) === st.cover)) { raise(st.cover); cover = st.cover; }   // (its window in full view: still so)
+    try { wctlOff(); } catch (e) {}
+    if (!opts?.keepActive) floorShow(st);              // its front window gets the keys
+    queueRender();
+  }
+  function toFloor(id, n) {                           // a window to floor n
+    id = String(id); n = Math.max(0, Math.min(3, n | 0));
+    if (n) floorOf.set(id, n); else floorOf.delete(id);
+    persist(id); queueRender(); setTimeout(markPills, 80);
+  }
+  function floorsEnable(on) {
+    floorsOn = !!on; vstore.set("vosFloorsOn", on ? "1" : "0");
+    if (!on && fmEl) floorManager(false);
+    queueRender(); setTimeout(markPills, 80);
+  }
+  window.vosFloors = { get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, manager: o => floorManager(o), get open() { return !!fmEl; },
+    get enabled() { return floorsOn !== false; }, enable: floorsEnable };
+  /* THE TAB BAR, IN FLOORS (beta): tabs gathered by floor - G, 1, 2, 3 - with a thin line between two floors; a tab dragged
+     among another floor's tabs takes its app to that floor */
+  var tabMoved = null, floorGatherAt = 0, floorGathers = [], tabPress = null, tabPressEnd = 0;
+  function tabPressWatch() {                           // a tab clicked: its floor; a tab dragged (reordered): you stay on your floor
+    addEventListener("pointerdown", ev => { if (ev.button === 0 && ev.target?.closest?.("#tabs-container .tab-position")) tabPress = { x: ev.clientX, y: ev.clientY, moved: false, w: null }; }, true);
+    addEventListener("pointermove", ev => { if (tabPress && !tabPress.moved && Math.hypot(ev.clientX - tabPress.x, ev.clientY - tabPress.y) > 5) tabPress.moved = true; }, true);
+    const up = () => { const t = tabPress; if (!t) return; tabPressEnd = Date.now();
+      setTimeout(() => {
+        tabPress = null;
+        const w = t.w || winOf(activePage()?.dataset.id);
+        if (!t.moved) { if (t.w && offFloor(t.w)) setFloor(floorOfW(t.w), { keepActive: true }); return; }
+        setTimeout(() => { if (w && offFloor(w) && !pip.includes(w)) { const top = topWindow(null); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top); else unfocusPage(); } }, 700);   // (dropped among its own floor's tabs: this floor's front window again)
+      }, 60); };
+    addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  }
+  function floorTabs(tps, idOf) {
+    const rows = tps.map(tp => { const id = idOf(tp), w = id ? winOf(id) : null;
+      const pinned = tp.classList.contains("is-pinned") || !!tp.querySelector(".tab.isPinned, .tab.pinned");
+      return { tp, id, w, f: floorsOn === false || pinned || !w || !floating.has(w) || awayWs(w) || pip.includes(w) ? null : floorOfW(w) }; });   // (pinned apps: every floor's - in none)
+    if (tabMoved && Date.now() - tabMoved.at < 2000) {               // dragged: among which floor's tabs did it land?
+      const i = rows.findIndex(r => r.id === tabMoved.id), r = rows[i];
+      if (r && r.f != null) {
+        let lo = 0, hi = 3;
+        for (let j = i - 1; j >= 0; j--) if (rows[j].f != null && rows[j].w !== r.w) { lo = rows[j].f; break; }
+        for (let j = i + 1; j < rows.length; j++) if (rows[j].f != null && rows[j].w !== r.w) { hi = rows[j].f; break; }
+        const n = lo > hi ? r.f : Math.max(lo, Math.min(hi, r.f));
+        if (n !== r.f) { toFloor(r.w, n); for (const x of rows) if (x.w === r.w) x.f = n; }   // (you stay on your floor)
+      }
+      tabMoved = null;
+    }
+    let prev = null, max = -1, bad = null;
+    for (const r of rows) {
+      const sep = r.f != null && prev != null && r.f !== prev;
+      if (sep !== r.tp.hasAttribute("data-vos-floor-sep")) r.tp.toggleAttribute("data-vos-floor-sep", sep);
+      if (r.f == null) continue;
+      if (r.f < max && !bad) bad = r;
+      max = Math.max(max, r.f); prev = r.f;
+    }
+    const now = Date.now(); floorGathers = floorGathers.filter(t => now - t < 10000);
+    if (!bad || floorGathers.length > 15) return;
+    if ((tabMoved && now - tabMoved.at < 2000) || now - floorGatherAt < 400) { clearTimeout(floorTabs.t); floorTabs.t = setTimeout(markPills, 500); return; }   // (later: not lost)
+    const to = rows.find(r => r.f != null && r.f > bad.f && r.w !== bad.w), a = rows.filter(r => r.w === bad.w).map(r => tabIdOf(r.id)).filter(Boolean), b = to && tabIdOf(to.id);   // (a split: all its tabs, together)
+    if (!a.length || !b) return;
+    floorGatherAt = now; floorGathers.push(now);
+    chrome.tabs.get(b, t => { if (chrome.runtime.lastError || !t || t.pinned) return; chrome.tabs.move(a.length > 1 ? a : a[0], { index: t.index }, () => void chrome.runtime.lastError); });
+  }
+  function floorMark(mark, el, id) {                   // (renderNow) its floor's look
+    if (mission || awayWs(id)) return;
+    if (pip.includes(id)) return;                     // (pins: on every floor)
+    const d = curFloor() - floorOfW(id);
+    if (d > 0) mark(el, "data-vos-floor-below", String(d)); else if (d < 0) mark(el, "data-vos-floor-above");
+    if (d) mark(el, "inert");                         // (another floor: no clicks, no keys)
+  }
+  /* THE FLOOR MANAGER (beta): every window of this desktop, one row per floor (3 at the top, G at the bottom), as in
+     Mission Control - drag a window to another row: it moves to that floor. Click a window: you go to it; click a
+     floor's name: you go to that floor. Esc, a click on the background or its button closes it */
+  let fmEl = null;
+  function floorManager(open = !fmEl) {
+    if (open && floorsOn === false) return;
+    if (!open) { if (fmEl) { const m = fmEl; fmEl = null; removeEventListener("keydown", fmKey, true);
+        m.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.03)" }], { duration: 180, easing: "ease-in" }).finished.catch(() => {}).then(() => m.remove()); }
+      return; }
+    const b = browserEl(); if (!b || fmEl) return;
+    fmEl = document.createElement("div"); fmEl.className = "vos-fm vos-vars";
+    fmEl.innerHTML = '<div class="vos-fm-lanes"></div>';
+    fmEl.addEventListener("pointerdown", ev => { ev.stopPropagation(); if (ev.target === fmEl || ev.target.matches(".vos-fm-lanes, .vos-fm-side")) floorManager(false); });
+    fmEl.addEventListener("click", ev => ev.stopPropagation());
+    b.appendChild(fmEl); fmDraw();
+    fmEl.animate([{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    addEventListener("keydown", fmKey, true);
+  }
+  function fmKey(ev) { if (ev.key === "Escape" && fmEl) { ev.preventDefault(); ev.stopPropagation(); floorManager(false); } }
+  function fmDraw() {
+    if (!fmEl) return;
+    const lanes = fmEl.querySelector(".vos-fm-lanes"); lanes.textContent = "";
+    const wins = zOrder.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && !pip.includes(id) && pageOf(id));
+    const cur = curFloor(), seen = new Set();
+    const fulls = [...floorFull.keys()].filter(id => { if (seen.has(id) || !isFullPage(id) || awayWs(id)) return false; const p = pageOf(id); if (isTiled(p)) for (const m of membersOf(p)) seen.add(m); return true; });   // (full-screen apps: on their floor)
+    for (const e of fmEl.querySelectorAll(".vos-fm-side")) e.remove();
+    for (const sd of ["l", "r"]) {                     // the pinned apps: on every floor - beside the floors, on their own side
+      const mine = pip.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && pageOf(id) && ((pipCorner.get(id) || "bl")[1] === "r" ? "r" : "l") === sd);
+      if (!mine.length) continue;
+      mine.sort((x, y) => (pxRect(x)?.y || 0) - (pxRect(y)?.y || 0));
+      const col = document.createElement("div"); col.className = "vos-fm-side"; col.dataset.side = sd;
+      for (const id of mine) col.appendChild(fmTile(id, ev => { if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation(); floorManager(false); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); }));
+      sd === "l" ? fmEl.insertBefore(col, lanes) : fmEl.appendChild(col);
+    }
+    for (let n = 3; n >= 0; n--) {
+      const mine = [...fulls.filter(id => fullFloorOf(id) === n), ...wins.filter(id => (floorOf.get(id) || 0) === n)];
+      const ln = document.createElement("div"); ln.className = "vos-fm-lane"; ln.dataset.floor = n; ln.toggleAttribute("data-on", n === cur);
+      const lb = document.createElement("button"); lb.type = "button"; lb.className = "vos-fm-name";
+      lb.innerHTML = `<b>${FLOOR_NAMES[n]}</b><span class="vos-fm-ics"></span>`;   // the floor's letter, its windows' icons under it
+      { const ics = lb.querySelector(".vos-fm-ics");
+        const apps = mine.flatMap(fmApps);                             // (a split: each of its apps)
+        for (const id of apps.slice(0, 6)) { const u = appPic(id); const bx = document.createElement("span"); const im = document.createElement("img"); im.alt = ""; if (u) im.src = u; bx.appendChild(im); ics.appendChild(bx); }
+        if (apps.length > 6) { const m = document.createElement("i"); m.textContent = "+" + (apps.length - 6); ics.appendChild(m); } }
+      lb.addEventListener("click", ev => { ev.stopPropagation(); floorManager(false); setFloor(n); });
+      const row = document.createElement("div"); row.className = "vos-fm-row";
+      if (!mine.length) { const h = document.createElement("span"); h.className = "vos-fm-empty"; h.textContent = "Drop windows here"; row.appendChild(h); }
+      for (const id of mine) row.appendChild(fmTile(id, ev => fmDrag(ev, row.querySelector(`.vos-fm-win[data-id="${CSS.escape(String(id))}"]`), id)));
+      ln.addEventListener("click", ev => { if (ev.target.closest(".vos-fm-win")) return; ev.stopPropagation(); floorManager(false); setFloor(n); });   // a click anywhere in a floor's row: that floor
+      ln.append(lb, row); lanes.appendChild(ln);
+    }
+    fmFit(); requestAnimationFrame(fmFit);
+    if (!fmDraw.rs) { fmDraw.rs = true; addEventListener("resize", () => fmEl && fmFit()); }
+  }
+  function fmApps(id) { const v = vSplit(id), m = v ? v.pages.map(p => p.dataset.id) : groupFloat.has(id) || (!floating.has(id) && isTiled(pageOf(id))) ? membersOf(pageOf(id)) : []; return m.length ? m : [id]; }   // a window's apps
+  function fmTile(id, down) {                         // a window in the Floor Manager: its picture (a split: each pane's), its icon, its name
+    const show = groupFloat.has(id) ? (splitFocus.get(id) || id) : id;
+    const t = document.createElement("div"); t.className = "vos-fm-win"; t.dataset.id = id;
+    const ss = stackRect(), full = !floating.has(id), r = full ? { x: 0, y: 0, w: ss.width, h: ss.height } : pxRect(id) || { w: 16, h: 10 };
+    const pic = document.createElement("div"); pic.className = "vos-fm-pic"; t._ar = Math.max(0.3, Math.min(4, Math.max(1, r.w) / Math.max(1, r.h)));   // (its shape: sized in fmFit)
+    const mem = fmApps(id);
+    if (mem.length > 1) {                                          // (beta) a split: each of its apps, side by side as they are
+          const prs = mem.map(m => pageOf(m)?.getBoundingClientRect()).filter(Boolean);
+          const col = prs.length === mem.length && (Math.max(...prs.map(q => q.top)) - Math.min(...prs.map(q => q.top))) > (Math.max(...prs.map(q => q.left)) - Math.min(...prs.map(q => q.left)));
+          pic.setAttribute("data-split", col ? "col" : "row");
+          mem.forEach((m, i) => { const pn = document.createElement("div"); pn.className = "vos-fm-pane"; const q = prs.length === mem.length ? prs[i] : null;
+            if (q) pn.style.flex = `${Math.max(1, Math.round(col ? q.height : q.width))} 1 0`;
+            const u = appPic(m); if (u) { const bx = document.createElement("div"); bx.className = "vos-fm-ic"; const im = document.createElement("img"); im.src = u; im.alt = ""; bx.appendChild(im); pn.appendChild(bx); }
+            pic.appendChild(pn); try { pagePicture(pn, Number(m), q ? { w: q.width, h: q.height } : r); } catch (e) {} });
+    }
+    const ic = mem.length > 1 ? null : appPic(show); if (ic) { const bx = document.createElement("div"); bx.className = "vos-fm-ic"; const im = document.createElement("img"); im.src = ic; im.alt = ""; bx.appendChild(im); pic.appendChild(bx); }   // (as Mission Control's icons)
+    const nm = document.createElement("span"); nm.className = "vos-fm-title"; nm.textContent = (titles.get(show) || "Window").slice(0, 40);
+    t.append(pic, nm);
+    if (mem.length < 2) try { pagePicture(pic, Number(show), r); } catch (e) {}
+    t.addEventListener("pointerdown", down);
+    return t;
+  }
+  function fmFit() {                                  // (beta) each picture as big as its row allows, in its window's shape - any screen, wide or tall
+    if (!fmEl) return;
+    for (const col of fmEl.querySelectorAll(".vos-fm-side")) {
+      const wins = [...col.querySelectorAll(".vos-fm-win")], W = col.clientWidth, H = col.clientHeight, ic = 34, room = H / wins.length - 18 - ic * 0.45 - 4 - 14;
+      for (const t of wins) { const ar = t._ar || 1.5; let w = W, h = w / ar; if (h > room) { h = Math.max(30, room); w = h * ar; }
+        const pic = t.querySelector(".vos-fm-pic"); pic.style.width = Math.round(w) + "px"; pic.style.height = Math.round(h) + "px"; t.style.width = W + "px"; t.style.setProperty("--ic", ic + "px"); }
+    }
+    for (const row of fmEl.querySelectorAll(".vos-fm-row")) {
+      const wins = [...row.querySelectorAll(".vos-fm-win")]; if (!wins.length) continue;
+      const cs = getComputedStyle(row), H = row.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), W = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (H < 20 || W < 40) continue;
+      let ic = 40, ph = H;
+      for (let i = 0; i < 3; i++) { ph = Math.max(24, H - 18 - ic * 0.45 - 4); ic = Math.max(18, Math.min(40, ph * 0.32)); }   // (room under it: half its icon and its name)
+      const maxW = Math.max(60, Math.min(W * 0.45, 560));
+      let sum = 0; const sz = wins.map(t => { let h = ph, w = h * (t._ar || 1.5); if (w > maxW) { w = maxW; h = w / (t._ar || 1.5); } sum += w + 18; return [w, h]; });
+      const k = sum > W && wins.length > 1 ? Math.max(0.55, W / sum) : 1;   // (many in a row: a little smaller first, then it scrolls)
+      wins.forEach((t, i) => { const [w, h] = sz[i], pic = t.querySelector(".vos-fm-pic");
+        pic.style.width = Math.round(w * k) + "px"; pic.style.height = Math.round(h * k) + "px";
+        t.style.width = Math.round(Math.max(w * k, 64)) + "px"; t.style.setProperty("--ic", Math.round(ic * Math.max(0.75, k)) + "px"); });
+    }
+  }
+  function fmDrag(ev, t, id) {
+    if (ev.button !== 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const x0 = ev.clientX, y0 = ev.clientY, r = t.getBoundingClientRect();
+    let ghost = null, over = null;
+    const lanes = [...fmEl.querySelectorAll(".vos-fm-lane")];
+    const move = e => {
+      if (!ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return;
+      if (!ghost) { ghost = t.cloneNode(true); ghost.classList.add("vos-fm-ghost"); ghost.style.width = r.width + "px"; fmEl.appendChild(ghost); t.setAttribute("data-lifted", ""); }
+      ghost.style.left = (e.clientX - (x0 - r.left)) + "px"; ghost.style.top = (e.clientY - (y0 - r.top)) + "px";
+      over = lanes.find(l => { const q = l.getBoundingClientRect(); return e.clientY >= q.top && e.clientY <= q.bottom; }) || null;
+      for (const l of lanes) l.toggleAttribute("data-over", l === over);
+    };
+    const up = () => {
+      removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
+      if (!ghost && !floating.has(id)) { floorManager(false); const f = fullFloorOf(id); if (f != null && f !== curFloor()) { const k = deskKey() + (f ? "|f" + f : ""); floorLast.set(k, { ...(floorLast.get(k) || {}), full: String(id) }); setFloor(f); } else activate(id); return; }   // (a full-screen app: to it, on its floor)
+      if (!ghost) { floorManager(false); const f = floorOf.get(id) || 0; if (f !== curFloor()) setFloor(f, { keepActive: true }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); return; }   // a click: you go to it
+      ghost.remove(); t.removeAttribute("data-lifted");
+      if (over && !floating.has(id)) floorFullMove(id, +over.dataset.floor);
+      else if (over && +over.dataset.floor !== (floorOf.get(id) || 0)) toFloor(id, +over.dataset.floor);
+      fmDraw();
+    };
+    addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  }
+  let floorUi = null;
+  function floorPanel() {                             // the floors, on the left edge of the desktop: 3 at the top, G at the bottom
+    const b = browserEl(); if (!b) return;
+    if (floorsOn === false) { floorUi?.remove(); floorUi = null; if (b.hasAttribute("data-vos-floor")) b.removeAttribute("data-vos-floor"); return; }
+    if (!floorUi || !floorUi.isConnected) {
+      floorUi = document.createElement("div"); floorUi.className = "vos-floors vos-vars";
+      for (let n = 3; n >= 0; n--) {
+        const x = document.createElement("button"); x.type = "button"; x.dataset.floor = n; x.textContent = FLOOR_NAMES[n];
+        x.title = n ? "Floor " + n : "Ground";
+        x.addEventListener("click", ev => { ev.stopPropagation(); if (Date.now() - floorDropAt > 500) setFloor(n); });   // (a window just let go on it: not a click)
+        floorUi.appendChild(x);
+      }
+      { const x = document.createElement("button"); x.type = "button"; x.className = "vos-floors-fm"; x.title = "Floor Manager (Ctrl+Option+F)";
+        x.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" stroke="none"><rect x="2" y="2" width="12" height="3" rx="1"/><rect x="2" y="6.5" width="12" height="3" rx="1"/><rect x="2" y="11" width="12" height="3" rx="1"/></svg>';
+        x.addEventListener("click", ev => { ev.stopPropagation(); floorManager(); }); floorUi.appendChild(x); }
+      { const step = floorSwipes(40); floorUi.addEventListener("wheel", ev => { ev.preventDefault(); const d = step(ev); if (d) setFloor(curFloor() + d); }, { passive: false }); }   // up: up a floor; down: deeper (towards G)
+      floorUi.addEventListener("pointerleave", () => floorPeekEnd(500));
+      floorUi.addEventListener("pointerenter", () => { if (floorPeek) clearTimeout(peekT); });
+      floorUi.addEventListener("pointerdown", ev => { ev.stopPropagation(); floorMoveStart(ev); });
+      floorUi.dataset.pos = floorPos;
+      b.appendChild(floorUi);
+    }
+    const cur = curFloor(), has = new Set();
+    for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !pip.includes(id)) has.add(floorOf.get(id) || 0);
+    for (const x of floorUi.querySelectorAll("[data-floor]")) { const n = +x.dataset.floor; x.toggleAttribute("data-on", n === cur); x.toggleAttribute("data-has", has.has(n)); }
+    if (b.getAttribute("data-vos-floor") !== String(cur)) b.setAttribute("data-vos-floor", String(cur));
+    floorDim(cur);
+    if (!floorPanel.q) floorPanel.q = requestAnimationFrame(() => { floorPanel.q = 0; floorHide(); });
+    clearTimeout(floorPanel.t); floorPanel.t = setTimeout(floorHide, 420);   // (and once the windows have landed)
+  }
+  /* (beta) ONE FLOOR PER SWIPE, as many swipes as you like: a swipe's glide only fades - when it grows again (or turns, or
+     pauses) that is the next swipe, also while the last one still glides */
+  function floorSwipes(need) {
+    const WIN = /Win/.test(navigator.platform);
+    let acc = 0, last = 0, done = 0, at = 0, peak = 0, low = 0, fell = false, up = 0, prev = 0;
+    const fresh = () => { acc = 0; done = 0; peak = 0; low = 0; fell = false; up = 0; };
+    return ev => {
+      const now = performance.now(), d = ev.deltaY * (ev.deltaMode === 1 ? 33 : 1), a = Math.abs(d);
+      if (!a) return 0;
+      if (now - last > 140 || (done && Math.sign(d) !== done && a > 3)) fresh();
+      last = now;
+      if (done) {                                      // this swipe has moved a floor: its glide, or the next swipe?
+        if (WIN && a >= 60 && Math.abs(ev.wheelDeltaY) % 120 === 0) { if (now - at < 180) return 0; fresh(); }   // (a mouse wheel: each notch)
+        else {
+          peak = Math.max(peak, a);
+          if (!fell) { if (a < peak * 0.7) { fell = true; low = a; } }
+          else { low = Math.min(low, a); up = a > prev + 0.5 ? up + 1 : a < prev ? 0 : up; }
+          prev = a;
+          if (!(fell && up >= 2 && a > low * 1.5 + 4 && now - at > 120)) return 0;
+          fresh();
+        }
+      }
+      acc += d; prev = a;
+      if (Math.abs(acc) < need) return 0;
+      done = Math.sign(d); at = now; peak = a; acc = 0;
+      return done < 0 ? 1 : -1;
+    };
+  }
+  /* (beta) A SPLIT'S PANES move as one window: each scales about the split's own centre (not its own) */
+  function splitEls(id, el) { const vs = vSplit(id), out = [el]; if (vs) for (const p of vs.pages) if (p !== el) out.push(p); const sh = vs && vsShells.get(id); if (sh) out.push(sh); return out.filter(Boolean); }
+  function floorSplitOrigin(id, el, vs) {
+    const els = splitEls(id, el); if (els.length < 2) return;
+    const rs = els.map(e => e.getBoundingClientRect()), L = Math.min(...rs.map(r => r.left)), T = Math.min(...rs.map(r => r.top)), R = Math.max(...rs.map(r => r.right)), B = Math.max(...rs.map(r => r.bottom));
+    const cx = (L + R) / 2, cy = (T + B) / 2;
+    els.forEach((e, i) => { const r = rs[i], k = (r.width / (e.offsetWidth || r.width)) || 1, kh = (r.height / (e.offsetHeight || r.height)) || 1;
+      const v = `${Math.round((cx - r.left) / k)}px ${Math.round((cy - r.top) / kh)}px`;
+      if (e.style.getPropertyValue("--vos-fo") !== v) e.style.setProperty("--vos-fo", v); });
+  }
+  /* (beta) A DIM LAYER from floor 1: over the floors below, under this floor's windows and the pinned apps */
+  var dimEl = null;
+  function floorDim(cur) {
+    const host = stack(), on = cur > 0 && !mission && !!browserEl()?.hasAttribute("data-ft-desktop");
+    if (!on || !host) { if (dimEl) dimEl.setAttribute("data-off", ""); return; }
+    if (!dimEl) { dimEl = document.createElement("div"); dimEl.className = "vos-floor-dim"; dimEl.setAttribute("data-off", ""); }
+    if (dimEl.parentElement !== host) host.appendChild(dimEl);
+    if (dimEl.dataset.level !== String(cur)) dimEl.dataset.level = String(cur);
+    requestAnimationFrame(() => dimEl?.removeAttribute("data-off"));
+  }
+  /* (beta) THE PANEL HIDES when a window of this floor comes over it; held at the left edge (no handle), it comes back */
+  var floorEdge = null, floorPeek = false, peekT = 0;
+  /* (beta) THE PANEL MOVES: dragged, it snaps to the left or right edge - top, middle or bottom */
+  var floorPos = "l-c";
+  try { vstore.get("vosFloorsPos").then(v => { if (/^[lr]-[tcb]$/.test(v || "")) { floorPos = v; if (floorUi) floorUi.dataset.pos = v; if (floorEdge) floorEdge.dataset.pos = v; } }); } catch (e) {}
+  function floorMoveStart(ev) {
+    if (ev.button !== 0 || !floorUi) return;
+    const u = floorUi, x0 = ev.clientX, y0 = ev.clientY, r0 = u.getBoundingClientRect(); let on = false;
+    const move = e => {
+      if (!on && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+      if (!on) { on = true; u.setAttribute("data-moving", ""); }
+      u.style.setProperty("left", Math.max(4, Math.min(innerWidth - r0.width - 4, r0.left + e.clientX - x0)) + "px", "important");
+      u.style.setProperty("top", Math.max(4, Math.min(innerHeight - r0.height - 4, r0.top + e.clientY - y0)) + "px", "important");
+      u.style.setProperty("right", "auto", "important"); u.style.setProperty("bottom", "auto", "important"); u.style.setProperty("transform", "none", "important");
+    };
+    const up = e => {
+      removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
+      if (!on) return;
+      addEventListener("click", c => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });   // (a move, not a click on a floor)
+      const r = u.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      floorPos = (cx < innerWidth / 2 ? "l" : "r") + "-" + (cy < innerHeight / 3 ? "t" : cy > innerHeight * 2 / 3 ? "b" : "c");
+      // glide from where it was let go into its place
+      const from = u.getBoundingClientRect();
+      for (const k of ["left", "top", "right", "bottom", "transform"]) u.style.removeProperty(k);
+      u.removeAttribute("data-moving"); u.dataset.pos = floorPos; if (floorEdge) floorEdge.dataset.pos = floorPos;
+      const to = u.getBoundingClientRect();
+      u.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: "0 0" }], { duration: 260, easing: "cubic-bezier(.2,.9,.25,1.05)", composite: "add" });
+      vstore.set("vosFloorsPos", floorPos);
+      setTimeout(floorHide, 300);
+    };
+    addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  }
+  function floorPeekEnd(ms) { if (!floorPeek) return; clearTimeout(peekT); peekT = setTimeout(() => { floorPeek = false; floorHide(); }, ms); }
+  function floorHideLive() { const t = performance.now(); if (t - (floorHideLive.at || 0) < 70) return; floorHideLive.at = t; floorHide(); }   // (a window moving: the panel comes back as it uncovers it)
+  function floorHide() {
+    const b = browserEl();
+    if (!floorUi || !b) { floorEdge?.remove(); floorEdge = null; return; }
+    // a full-screen app (or a window in full view): the panel is away, and comes over it when held at its edge
+    const home = b.hasAttribute("data-ft-home"), full = (!b.hasAttribute("data-ft-desktop") && !home) || (!!cover && !coverBeside() && !offFloor(cover));
+    const R = { l: floorUi.offsetLeft - 6, t: floorUi.offsetTop - 6, r: floorUi.offsetLeft + floorUi.offsetWidth + 6, b: floorUi.offsetTop + floorUi.offsetHeight + 6 };
+    let over = full || (home && !curFloor());
+    if (!over && !home) for (const id of floating) {
+      if (minimized.has(id) || awayWs(id) || offFloor(id) || liveMove?.id === id) continue;   // (the window in your hand never hides it: it may be on its way to a number)
+      const e = targetOf(pageOf(id)); if (!e) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width && r.left < R.r && r.right > R.l && r.top < R.b && r.bottom > R.t) { over = true; break; }
+    }
+    if (full !== floorUi.hasAttribute("data-full")) floorUi.toggleAttribute("data-full", full);
+    const hide = over && !floorPeek && !fmEl && !floorUi.hasAttribute("data-moving");
+    if (hide !== floorUi.hasAttribute("data-hide")) floorUi.toggleAttribute("data-hide", hide);
+    if (over && !floorEdge) {
+      floorEdge = document.createElement("div"); floorEdge.className = "vos-floors-edge"; floorEdge.dataset.pos = floorPos;
+      floorEdge.addEventListener("pointerenter", () => { clearTimeout(peekT); if (!floorPeek) peekT = setTimeout(() => { floorPeek = true; floorHide(); }, 280); });   // held there a moment
+      floorEdge.addEventListener("pointerleave", () => { clearTimeout(peekT); floorPeekEnd(900); });
+      b.appendChild(floorEdge);
+    } else if (!over && floorEdge) { floorEdge.remove(); floorEdge = null; floorPeek = false; }
+    if (floorEdge) floorEdge.toggleAttribute("data-full", full);
+  }
+  /* (beta) A WINDOW DRAGGED ONTO A FLOOR'S NUMBER: let go, it shrinks into it and goes to that floor - you stay on yours.
+     Held there a moment: that floor opens, the window still in your hand */
+  var floorDrag = null, floorHeld = null, floorDropAt = 0;
+  function floorOverUi(x, y) { if (!floorUi || floorsOn === false || floorUi.hasAttribute("data-hide")) return false; const r = floorUi.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
+  function floorLand(id, el, home) {                  // opened by holding, let go on the panel: it glides to its place there
+    floorHeld = null; floorDropAt = Date.now();
+    flip([...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean), () => { if (home) setPx(id, home); persist(id); render(); });
+    floorPeekEnd(400);
+  }
+  function floorDragOver(id, x, y) {
+    floorDragOver.x = x; floorDragOver.y = y;
+    if (!floorUi || floorsOn === false || pip.includes(id)) return;
+    if ((floorPos[0] === "r" ? x > innerWidth - 70 : x < 70) && floorUi.hasAttribute("data-hide") && !floorPeek) { floorPeek = true; floorHide(); setTimeout(() => { if (liveMove?.id === id) floorDragOver(id, floorDragOver.x, floorDragOver.y); }, 300); }   // (near its edge while dragging: it shows)
+    let hit = null;
+    for (const bt of floorUi.querySelectorAll("[data-floor]")) { const r = bt.getBoundingClientRect(); if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 4 && y <= r.bottom + 4) { hit = bt; break; } }
+    if (hit && +hit.dataset.floor === floorOfW(id)) hit = null;
+    if ((floorDrag?.bt || null) === hit) return;
+    floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag?.t);
+    floorDrag = hit ? { bt: hit, at: Date.now(), hold: false } : null;
+    if (hit) { hit.setAttribute("data-drop", ""); const fd = floorDrag; fd.t = setTimeout(() => { if (floorDrag !== fd) return;
+      const n = +hit.dataset.floor;
+      fd.hold = true; hit.setAttribute("data-hold", "");
+      if (bento.on || bentoOn[deskKey() + (n ? "|f" + n : "")]) return;   // (Bento there: it opens as you let go - the window takes its place in it)
+      floorHeld = id; floorPeek = true;
+      toFloor(id, n); setFloor(n, { keepActive: true }); raise(id); render();
+      floorDrag = null; setTimeout(() => { hit.removeAttribute("data-drop"); hit.removeAttribute("data-hold"); }, 220); }, 600); }
+  }
+  function floorDropOn(id, el, home) {                // home: where it was picked up - it goes back there, on its new floor
+    const fd = floorDrag; floorDrag = null; floorHeld = null;
+    if (!fd) return false;
+    floorDropAt = Date.now();
+    clearTimeout(fd.t); fd.bt.removeAttribute("data-drop"); fd.bt.removeAttribute("data-hold");
+    const n = +fd.bt.dataset.floor, cur = curFloor();
+    const bc = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }), btn = bc(fd.bt.getBoundingClientRect());
+    const all = () => [...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean);   // (a split: every pane and its shell, as one)
+    const box = els => { const rs = els.map(e => e.getBoundingClientRect()); const L = Math.min(...rs.map(r => r.left)), T = Math.min(...rs.map(r => r.top)), R = Math.max(...rs.map(r => r.right)), B = Math.max(...rs.map(r => r.bottom)); return { rs, c: { x: (L + R) / 2, y: (T + B) / 2 } }; };
+    const fly = (els, toBtn, ms, ease) => { const { rs, c } = box(els), dx = btn.x - c.x, dy = btn.y - c.y;
+      return els.map((e, i) => { e.style.setProperty("transform-origin", `${c.x - rs[i].left}px ${c.y - rs[i].top}px`, "important");   // (about the window's centre - a split's too)
+        const tiny = { transform: `translate(${dx}px, ${dy}px) scale(0.04)`, filter: "opacity(0)" }, full = { transform: "none", filter: "opacity(1)" };
+        return e.animate(toBtn ? [full, tiny] : [tiny, full], { duration: ms, easing: ease, fill: toBtn ? "forwards" : "none" }); }); };
+    const els0 = all(), anims = fly(els0, true, 300, "cubic-bezier(0.4, 0, 0.7, 0.2)");
+    Promise.all(anims.map(a => a.finished.catch(() => {}))).then(() => {
+      const quiet = [...new Set([...els0, ...all()])];
+      for (const e of quiet) e.style.setProperty("transition", "none", "important");   // (its new floor's look at once - no fade from full size)
+      toFloor(id, n);
+      if (home && floating.has(id)) { setPx(id, home); persist(id); }                // back where it was picked up (not at the panel's edge)
+      if (fd.hold) { setFloor(n, { keepActive: true }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); }
+      else { const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top); else unfocusPage(); }
+      render();
+      anims.forEach(a => a.cancel());
+      const now = all();
+      if (fd.hold) fly(now, false, 340, "cubic-bezier(.2,.85,.25,1)");   // you went with it: it comes out of the number
+      else if (n < cur) now.forEach(e => { const f = getComputedStyle(e).filter; e.animate([{ filter: "opacity(0)" }, { filter: f === "none" ? "opacity(1)" : f }], { duration: 320, easing: "ease-out" }); });   // a floor below: it shows there, faint
+      setTimeout(() => { for (const e of new Set([...quiet, ...now])) { e.style.removeProperty("transition"); e.style.removeProperty("transform-origin"); } }, fd.hold ? 380 : 360);
+      floorDropAt = Date.now(); floorPeek = false; setTimeout(floorHide, 400);
+    });
+    return true;
+  }
   function bentoSave() {
     if (!bento.on || !bento.root || bento.gesture) return;
     const j = JSON.stringify(bSerialize(bento.root));
     if (j === bSaved) return;
     bSaved = j;
     bLayoutSaved = j;
-    bentoLayouts[bento.ws || deskKey()] = j;
+    bentoLayouts[bento.ws || floorKey()] = j;
     vstore.set(BENTO_LAYOUT, JSON.stringify(bentoLayouts));
   }
   /* FOCUS PER DESKTOP: like Bento - each desktop keeps its own focus (the windows in it), and gets it
@@ -4496,22 +4990,22 @@ window.vosBeat = window.vosBeat || (() => {
   const focusWs = new Map();                          // desktop -> the windows in its focus
   let focusDesk = null, focusQuietUntil = 0;
   function focusForDesk() {
-    const k = deskKey();
+    const k = floorKey();
     if (focusDesk === k) return;
     if (focusDesk != null) { if (focusSet.size) focusWs.set(focusDesk, new Set(focusSet)); else focusWs.delete(focusDesk); }
     focusDesk = k;
     focusSet.clear(); focusLeave.clear();
-    for (const id of focusWs.get(k) || []) if (floating.has(id) && !minimized.has(id) && !awayWs(id)) focusSet.add(id);
+    for (const id of focusWs.get(k) || []) if (floating.has(id) && !minimized.has(id) && !awayWs(id) && !offFloor(id)) focusSet.add(id);
     focusSeenWin = winOf(activePage()?.dataset.id);
     focusQuietUntil = Date.now() + 800;                              // the arrival's own tab changes are not choices
   }
   /* A DESKTOP'S PREVIEW from another desktop shows it as you last saw it: when you leave a desktop, where its windows
      were is kept (the last redraw's boxes - nothing measured again) */
   var deskSeen = null, deskLook = null;              // (var: safe before this line has run)
-  function bentoForDesk() {                            // another desktop: its own Bento comes out
-    const k = deskKey();
+  function bentoForDesk() {                            // another desktop (or floor): its own Bento comes out
+    const k = floorKey();
     if (bento.ws === k) return;
-    if (deskSeen && deskSeen.key === bento.ws) (deskLook ||= new Map()).set(deskSeen.key, deskSeen);   // (the desktop being left)
+    if (deskSeen && deskSeen.key === String(bento.ws).split("|f")[0]) (deskLook ||= new Map()).set(deskSeen.key, deskSeen);   // (the desktop being left)
     if (bento.ws != null) bentoWs.set(bento.ws, { on: bento.on, root: bento.root, pre: bento.pre, skip: bento.skip,
       memo: bento.memo, undo: bento.undo, redo: bento.redo });
     bento.ws = k; bento.shape = ""; bentoDrag = null; bSaved = "";
@@ -4521,7 +5015,7 @@ window.vosBeat = window.vosBeat || (() => {
       Object.assign(bento, { on: !!bentoOn[k], root: null, pre: {}, skip: new Set(), memo: new Map(), undo: [], redo: [] });
       bLayoutSaved = bentoLayouts[k] || null;
       if (bento.on) {                                  // on for this desktop: its saved layout, else a fresh one
-        for (const id of floating) if (frac[id]) bento.pre[id] = { ...frac[id] };
+        for (const id of floating) if (frac[id] && !offFloor(id)) bento.pre[id] = { ...frac[id] };
         bento.restoreUntil = Date.now() + 10000;
       }
     }
@@ -4612,7 +5106,7 @@ window.vosBeat = window.vosBeat || (() => {
   };
   // front first; only windows that are really there: a tab Vivaldi has not loaded yet (after a
   // restart or an update) has no page to show, and would leave an empty slot until it loads
-  const bMembers = () => [...zOrder].reverse().filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && !awayWs(id) && !!targetOf(pageOf(id)));   // the corner stack is not Bento's
+  const bMembers = () => [...zOrder].reverse().filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && !awayWs(id) && !offFloor(id) && !!targetOf(pageOf(id)));   // (this floor's)   // the corner stack is not Bento's
 
   /* keep the tree in step with the windows (render calls this first) */
   function bentoSync(s) {
@@ -4777,13 +5271,14 @@ window.vosBeat = window.vosBeat || (() => {
     bTransition(() => {
       if (on) {
         bento.on = true; bento.pre = {}; bento.skip = new Set(); bento.shape = ""; bento.undo = []; bento.redo = [];
-        for (const id of floating) if (frac[id]) bento.pre[id] = { ...frac[id] };
+        for (const id of floating) if (frac[id] && !offFloor(id)) bento.pre[id] = { ...frac[id] };
         const members = bMembers();
         bento.root = members.length ? (bRestore(members, bArea()) || bActivate(members.map(bLeaf), bArea())) : null;
       } else {
         bento.on = false; bento.root = null; bento.shape = ""; bento.undo = []; bento.redo = []; bentoDrag = null; bento.memo.clear();
         const ss = stackRect();
         for (const id of floating) {                // every window back to where it was before Bento (held: where Bento put it)
+          if (offFloor(id)) continue;                 // (another floor's windows: not this Bento's)
           if (kept?.has(id)) setPx(id, kept.get(id), ss);
           else if (bento.pre[id]) frac[id] = bento.pre[id];
           persist(id);
@@ -4792,7 +5287,7 @@ window.vosBeat = window.vosBeat || (() => {
       }
       render();
     });
-    const dk = bento.ws || deskKey();
+    const dk = bento.ws || floorKey();
     if (on) bentoOn[dk] = true; else delete bentoOn[dk];
     vstore.set(BENTO_KEY, JSON.stringify(bentoOn));
     bentoButton();
@@ -5502,6 +5997,7 @@ window.vosBeat = window.vosBeat || (() => {
     let colAt = 0, colSide = null, colT = 0;                         // over the pinned column: it counts after a pause (passing over it to snap: nothing)
     const snapCheck = (x, y) => {
       if (how !== "move" || deskDrop) return;
+      if (floorOverUi(x, y)) { clearTimeout(zoneTimer); clearTimeout(deskTimer); if (shown) { snapPreview(null); shown = null; } zone = null; colSide = null; clearTimeout(colT); if (pinAt) pinShow(null); return; }   // (beta) on the floors panel: no snap, no pin
       { let pz = pinZone(x, y);
         if (pz && !pz.endsWith("!")) {
           if (colSide !== pz[1]) { colSide = pz[1]; colAt = performance.now(); clearTimeout(colT); colT = setTimeout(() => { if (!ended) snapCheck(px, py); }, 380); }
@@ -5557,6 +6053,7 @@ window.vosBeat = window.vosBeat || (() => {
       const out = how === "move" && isOutside(ev);                  // past the edge of this Vivaldi window
       if (out !== leaving) { leaving = out; if (out) { splitOff(); spT = null; spAt = null; } out ? dragOutStart(id, el, ev) : dragOutCancel(); }   // (no split here: it goes to the other window)
       if (out) { dragOutMove(ev.screenX, ev.screenY); return; }
+      if (how === "move") floorDragOver(id, px, py);                  // (beta) over a floor's number
       flingAt.push([ev.timeStamp, px, py]); while (flingAt.length > 2 && ev.timeStamp - flingAt[0][0] > 110) flingAt.shift();   // (its last moments: how fast)
       if (how === "move" && shake(px, ev.timeStamp) && ev.timeStamp - shook > 450) {   // shaken (again and again in one hold: 1.0.405 - each new shake, once the hand rested a moment - was 2 s apart):
         shook = ev.timeStamp;                                        // Bento on: Bento off; else the others pinned to the corners / back
@@ -5590,10 +6087,12 @@ window.vosBeat = window.vosBeat || (() => {
         if (mission && inMission && how === "move") {                // Mission Control: the small window follows the pointer
           const cur = pxRect(id, ss);
           const d = { x: last.clientX - ss.left - gOff.x, y: last.clientY - ss.top - gOff.y, w: cur.w, h: cur.h };
-          if (!missionDrag) { el.setAttribute("data-ft-mc-held", ""); frames.get(id)?.setAttribute("data-ft-mc-held", ""); }   // no easing while held: it sticks to the pointer
+          if (!missionDrag) { el.setAttribute("data-ft-mc-held", ""); frames.get(id)?.setAttribute("data-ft-mc-held", "");   // no easing while held: it sticks to the pointer
+            if (floorsOn !== false && !pip.includes(id) && !mission.floorDrag) { mission.floorDrag = true; missionGlide(); queueRender(); } }   // (beta) every floor shows: drop it on one
           missionDrag = { id, r: d, k: kHeld };
           mcIcons?.querySelector(`[data-id="${CSS.escape(String(id))}"]`)?.setAttribute("data-held", "");   // held: its app icon goes (back when let go)
           place(el, d, ss); placeFrame(id, el, d, ss); missionLook(id, el, { x: d.x, y: d.y, k: kHeld }, d);
+          if (mission.floorDrag) missionLaneOver(id, last.clientX, last.clientY);
           return;
         }
         const dx = last.clientX - sx, dy = last.clientY - sy;
@@ -5634,6 +6133,7 @@ window.vosBeat = window.vosBeat || (() => {
           frames.get(id)?.style.setProperty("translate", t, "important");
           if (wctlWin && el === wctlWin) wctlSyncFn?.();               // (1.0.380: its title bar with it)
         } else { endLiveMove(); place(el, r, ss); placeFrame(id, el, r, ss); }
+        if (!inMission) floorHideLive();
       });
     };
     const onUp = ev => {
@@ -5656,11 +6156,17 @@ window.vosBeat = window.vosBeat || (() => {
       removeEventListener("pointercancel", onUp, true);
       clearTimeout(zoneTimer); clearTimeout(deskTimer);
       const heldMD = missionDrag?.id === id ? missionDrag : null, wasHeld = !!heldMD; missionDrag = null;
+      const mcLane = mission?.floorDrag && wasHeld && ev.type === "pointerup" ? missionLaneAt(ev.clientX, ev.clientY) : null;   // (beta) let go on a floor's lane
+      if (mission?.floorDrag) { mission.floorDrag = false; for (const e of stack()?.querySelectorAll(":scope > .vos-mc-lane[data-over]") || []) e.removeAttribute("data-over"); }
       if (wasHeld) requestAnimationFrame(() => requestAnimationFrame(() => { el.removeAttribute("data-ft-mc-held"); frames.get(id)?.removeAttribute("data-ft-mc-held"); }));
       if (missionSkip === id) missionSkip = null;
       { const t = spArmed && spT && spSide && !leaving && ev.type === "pointerup" ? spT.w : null, side = spSide, pane = spT?.pane;
         splitOff(); spT = null;
         if (t) { persist(id); if (backToBento.delete(id)) bento.skip.delete(id); splitInto(id, t, side, pane); return; } }
+      if (how === "move" && floorDrag) { if (ev.type === "pointerup" && !leaving && floorDropOn(id, el, s0)) return; floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); floorDrag = null; }   // (beta) let go on a floor's number
+      if (how === "move" && floorHeld === id) { floorHeld = null; if (ev.type === "pointerup" && !leaving && floorOverUi(ev.clientX, ev.clientY)) return floorLand(id, el, s0); }
+      if (how === "move") floorPeekEnd(400);
+      setTimeout(floorHide, 60); setTimeout(floorHide, 420);        // (beta) moved off the floors panel: it comes back
       if (deskDrop) {                                               // the desktops panel is open
         const card = deskOver; deskOver?.removeAttribute("data-drop");
         ntrace("drop", { card: card ? (card.classList.contains("vos-ws-more") ? "new" : card.dataset.ws) : null, type: ev.type, inMission });
@@ -5684,7 +6190,9 @@ window.vosBeat = window.vosBeat || (() => {
           }
           return toDeskAndGo(id, ws);                                // dragged up to the desktops (not from the desktops button): you go with it
         }
-        if (inMission) { if (wasHeld) { missionGlide(); queueRender(); } return; }   // let go elsewhere: it glides back
+        if (inMission) { if (mcLane && !pip.includes(id) && mcLane.n !== floorOfW(id)) { toFloor(id, mcLane.n);
+            const mw = wsStrip?.querySelector(`.vos-ws-win[data-tab="${CSS.escape(String(id))}"]`), mn = mw?.closest(".vos-ws-mini"); if (mn) { mw.toggleAttribute("data-off-floor", +mn.dataset.floor !== mcLane.n); if (!mw.hasAttribute("data-off-floor")) mn.querySelector(".vos-ws-empty")?.remove(); } }   // (beta) on another floor's lane: to that floor
+          if (wasHeld) { missionGlide(); queueRender(); } return; }   // let go elsewhere: it glides back
       }
       { const f0 = ev.type === "pointerup" && leaving && !deskDrop && !inMission ? fling(ev) : null;   // a corner flick past the edge: still a pin
         if (isPinFlick(f0)) { leaving = false; dragOutCancel(); } }
@@ -5949,17 +6457,17 @@ window.vosBeat = window.vosBeat || (() => {
   /* SHAKE: a window shaken left-right while you drag it (4 quick turns) */
   /* SHAKE a window: every other window of this desktop is pinned, shared out over the four corners (front ones first) */
   function shakeWindows(id) {                       // shaken: the others pinned - shaken again (only pins left): every pin back to a window
-    const normal = [...floating].some(w => w !== id && !pip.includes(w) && !minimized.has(w) && !awayWs(w) && w !== cover);   // (1.0.405: a split window too - pinned like any window)
+    const normal = [...floating].some(w => w !== id && !pip.includes(w) && !minimized.has(w) && !awayWs(w) && !offFloor(w) && w !== cover);   // (this floor's)   // (1.0.405: a split window too - pinned like any window)
     { const q = perf.shakes[perf.shakes.length - 1]; if (q) q.did = normal ? "pin" : "unpin"; }
     if (normal) return pinOthers(id);                               // (1.0.269: normal windows beside pinned ones: those are pinned too)
-    const live = pip.filter(p => p !== id && !awayWs(p) && !minimized.has(p));
+    const live = pip.filter(p => p !== id && !awayWs(p) && !minimized.has(p) && !offFloor(p));
     if (!live.length) return;
     glideMark(SPR_GROW.duration + 150);
     flip(live.map(p => targetOf(pageOf(p))), () => zoomsAfter(() => { for (const p of live) { pipOff(p); persist(p); } raise(id); render(); }));   // (they glide back at their real size - a small page blown up looked blurred; the one held stays on top - their zooms after it)
   }
   function pinOthers(id) {
     const C = ["tl", "tr", "bl", "br"];
-    const others = [...floating].filter(w => w !== id && !pip.includes(w) && !minimized.has(w) && !awayWs(w) && w !== cover)
+    const others = [...floating].filter(w => w !== id && !pip.includes(w) && !minimized.has(w) && !awayWs(w) && !offFloor(w) && w !== cover)
       .sort((a, b) => zOrder.indexOf(b) - zOrder.indexOf(a));
     if (!others.length) return;
     const els = others.map(w => targetOf(pageOf(w))), sizes = els.map(e => e ? { width: e.offsetWidth, height: e.offsetHeight } : null);
@@ -6031,7 +6539,7 @@ window.vosBeat = window.vosBeat || (() => {
   function splitTargetAt(id, x, y) {
     if (focusSet.size) return null;                                  // focus mode: no splits (windows only move)
     for (const w of [...zOrder].reverse()) {
-      if (w === id || !floating.has(w) || minimized.has(w) || awayWs(w) || pip.includes(w) || w === cover) continue;
+      if (w === id || !floating.has(w) || minimized.has(w) || awayWs(w) || offFloor(w) || pip.includes(w) || w === cover) continue;
       const h = hitBox(w), pg = h.pg, t = h.t;                       // 1.0.404 perf: kept boxes (hitBox), not a query and a read per window per frame
       if (!t) continue;
       const r = h.r;
@@ -6646,6 +7154,10 @@ window.vosBeat = window.vosBeat || (() => {
     add("Keep Awake", SUN, () => { awake ? keepAwake.delete(id) : keepAwake.add(id); persist(id); }, awake);
     add(bare ? (pinned ? "Show App Icon" : "Show Title Bar") : (pinned ? "Hide App Icon" : "Hide Title Bar"), bare ? BAR : BARE,
         () => { bare ? bareWins.delete(id) : bareWins.add(id); persist(id); render(); });
+    if (!pinned) {                                                   // (beta) its floor
+      const LAY = '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>';
+      for (let n = 3; n >= 0; n--) add(n ? "Floor " + n : "Ground", LAY, () => toFloor(id, n), (floorOf.get(id) || 0) === n);
+    }
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
     (browserEl() || document.body).appendChild(m);
@@ -7824,6 +8336,8 @@ window.vosBeat = window.vosBeat || (() => {
         mini.appendChild(w);
       }
       const wins = onlyFull ? [] : [...zOrder].filter(id => floating.has(id) && !minimized.has(id) && wsOfTab.has(String(id)) && same(wsOfTab.get(String(id)), sp.id));
+      const deskFloor = floorsOn === false ? 0 : floorNow[sp.id == null ? "default" : String(sp.id)] || 0;
+      mini.dataset.floor = deskFloor;
       for (const id of wins) {
         const seen = same(sp.id, cur) ? null : deskLook?.get(sp.id == null ? "default" : String(sp.id)), was = seen?.map.get(id);
         const r = same(sp.id, cur) ? pxRect(id, ss) : was && was.pin === pip.includes(id) && seen.w === ss.width && seen.h === ss.height ? was.r   // as you last saw it there
@@ -7832,13 +8346,14 @@ window.vosBeat = window.vosBeat || (() => {
         if (!r) continue;
         const w = document.createElement("div");
         w.className = "vos-ws-win"; w.dataset.tab = String(id);
+        if (floorsOn !== false && !pip.includes(id) && (floorOf.get(id) || 0) !== deskFloor) w.setAttribute("data-off-floor", "");   // (beta) only the floor you are on there (and the pinned apps)
         Object.assign(w.style, { left: (r.x / ss.width * 100) + "%", top: (r.y / ss.height * 100) + "%", width: (r.w / ss.width * 100) + "%", height: (r.h / ss.height * 100) + "%" });
         const t = info.get(String(id));
         if (t?.url) { const im = document.createElement("img"); im.src = favicon(t.url); im.alt = ""; w.appendChild(im); }
         pagePicture(w, Number(id), r);                               // the web page itself (Vivaldi's tab thumbnail)
         mini.appendChild(w);
       }
-      if (!wins.length && !fullId) { const e = document.createElement("span"); e.className = "vos-ws-empty"; e.textContent = "No windows"; mini.appendChild(e); }
+      if (!mini.querySelector(".vos-ws-win:not([data-off-floor])")) { const e = document.createElement("span"); e.className = "vos-ws-empty"; e.textContent = "No windows"; mini.appendChild(e); }
       card.appendChild(mini);
       const label = document.createElement("div");
       label.className = "vos-ws-label";
@@ -8299,11 +8814,12 @@ window.vosBeat = window.vosBeat || (() => {
   }
   try {
     Object.defineProperty(window, "__vosQA", { configurable: true, value: {
+      startGesture, get frac() { return frac; }, floorHide, missionMode,
       curWs, toDesk, newDesk, switchWs, swipeTo, openWsStrip, closeWsStrip, desksNow, wsOfTab, wsPending, floating, minimized,
       pageOf, targetOf, awayWs, vivWs, prefGet, tabsQuery, render, get zOrder() { return zOrder; },
       vivWsStore, vivActiveWs, emptySwitch, swipeDesk, holdAct, pip, pipCorner, pipH, focusSet, toggleFocus, get sw() { return sw; }, toNewDeskNow, toOtherWindow, dropBlanks,
       get wsStrip() { return wsStrip; }, get mission() { return mission; }, get swiping() { return swiping; },
-      shakeWindows, pipOff, frames, splitInto, splitTargetAt, vivTile, toDeskAndGo, swStart, swMove, get mcMax() { return mcMax; }, get cover() { return cover; }, get bentoOn() { return !!bento.on; }, bentoToggle, get underId() { return underId; }, deskFronts, fullOf, splitPreview, groupFloat, splitOfTab, tileMeta, vSplit, act, get perf() { return perf; }, paneShots, splitPanesOn, shootPanes, waCode: () => WA_CODE, owaCode: () => OWA_CODE,
+      shakeWindows, pipOff, frames, tabsSplit, tabsCanSplit, tabOverDrag, tabOverDrop, splitInto, splitTargetAt, vivTile, toDeskAndGo, swStart, swMove, get mcMax() { return mcMax; }, get cover() { return cover; }, get bentoOn() { return !!bento.on; }, bentoToggle, get underId() { return underId; }, deskFronts, fullOf, splitPreview, groupFloat, splitOfTab, tileMeta, vSplit, act, get perf() { return perf; }, paneShots, splitPanesOn, shootPanes, waCode: () => WA_CODE, owaCode: () => OWA_CODE,
     } });
   } catch (e) {}
   async function wsByTab(sp) {
@@ -8489,6 +9005,7 @@ window.vosBeat = window.vosBeat || (() => {
       const ss = stackRect(), hit = bHit(bento.handles, { x: e.clientX - ss.left, y: e.clientY - ss.top });
       return hit && bentoResize(e, [hit.d], hit.d.axis === "h" ? "ew-resize" : "ns-resize", hit.root);
     }
+    if (t.closest?.(".ft-veil") && !focusSet.size && floorFocus()) { e.preventDefault(); e.stopPropagation(); return; }   // (beta) floor 3's blur: nothing behind it is touchable
     if (t.closest?.(".ft-veil") && focusSet.size) {                 // a click outside the windows in focus: focus ends - nothing else
       e.preventDefault(); e.stopPropagation();
       // the rest of that click (its release) would land on the window under the fading veil and bring it up: swallowed
@@ -9279,7 +9796,7 @@ window.vosBeat = window.vosBeat || (() => {
   const isSplitWindow = el => !!el && !el.classList.contains("tile") && !el.classList.contains("webpageview");
   const inRect = (x, y, r) => !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   function windowAt(x, y, except) {                 // the top-most floating window under a point
-    return [...zOrder].reverse().find(z => z !== except && !minimized.has(z) && inRect(x, y, hitBox(z).r)) || null;   // 1.0.404 perf: kept boxes (hitBox) - dragover comes many times a second
+    return [...zOrder].reverse().find(z => z !== except && !minimized.has(z) && !offFloor(z) && inRect(x, y, hitBox(z).r)) || null;   // 1.0.404 perf: kept boxes (hitBox) - dragover comes many times a second
   }
   /* the window of a tab being dragged lets the pointer through to the windows
      behind it (see-through while the drag lasts) */
@@ -9345,6 +9862,156 @@ window.vosBeat = window.vosBeat || (() => {
   });
   addEventListener("pointerup", () => { if (dragIcon) { dragIcon.remove(); dragIcon = null; } }, true);
   const tbEditing = () => !!document.querySelector("#browser.toolbar-edit-mode");   // Vivaldi's toolbar editor: its drags are its own (dropped outside: removed)
+  /* ---------------- no tab stacks (1.0.534) ----------------
+     An app's icon dropped onto another app's icon in the tab bar: the two become a split, never a Vivaldi tab stack.
+     Vivaldi's own tab drag stays as it is (its stacking setting stays on: with it off, its drags stop working well) - only
+     its last step, "put the dragged tab in a stack with the marked one", is replaced, on the tab strip itself. */
+  function tabsCanSplit(src, dst) {
+    src = String(src ?? ""); dst = String(dst ?? "");
+    const a = pageOf(src), b = pageOf(dst);
+    if (!src || !dst || src === dst || !document.getElementById("tab-" + dst) || (a && isStart(a)) || (b && isStart(b)) || /startpage/.test((tabUrl.get(src) || "") + (tabUrl.get(dst) || ""))) return false;
+    if (focusSet.size || pip.includes(winOf(src)) || pip.includes(winOf(dst)) || awayWs(src) || awayWs(dst)) return false;   // (a pinned app stays pinned)
+    return !sameSplit(src, dst);                                    // (already in one split: only their order changes)
+  }
+  const splitId = id => { const p = pageOf(id); return splitOfTab.get(String(id)) || (p && isTiled(p) ? groupOf(p) : ""); };   // (Vivaldi's own data first: a split out of sight is not drawn)
+  const sameSplit = (x, y) => { const g = splitId(x); return !!g && g === splitId(y); };
+  function tabSide(src, dst) {                        // it comes from the left: the left half (its place among the tabs)
+    const r = id => document.getElementById("tab-" + id)?.closest(".tab-position")?.getBoundingClientRect(), a = r(src), b = r(dst);
+    if (!a || !b) return "right";
+    const dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2;
+    return (Math.abs(dy) > Math.abs(dx) ? dy : dx) < 0 ? "left" : "right";
+  }
+  const untilOk = async (f, ms) => { for (const t0 = performance.now(); performance.now() - t0 < ms;) { if (f()) return true; await new Promise(r => setTimeout(r, 30)); } return !!f(); };
+  async function tabsSplit(src, dst, side) {
+    src = String(src); dst = String(dst);
+    if (!tabsCanSplit(src, dst)) return false;
+    if (!pageOf(dst)) { activate(dst, { quiet: true }); if (!await untilOk(() => pageOf(dst), 3000)) return false; }   // (not loaded yet)
+    if (isTiled(pageOf(src))) {                                     // from another split: out of it first
+      $$(".mosaic-tile .controls > button", pageOf(src))[0]?.click();
+      if (!await untilOk(() => pageOf(src) && !isTiled(pageOf(src)), 2000)) return false;
+      await new Promise(r => setTimeout(r, 350));
+    }
+    const w = winOf(dst), full = !w || !floating.has(w);             // a full-screen app: a full-screen split
+    if (w && minimized.has(w)) { restore(w); await new Promise(r => setTimeout(r, 60)); }
+    if (minimized.delete(src)) { minKind.delete(src); persist(src); }
+    { const f = (full ? fullFloorOf(dst) : floorOfW(w)) || 0;       // the split is where the app it was dropped on is
+      if (f) floorOf.set(src, f); else floorOf.delete(src); persist(src);
+      if (f !== curFloor()) setFloor(f, { keepActive: true }); }
+    if (splitId(dst) && !isTiled(pageOf(dst))) { activate(dst, { quiet: true }); await untilOk(() => isTiled(pageOf(dst)), 1500); }   // (a split Vivaldi has not drawn yet)
+    const pane = isTiled(pageOf(dst)) ? dst : null;
+    let ok = false;
+    for (let k = 0; k < 8 && !ok && !isTiled(pageOf(src)); k++) { ok = await splitInto(src, full ? dst : w, side, pane, full); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
+    const done = () => sameSplit(src, dst);
+    await untilOk(done, 3000);
+    if (full && done()) { forget(src); inSplit.add(src); }
+    activate(src); render();
+    return done();
+  }
+  let tabHeld = null, tabOverEl = null, tabOverHit = null;   // the tab pressed last (while its button is down); the icon a dragged one is held over
+  function stripOf(el) {                              // Vivaldi's tab strip of an icon
+    const n = el?.closest?.(".tab-strip") || el, k = n && Object.keys(n).find(x => x.startsWith("__reactFiber$"));
+    for (let f = k && n[k], i = 0; f && i < 80; f = f.return, i++) if (f.stateNode?.endInternalDragging && f.stateNode.startDragOverTimer) return f.stateNode;
+    return null;
+  }
+  /* the held icon follows the pointer (Bento places the tabs itself, so Vivaldi's own "under the pointer" never showed):
+     from its slot - which changes as the others make room - to where the pointer holds it, read once per frame */
+  let tabFollow = null;
+  function followTab(strip, id) {
+    if (tabFollow || !tabHeld || tabHeld.id !== String(id)) return;
+    const f = tabFollow = { id: String(id), el: null, v: 0, flat: !!document.querySelector("#browser.tabs-top, #browser.tabs-bottom") };
+    const step = () => {
+      if (tabFollow !== f) return;
+      if (strip.state.dragMode !== "internal" || !tabHeld) return followEnd();
+      const el = document.getElementById("tab-" + f.id)?.closest(".tab-position");
+      if (el && el !== f.el) { if (f.el) { f.el.style.translate = ""; f.el.removeAttribute("data-vos-held"); } f.el = el; f.own = getComputedStyle(el).transform === "none"; if (f.own) el.setAttribute("data-vos-held", ""); }
+      if (el && f.own) {                                            // (a bar Vivaldi places itself: it moves there by itself)
+        const r = el.getBoundingClientRect(), slot = (f.flat ? r.left : r.top) - f.v;
+        const all = [...el.closest(".tab-strip").querySelectorAll(".tab-position")].filter(n => n !== el && n.offsetWidth).map(n => { const q = n.getBoundingClientRect(); return f.flat ? q.left : q.top; }).concat(slot);
+        const want = (f.flat ? tabHeld.x - tabHeld.dx : tabHeld.y - tabHeld.dy) - slot;
+        f.v = Math.round(Math.max(Math.min(...all) - slot - 5, Math.min(Math.max(...all) - slot + 5, want)));
+        el.style.translate = f.flat ? f.v + "px 0" : "0 " + f.v + "px";
+      }
+      requestAnimationFrame(step);
+    };
+    step();
+  }
+  function followEnd() {
+    const f = tabFollow; tabFollow = null;
+    if (!f?.el) return;
+    f.el.style.translate = ""; f.el.removeAttribute("data-vos-held");
+    if (f.own && f.v) f.el.animate([{ translate: f.flat ? f.v + "px 0" : "0 " + f.v + "px" }, { translate: "0 0" }], { duration: 180, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });
+  }
+  const stripMine = {};                                // (this load of Bento: after a live update the strip is hooked again)
+  function noStacks(strip) {
+    if (!strip || strip.__vosNoStack?.by === stripMine) return;
+    const was = strip.__vosNoStack || { end: strip.endInternalDragging, timer: strip.startDragOverTimer, reset: strip.resetDragOver, over: strip.detectInternalOverlap, clean: strip.cleanupDragging };
+    strip.__vosNoStack = { ...was, by: stripMine };
+    const srcOf = () => { const d = strip.state.draggedPages, a = strip.state.draggedActive; return a?.id ?? d?.first?.()?.id; };
+    /* which icon lights up is timed here: Vivaldi's own timer starts only when the drag before it ended over nothing */
+    let on = 0, t = 0;
+    const mark = id => { if (id === on) return; on = id; clearTimeout(t);
+      if (strip.state.hoveredPageId > 0) strip.setState({ hoveredPageId: -1 });
+      if (id) t = setTimeout(() => { if (on === id && strip.state.dragMode) strip.setState({ hoveredPageId: id }); }, 260); };
+    strip.startDragOverTimer = strip.resetDragOver = () => {};
+    strip.detectInternalOverlap = (...a) => {                       // Vivaldi's: it moves the tabs, or names the icon under the held one
+      strip.currentHoveredId = 0;
+      const r = was.over(...a), id = strip.currentHoveredId;
+      followTab(strip, srcOf());
+      mark(id > 0 && tabsCanSplit(srcOf(), id) ? id : 0);
+      return r;
+    };
+    strip.cleanupDragging = () => { clearTimeout(t); on = 0; followEnd(); return was.clean(); };
+    strip.endInternalDragging = () => {
+      const to = strip.state.hoveredPageId, src = srcOf(), side = to > 0 && tabSide(src, to);
+      strip.cleanupDragging();                                      // (Vivaldi's own end of a drag, without its stack)
+      if (to > 0 && tabsCanSplit(src, to)) setTimeout(() => tabsSplit(src, to, side), 0);
+    };
+  }
+  const tabMark = tp => { if (tabOverEl === tp) return; tabOverEl?.removeAttribute("data-vos-splitdrop"); tabOverEl = tp || null; tp?.setAttribute("data-vos-splitdrop", ""); };
+  /* the same for an icon that was dragged out of the bar and back onto another one (there Vivaldi's drag is the system's) */
+  function tabOverDrag(e) {
+    const tw = e.target.closest?.("#tabs-container .tab-wrapper[id^='tab-']"), types = [...(e.dataTransfer?.types || [])];
+    if (!tw || !types.includes("vivaldi/x-tab-entries")) { tabMark(null); return false; }
+    const r = tw.getBoundingClientRect(), flat = !!tw.closest("#browser.tabs-top, #browser.tabs-bottom");
+    const at = flat ? (e.clientX - r.left) / (r.width || 1) : (e.clientY - r.top) / (r.height || 1);
+    if (at < 0.15 || at > 0.85) { tabMark(null); return false; }    // an edge: between two tabs (Vivaldi's)
+    e.preventDefault(); e.stopImmediatePropagation();
+    const dst = tabIdAt(tw), src = tabHeld?.id;
+    if (src && tabsCanSplit(src, dst)) {
+      tabMark(tw.closest(".tab-position"));
+      tabOverHit = { src, dst, side: at < 0.5 ? "left" : "right" };
+      try { e.dataTransfer.dropEffect = "move"; } catch (_) {}
+      return true;
+    }
+    tabMark(null);                                                  // nothing to split: beside that tab, never a stack
+    const near = at < 0.5 ? 0.06 : 0.94;
+    tw.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: e.dataTransfer, screenX: e.screenX, screenY: e.screenY,
+      clientX: flat ? r.left + r.width * near : e.clientX, clientY: flat ? e.clientY : r.top + r.height * near }));
+    return true;
+  }
+  function tabOverDrop(e) {
+    const h = tabOverEl && tabOverHit;
+    tabMark(null); tabOverHit = null;
+    if (!h) return false;
+    seeThrough(null); swallow(e); tabHeld = null;
+    tabsSplit(h.src, h.dst, h.side);
+    return true;
+  }
+  function stackWatch() {
+    addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      const tp = e.target?.closest?.("#tabs-container .tab-position");
+      const r = tp?.getBoundingClientRect();
+      tabHeld = tp ? { id: tabIdAt(e.target), x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top } : null;
+      if (tp) try { noStacks(stripOf(tp)); } catch (err) { LOG("stack", err); }
+    }, true);
+    addEventListener("pointermove", e => {
+      if (!tabHeld) return;
+      if (e.buttons) { tabHeld.x = e.clientX; tabHeld.y = e.clientY; } else { tabHeld = null; tabMark(null); }
+    }, { capture: true, passive: true });
+    addEventListener("dragend", () => { tabHeld = null; tabMark(null); }, true);
+  }
+
   function onDragStart(e) {
     if (tbEditing()) return;
     const strip = e.target.closest?.(".mosaic-tile");
@@ -9363,6 +10030,7 @@ window.vosBeat = window.vosBeat || (() => {
   function onDragOver(e) {
     if (tbEditing()) return;
     if (!e.isTrusted || !(e.clientX || e.clientY)) return;
+    if (tabOverDrag(e)) { if (drag?.split) { drag.split = null; splitPreview(null); } return; }
     if (!drag) {                                                    // its dragstart never reached us
       // a tab dragged out of the tab bar (Vivaldi starts those drags itself):
       // pressing it made it active and may have left the desktop - go back
@@ -9442,6 +10110,7 @@ window.vosBeat = window.vosBeat || (() => {
   function onDrop(e) {
     if (tbEditing()) return;
     if (!e.isTrusted) return;                                       // our own "handled" signal
+    if (tabOverDrop(e)) return;
     const d = drag;
     if (!d) return;
     const x = e.clientX || d.x, y = e.clientY || d.y;
@@ -9781,6 +10450,7 @@ window.vosBeat = window.vosBeat || (() => {
     }, true);
     document.addEventListener("pointerup", onPointerUp, true);
     document.addEventListener("focusin", onFocusIn, true);
+    stackWatch();
     window.addEventListener("dragstart", onDragStart, true);
     window.addEventListener("dragover", onDragOver, true);
     window.addEventListener("drop", onDrop, true);
@@ -9812,6 +10482,8 @@ window.vosBeat = window.vosBeat || (() => {
       if (holdDesktop === id) { holdDesktop = null; queueRender(); return; } // keep it minimized
       holdDesktop = null;
       const w = winOf(id);
+      if (w && floating.has(w) && !awayWs(w) && offFloor(w)) { if (tabPress) tabPress.w = w; else setFloor(floorOfW(w), { keepActive: true }); }   // (beta) a window on another floor chosen: you go to its floor (a tab pressed: when it is let go - a click, not a drag)
+      if (!w && !awayWs(id) && offFloorFull(id)) setFloor(fullFloorOf(id), { keepActive: true });   // (beta) a full-screen app on another floor chosen: you go to its floor
       if (w && minimized.has(w)) return restore(w);                 // its tab was clicked
       const stale = wantActive && wantActive.id !== id && Date.now() - wantActive.at < 1500;   // an earlier switch reported late:
       if (wantActive?.id === id) wantActive = null;                  // it never puts that window back on top
@@ -9899,8 +10571,8 @@ window.vosBeat = window.vosBeat || (() => {
       pagePics.delete(Number(id)); picAt.delete(Number(id)); paneShots.delete(id); shotAsked.delete(id);   // 1.0.403 perf: a closed tab's pictures (data URLs) let go - they were kept for good
       vsSince.delete(id); vsFixAt.delete(id); wsPending.delete(id);                // (1.0.403 perf: and its small bookkeeping)
       startBorn.delete(id); raisedAt.delete(id); handStart.delete(id); parked.delete(id);   // (1.0.405 perf: these were kept for every tab ever closed)
-      bareWins.delete(id); keepAwake.delete(id);
-      forget(id);
+      bareWins.delete(id); keepAwake.delete(id); floorOf.delete(id);
+      forget(id); floorFull.delete(id);
       queueRender();
       // a window closed (a held-small one too): Vivaldi shows the tab beside it - when that is the Launchpad page
       // while windows are still here, the desktop stays as it was (its front window), nothing shrinks away or re-tiles
@@ -9911,7 +10583,8 @@ window.vosBeat = window.vosBeat || (() => {
         if (w) { activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w); render(); }
       }, ms);
     };
-    chrome.tabs.onMoved.addListener(() => { setTimeout(queueRender, 50); readTiling(); });   // tab bar order (split pills)
+    chrome.tabs.onMoved.addListener(tid => { if (Date.now() - floorGatherAt > 900 && (tabPress || Date.now() - tabPressEnd < 1500)) tabMoved = { id: String(tid), at: Date.now() };   // (beta) only a tab you dragged (not one Vivaldi or Bento moved - a split made, the bar tidied)
+ setTimeout(queueRender, 50); readTiling(); });   // tab bar order (split pills)
     chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.vivExtData != null) readTiling(); });
     chrome.tabs.onCreated.addListener(() => readTiling());
     chrome.tabs.onRemoved.addListener(() => readTiling());
@@ -9932,6 +10605,7 @@ window.vosBeat = window.vosBeat || (() => {
       { const i = pip.indexOf(r); if (i >= 0) { pip[i] = a; for (const m of [pipCorner, pipW, pipH, pipAspect]) if (m.has(r)) m.set(a, m.get(r)); } }
       if (wsOfTab.has(r)) wsOfTab.set(a, wsOfTab.get(r));
       if (bareWins.has(r)) bareWins.add(a); if (keepAwake.has(r)) keepAwake.add(a);
+      if (floorOf.has(r)) floorOf.set(a, floorOf.get(r)); if (floorFull.has(r)) floorFull.set(a, floorFull.get(r));
       gone(r); persist(a); queueRender();
     }); } catch (e) {}
     chrome.tabs.onAttached.addListener(arrived);                    // came from another window: it floats
@@ -9958,6 +10632,9 @@ window.vosBeat = window.vosBeat || (() => {
     if (!handed) restoreSession();
     vstore.get("vivaldiOsAppPlaces").then(j => { try { for (const [k, v] of JSON.parse(j || "[]")) if (k && v && !appPlaces.has(k)) appPlaces.set(k, v); } catch (e) {} });   // 1.0.413
     tabsQuery({}).then(ts => { for (const t of ts) if (t.url && !tabUrl.has(String(t.id))) tabUrl.set(String(t.id), t.url); });
+    tabPressWatch();
+    vstore.get("vosFloorsOn").then(v => { if (v === "0") { floorsOn = false; queueRender(); } });
+    if (!handed) vstore.get(FLOOR_KEY).then(j => { try { const o = JSON.parse(j || "{}"); if (o && typeof o === "object") Object.assign(floorNow, o); } catch (e) {} queueRender(); });
     Promise.all([vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([on, layout]) => {
       try { const o = JSON.parse(on || "{}"); if (o && typeof o === "object") Object.assign(bentoOn, o); } catch (e) {}
       try { const l = JSON.parse(layout || "{}"); if (l && typeof l === "object" && !l.s && !l.w) Object.assign(bentoLayouts, l); } catch (e) {}
@@ -9968,6 +10645,26 @@ window.vosBeat = window.vosBeat || (() => {
       if (lpOn() || !bento.on || !(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== "z" || bento.gesture) return;
       if (ev.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (bentoHistory(ev.shiftKey)) { ev.preventDefault(); ev.stopPropagation(); }
+    }, true);
+    { const step = floorSwipes(60);                                    // (beta) floors: scroll up / down on the desktop itself (not in a window) - up a floor / deeper
+      document.addEventListener("wheel", ev => {
+        const b = browserEl(), t = ev.target;
+        if (!b?.hasAttribute("data-ft-desktop") || mission || lpOn() || fmEl || !t?.closest) return;
+        if (!t.closest("#webpage-stack") || t.closest("[data-ft-float], .ft-frame, .lp-menu, input, textarea, select")) return;
+        for (let e = t; e && e.id !== "webpage-stack"; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return;   // (something there that scrolls: it scrolls)
+        if (Math.abs(ev.deltaY) < Math.abs(ev.deltaX) * 1.5) return;   // (sideways: not a floor change)
+        const d = step(ev); if (d) setFloor(curFloor() + d);
+      }, { capture: true, passive: true });
+    }
+    document.addEventListener("keydown", ev => {                     // (beta) floors: Ctrl+Option+Up/Down - up a floor / deeper; with Shift: the front window goes there
+      if (!lpOn() && ev.ctrlKey && ev.altKey && !ev.metaKey && ev.code === "KeyF" && !ev.target?.closest?.("input, textarea, [contenteditable]")) { ev.preventDefault(); ev.stopPropagation(); return floorManager(); }   // the Floor Manager
+      if (lpOn() || !ev.ctrlKey || !ev.altKey || ev.metaKey || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+      if (ev.target?.closest?.("input, textarea, [contenteditable]")) return;
+      const n = curFloor() + (ev.key === "ArrowUp" ? 1 : -1);
+      if (n < 0 || n > 3) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (ev.shiftKey) { const w = topWindow(null); if (w) { toFloor(w, n); setFloor(n, { keepActive: true }); } }
+      else setFloor(n);
     }, true);
     LOG("loaded");
   }

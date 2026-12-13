@@ -4,6 +4,74 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.535 — Floors
+
+- **Floors:** each desktop now has four: G, 1, 2 and 3. Switch with the panel on the left, a scroll on the wallpaper, or Ctrl+Option+Up/Down.
+- **Move a window:** drag it onto a floor's number. Let go at once to stay where you are, or hold to open that floor.
+- **Floor Manager:** all your windows by floor in one view. Open it from the panel's bottom button or Ctrl+Option+F.
+- **Mission Control:** windows are grouped by floor. Drag one to another floor.
+- **Tab bar:** tabs are grouped by floor. Drag an app's icon onto another's, wait for the ring and let go: the two become a split. Dragged tabs no longer stack.
+- **Desktop menu:** a Desktops submenu and a Dark/Light Mode item.
+- **Settings:** turn Desktops or Floors off in the Desktops & Floors card.
+
+## 1.0.534 — Drop an icon on an icon (beta)
+
+- **Tab bar:** drag an app's icon onto another's, wait for the ring and let go: the two become a split. Tabs no longer stack.
+- **Tab bar:** the icon you drag now follows the pointer.
+
+## 1.0.533 — Floors polish (beta)
+
+- **Splits:** change floor with the same animation as any window.
+- **Full screen:** a full-screen app stays on its own floor. Hold the pointer at the screen's edge to show the floors panel over it.
+- **Floors panel:** let go of a window on a number and it goes there, you stay. Hold it there and that floor opens, the window still in your hand. The number lights up white.
+- **Floors panel:** comes back as soon as you move the window covering it.
+- **Swipes:** several quick swipes move several floors.
+- **Lower floors:** their title bars no longer respond.
+- **Floor Manager:** pinned apps sit beside the floors, full-screen apps show on theirs, and a split shows all its apps' icons.
+- **Mission Control:** a desktop's preview shows only the floor you are on there.
+
+## 1.0.532 — Floors and splits (beta)
+- **Mission Control:** floors look like the Floor Manager, one lane each, with your desktops on top and pinned apps at the sides. Drag a window to another floor's lane; empty floors show only while you drag.
+- **Floors:** windows on other floors can't be clicked or take the keyboard.
+- **Drop on a floor number:** the window shrinks into it cleanly and keeps its place. No more flash at full size.
+- **Split windows:** each app in a split stays on the split's floor, also after it leaves the split.
+- **Tab bar:** a split's tabs stay together. Only a tab you drag changes an app's floor.
+- **Floor Manager:** previews keep their window's shape on any screen, and names aren't cut off.
+
+## 1.0.531 (beta)
+- Installs without restarting Vivaldi.
+
+## 1.0.530 — Floors, refined (beta)
+- **Fixed:** the desktop's right-click menu opens again.
+- **Floors:** drag a window onto a floor's number to send it there. Let go at once to stay on your floor, or hold first to go with it.
+- **Floors:** one swipe on the desktop moves one floor. Lower floors are fainter, with a dim layer over them from floor 1.
+- **Floor panel:** hides when a window covers it and comes back when you hold the pointer at its edge. Drag it to the left or right edge, at the top, middle or bottom.
+- **Pinned apps:** stay sharp on floor 3. Split windows move between floors as one.
+- **Tab bar:** reordering tabs no longer changes your floor. Groups stay in sync, and the line next to a split is centred.
+- **Floor Manager:** split windows show each app. Floor letters sit at the top, and hovered windows aren't cut off.
+- **Mission Control:** windows are grouped by floor, each with a small letter. Empty floors aren't shown.
+- **Updates:** the update summary shows after an automatic update, including one that arrived while you were away.
+
+## 1.0.529 — Floors, per floor (beta)
+- **Floors:** Bento, focus and shake now work per floor. Pinned apps show on every floor, and an unpinned app lands on the floor you're on.
+- **Tab bar:** tabs grouped by floor, with a thin line between floors. Drag a tab among another floor's tabs to move the app there.
+- **Desktop:** scroll up or down on the wallpaper to change floor. Other floors look farther away and fainter.
+- **Floor panel:** now on the left, with the current floor as a lighter circle. Light and dark looks.
+- **Floor Manager:** full-width rows, Mission Control icons, a brighter current floor, no scrollbar. Click a row to go to that floor. Light and dark looks.
+- **Desktop menu:** a Desktops submenu and a Dark/Light Mode item.
+- **Settings:** a new Desktops & Floors card to turn either one off.
+
+## 1.0.528 — Floor Manager (beta)
+- **Floor Manager:** every window of the desktop in one view, a row per floor (3 at the top, G at the bottom). Drag a window to another row to move it there. Click a window to go to it. Each floor's letter has its windows' icons under it.
+- **Floor Manager:** opens from the button under the floor panel or Ctrl+Option+F. Esc or a click on the background closes it.
+- **Floor 3:** now a focus mode. The wallpaper and the floors below are blurred, like focus mode.
+
+## 1.0.527 — Floors (beta)
+- **Floors:** each desktop has depth: floor 3 on top, then 2 and 1, down to G (the normal desktop). New windows open on the floor you are on.
+- **Floors:** the floors below show behind, smaller and dimmer, without blur on 1 and 2. On floor 3 they are blurred, so 3 stands alone.
+- **Floors:** switch with the 3 / 2 / 1 / G panel on the right edge (click, or scroll over it) or Ctrl+Option+Up/Down. Option-click a floor, or Ctrl+Option+Shift+Up/Down, sends the front window there. Mission Control's right-click menu sets a window's floor.
+- **Floors:** picking a window's tab takes you to its floor.
+
 ## 1.0.526
 - **Change Icon:** fewer macOSicons calls. A search is saved even when typed differently (case, spaces, dashes).
 - **Change Icon:** a search is made only once, even if it is started twice. Once the month's limit is hit, no more calls until it resets.
