@@ -4,6 +4,19 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.539 — Lighter floors
+
+- **Floors:** no more dark layer. Windows on lower floors turn see-through over your wallpaper, and floor 3 is no longer black.
+- **Floor numbers:** no more timer ring. Holding a window there still opens the floor.
+- **Tab bar:** dropping an icon on an app from another floor now makes a split easily.
+- **Tab bar:** the line between floors stays in place while you drag an icon.
+- **Tab bar:** a minimized app's line also shows when only a few icons are open.
+- **Address field:** no more "Not Secure" text, only its icon.
+
+## 1.0.538 — Lighter floors (beta)
+
+- The beta of 1.0.539.
+
 ## 1.0.537 — Floors in motion
 
 - **Floors:** the wallpaper zooms out as you go up. Your desktop on G looks as before.

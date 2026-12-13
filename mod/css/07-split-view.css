@@ -2949,14 +2949,6 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser > .vos-floors button[data-drop] { background: #fff; color: rgba(0,0,0,.9); scale: 1.18; transition: scale .15s, background .15s; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
 #browser#browser.theme-dark > .vos-floors button[data-drop] { background: rgba(255,255,255,.92); color: rgba(0,0,0,.88); }
 #browser#browser > .vos-floors:has(button[data-drop]) { opacity: 1; }
-@property --vos-hold { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-#browser#browser > .vos-floors button[data-drop] { position: relative; }
-#browser#browser > .vos-floors button[data-drop]::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(var(--colorHighlightBg, #0a84ff) var(--vos-hold), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-  animation: vos-floor-ring 1.05s linear .15s both; }   /* (with its delay: FLOOR_HOLD) */
-@keyframes vos-floor-ring { to { --vos-hold: 360deg; } }
-#browser#browser > .vos-floors button[data-hold] { animation: vos-floor-hold .5s ease-in-out infinite alternate; }
-@keyframes vos-floor-hold { to { scale: 1.32; box-shadow: 0 0 0 4px rgba(255,255,255,.45); } }
 /* a full-screen app on its way to or from its floor (js: fullMove) */
 #browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] { visibility: visible !important; pointer-events: none !important; z-index: var(--vos-ffz, 2) !important; transition: none !important; will-change: scale, opacity; }
 #browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] * { visibility: inherit !important; }
@@ -2966,12 +2958,15 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #webpage-stack > .vos-floor-wall[data-off] { opacity: 0; }   /* (on G: kept a while, unseen, for the next time) */
 .vos-fw-in { position: absolute; will-change: scale; transition: scale .42s cubic-bezier(.2,.8,.2,1); }
 .vos-fw-in > i { position: absolute; background-image: var(--browserBackgroundImage); background-repeat: no-repeat; }
-#browser[data-vos-mission] .vos-floor-wall > .vos-fw-in { scale: 1 !important; transition-duration: .26s; }
+#browser[data-vos-mission] :is(.vos-floor-wall, .vos-floor-dim) > .vos-fw-in { scale: 1 !important; transition-duration: .26s; }
 @media (prefers-reduced-motion: reduce) { .vos-fw-in { transition: none; } }
 #webpage-stack > .vos-floor-dim:not([data-off]) { will-change: opacity; }
-#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; pointer-events: none !important; background: #000; opacity: .3; transition: opacity .3s ease, visibility 0s linear 0s; }
-#webpage-stack > .vos-floor-dim[data-i="2"] { opacity: .26; }
-#webpage-stack > .vos-floor-dim[data-i="3"] { opacity: .12; }
+#webpage-stack > .vos-floor-dim { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none !important; background: var(--browserBackgroundColor); opacity: .42; transition: opacity .3s ease, visibility 0s linear 0s; }
+#webpage-stack > .vos-floor-dim[data-i="2"] { opacity: .34; }
+#webpage-stack > .vos-floor-dim[data-i="3"] { opacity: .42; }
+#webpage-stack > .vos-floor-dim::after { content: ""; position: absolute; inset: 0; background: #000; opacity: .14; }   /* (a touch of shade: it lies deeper) */
+#browser#browser[data-vos-floor="3"]:not([data-ft-focus]) .ft-veil { backdrop-filter: blur(22px) saturate(1.15) !important; background-color: transparent !important; }   /* (floor 3: blurred, not darker - it is dimmed already) */
+.vos-fw-in[data-plain] { scale: 1 !important; background-color: var(--browserBackgroundColor); background-image: var(--browserBackgroundImage); background-position: var(--browserBackgroundPosition); background-repeat: var(--browserBackgroundRepeat); background-size: var(--browserBackgroundSize); }
 #webpage-stack > .vos-floor-dim[data-off], #browser:is([data-vos-fm], [data-vos-mission], :not([data-ft-desktop])) #webpage-stack > .vos-floor-dim:not([data-vos-incoming]) { opacity: 0 !important; visibility: hidden !important; transition: opacity .3s ease, visibility 0s linear .3s; }
 
 /* (beta) a split's panes step back to another floor as one window (js: --vos-fo, the split's centre) */

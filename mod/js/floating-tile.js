@@ -4629,7 +4629,7 @@ window.vosBeat = window.vosBeat || (() => {
       floorLast.set(floorKey(), { full: isFullPage(a) && !offFloorFull(a) ? String(a) : null, under: underId, cover }); }
     { const cur = curFloor();                            // down to a floor seen dimmed: its windows light up as the dim leaves (they come over it at once)
       if (n < cur && !mission) for (const id of floating) if (!pip.includes(id) && !minimized.has(id) && !awayWs(id) && (floorOf.get(id) || 0) === n)
-        for (const e of splitEls(id, targetOf(pageOf(id)))) e.animate([{ filter: `brightness(${floorLight(n, cur)})` }, { filter: "brightness(1)" }], { duration: 300, easing: "ease" }); }
+        for (const e of splitEls(id, targetOf(pageOf(id)))) e.animate([{ filter: `opacity(${floorLight(n, cur)})` }, { filter: "opacity(1)" }], { duration: 300, easing: "ease" }); }
     floorNow[deskKey()] = n; vstore.set(FLOOR_KEY, JSON.stringify(floorNow));
     const st = floorLast.get(floorKey());
     underId = st?.under && isFullPage(st.under) && !awayWs(st.under) && !offFloorFull(st.under) ? st.under : null;
@@ -4688,6 +4688,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     let prev = null, max = -1, bad = null;
     for (const r of rows) {
+      if (tabFollow && r.id === tabFollow.id) { r.tp.removeAttribute("data-vos-floor-sep"); continue; }   // (in your hand: the line stays with the others)
       const sep = r.f != null && prev != null && r.f !== prev;
       if (sep !== r.tp.hasAttribute("data-vos-floor-sep")) r.tp.toggleAttribute("data-vos-floor-sep", sep);
       if (r.f == null) continue;
@@ -4959,7 +4960,20 @@ window.vosBeat = window.vosBeat || (() => {
   /* THE DIM: the whole view at once - the wallpaper and every window below, as one picture (no window is see-through). One
      layer under each floor (1, 2, 3): deeper floors lie under more of them. Only opacity changes */
   var dims = null;
-  const FLOOR_DIM = [0, 0.3, 0.26, 0.12];             // (css: the same numbers - .vos-floor-dim[data-i]; floor 3 has its blur too)
+  const FLOOR_DIM = [0, 0.42, 0.34, 0.42];             // (css: the same numbers - .vos-floor-dim[data-i]; floor 3 has its blur too)
+  /* 1.0.538: each layer is the WALLPAPER ITSELF, see-through, lying exactly over the one behind: the windows under it look
+     see-through, all of them as one, and the wallpaper hardly changes (before: a black layer - too dark) */
+  function dimFill(e, n, anim) {                      // n: the floor you are on (how far the picture has stepped back)
+    const b = browserEl(), hr = stack()?.getBoundingClientRect(); if (!b || !hr) return;
+    const key = b.className + "|" + (b.getAttribute("style") || "") + "|" + (document.documentElement.getAttribute("style") || "") + "|" + innerWidth + "x" + innerHeight + "|" + hr.left + "," + hr.top;
+    if (e.__key !== key) {
+      let inn = floorWallMake(b); if (inn === undefined) return;   // (the picture's size is being read: drawn again then)
+      if (!inn) { inn = document.createElement("div"); inn.className = "vos-fw-in"; inn.setAttribute("data-plain", ""); }   // (a colour, or a picture that does not step back)
+      Object.assign(inn.style, { left: -hr.left + "px", top: -hr.top + "px", width: innerWidth + "px", height: innerHeight + "px", scale: String(FW_SCALE[e.__at ?? n]) });
+      e.replaceChildren(inn); e.__key = key; e.__at ??= n; if (anim) void inn.offsetWidth;
+    }
+    if (e.__at !== n) { e.__at = n; e.firstChild.style.scale = String(FW_SCALE[n]); }
+  }
   const floorLight = (f, cur) => { let k = 1; for (let i = f + 1; i <= cur; i++) k *= 1 - FLOOR_DIM[i]; return k; };   // how bright floor f's windows are, seen from floor cur
   /* THE WALLPAPER STEPS BACK TOO, a little less than the windows (it is farther away). The desktop's own is never touched:
      this is a copy over it, only above G. Smaller, it needs more picture than the screen: first what the screen cuts off of
@@ -4976,7 +4990,7 @@ window.vosBeat = window.vosBeat || (() => {
     let iw = W, ih = H, ix = 0, iy = 0;
     if (size === "cover" || size === "auto" || size === "contain" || /repeat/.test(v("Repeat").replace(/no-repeat/g, ""))) {
       const n = wallSizes.get(url);
-      if (!n) { const i = new Image(); i.onload = () => { wallSizes.set(url, [i.naturalWidth, i.naturalHeight]); if (floorWall) floorWall.key = ""; queueRender(); }; i.onerror = () => wallSizes.set(url, [0, 0]); i.src = url; return undefined; }
+      if (!n) { const i = new Image(); i.onload = () => { wallSizes.set(url, [i.naturalWidth, i.naturalHeight]); if (floorWall) floorWall.key = ""; for (const d of dims || []) d.__key = ""; queueRender(); }; i.onerror = () => wallSizes.set(url, [0, 0]); i.src = url; return undefined; }
       if (!n[0] || size !== "cover") return null;      // (tiled, centred or fitted: it has no edges to hide, or bars of its own)
       const k = Math.max(W / n[0], H / n[1]), at = (t, free, i) => /%$/.test(t) ? free * parseFloat(t) / 100 : /px$/.test(t) ? parseFloat(t) : /left|top/.test(t) ? 0 : /right|bottom/.test(t) ? free : free / 2;
       iw = n[0] * k; ih = n[1] * k; let p = pos.split(/\s+/); if (p.length < 2) p = /top|bottom/.test(p[0]) ? ["center", p[0]] : [p[0], "center"]; if (/top|bottom/.test(p[0]) || /left|right/.test(p[1])) p.reverse();
@@ -5019,7 +5033,7 @@ window.vosBeat = window.vosBeat || (() => {
     const host = stack(); if (!look || !host) return;
     for (const e of look.inn) e.remove();
     const f = k == null ? 0 : floorOfDesk(k); Object.assign(look, { to: k == null ? null : String(k), f, inn: [] });
-    for (let i = 1; i <= f; i++) { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-vos-incoming", ""); setStyle(e, "z-index", DIM_Z(f, i)); host.appendChild(e); look.inn.push(e); }
+    for (let i = 1; i <= f; i++) { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-vos-incoming", ""); setStyle(e, "z-index", DIM_Z(f, i)); dimFill(e, f); host.appendChild(e); look.inn.push(e); }
     if (f === 3) { const s = stackRect(), v = document.createElement("div"); v.className = "ft-veil"; v.setAttribute("data-vos-incoming", ""); host.appendChild(v); place(v, { x: 0, y: 0, w: s.width, h: s.height }, s, fixedOrigin(host)); setStyle(v, "z-index", "990"); look.inn.push(v); }
     const wall = host.querySelector(":scope > .vos-sw-scene")?.children[1];
     if (wall) { const inn = f ? floorWallMake(browserEl()) : null; if (inn) Object.assign(inn.style, { left: "0px", top: "0px", width: innerWidth + "px", height: innerHeight + "px", scale: String(FW_SCALE[f]) }); wall.replaceChildren(...(inn ? [inn] : [])); }
@@ -5047,16 +5061,18 @@ window.vosBeat = window.vosBeat || (() => {
   function floorDim(cur) {
     if (look) return;
     if (!cur && !floorDim.pre && Object.values(floorNow).some(Boolean)) { floorDim.pre = 1; const b = browserEl(); if (b) floorWallMake(b); }   // (another desktop is on a floor: the picture's size is known before you swipe there)
+    const was = floorWall?.at || 0;
     floorWallTo(cur);
     const host = stack(), on = !mission && !!browserEl()?.hasAttribute("data-ft-desktop");
     if (!host || (!dims && (!on || !cur))) return;
     if (!dims) {
       for (const e of host.querySelectorAll(":scope > .vos-floor-dim")) e.remove();
-      dims = [1, 2, 3].map(i => { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-off", ""); host.appendChild(e); return e; });
+      dims = [1, 2, 3].map(i => { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-off", ""); e.__at = was; host.appendChild(e); return e; });
       void dims[0].offsetWidth;                        // (off first: it fades in)
     }
     dims.forEach((e, n) => { const i = n + 1, show = on && cur >= i;
       if (e.parentElement !== host) host.appendChild(e);
+      if (show || e.__key) dimFill(e, cur, true);      // (it steps back with the one behind, at the same moment)
       if (show) setStyle(e, "z-index", DIM_Z(cur, i));   // just over floor i-1's windows (leaving: it stays where it was, and fades)
       if (e.hasAttribute("data-off") === show) e.toggleAttribute("data-off", !show); });
   }
@@ -5120,7 +5136,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* (beta) A WINDOW DRAGGED ONTO A FLOOR'S NUMBER: let go, it shrinks into it and goes to that floor - you stay on yours.
      Held there a moment: that floor opens, the window still in your hand */
-  const FLOOR_HOLD = 1200;                            // held this long on a number, that floor opens (the ring round the number fills meanwhile: css vos-floor-ring)
+  const FLOOR_HOLD = 1200;                            // held this long on a number, that floor opens
   var floorDrag = null, floorHeld = null, floorDropAt = 0;
   function floorOverUi(x, y) { if (!floorUi || floorsOn === false || floorUi.hasAttribute("data-hide")) return false; const r = floorUi.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
   function floorLand(id, el, home) {                  // opened by holding, let go on the panel: it glides to its place there
@@ -8469,7 +8485,7 @@ window.vosBeat = window.vosBeat || (() => {
       let a;
       if (on && w.on) { const lit = mission && w.k < 1 ? w.k : 1;      // (in: it leaves the dim; out: the dim itself comes over it)
         if (lit === 1 && Math.abs(w.r.left - l.left) < 1 && Math.abs(w.r.top - l.top) < 1 && Math.abs(w.r.width - l.width) < 1) continue;
-        a = e.animate([{ ...at(w.r), ...(lit < 1 ? { filter: `brightness(${lit})` } : {}) }, { ...at(l), ...(lit < 1 ? { filter: "brightness(1)" } : {}) }], MC_MOVE);
+        a = e.animate([{ ...at(w.r), ...(lit < 1 ? { filter: `opacity(${lit})` } : {}) }, { ...at(l), ...(lit < 1 ? { filter: "opacity(1)" } : {}) }], MC_MOVE);
       } else if (on) a = e.animate([{ ...at(l, 0.92), filter: "opacity(0)" }, { ...at(l), filter: "opacity(1)" }], MC_MOVE);
       else { e.setAttribute("data-vos-mc-out", "");                   // another floor's, out of sight there
         a = e.animate([{ ...at(w.r), filter: "opacity(1)" }, { ...at(w.r, 0.94), filter: "opacity(0)" }], { duration: 150, easing: "ease-out", fill: "forwards" }); }
@@ -10184,6 +10200,7 @@ window.vosBeat = window.vosBeat || (() => {
     const flat = !!document.querySelector("#browser.tabs-top, #browser.tabs-bottom"), z = flat ? r.width : r.height, lo = flat ? tabHeld.x - tabHeld.dx : tabHeld.y - tabHeld.dy, hi = lo + (flat ? a.offsetWidth : a.offsetHeight), at = flat ? r.left : r.top;
     return Math.min(hi, at + z) - Math.max(lo, at) > z * 0.3;
   }
+  function tabGap(src, dst) { const r = document.getElementById("tab-" + dst).getBoundingClientRect(), a = document.getElementById("tab-" + src).closest(".tab-position"); return Math.hypot(tabHeld.x - tabHeld.dx + a.offsetWidth / 2 - r.left - r.width / 2, tabHeld.y - tabHeld.dy + a.offsetHeight / 2 - r.top - r.height / 2); }
   function tabOutMark(id) { id = id ? String(id) : null; if (tabLeaving === id) return; tabLeaving = id; markPills(); }   // (the pill closes behind it)
   async function leaveSplit(id, at) {                 // at: where on the desktop (else: beside the split)
     id = String(id); tabOutBusy = true;
@@ -10216,6 +10233,7 @@ window.vosBeat = window.vosBeat || (() => {
   function followTab(strip, id) {
     if (tabFollow || !tabHeld || tabHeld.id !== String(id)) return;
     const f = tabFollow = { id: String(id), el: null, v: 0, flat: !!document.querySelector("#browser.tabs-top, #browser.tabs-bottom") };
+    markPills();
     const step = () => {
       if (tabFollow !== f) return;
       if (strip.state.dragMode !== "internal" || !tabHeld) return followEnd();
@@ -10234,6 +10252,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function followEnd() {
     const f = tabFollow; tabFollow = null;
+    if (f) markPills();
     if (!f?.el) return;
     f.el.style.translate = ""; f.el.removeAttribute("data-vos-held");
     if (f.own && f.v) f.el.animate([{ translate: f.flat ? f.v + "px 0" : "0 " + f.v + "px" }, { translate: "0 0" }], { duration: 180, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });
@@ -10250,11 +10269,29 @@ window.vosBeat = window.vosBeat || (() => {
       if (strip.state.hoveredPageId > 0) strip.setState({ hoveredPageId: -1 });
       if (id) t = setTimeout(() => { if (on === id && strip.state.dragMode) strip.setState({ hoveredPageId: id }); }, 260); };
     strip.startDragOverTimer = strip.resetDragOver = () => {};
-    strip.detectInternalOverlap = (...a) => {                       // Vivaldi's: it moves the tabs, or names the icon under the held one
+    /* 1.0.538: Vivaldi compares the icons' places in its own layout, which knows nothing of the lines between floors (12px
+       each) or of Bento's spacing: from one floor to another the icon you aim for jumped away before you reached it. It gets
+       the places as you see them - and an icon makes room only once the held one is past its middle: until then you can drop on it */
+    const seenPlaces = ([tab, at, list, x, y]) => {
+      const el = id => document.getElementById("tab-" + id)?.closest(".tab-position"), id = String(srcOf() ?? ""), held = el(id);
+      if (!held || !tabHeld || tabHeld.id !== id || !Array.isArray(list)) return [tab, at, list, x, y];
+      const flat = !!document.querySelector("#browser.tabs-top, #browser.tabs-bottom"), f = tabFollow?.el === held ? tabFollow.v : 0, h = held.getBoundingClientRect();
+      const box = r => ({ left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom }), slot = box(h), pos = flat ? tabHeld.x - tabHeld.dx : tabHeld.y - tabHeld.dy;
+      if (flat) { slot.left -= f; slot.right -= f; } else { slot.top -= f; slot.bottom -= f; }
+      const size = flat ? h.width : h.height, from = flat ? slot.left : slot.top, late = size * 0.35 * Math.sign(pos - from);
+      const places = list.map(d => { const e = d?.type === "tab" && d.page && el(d.page.id); return e ? { ...d, layout: { ...d.layout, ...(e === held ? slot : box(e.getBoundingClientRect())) } } : d; });
+      { const own = list.find(d => String(d?.page?.id) === id)?.layout, near = places.map((d, i) => ({ d, i })).filter(o => o.d?.type === "tab" && o.d.layout).sort((p, q) => Math.abs((flat ? p.d.layout.left : p.d.layout.top) - pos) - Math.abs((flat ? q.d.layout.left : q.d.layout.top) - pos))[0];
+        if (own && near) { const off = flat ? near.d.layout.left - list[near.i].layout.left : near.d.layout.top - list[near.i].layout.top;   // (its own reading of the pointer, for "out of the bar": corrected too)
+          if (Array.isArray(strip.delta)) strip.delta = flat ? [tabHeld.dx + off, strip.delta[1]] : [strip.delta[0], tabHeld.dy + off]; } }
+      return [tab, slot, places, flat ? pos - late : slot.left, flat ? slot.top : pos - late];
+    };
+    strip.detectInternalOverlap = (...a0) => {                      // Vivaldi's: it moves the tabs, or names the icon under the held one
+      let a = a0; try { a = seenPlaces(a0); } catch (e) { LOG("places", e); }
       strip.currentHoveredId = 0;
-      const r = was.over(...a), id = strip.currentHoveredId;
+      const r = was.over(...a);
       followTab(strip, srcOf());
-      const hit = id > 0 && tabOnto(srcOf(), id) && tabsCanSplit(srcOf(), id) ? id : 0;
+      const src = srcOf(), under = (Array.isArray(a[2]) ? a[2] : []).filter(d => d?.type === "tab" && d.page && d.page.id !== src && tabOnto(src, d.page.id)).map(d => d.page.id);
+      const near = under.length > 1 ? under.sort((p, q) => tabGap(src, p) - tabGap(src, q))[0] : under[0] ?? 0, hit = near > 0 && tabsCanSplit(src, near) ? near : 0;
       mark(hit);
       tabOutMark(tabAway(srcOf()) ? srcOf() : null);
       return r;

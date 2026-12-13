@@ -298,6 +298,9 @@
   display: none !important;
 }
 
+/* 1.0.538: no "Not Secure" words beside it - its icon says it (a click: the details) */
+#browser #tabs-tabbar-container .UrlBar-AddressField .SiteInfoButton :is(.button-title, .ToolbarButton-Title, .button-label, button > span:not(:has(svg))) { display: none !important; }
+
 /* 8. The site's name, and "Search" on the desktop, sit in the middle of the field */
 #browser .UrlBar-AddressField:not(:focus-within) .UrlField[data-ft-site]:not(.UrlField--HasEditText)::after {
   justify-content: center !important;
