@@ -103,9 +103,30 @@
 
   /* a tight tab bar, step by step (CSS section 10): the date shortens first (floating-tile.js), then a short
      address field, then no timer ring, and only at the very end no clock */
-  const TIGHT = ["data-vos-tight", "data-vos-tight2", "data-vos-tight3"], tightNeed = [];
+  const TIGHT = ["data-vos-tight", "data-vos-tight2", "data-vos-tight3", "data-vos-tight4"],   // (4: the small widgets at the right, before any app)
+    tightNeed = [];
   const SPARE = 260;                                  // 1.0.405: this much room to spare - a tight step comes off (what it saves is less)
-  let untightAt = 0, untightW = -1, tightStuck = -1;
+  const saves = [], offAt = [], offW = [], stuckW = []; let stepped = null;   // 1.0.548: how much room each step saved: it comes off as soon as that much is there again
+  const FIELD = [140, 80, 56, 56, 56];                    // the address field at its least, at each step
+  let cutAt = 0, cutFor = null;                       // the first icon shown, the active app it was last moved for
+  function wholeIcons(rz, tabs, room) {               // as many whole icons as fit, the active one among them (the wheel moves along them); returns their width
+    const x0 = Math.min(...tabs.map(t => t[1].left)), L = tabs.map(t => [t[1].left - x0, t[1].right - x0]).sort((p, q) => p[0] - q[0]), n = L.length;
+    const act = tabs.find(t => t[0].querySelector(".tab.active")), at = act ? L.findIndex(q => Math.abs(q[0] - (act[1].left - x0)) < 1) : 0;
+    const upTo = s => { let e = s; while (e + 1 < n && L[e + 1][1] - L[s][0] <= room) e++; return e; };
+    if (act?.[0] !== cutFor) { cutFor = act?.[0]; if (at < cutAt) cutAt = at; while (upTo(cutAt) < at) cutAt++; }
+    cutAt = Math.max(0, Math.min(cutAt, n - 1)); while (cutAt > 0 && upTo(cutAt - 1) === n - 1) cutAt--;   // (no empty room at the end)
+    const e = upTo(cutAt), w = Math.ceil(L[e][1] - L[cutAt][0]);
+    rz.setAttribute("data-vos-cut", ""); if (rz.style.getPropertyValue("--vos-cut-w") !== w + "px") rz.style.setProperty("--vos-cut-w", w + "px");
+    const x = Math.round(rz.scrollLeft + x0 + L[cutAt][0] - rz.getBoundingClientRect().left); if (Math.abs(rz.scrollLeft - x) > 1) rz.scrollLeft = x;
+    return w;
+  }
+  let wheelAt = 0;
+  document.addEventListener("wheel", ev => {
+    if (!ev.target.closest?.("#tabs-container > .resize[data-vos-cut]")) return;
+    ev.preventDefault(); ev.stopPropagation(); if (Date.now() - wheelAt < 90) return; wheelAt = Date.now();
+    cutAt = Math.max(0, cutAt + ((Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) > 0 ? 1 : -1)); queue();
+  }, { passive: false, capture: true });
+  try { chrome.tabs.onActivated.addListener(() => { if (document.querySelector("#tabs-container > .resize[data-vos-cut]")) setTimeout(queue, 60); }); } catch (e) {}
   function layout() {
     const b = $("#browser"), tc = $("#tabs-container");
     if (!b) return;
@@ -115,34 +136,47 @@
     const first = items[0] || null;
     if (pushed && pushed !== first) clear(pushed);
     pushed = first;
-    if (!first) { TIGHT.forEach(a => b.removeAttribute(a)); return; }
+    if (!first) { TIGHT.forEach(a => b.removeAttribute(a)); b.style.removeProperty("--vos-fw"); return; }
     const rects = items.map(el => el.getBoundingClientRect());
     const left = Math.min(...rects.map(r => r.left)), right = Math.max(...rects.map(r => r.right));
     const bar = (tc.closest("#tabs-tabbar-container") || tc).getBoundingClientRect();
     // the same answer on every pass: the dock's place with no margin, its width and the right area's start
-    const rz = $(":scope > .resize", tc), cut = rz ? Math.max(0, rz.scrollWidth - rz.clientWidth) : 0;   // (the apps' strip at its full width, even when cut short)
-    const cur = marginOf(first), L0 = left - cur, dockW = right - left + cut, lim = rightLimit(tc);
+    /* 1.0.548: a narrow window. The apps' strip at its full width from its own icons (cut short it hangs over on both sides, and only
+       one of them can be measured); the field counted at its least, then given what room is left; still no room: whole icons only */
+    const lv = TIGHT.filter(a => b.hasAttribute(a)).length;
+    const rz = $(":scope > .resize", tc), tabs = rz ? [...rz.querySelectorAll(".tab-strip .tab-position")].filter(shown).map(e => [e, e.getBoundingClientRect()]) : [];
+    const span = tabs.length ? Math.max(...tabs.map(t => t[1].right)) - Math.min(...tabs.map(t => t[1].left)) : 0, rzW = rz ? rz.getBoundingClientRect().width : 0;
+    const cut = rz && lv ? Math.max(0, span - rzW, rz.hasAttribute("data-vos-cut") ? 0 : rz.scrollWidth - rz.clientWidth) : 0;
+    const fld = lv ? items.map(e => e.matches(".UrlBar-AddressField") ? e : e.querySelector(".UrlBar-AddressField")).find(Boolean) : null, least = FIELD[lv];
+    const more = fld ? fld.getBoundingClientRect().width - least : 0;
+    const cur = marginOf(first), L0 = left - cur, dock0 = right - left + cut - more, lim = rightLimit(tc);
+    const deficit = L0 + dock0 + GAP - lim;                                          // > 0: no room even at the far left
+    const give = fld && deficit < 0 ? Math.min(FIELD[0] - least, Math.floor(-deficit)) : 0, fw = least + give + "px";
+    if (!fld) b.style.removeProperty("--vos-fw"); else if (b.style.getPropertyValue("--vos-fw") !== fw) b.style.setProperty("--vos-fw", fw);
+    const fit = lv === TIGHT.length && deficit > 0.5 && tabs.length > 1 ? wholeIcons(rz, tabs, span - deficit) : 0;
+    if (rz && !fit && rz.hasAttribute("data-vos-cut")) { rz.removeAttribute("data-vos-cut"); rz.style.removeProperty("--vos-cut-w"); rz.scrollLeft = 0; }
+    const dockW = dock0 + give - (fit ? span - fit : 0);
     let m = Math.max(0, Math.round((bar.left + bar.right) / 2 - dockW / 2 - L0));   // centered in the window...
     m = Math.min(m, Math.max(0, Math.floor(lim - GAP - dockW - L0)));              // ...or as far right as the room allows
-    const deficit = L0 + dockW + GAP - lim;                                          // > 0: no room even at the far left
     if (!first.hasAttribute("data-ft-dock")) first.setAttribute("data-ft-dock", "");
     if (Math.abs(m - cur) >= 2) first.style.setProperty("margin-left", m + "px", "important");   // (a pixel off is no reason to move: rounding never walks it)
 
     // still no room with the dock at its leftmost: a tight bar (CSS section 10)
-    const lv = TIGHT.filter(a => b.hasAttribute(a)).length;
+    if (stepped) { if (stepped.lv === lv) saves[lv - 1] = Math.max(0, stepped.deficit - deficit); stepped = null; }
     const over = deficit > 0.5 || (m === 0 && overflowing(tc));
     if (!over && lv === 0) return;                                  // (room to spare and not tight: nothing more to measure)
     const width = tc.clientWidth;
     if (over && lv < TIGHT.length) {
       if (lv === 0 && window.vosFitDate?.()) { queue(); return; }  // the date got shorter: measured again
-      if (lv === 0 && Date.now() - untightAt < 1500 && width === untightW) tightStuck = width;   // (let go and tight again at once: it really needs it at this width)
+      if (Date.now() - (offAt[lv] || 0) < 1500 && width === offW[lv]) stuckW[lv] = width;   // (let go and tight again at once: it really needs it at this width)
+      stepped = { lv: lv + 1, deficit };
       tightNeed[lv] = width + Math.max(deficit, tc.scrollWidth - tc.clientWidth, 1); b.setAttribute(TIGHT[lv], ""); queue();
-    } else if (!over && lv > 0 && (width > (tightNeed[lv - 1] || 0) + 16 || (-deficit > SPARE && width !== tightStuck))) {
+    } else if (!over && lv > 0 && (width > (tightNeed[lv - 1] || 0) + 16 || (-deficit > (lv === 1 ? SPARE : (saves[lv - 1] ?? SPARE) + 12) && width !== stuckW[lv - 1]))) {
       /* 1.0.405 fix: tight only came off when the window grew wider than when it went tight - made tight while the bar was
          crowded for a moment (Vivaldi starting, tabs loading), it stayed tight for good: the date never came back. Lots of
          room to spare now: it comes off too */
       b.removeAttribute(TIGHT[lv - 1]);
-      if (lv === 1) { untightAt = Date.now(); untightW = width; }
+      offAt[lv - 1] = Date.now(); offW[lv - 1] = width;
       queue();
     }
   }

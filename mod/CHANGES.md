@@ -4,6 +4,100 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.551 — Organizer and Pages
+
+- **Organizer:** a glass bar for your pages and widgets, in place of Floors. Put it on any side, floating or sticky. Everything is in its right-click menu.
+- **Pages:** click one to swap its windows with the desktop's, click again to swap back. Drag windows in and out. Up to 3. Minimized windows go there too.
+- **Location:** pick the Organizer's place on a small picture of the screen.
+- **Widgets:** clocks, Clock & Calendar, calendar, timer, notes, Claude and ChatGPT. Drag to reorder.
+- **Notes:** only your notes, no title. Saved in Vivaldi Notes. Point at the top left of an open note to go back.
+- **Window buttons:** rest the pointer on one for a small menu of all it can do.
+- **Narrow windows:** the tab bar shows whole icons and names.
+- **Smoother:** windows grow, shrink and go full screen much lighter.
+- **Fixed:** the first click in the Organizer's menu was sometimes lost.
+
+## 1.0.550 — Only the notes (beta)
+
+- **Notes widget:** no title and no bar, only your notes. Point at the top left of an open note to go back.
+- **New note:** the + shows when you point at the top right of the list. On small sizes: right-click.
+- **Claude connector:** Bento's status now says how Vivaldi Sync is doing.
+
+## 1.0.549 — A thinner Organizer (beta)
+
+- **Organizer at the top or bottom:** it can be much thinner. Pull its edge, or pick Small.
+- **Corners:** less round when the Organizer is small. Pages and widgets follow its curve.
+- **Launchpad:** the floating Organizer always hides there. Point at its edge to bring it back.
+- **Pages:** shared across desktops by default. Pick Isolated Pages in its menu for separate ones.
+- **Claude and ChatGPT widgets:** thinner. While one is in the Organizer, its tab bar icon hides.
+- **Fixed:** long day names were cut in the thinnest calendar.
+
+## 1.0.548 — Organizer at the top, and narrow windows (beta)
+
+- **Organizer:** can sit at the top too. The floating one stays on your desktops and hides only on the Launchpad one, or under a window.
+- **Sticky notes:** as many as you like. New Note adds one beside the note you are on. A note's color syncs with your Vivaldi account, as its text does.
+- **Claude and ChatGPT widgets:** their popup opens out of the widget.
+- **Minimize:** windows go into the pages by default. Tab Bar is still there in the Organizer's menu and Settings.
+- **Narrow windows:** the tab bar shows whole icons and names. The small widgets make room first. Scroll over the icons to see the rest.
+- **Clock & Calendar and Calendar:** new layouts with even padding at every size.
+- **Square clock:** its marks follow the card's corners exactly.
+- **Pages Across Desktops:** Isolated Pages or Shared Pages.
+
+## 1.0.547 — A calmer Organizer (beta)
+
+- **Organizer:** no scroll bar, numbers, grips or plus. Everything is in its right-click menu: location, widgets, pages and more.
+- **Auto-Hide:** the floating Organizer stays away on the desktop too. Point at its edge to bring it back. Turn it off in the right-click menu.
+- **New widgets:** ChatGPT, Claude, and Clock & Calendar.
+- **Clocks:** right-click one to change its type or hide its second hand.
+- **Timer:** always a ring, with its time inside. Its buttons show when you point at it. It no longer starts the tab bar's timer.
+- **Notes:** bullet points.
+- **Pages:** the same on all desktops, or each desktop its own. Windows can minimize into them.
+- **Mission Control:** its usual layout again, with no page rows. The tab bar's icons are no longer divided.
+- **Window buttons:** their menus wait longer. New full-screen icon.
+- **Smoother:** windows grow, shrink and go full screen much lighter with many windows in pages.
+- **Fixed:** the calendar's padding, and the Square clock's marks now follow its corners.
+
+## 1.0.546 — Bento's widgets in the Organizer (beta)
+
+- **Organizer widgets:** now Bento's own: the Numbers, Pills, Square and Digital clocks, the calendar and the timer.
+- **Pages:** a widget like the others. Drag them anywhere among the rest.
+- **Notes:** one design on the desktop and in the Organizer. Sticky Note and Notes are in the desktop's widgets too.
+- **Right-click a widget:** remove it, or pick a note's color. Nothing shows on hover.
+- **Timer:** a ring where there is room, a line where there isn't.
+- **Smoother:** widgets glide to their places when one is added, removed or moved, and when you switch to Sticky.
+
+## 1.0.545 — Organizer and Pages (beta)
+
+- **Pages:** in place of Floors. Click a page to swap its windows with the desktop's, click again to swap back. Drag windows in and out. Up to 3.
+- **Organizer:** the glass bar that holds the pages. Drag it to either side or the bottom center, and drag its edge to resize it.
+- **Floating or Sticky:** it hides when a window covers it (point at that edge to bring it back), or keeps its own place beside the desktop.
+- **Widgets:** right-click the Organizer for clocks, a calendar, a timer and sticky notes. Drag to reorder.
+- **Sticky notes:** saved in Vivaldi Notes, so Vivaldi Sync carries them to your other devices.
+- **Shortcuts:** Ctrl+Option+1, 2 or 3 swaps a page. Add Shift to send the front window there.
+
+## 1.0.544 — Window button menus (beta)
+
+- **Window buttons:** rest the pointer on one and a small menu shows all it can do. Grey: light or dark, and the page's size.
+- **Title bar:** right-click it to move the window to another floor or desktop.
+- **Floors panel:** click the floor you are on to open the Floor Manager. Its own button is gone.
+
+## 1.0.543 — Floor Manager like Mission Control (beta)
+
+- **Floor Manager:** the same windows and layout as Mission Control, with all four floors.
+- **Mission Control:** a row per floor, every window the same height. Empty floors are hidden, and the floors' boxes show only while you drag.
+- **Right-click menus:** Floors, in a menu of their own, on the desktop and on a window in Mission Control or the Floor Manager.
+- **Pinned apps:** dragged to the desktop, they land normally from any floor.
+- **Wallpaper:** Bento's own wallpaper continues past its edges on the higher floors.
+
+## 1.0.542 — Light floors (beta)
+
+- **Floors and Mission Control:** the same animations, much lighter on your Mac or PC.
+- **Desktops:** each shows its own floor's wallpaper, when you switch and in Mission Control.
+- **Scrolling:** one swipe, one floor, only on the floor numbers. The desktop itself no longer scrolls floors.
+- **Floor 3:** no more blur, and floor 2's windows stay visible.
+- **Floors:** windows on lower floors are fainter.
+- **Blur Floors:** new switch in Settings > Desktops & Floors. A soft blur that grows with each floor. Off by default.
+- **Mission Control:** empty floors show only while you drag a window.
+
 ## 1.0.541 — Frosted Mission Control
 
 - **Floors:** the wallpaper is no longer dimmed. Windows on lower floors are fainter instead.

@@ -126,9 +126,7 @@
       "never_close_last": true,
       "stacking": {
         "mode": 3,
-        "open_accordions": [
-          "898ad4eb-bed8-4a72-a58e-2a09b4d4f4ed"
-        ]
+        "open_accordions": []
       },
       "visible": true
     },
@@ -739,7 +737,7 @@
     }
   ],
   "setOnce": {
-    "vivaldi.themes.current": "Vivaldi1"
+    "vivaldi.themes.current": "Vivaldi2"
   },
   "_aboutUpdatesOnce": "Additions to the default setup for machines installed before them. Each id is applied once per machine (recorded in User Data/VivaldiOS/updates-once.done); 'insert' puts an item in a toolbar before another one, unless it is already there.",
   "updatesOnce": [],

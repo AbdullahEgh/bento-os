@@ -437,3 +437,21 @@
   overflow: hidden !important;
 }
 #browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after { flex: 1 0 auto !important; }
+
+/* 1.0.548: A NARROW WINDOW. The field takes the room there is (js/tabbar-dock.js: --vos-fw), its name ends in "..." instead of being
+   cut at both ends, and the apps' strip shows whole icons only */
+#browser:is([data-vos-tight], [data-vos-tight2]):is(.tabs-top, .tabs-bottom) #tabs-tabbar-container#tabs-tabbar-container :is(.toolbar-tabbar-before, .toolbar-tabbar-after) .UrlBar-AddressField {
+  min-width: var(--vos-fw, 56px) !important; max-width: var(--vos-fw, 56px) !important; width: var(--vos-fw, 56px) !important; flex: 0 0 var(--vos-fw, 56px) !important;
+}
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container .UrlBar-AddressField:not(:focus-within) .UrlField[data-ft-site]:not(.UrlField--HasEditText)::after {
+  display: block !important; align-content: center !important;
+}
+#browser[data-vos-tight4]:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after :is(.vos-chain-vosclaude, .vos-chain-vosgpt, .vos-chain-vosdark, .vos-chain-vostheme, .vos-chain-vosmission):not([data-on]) { display: none !important; }
+#browser:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after > .toolbar-spacer-flexible { min-width: 0 !important; padding: 0 !important; margin: 0 !important; flex-basis: 0 !important; width: 0 !important; }
+#browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .resize[data-vos-cut] .tab-strip { min-width: max-content !important; flex: 0 0 auto !important; overflow: visible !important; justify-content: flex-start !important; }
+#browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .resize:not([data-vos-cut]) { flex: 0 0 auto !important; overflow: visible !important; }
+#browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .resize[data-vos-cut] {
+  flex: 0 0 var(--vos-cut-w) !important; width: var(--vos-cut-w) !important; min-width: 0 !important; justify-content: flex-start !important;
+}
+/* 1.0.549: Claude / ChatGPT in the Organizer: not in the tab bar too (they show while you edit the toolbar) */
+#browser[data-vos-org-ai~="vosclaude"]:not(.toolbar-edit-mode) .vos-chain-vosclaude, #browser[data-vos-org-ai~="vosgpt"]:not(.toolbar-edit-mode) .vos-chain-vosgpt { display: none !important; }

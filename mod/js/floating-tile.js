@@ -161,11 +161,13 @@ window.vosBeat = window.vosBeat || (() => {
   const floatOnLoad = new Set();    // tabs opened from the desktop: float when a site shows
   const titles = new Map();         // id -> tab title
   let zOrder = [];                  // floating ids, back → front
-  /* FLOORS (beta): each desktop is a depth line - floor 3 on top (nearest), then 2, 1, down to G (the normal desktop).
-     Each window belongs to one floor; only the floor you are on is touchable. The floors below it show behind,
-     smaller and dimmer (on floor 3: also blurred, so 3 stands alone); the floors above it are out of sight */
-  const floorOf = new Map();        // window id -> 0 (G) .. 3
-  const floorNow = {};              // desktop -> the floor you are on (0 = G)
+  /* PAGES (1.0.545; they were Floors): each desktop keeps its windows in up to four SETS - the one on the desktop, and one per
+     page of the Organizer (js: THE ORGANIZER). A window belongs to one set; only the desktop's shows */
+  const floorOf = new Map();        // window id -> its set, 0 .. 3
+  const floorNow = {};              // desktop -> the set on the desktop now
+  const pageSlots = {}, pageN = {}; // desktop -> [the desktop's set, page 1's, page 2's, page 3's]; how many pages it has
+  const pageLook = new Map();       // window -> its place on the desktop when it went into a page (parts of the desktop)
+  const org = { mode: "float", pos: "l-c", w: 188, W: [] };   // the Organizer: Floating or Sticky, where, how wide, its widgets
   const floorFull = new Map();      // a full-screen page -> its floor
   const floorLast = new Map();      // desktop + floor -> what filled its screen when you left it: { full, under, cover }
   let onDesktop = false;            // was the desktop the last space shown?
@@ -183,7 +185,7 @@ window.vosBeat = window.vosBeat || (() => {
      and order, full screen, pinned, minimized, splits, Bento. Only plain data (Sets, Maps, objects) */
   const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, bareWins, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
     pipCorner, pipW, pipH, focusSet, zoomOf, titles, siteReady, sawStart, inSplit, groupFloat, groupMemory, splitFocus, lastGroup, startBorn, handStart, deskShown, raisedAt, splitOfTab, tileMeta,
-    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, floorLast });
+    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, floorLast, pageSlots, pageN, pageLook, org });
   function takeOver() {
     const k = window.__vosLive?.kept?.windows; if (!k) return false;
     delete window.__vosLive.kept.windows;
@@ -245,7 +247,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const wsPending = new Map();                        // tab -> { ws, until }: sent to a desktop, not confirmed yet
   const handStart = new Set();                        // Start Pages opened on purpose: the desktop a window just left
-  const pend = (ids, ws) => { const until = Date.now() + 2500; for (const i of ids) { wsPending.set(String(i), { ws, until }); wsOfTab.set(String(i), ws); } wsNowAt = 0; };
+  const pend = (ids, ws) => { const until = Date.now() + 2500; for (const i of ids) { if (wsOfTab.has(String(i))) pageCarry(i, wsOfTab.get(String(i)), ws); wsPending.set(String(i), { ws, until }); wsOfTab.set(String(i), ws); } wsNowAt = 0; };
   const deskShown = new Map();                       // desktop -> the tab it showed last
   let underId = null;                                 // the full-screen page under the floating windows
   let liveMove = null;                                // { id, base } a window being moved (by a translate)
@@ -264,8 +266,7 @@ window.vosBeat = window.vosBeat || (() => {
      below the panel, roughly where they are (top-left first); each keeps its own shape */
   function missionSlots(list, s) {
     const slots = new Map();
-    if (mission) mission.bands = null;
-    if (!mission || (!list.length && floorsOn === false)) return slots;
+    if (!mission || !list.length) return slots;
     const SHRINK = 0.88;                                             // 1.0.405: every window a little smaller than its cell (more air round each, as macOS)
     const PAD = 24, GAP = 28, top = mission.oy, aw = s.width - 2 * PAD, ah = s.height - top - PAD;
     const all = list.map(({ id, r }) => ({ id, r: r || pxRect(id, s) }));
@@ -285,28 +286,13 @@ window.vosBeat = window.vosBeat || (() => {
     };
     column(L, PAD);
     column(R, PAD + aw - SW);
-    if (!M.length && floorsOn === false) return slots;
+    if (!M.length) return slots;
     const mx = PAD + (L.length ? SW + GAP : 0), mw = aw - (L.length ? SW + GAP : 0) - (R.length ? SW + GAP : 0);
     const items = M.sort((a, b) => (a.r.y + a.r.h / 2) - (b.r.y + b.r.h / 2) || a.r.x - b.r.x);
-    {
-      if (floorsOn !== false) {                        // a lane per floor (3 at the top), as in the Floor Manager - 1.0.540: every floor, always (an empty one: a slim lane)
-        const fl = [3, 2, 1, 0], LW = 70, BG = 12, PV = 16, EH = 58;
-        const groups = fl.map(f => items.filter(it => floorOfW(it.id) === f)), empt = groups.filter(g => !g.length).length;
-        const wsum = groups.reduce((t, g) => t + (g.length ? Math.sqrt(g.length) : 0), 0) || 1, avail = ah - BG * (fl.length - 1) - EH * empt;
-        let y = top; mission.bands = [];
-        groups.forEach((g, i) => { const bh = g.length ? avail * Math.sqrt(g.length) / wsum : EH;
-          mission.bands.push({ n: fl[i], x: mx, y, w: mw, h: bh, empty: !g.length });
-          if (g.length) gridIn(g, y + PV, bh - 2 * PV, mx + LW, mw - LW - PV);
-          y += bh + BG; });
-        return slots;
-      } }
-    gridIn(items, top, ah);
-    return slots;
-    function gridIn(items, top, ah, gx = mx, gw = mw) {
     const n = items.length;
     let best = null;
     for (let cols = 1; cols <= n; cols++) {                         // the grid that shows them largest
-      const rows = Math.ceil(n / cols), cw = (gw - GAP * (cols - 1)) / cols, ch = (ah - GAP * (rows - 1)) / rows;
+      const rows = Math.ceil(n / cols), cw = (mw - GAP * (cols - 1)) / cols, ch = (ah - GAP * (rows - 1)) / rows;
       if (cw <= 0 || ch <= 0) continue;
       const k = Math.min(...items.map(it => Math.min(cw / it.r.w, ch / it.r.h)));
       if (!best || k > best.k) best = { cols, rows, cw, ch, k };
@@ -319,34 +305,10 @@ window.vosBeat = window.vosBeat || (() => {
       const off = (cols - part.length) * (cw + GAP) / 2;            // a shorter last row is centred
       part.forEach((it, c) => {
         const k = Math.min(0.85, cw / it.r.w, ch / it.r.h) * SHRINK, w = it.r.w * k, h = it.r.h * k;
-        slots.set(it.id, { k, r: it.r, x: gx + off + c * (cw + GAP) + (cw - w) / 2, y: top + row * (ch + GAP) + (ch - h) / 2 });
+        slots.set(it.id, { k, r: it.r, x: mx + off + c * (cw + GAP) + (cw - w) / 2, y: top + row * (ch + GAP) + (ch - h) / 2 });
       });
     }
-    }
-  }
-  /* (beta) MISSION CONTROL'S FLOORS: a lane per floor (as in the Floor Manager), its letter at its left; the pinned apps
-     stay outside, at the left and right */
-  function missionBands(slots, s) {
-    const host = stack(), bands = slots && mission?.bands;
-    const old = host ? [...host.querySelectorAll(":scope > .vos-mc-lane")] : [];
-    for (const e of document.querySelectorAll("#browser > .vos-mc-floor")) e.remove();
-    if (!bands?.length || !host) { for (const e of old) if (!e.hasAttribute("data-out")) { e.setAttribute("data-out", ""); e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }); setTimeout(() => e.remove(), 160); } return; }
-    const keep = new Set(), cur = curFloor();
-    for (const bd of bands) {
-      let e = old.find(x => x.dataset.floor === String(bd.n) && !x.hasAttribute("data-out"));
-      if (!e) { e = document.createElement("div"); e.className = "vos-mc-lane"; e.dataset.floor = String(bd.n); e.innerHTML = `<b>${FLOOR_NAMES[bd.n]}</b><span>Drop windows here</span>`; host.appendChild(e); }
-      keep.add(e); e.toggleAttribute("data-empty", !!bd.empty); e.toggleAttribute("data-on", bd.n === cur);
-      e.style.left = Math.round(bd.x) + "px"; e.style.top = Math.round(bd.y) + "px"; e.style.width = Math.round(bd.w) + "px"; e.style.height = Math.round(bd.h) + "px";
-    }
-    for (const e of old) if (!keep.has(e)) e.remove();
-  }
-  function missionLaneAt(x, y) {                      // (beta) the floor's lane under a point (Mission Control)
-    const sr = stackRect(); x -= sr.left || 0; y -= sr.top || 0;
-    return (mission?.bands || []).find(b => x >= b.x && x <= b.x + b.w && y >= b.y - 6 && y <= b.y + b.h + 6) || null;
-  }
-  function missionLaneOver(id, x, y) {
-    const ln = !pip.includes(id) ? missionLaneAt(x, y) : null, f = floorOfW(id);
-    for (const e of stack()?.querySelectorAll(":scope > .vos-mc-lane") || []) e.toggleAttribute("data-over", !!ln && +e.dataset.floor === ln.n && ln.n !== f);
+    return slots;
   }
   const browserEl = () => $("#browser");
   let pageCache = null;                             // 1.0.403 perf: during a redraw, each page looked up once (a query per call before - many per window)
@@ -611,7 +573,7 @@ window.vosBeat = window.vosBeat || (() => {
           let w = extOf(t)?.workspaceId ?? null;
           const pd = wsPending.get(k);                                 // just moved: Vivaldi may not say so yet
           if (pd) { if (sameWs(w, pd.ws) || Date.now() > pd.until) wsPending.delete(k); else w = pd.ws; }
-          if (wsOfTab.get(k) !== w) { wsOfTab.set(k, w); wsChanged = true; wsNowAt = 0; }
+          if (wsOfTab.get(k) !== w) { if (wsOfTab.has(k)) pageCarry(k, wsOfTab.get(k), w); wsOfTab.set(k, w); wsChanged = true; wsNowAt = 0; }
           // a Start Page is the desktop, never a window (one that became a window by mistake)
           if (floating.has(k) && !groupFloat.has(k) && /^chrome:\/\/vivaldi-webui\/startpage/.test(t.url || t.pendingUrl || "")) { forget(k); wsChanged = true; }
         }
@@ -795,13 +757,23 @@ window.vosBeat = window.vosBeat || (() => {
     const t = tabIdOf(id);
     if (opts?.quiet) window.__ftQuietTint = String(id);
     else { confirmTint(id); selected = String(id); queueRender(); }   // the name and tab marks follow the choice
+    if (activePage()?.dataset.id === String(id) && lateDrop()) { setTimeout(() => { const p = activePage(); if (p?.dataset.id === String(id) && !lateAct && !offFloor(winOf(String(id))) && (document.activeElement === document.body || document.activeElement?.classList.contains("ft-focus-sink"))) $("webview", p)?.focus(); }, FLOOR_MS); return; }   // (it had only lost the keys)
     if (!t || activePage()?.dataset.id === String(id)) return;     // already active: no event comes back
     wantActive = { id: String(id), at: Date.now() };                 // the latest switch asked for (older reports are stale)
     pendingActive = String(id);
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(() => { pendingActive = null; queueRender(); }, 1500);
-    chrome.tabs.update(t, { active: true }, () => void chrome.runtime.lastError);
+    clearTimeout(lateAct); lateAct = 0;
+    const go = () => { lateAct = 0; if (pendingActive !== String(id)) return; if (opts?.late) lateSent = { id: String(id), at: Date.now() }; chrome.tabs.update(t, { active: true }, () => void chrome.runtime.lastError); };
+    if (opts?.late) { unfocusPage(); lateAct = setTimeout(go, opts.late); } else go();   // (late: after a floor's move; the keys go to no window meanwhile)
   }
+  /* 1.0.542: an animation that is over stays on its window until it is taken off - and while it is there Chrome runs every
+     later fade or zoom of that window on the main thread ("incompatible animations"): each move left the next one heavier */
+  function offWhenDone(a) { a.finished.then(() => a.cancel(), () => {}); return a; }
+  var lateAct = 0, lateSent = null, lateGone = false, stillT = 0;
+  function lateDrop() { const was = !!lateAct || lateGone; lateGone = false; if (lateAct) { clearTimeout(lateAct); lateAct = 0; pendingActive = null; clearTimeout(pendingTimer); } return was; }   // the window that was to get the keys does not
+  const FLOOR_MS = 430;                              // (css: the floors' move)
+  function stillFor(ms) { const b = browserEl(); if (!b) return; b.setAttribute("data-vos-still", ""); clearTimeout(stillT); stillT = setTimeout(() => b.removeAttribute("data-vos-still"), ms); }   // (css: STILL WHILE IT MOVES)
 
   /* focus mode: hold a window's red button (1.0.430). The windows in focus stay sharp and
      where they are; everything else (wallpaper, other windows, the panel) is
@@ -1355,6 +1327,12 @@ window.vosBeat = window.vosBeat || (() => {
     }
     return null;
   }
+  /* 1.0.543: A PINNED APP IS ON NO FLOOR: its scale let go (it has its real size from here) is never the floors' slow zoom
+     (07-split-view.css: scale 430ms - it landed far too big and shrank, as if it came from another floor) */
+  function scaleNow(...els) {
+    const l = els.filter(Boolean); for (const e of l) { e.style.setProperty("transition", "none", "important"); e.__vosNow = (e.__vosNow || 0) + 1; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { for (const e of l) if (!--e.__vosNow) e.style.removeProperty("transition"); }));
+  }
   function roundAs(e, k, rad) {                     // scaled by k, its corners still as round as a window's (rad)
     if (!e) return;
     if (k == null) { e.style.removeProperty("border-radius"); e.style.removeProperty("clip-path"); return; }
@@ -1370,11 +1348,11 @@ window.vosBeat = window.vosBeat || (() => {
         e.style.setProperty("scale", "1", "important");
         if (e === el) roundAs(e, 1, el.__vosRad ?? 12);
         const tok = e.__vosGlide = {};
-        setTimeout(() => { if (e.__vosGlide !== tok) return; e.__vosGlide = null; e.style.removeProperty("scale"); e.style.removeProperty("transform-origin"); e.removeAttribute("data-vos-pinlook"); if (e === el) roundAs(e, null); }, 200);   // 1.0.401 perf: x0.75 rounded up (was 260) - waits for [data-vos-pinlook]'s scale transition
+        setTimeout(() => { if (e.__vosGlide !== tok) return; e.__vosGlide = null; scaleNow(e); e.style.removeProperty("scale"); e.style.removeProperty("transform-origin"); e.removeAttribute("data-vos-pinlook"); if (e === el) roundAs(e, null); }, 200);   // 1.0.401 perf: x0.75 rounded up (was 260) - waits for [data-vos-pinlook]'s scale transition
         continue;
       }
       e.__vosGlide = null;                                           // (a glide back still running: it is this look now)
-      if (!c) { e.style.removeProperty("scale"); e.style.removeProperty("transform-origin"); e.removeAttribute("data-vos-pinlook"); if (e === el) roundAs(e, null); continue; }   // (all of it: its own glide setting too - else Mission Control could not move it smoothly)
+      if (!c) { if (e.style.scale) scaleNow(e); e.style.removeProperty("scale"); e.style.removeProperty("transform-origin"); e.removeAttribute("data-vos-pinlook"); if (e === el) roundAs(e, null); continue; }   // (all of it: its own glide setting too - else Mission Control could not move it smoothly)
       const m = pinMem.get(id), W = cornerW(c, id) ?? (m?.c?.[1] === c[1] && m.w ? m.w : Math.min(PIP_START_W, el.offsetWidth));
       const k = Math.max(0.15, Math.min(1, W / Math.max(1, el.offsetWidth))), o = e === el ? 0 : RING;
       e.setAttribute("data-vos-pinlook", "");
@@ -1533,11 +1511,11 @@ window.vosBeat = window.vosBeat || (() => {
         clip = { ix, iy, r0: R / k, R };
       }
       e.style.setProperty("will-change", "transform");               // its own layer for the move (smooth), only while it moves
-      const a = e.animate(
+      const a = offWhenDone(e.animate(
         [{ transformOrigin: "0 0", transform: `translate(${tx}px, ${ty}px) scale(${kx}, ${ky})` },
          { transformOrigin: "0 0", transform: "none" }],
         Math.abs(kx - 1) > 0.12 || Math.abs(ky - 1) > 0.12 ? SPR_GROW : SPR_MOVE
-      );
+      ));
       if (clip) {                                                    // (the trim drawn by hand each frame, with the move's own easing - the
         const put = q => {                                           //  window rules say "no trim" firmly, so it is set on the window itself)
           const x = clip.ix * (1 - q), y = clip.iy * (1 - q), rr = clip.r0 + (clip.R - clip.r0) * q, sh = 60 * q * q;   // (its shadow let back in as it lands)
@@ -1796,8 +1774,8 @@ window.vosBeat = window.vosBeat || (() => {
     stopAnims(el);
     const from = id != null && document.getElementById("tab-" + id) ? toTabFrame(el, id)
       : { transformOrigin: "50% 50%", transform: "scale(0.86)" };
-    el.animate([{ transformOrigin: from.transformOrigin, transform: from.transform },
-                { transformOrigin: from.transformOrigin, transform: "none" }], SPR_OPEN);
+    offWhenDone(el.animate([{ transformOrigin: from.transformOrigin, transform: from.transform },
+                { transformOrigin: from.transformOrigin, transform: "none" }], SPR_OPEN));
     fadeTo(el, 0, 1, 120).finished.then(a => a.cancel()).catch(() => {});
   }
   /* a new window: the close played backwards - it rises a little and grows
@@ -1805,8 +1783,8 @@ window.vosBeat = window.vosBeat || (() => {
   function popIn(el, stopped) {
     if (!el) return;
     if (!stopped) stopAnims(el);
-    el.animate([{ transformOrigin: "50% 60%", transform: "translateY(3%) scale(0.82)" },
-                { transformOrigin: "50% 60%", transform: "none" }], SPR_OPEN);
+    offWhenDone(el.animate([{ transformOrigin: "50% 60%", transform: "translateY(3%) scale(0.82)" },
+                { transformOrigin: "50% 60%", transform: "none" }], SPR_OPEN));
     fadeTo(el, 0, 1, 130).finished.then(a => a.cancel()).catch(() => {});
   }
 
@@ -2950,7 +2928,6 @@ window.vosBeat = window.vosBeat || (() => {
     if (upM) mItems.push({ id: upM, r: { x: 0, y: 0, w: s.width, h: s.height } });
     const slots = mission && (b.hasAttribute("data-ft-desktop") || mcOver) ? missionSlots(mItems, s) : null;
     if (mission) mission.slots = slots;
-    missionBands(slots, s);
     missionIcons(slots, s);
     missionMax(s, slots);
     pinBadgesSweep();
@@ -2998,7 +2975,7 @@ window.vosBeat = window.vosBeat || (() => {
       lap("pw_chromePlace");
       pinBadge(el, id, held || mission || holdPlace.has(id) ? null : r, s, origins.get(stack()) || o);   // (Mission Control / held in it / still gliding: none)
       lap("pw_badge");
-      const lifted = focusSet.has(id) || focusLeave.has(id) || (!focusSet.size && focusLift.has(id)) || ((awayWs(id) ? !mission && floorBase(id) === 3 : floorFocus()) && !pip.includes(id) && !floorRel(id));   // above the blur (floor 3: its windows)
+      const lifted = focusSet.has(id) || focusLeave.has(id) || (!focusSet.size && focusLift.has(id));   // above the blur
       setStyle(el, "z-index", bentoDrag?.id === id ? "2000"          // Bento: the dragged window rides above the drop preview
         : cover === id && !mission && !coverBeside() ? "90000"                         // full view: over the tab bar and Vivaldi's buttons (under the Launchpad and alerts); Mission Control: a window like the others
         : pip.includes(id) && focusSet.size && !lifted ? String(500 + pip.indexOf(id))   // focus mode: a pinned app not in it is under the blur, its icon too (1.0.351)
@@ -3007,7 +2984,6 @@ window.vosBeat = window.vosBeat || (() => {
         // 1.0.405: the pinned apps sit UNDER the floating windows (apps and splits) - a window moved over them covers them
         // (the one you clicked last comes over everything, the floating windows too, until another window is clicked)
         : pip.includes(id) ? (id === front ? PIN_FRONT_Z : String(PIN_Z + Math.min(27, pip.indexOf(id))))
-        : floorRel(id) > 0 ? String(10 + (3 - floorRel(id)) * 20 + Math.min(18, Math.max(0, zOrder.indexOf(id))))   // (beta) a floor below: under the pinned apps, deeper = further down
         : String((lifted ? 1000 : WIN_Z) + zOrder.indexOf(id)));
       if (vs) {
         for (const mp of vs.pages) if (mp !== el) setStyle(mp, "z-index", el.style.getPropertyValue("z-index"));
@@ -3029,7 +3005,6 @@ window.vosBeat = window.vosBeat || (() => {
       frames.get(id)?.toggleAttribute("data-ft-pip", pip.includes(id));
       frames.get(id)?.toggleAttribute("data-vos-floor-off", !!floorRel(id));   // (beta) not this floor: no resize edges
       { const sh = vsShells.get(id); if (sh) { const d = floorRel(id);
-          if (sh.getAttribute("data-vos-floor-below") !== (d > 0 ? String(d) : null)) d > 0 ? sh.setAttribute("data-vos-floor-below", String(d)) : sh.removeAttribute("data-vos-floor-below");
           sh.toggleAttribute("data-vos-floor-above", d < 0); sh.toggleAttribute("inert", !!d); } }
     }
     missionPartsOff();
@@ -3050,7 +3025,7 @@ window.vosBeat = window.vosBeat || (() => {
     lap("wsAnimate");
     b.toggleAttribute("data-ft-wins", mcOver || windows.some(w => !awayWs(w.id)));
     floorPanel();   // windows on this desktop (js/launchpad.js)
-    veilFor(focusSet.size > 0 || floorFocus(), s);                  // (beta) floor 3 is a focus mode: the wallpaper and the floors below blurred
+    veilFor(focusSet.size > 0, s);
     bentoAfterPlace(s);
     pipDividers(s);
     {
@@ -3305,7 +3280,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
 
   const busy = new Set();                           // ignore double clicks during an animation
-  async function act(action, page) {
+  async function act(action, page, want) {                             // want: "res" - that size itself (the grey button's menu)
     if (action.startsWith("page-")) return pageAct(action.slice(5), page);
     const id = page.dataset.id;
     if (busy.has(id)) return;
@@ -3360,7 +3335,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (pip.includes(id)) {                        // held small: its own scale steps (kept while it is small)
         // 1.0.418: each hold the next smaller one - 100, 75, 50%, then 100% again (was 40% as the smallest)
         const steps = [1, 0.75, 0.5], now = pinZoomFor(id);
-        const nx = steps.find(z => z < now - 0.02), z = nx === undefined ? 1 : nx;   // (any other scale: the next step below it)
+        const nx = steps.find(z => z < now - 0.02), z = want ?? (nx === undefined ? 1 : nx);   // (any other scale: the next step below it)
         pipUserZoom.set(id, z);
         webviewsOf(id).forEach(wv => { zoomSet.delete(wv); setWebZoom(wv, z); });
         persist(id);                                                 // (kept after a restart too)
@@ -3377,7 +3352,7 @@ window.vosBeat = window.vosBeat || (() => {
       }
       const steps = SCALE_STEPS, now = zoomOf[id] || 1;
       const i = steps.findIndex(z => Math.abs(z - now) < 0.02);
-      const z = steps[(i + 1) % steps.length] ?? 1;                // any other scale: back to 100%
+      const z = want ?? steps[(i + 1) % steps.length] ?? 1;        // any other scale: back to 100%
       if (z === 1) delete zoomOf[id]; else zoomOf[id] = z;
       for (const m of membersOf(pageOf(id))) delete pageZoom[m];   // a split: every page follows the window
       delete pageZoom[id];
@@ -3400,6 +3375,8 @@ window.vosBeat = window.vosBeat || (() => {
       return;
     }
 
+    if (action === "minimize" && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !mission) {   // 1.0.547: minimize into the pages
+      const w = winOf(id); if (w && floating.has(w) && !pip.includes(w) && !awayWs(w) && !offFloor(w)) return void pageSend(w, 1); }
     { const w = winOf(id);                                           // minimized or closed: no longer full view / in the corner
       if (w && action === "minimize" && pip.includes(w)) return holdAct("minimize", w);   // in the corner: back to normal
       if (w && action === "close" && pip.includes(w)) closingPip = w;   // closed in the corner: it closes there, at its small size
@@ -3517,7 +3494,7 @@ window.vosBeat = window.vosBeat || (() => {
         e2.style.setProperty("clip-path", `inset(0 round ${rr})`, "important");
       }
     };
-    const unlook = () => { el.__vosRad = null; for (const e2 of [el, frames.get(id)]) { if (!e2) continue; for (const k of ["translate", "scale", "transform-origin", "clip-path", "opacity", "border-radius"]) e2.style.removeProperty(k); e2.removeAttribute("data-vos-pinlook"); } };
+    const unlook = () => { el.__vosRad = null; scaleNow(el, frames.get(id)); for (const e2 of [el, frames.get(id)]) { if (!e2) continue; for (const k of ["translate", "scale", "transform-origin", "clip-path", "opacity", "border-radius"]) e2.style.removeProperty(k); e2.removeAttribute("data-vos-pinlook"); } };
     const apply = () => {
       frame = 0;
       if (!last) return;
@@ -4120,6 +4097,80 @@ window.vosBeat = window.vosBeat || (() => {
     }, BTN_HOLD);
     btnHold = hold;
   }, true);
+  /* 1.0.544: A WINDOW'S BUTTON, THE POINTER RESTING ON IT - a small menu drops from it with all it can do: its click, then
+     its hold; the grey one: light / dark and the page's sizes. Any window's buttons (a window's, a pinned app's, full screen's).
+     It goes once the pointer has left both; a press on the button itself closes it and works as ever */
+  const BTN_REST = 750;
+  let btnMenu = null, btnRestT = 0, btnRestOn = null, btnSpent = null;
+  const BTN_MENU = ":is(.ft-titlebar, .ft-lights) .ft-light[data-act], #webpage-stack > .vos-pin-badge .vos-pc[data-pc]";
+  function btnMenuItems(btn) {
+    const badge = btn.closest(".vos-pin-badge"), barId = badge ? badge.dataset.for : btn.closest(".ft-titlebar")?.dataset.ftPage;
+    const page = barId ? pageOf(barId) : btn.closest(".webpageview[data-id]"); if (!page) return null;
+    const id = barId || page.dataset.id, win = winOf(id), what = btn.dataset.act || btn.dataset.pc;
+    const own = !!win && floating.has(win) && !!barId, pinned = own && pip.includes(win), click = () => { btnHeldAt = 0; btnSpent = btn; btn.click(); };
+    const full = !win && fullPage(id), big = own && (cover === win || roomOn.has(win));
+    if (what === "close") return [["Close", click], ...(own && !pinned ? [[focusSet.has(win) ? "Exit Focus Mode" : "Focus Mode", () => holdAct("close", win)]] : [])];
+    if (what === "unpin") return [["Back to the Desktop", click]];
+    if (what === "minimize") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Minimize", click],
+      ...(own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
+    if (what === "zoom") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Full Screen", click],
+      ...(own && !pinned ? [["Full Screen on a New Desktop", () => holdAct("zoom", win)]] : [])];
+    if (what !== "res") return null;
+    const mem = isTiled(page) ? membersOf(page) : [], viv = mem.length <= 1 && vivPage(lookPane(id)), dark = (mem.length > 1 ? splitTone(mem) : appTone(lookPane(id))) === "dark";
+    const set = v => () => { if (dark !== v) toggleDark(id); };
+    const out = viv ? [] : [["Light Mode", set(false), !dark], ["Dark Mode", set(true), dark]];
+    if (own || full) { const k = own ? win : id, now = pinned ? pinZoomFor(k) : (zoomOf[k] || 1);
+      if (out.length) out.push("-");
+      for (const z of pinned ? [1, 0.75, 0.5] : SCALE_STEPS) out.push([Math.round(z * 100) + "%", () => act("res", pageOf(k), z), Math.abs(z - now) < 0.02]); }
+    return out.length ? out : null;
+  }
+  function btnMenuClose() {
+    clearTimeout(btnRestT); btnRestT = 0; const o = btnMenu; if (!o) return; btnMenu = null; clearInterval(o.t);
+    if (!o.btn.title) o.btn.title = o.title;
+    o.badge?.removeAttribute("data-btn-menu"); if (o.bar && o.bar === fsctl) fsBarHide(300);
+    if (wsMenuEl === o.m) closeWsMenu(); else o.m.remove();
+  }
+  function btnMenuOpen(btn) {
+    if (!btn.isConnected || !btn.matches(":hover") || mission || lpOn() || (wsMenuEl && wsMenuEl !== btnMenu?.m) || document.querySelector(".lp-menu:not(.vos-btn-menu)")) return;
+    const items = btnMenuItems(btn); if (!items) return;
+    btnMenuClose();
+    const m = document.createElement("div"); m.className = "lp-menu vos-vars vos-ws-menu vos-btn-menu";
+    for (const it of items) {
+      if (it === "-") { const x = document.createElement("div"); x.className = "lp-menu-sep"; m.appendChild(x); continue; }
+      const [label, fn, on] = it, x = document.createElement("button"); x.type = "button"; x.className = "lp-menu-item" + (on ? " lp-menu-on" : "");
+      if (window.vosMenuLabel) window.vosMenuLabel(x, label); else x.textContent = label;
+      x.addEventListener("click", ev => { ev.stopPropagation(); btnMenuClose(); fn(); }); m.appendChild(x);
+    }
+    for (const t of ["pointerdown", "click"]) m.addEventListener(t, ev => ev.stopPropagation());
+    m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
+    (browserEl() || document.body).appendChild(m);
+    const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, badge = btn.closest(".vos-pin-badge");
+    let x = r.left - 8, y = r.bottom + 5;
+    if (badge) { x = r.left + r.width / 2 > innerWidth / 2 ? r.left - w - 8 : r.right + 8; y = r.top - 8; }   // (a pinned app's buttons, one above the other: beside them)
+    else if (y + h > innerHeight - 8) y = r.top - h - 5;
+    m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+    wsMenuEl = m; badge?.setAttribute("data-btn-menu", "");
+    const o = btnMenu = { m, btn, badge, bar: btn.closest(".vos-fsctl"), title: btn.title, t: 0 }; btn.title = "";
+    let off = 0;
+    o.t = setInterval(() => {                                        // (over a page the browser hears no moves: looked at here)
+      if (btnMenu !== o) return clearInterval(o.t);
+      if (wsMenuEl !== m || !m.isConnected || !btn.isConnected) return btnMenuClose();
+      if (o.bar) clearTimeout(fsBarT);                               // full screen's bar stays down with it
+      if (btn.title) { o.title = btn.title; btn.title = ""; }
+      off = m.matches(":hover") || btn.matches(":hover") ? 0 : off + 1; if (off >= 3) btnMenuClose();
+    }, 100);
+  }
+  addEventListener("pointerover", ev => {
+    if (ev.pointerType !== "mouse" || ev.buttons) return;
+    const btn = ev.target?.closest?.(BTN_MENU);
+    if (btn === btnRestOn) return;
+    btnRestOn = btn || null; clearTimeout(btnRestT); btnRestT = 0; if (btn !== btnSpent) btnSpent = null;
+    if (!btn || btnMenu?.btn === btn || btnSpent === btn) return;
+    btnRestT = setTimeout(() => btnMenuOpen(btn), btnMenu ? 90 : BTN_REST);   // (one open already: the next button's at once)
+  }, { capture: true, passive: true });
+  addEventListener("pointerdown", ev => { const btn = ev.target?.closest?.(BTN_MENU); if (btn) { btnSpent = btn; clearTimeout(btnRestT); } if (btnMenu && !btnMenu.m.contains(ev.target)) btnMenuClose(); }, true);
+  addEventListener("keydown", ev => { if (btnMenu && ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); btnSpent = btnMenu.btn; btnMenuClose(); } }, true);
+  addEventListener("blur", () => btnMenuClose());
   const btnLetGo = ev => {
     if (!btnHold || ev.pointerId !== btnHold.pid) return;
     if (ev.type === "pointermove" && Math.hypot(ev.clientX - btnHold.x, ev.clientY - btnHold.y) < 10) return;
@@ -4555,40 +4606,30 @@ window.vosBeat = window.vosBeat || (() => {
     if (w === undefined && bento.ws != null) return bento.ws;      // in the middle of a switch: not known yet, keep it
     return w == null ? "default" : String(w);
   };
-  const FLOOR_KEY = "vivaldiOsFloors", FLOOR_NAMES = ["G", "1", "2", "3"];
-  var floorsOn = true;                                 // (beta) Floors on or off (Bento OS Settings)
+  const FLOOR_KEY = "vivaldiOsFloors";
+  var floorsOn = true;                                 // the Organizer on or off (Bento OS Settings)
   function curFloor() { if (floorsOn === false) return 0; try { return floorNow[deskKey()] || 0; } catch (e) { return 0; } }
   function floorKey() { const k = deskKey(), f = curFloor(); return f ? k + "|f" + f : k; }   // a desktop's floor: its own Bento, focus, pins (G: the desktop's own key)   // (functions: safe from any line, before this one has run)
   function floorOfW(id) { if (floorsOn === false) return 0; id = String(id); if (!floating.has(id)) { const w = winOf(id); if (w) id = w; else { const f = fullFloorOf(id); if (f != null) return f; } } return pip.includes(id) ? curFloor() : (floorOf.get(id) || 0); }   // (a split's pane: its window's floor)   // (a pinned app: on every floor - the one you are on)
-  function floorFocus() { try { return curFloor() === 3 && !mission && !!browserEl()?.hasAttribute("data-ft-desktop"); } catch (e) { return false; } }   // floor 3: a focus mode
+  function floorFocus() { return false; }               // 1.0.542: floor 3 is a floor like the others (it was a focus mode: all behind it blurred away)
   const floorOfDesk = k => (floorsOn === false ? 0 : floorNow[k == null ? "default" : String(k)] || 0);   // each desktop: its own floor
   function floorBase(id) { try { return awayWs(id) ? floorOfDesk(wsOfTab.get(String(id))) : curFloor(); } catch (e) { return 0; } }   // the floor its desktop is on
-  function floorRel(id) { return mission || floorsOn === false || pip.includes(id) ? 0 : floorBase(id) - floorOfW(id); }   // > 0: a floor below that one, < 0: above
+  function floorRel(id) { return mission || floorsOn === false || pip.includes(id) || floorBase(id) === floorOfW(id) ? 0 : -1; }   // -1: in a page (out of sight)
   function offFloor(id) { try { return !mission && floorOfW(id) !== curFloor(); } catch (e) { return false; } }
   /* (beta) A FULL-SCREEN APP STAYS ON ITS FLOOR: another floor shows its own windows; back on its floor, it fills the screen again */
   function isFullPage(id) { const p = id != null && pageOf(id); return !!p && !isStart(p) && !/startpage|^chrome:\/\/newtab/i.test(tabUrl.get(String(id)) || p.querySelector("webview")?.getAttribute("src") || "startpage") && !winOf(id) && !minimized.has(String(id)) && !panelTabs.has(String(id)); }
   function fullFloorOf(id) { id = String(id); if (floorFull.has(id)) return floorFull.get(id); const p = pageOf(id); if (p && isTiled(p)) for (const m of membersOf(p)) if (floorFull.has(m)) return floorFull.get(m); return null; }
   function offFloorFull(id) { if (floorsOn === false || !isFullPage(id)) return false; const f = fullFloorOf(id); return f != null && f !== curFloor(); }
-  function floorFullMove(id, n) {                     // (the Floor Manager: a full-screen app to another floor)
-    const shown = isFullPage(activePage()?.dataset.id) && !offFloorFull(activePage().dataset.id), ids = isTiled(pageOf(id)) ? membersOf(pageOf(id)) : [String(id)], was = shown && ids.includes(activePage().dataset.id);
-    for (const m of ids) floorFull.set(m, n);
-    for (const st of floorLast.values()) { if (ids.includes(st.full)) st.full = null; if (ids.includes(st.under)) st.under = null; }
-    const k = deskKey() + (n ? "|f" + n : ""); floorLast.set(k, { ...(floorLast.get(k) || {}), full: String(id) });
-    if (ids.includes(underId)) underId = null;
-    if (was && n !== curFloor()) floorShow(null);
-    queueRender();
-  }
   function floorShow(st) {                            // this floor's front: its full-screen app, else its front window, else the desktop itself
     const ok = id => id && isFullPage(id) && !awayWs(id) && !offFloorFull(id);
     if (ok(st?.full)) return activate(st.full);
     const w = topWindow(null);
-    if (w) return activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w);
+    if (w) return activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w, { late: calm.matches ? 0 : FLOOR_MS + 40 });
     if (ok(st?.under)) return activate(st.under);
     if (isFullPage(activePage()?.dataset.id)) return showDesktop();
     unfocusPage();
   }
-  /* A FULL-SCREEN APP MOVES WITH ITS FLOOR, as a window does: you go up, it steps back and fades behind the new floor's
-     windows; you go down, it rises and fades over them. Coming to its floor: the same the other way, then it is the page shown */
+  /* A FULL-SCREEN APP GOES INTO ITS PAGE, as a window does, and comes out of it the same way */
   var fullGo = null;                                  // { els, anims, st, key }: under way
   function fullSeen() {                                // the full-screen app (or split) seen now
     const b = browserEl(), ap = activePage(); if (!b || mission) return null;
@@ -4601,43 +4642,46 @@ window.vosBeat = window.vosBeat || (() => {
     for (const a of g.anims) a.cancel();
     for (const e of g.els) { e.removeAttribute("data-vos-ff"); e.style.removeProperty("--vos-ffz"); }
   }
-  function fullMove(out, st, up, show) {               // show: this floor's front page
-    const back = { scale: ".88", opacity: "0" }, over = { scale: "1.08", opacity: "0" }, at = { scale: "1", opacity: "1" };
+  function fullMove(out, st, i, show) {                // i: the page it goes into (and the other one comes out of); show: this desktop's front page
+    const p = orgTo(i), at = { translate: "0px 0px", scale: "1", opacity: "1" }, away = e => { const r = e.getBoundingClientRect(), c = orgBox(r.width ? r : stackRect()); return p ? { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: String(p.k), opacity: "0" } : { translate: "0px 0px", scale: ".88", opacity: "0" }; };
     const fid = st?.full && isFullPage(st.full) && !awayWs(st.full) && !offFloorFull(st.full) ? st.full : null, pg = fid && pageOf(fid), inn = pg && !isTiled(pg) ? shownEl(pg) : null;
     if (!out && !inn) return show();
-    const g = fullGo = { els: [], anims: [], st: inn ? st : null, key: floorKey() }, run = (e, z, k, ease) => {
+    const g = fullGo = { els: [], anims: [], st: inn ? st : null, key: floorKey() }, run = (e, z, k) => {
       e.setAttribute("data-vos-ff", ""); e.style.setProperty("--vos-ffz", String(z)); g.els.push(e);
-      g.anims.push(e.animate(k, { duration: 280, easing: ease, fill: "both" })); };
-    if (inn) run(inn, up || !out ? 900 : 3, [up ? over : { scale: ".88", opacity: out ? "1" : "0" }, at], "cubic-bezier(.2,.8,.2,1)");
-    if (out && out !== inn) run(out, up ? (topWindow(null) || inn ? 2 : 900) : 901, [at, up ? back : over], "cubic-bezier(.3,0,.4,1)");
+      g.anims.push(e.animate(k, { duration: FLOOR_MS, easing: ORG_GO, fill: "both" })); };
+    if (inn) run(inn, 900, [away(inn), { opacity: "1", offset: .5 }, at]);
+    if (out && out !== inn) run(out, 901, [at, { opacity: "1", offset: .5 }, away(out)]);
     const wait = inn || (out && !out.classList.contains("webpageview"));   // the one coming is shown once it is in place; a split is undrawn the moment it is left
     if (!wait) show();
-    Promise.race([Promise.all(g.anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 420))]).then(() => {
+    Promise.race([Promise.all(g.anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, FLOOR_MS + 120))]).then(() => {
       if (fullGo !== g) return;                        // (on to another floor meanwhile)
       if (wait) show();
       const t0 = Date.now(), done = () => { if (fullGo !== g) return; if (inn && Date.now() - t0 < 500 && (!inn.contains(activePage()) || browserEl()?.hasAttribute("data-ft-desktop"))) return void setTimeout(done, 30); fullGoEnd(); };   // (never a gap between the two)
       done();
     });
   }
-  function setFloor(n, opts) {                        // go to floor n on this desktop
+  function setFloor(n, opts) {                        // set n comes to the desktop; the one that was there goes into its page (opts.held: a window in your hand)
     n = Math.max(0, Math.min(3, n | 0));
     if (floorsOn === false || n === curFloor()) return;
-    const fullOut = opts?.keepActive ? null : fullSeen(), up = n > curFloor(), hurry = fullGo?.st && fullGo.key === floorKey() ? fullGo.st : null;
+    pageBring(slotOf(n));
+    const k = deskKey(), s = slotsFor(k), i = s.indexOf(n), fullOut = opts?.keepActive ? null : fullSeen(), hurry = fullGo?.st && fullGo.key === floorKey() ? fullGo.st : null;
+    const fly = !!orgUi && orgReady && !mission && !sw && !swiping && !calm.matches, notHeld = id => id !== opts?.held, outW = orgWins(s[0]).filter(notHeld), inW = orgWins(n).filter(notHeld);
+    if (fly && i > pageCount(k)) { pageN[k] = i; floorPanel(); }
+    const was = fly ? orgLeave(outW) : null, from = fly ? orgFrom(inW, i) : null; if (!fly) for (const id of outW) pageLook.delete(id);
     fullGoEnd();
-    if (hurry) floorLast.set(floorKey(), hurry);       // (its app was still on its way in: it is this floor's all the same)
+    if (hurry) floorLast.set(floorKey(), hurry);       // (its app was still on its way in: it is this one's all the same)
     else { const a = pendingActive ?? activePage()?.dataset.id;
       floorLast.set(floorKey(), { full: isFullPage(a) && !offFloorFull(a) ? String(a) : null, under: underId, cover }); }
-    { const cur = curFloor();                            // down to a floor seen dimmed: its windows light up as the dim leaves (they come over it at once)
-      if (n < cur && !mission) for (const id of floating) if (!pip.includes(id) && !minimized.has(id) && !awayWs(id) && (floorOf.get(id) || 0) === n)
-        for (const e of splitEls(id, targetOf(pageOf(id)))) e.animate([{ filter: `opacity(${floorLight(n, cur)})` }, { filter: "opacity(1)" }], { duration: 300, easing: "ease" }); }
-    floorNow[deskKey()] = n; vstore.set(FLOOR_KEY, JSON.stringify(floorNow));
+    lateGone = lateDrop();                             // (the page you just left again: its window must not take you back to it)
+    stillFor(FLOOR_MS + 40);
+    s[i] = s[0]; s[0] = n; floorNow[k] = n; vstore.set(FLOOR_KEY, JSON.stringify(floorNow)); pagesSave();
     const st = floorLast.get(floorKey());
     underId = st?.under && isFullPage(st.under) && !awayWs(st.under) && !offFloorFull(st.under) ? st.under : null;
     cover = null;
     if (st?.cover && floating.has(st.cover) && !minimized.has(st.cover) && !awayWs(st.cover) && !offFloor(st.cover) && !pip.includes(st.cover) && (!opts?.keepActive || winOf(activePage()?.dataset.id) === st.cover)) { raise(st.cover); cover = st.cover; }   // (its window in full view: still so)
     try { wctlOff(); } catch (e) {}
-    if (!opts?.keepActive) fullMove(fullOut, st, up, () => floorShow(st));   // its front window gets the keys
-    queueRender();
+    if (!opts?.keepActive) fullMove(fullOut, st, i, () => floorShow(st));   // its front window gets the keys
+    if (fly) { if (!orgUi.matches(":hover")) orgPeek(1300); render(); orgFlyIn(inW, from); orgFlyOut(outW, was, i); } else queueRender();
   }
   function toFloor(id, n) {                           // a window to floor n
     id = String(id); n = Math.max(0, Math.min(3, n | 0));
@@ -4646,13 +4690,10 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function floorsEnable(on) {
     floorsOn = !!on; vstore.set("vosFloorsOn", on ? "1" : "0");
-    if (!on && fmEl) floorManager(false);
-    queueRender(); setTimeout(markPills, 80);
+    stackMoved(); queueRender(); setTimeout(markPills, 80);
   }
-  window.vosFloors = { get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, manager: o => floorManager(o), get open() { return !!fmEl; },
-    get enabled() { return floorsOn !== false; }, enable: floorsEnable };
-  /* THE TAB BAR, IN FLOORS (beta): tabs gathered by floor - G, 1, 2, 3 - with a thin line between two floors; a tab dragged
-     among another floor's tabs takes its app to that floor */
+  window.vosFloors = { get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, get enabled() { return floorsOn !== false; }, enable: floorsEnable,
+    pages: () => pageCount(), slots: () => [...slotsFor(deskKey())], swap: i => orgSwap(i), add: () => pageAdd(), remove: i => pageRemove(i), widget: k => orgAddWg(k), get org() { return org; }, setOrg: o => orgSet(o), notes: () => orgNotes, get shared() { return orgShared(); }, setShared: v => orgSet({ share: !!v }), get sticky() { return orgSticky(); }, at: el => orgAt(el), peek: ms => orgPeek(ms), settle() { if (!orgUi) return; floorPeek = true; floorPeekEnd(700); }, setSticky: v => orgSet({ mode: v ? "sticky" : "float" }) };
   var tabOutBusy = false, tabLeaving = null;           // an icon leaving its split (its drag: tabOutMark)
   var tabMoved = null, floorGatherAt = 0, floorGathers = [], tabPress = null, tabPressEnd = 0;
   function tabPressWatch() {                           // a tab clicked: its floor; a tab dragged (reordered): you stay on your floor
@@ -4668,284 +4709,559 @@ window.vosBeat = window.vosBeat || (() => {
       }, 60); };
     addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   }
-  function floorTabs(tps, idOf) {
-    const rows = tps.map(tp => { const id = idOf(tp), w = id ? winOf(id) : null;
-      const pinned = tp.classList.contains("is-pinned") || !!tp.querySelector(".tab.isPinned, .tab.pinned");
-      return { tp, id, w, f: floorsOn === false || pinned || !w || !floating.has(w) || awayWs(w) || pip.includes(w) ? null : floorOfW(w) }; });   // (pinned apps: every floor's - in none)
-    if (tabOutBusy) return;                           // (an app on its way out of its split)
-    if (tabMoved && tabPress?.moved) tabMoved.at = Date.now();       // (still in your hand: when you let go)
-    else if (tabMoved && Date.now() - tabMoved.at < 2000) {          // dragged: among which floor's tabs did it land?
-      const i = rows.findIndex(r => r.id === tabMoved.id), r = rows[i];
-      if (r && r.f != null) {
-        let lo = 0, hi = 3;
-        for (let j = i - 1; j >= 0; j--) if (rows[j].f != null && rows[j].w !== r.w) { lo = rows[j].f; break; }
-        for (let j = i + 1; j < rows.length; j++) if (rows[j].f != null && rows[j].w !== r.w) { hi = rows[j].f; break; }
-        const n = lo > hi ? r.f : Math.max(lo, Math.min(hi, r.f));
-        if (n !== r.f) { const w = r.w, id = r.id; toFloor(w, n); for (const x of rows) if (x.w === w) x.f = n;
-          setTimeout(() => { if (floorOfW(w) !== n || n === curFloor()) return; setFloor(n, { keepActive: true }); raise(w); activate(id); }, 0); }   // 1.0.536: and you go with it
-      }
-      tabMoved = null;
-    }
-    let prev = null, max = -1, bad = null;
-    for (const r of rows) {
-      if (tabFollow && r.id === tabFollow.id) { r.tp.removeAttribute("data-vos-floor-sep"); continue; }   // (in your hand: the line stays with the others)
-      const sep = r.f != null && prev != null && r.f !== prev;
-      if (sep !== r.tp.hasAttribute("data-vos-floor-sep")) r.tp.toggleAttribute("data-vos-floor-sep", sep);
-      if (r.f == null) continue;
-      if (r.f < max && !bad) bad = r;
-      max = Math.max(max, r.f); prev = r.f;
-    }
-    const now = Date.now(); floorGathers = floorGathers.filter(t => now - t < 10000);
-    if (!bad || floorGathers.length > 15) return;
-    if ((tabMoved && now - tabMoved.at < 2000) || now - floorGatherAt < 400) { clearTimeout(floorTabs.t); floorTabs.t = setTimeout(markPills, 500); return; }   // (later: not lost)
-    const to = rows.find(r => r.f != null && r.f > bad.f && r.w !== bad.w), a = rows.filter(r => r.w === bad.w).map(r => tabIdOf(r.id)).filter(Boolean), b = to && tabIdOf(to.id);   // (a split: all its tabs, together)
-    if (!a.length || !b) return;
-    floorGatherAt = now; floorGathers.push(now);
-    chrome.tabs.get(b, t => { if (chrome.runtime.lastError || !t || t.pinned) return; chrome.tabs.move(a.length > 1 ? a : a[0], { index: t.index }, () => void chrome.runtime.lastError); });
+  function floorTabs(tps) {                           // 1.0.547: the tabs stay where you put them (were: gathered by page, a line between)
+    for (const tp of tps) if (tp.hasAttribute("data-vos-floor-sep")) tp.removeAttribute("data-vos-floor-sep");
+    if (!tabPress?.moved) tabMoved = null;
   }
   function floorMark(mark, el, id) {                   // (renderNow) its floor's look
     const d = floorRel(id);                           // (pins: on every floor. Another desktop's window: as its own desktop shows it - it slides in like that)
-    if (d > 0) mark(el, "data-vos-floor-below", String(d)); else if (d < 0) mark(el, "data-vos-floor-above");
+    if (d) mark(el, "data-vos-floor-above");
     if (d) mark(el, "inert");                         // (another floor: no clicks, no keys)
   }
-  /* THE FLOOR MANAGER (beta): every window of this desktop, one row per floor (3 at the top, G at the bottom), as in
-     Mission Control - drag a window to another row: it moves to that floor. Click a window: you go to it; click a
-     floor's name: you go to that floor. Esc, a click on the background or its button closes it */
-  let fmEl = null;
-  function floorManager(open = !fmEl) {
-    if (open && floorsOn === false) return;
-    if (!open) { if (fmEl) { const m = fmEl; fmEl = null; removeEventListener("keydown", fmKey, true);
-        m.setAttribute("data-out", ""); Promise.resolve().then(() => fmLeave(m)); }   // (once you are on the floor you chose)
-      return; }
-    const b = browserEl(); if (!b || fmEl) return;
-    fmEl = document.createElement("div"); fmEl.className = "vos-fm vos-vars";
-    fmEl.innerHTML = '<div class="vos-fm-lanes"></div>';
-    fmEl.addEventListener("pointerdown", ev => { ev.stopPropagation(); if (ev.target === fmEl || ev.target.matches(".vos-fm-lanes, .vos-fm-side")) floorManager(false); });
-    fmEl.addEventListener("click", ev => ev.stopPropagation());
-    b.appendChild(fmEl); fmDraw();
-    setTimeout(() => b.toggleAttribute("data-vos-fm", !!fmEl), 0);   // (the real windows fade: they are the tiles now)
-    fmEnter(fmEl);
-    addEventListener("keydown", fmKey, true);
+  /* ===== THE ORGANIZER (1.0.545, in place of the floors panel and the Floor Manager) ==========================================
+     A glass bar beside the desktop: its PAGES (1 to 3, each a small sheet with its windows) and, if you want them, WIDGETS.
+     The desktop is not a page: a click on a page swaps its windows with the desktop's, another click swaps them back.
+     Inside, a page is what a floor was: a SET of windows (0..3: floorOf, floorKey...). pageSlots says where each set is now:
+     [the desktop's, page 1's, page 2's, page 3's] - a swap exchanges two of them, so Bento, focus, splits and full-screen
+     apps stay with their windows */
+  const ORG_KEY = "vosOrg", PAGES_KEY = "vosPages", ORG_POS = /^(?:[lr]-[tcb]|c-[tb])$/, ORG_W = 188;
+  const ORG_GO = "linear(0 0%, 0 11.63%, 0.0303 12.29%, 0.0860 13.51%, 0.1585 15.09%, 0.2438 16.96%, 0.3380 19.08%, 0.4356 21.42%, 0.5300 23.97%, 0.6156 26.71%, 0.6891 29.63%, 0.7503 32.71%, 0.8002 35.95%, 0.8408 39.34%, 0.8738 42.87%, 0.9006 46.55%, 0.9225 50.35%, 0.9402 54.29%, 0.9547 58.35%, 0.9664 62.53%, 0.9758 66.83%, 0.9832 71.25%, 0.9889 75.78%, 0.9933 80.41%, 0.9964 85.15%, 0.9985 90.00%, 0.9996 94.95%, 1.0000 100.00%)";   // (css --vos-go: STILL WHILE IT MOVES)
+  var orgUi = null, orgReady = false, orgGeo = null, orgRoom = { s: "", d: 0 };   // orgGeo: how a page shows the desktop { K, OX, OY, W, H }; orgRoom: Sticky's strip
+  const orgTiles = new Map();                         // window -> its picture in a page
+  const orgRow = () => org.pos[0] === "c", orgTop = () => org.pos === "c-t", orgSticky = () => org.mode === "sticky", orgShared = () => org.share !== false;   // (1.0.549: shared unless you pick Isolated)
+  const orgSave = () => orgReady && vstore.set(ORG_KEY, JSON.stringify({ ...org, hide: undefined }));
+  const pagesSave = () => orgReady && vstore.set(PAGES_KEY, JSON.stringify({ slots: pageSlots, n: pageN }));
+  function orgLoad(o, pos) {
+    if (o && typeof o === "object") for (const k of ["mode", "pos", "w", "W", "min", "share"]) if (o[k] != null) org[k] = o[k];
+    if (!o && ORG_POS.test(pos || "")) org.pos = pos;   // (where the floors panel was)
+    if (!ORG_POS.test(org.pos)) org.pos = "l-c";
+    if (org.mode !== "sticky") org.mode = "float";
+    org.w = Math.max(84, Math.min(360, +org.w || ORG_W)); orgNorm();
   }
-  /* IN AND OUT: the background comes, the rows rise one after another, and each window flies from its place on the screen
-     into its row; a window out of sight (a floor above) grows in place. Out: this floor's windows fly back to their places */
-  const FM_MOVE = { duration: 340, easing: "cubic-bezier(.2,.85,.25,1)", fill: "backwards" };
-  function fmBox(id) {                                // where a window is seen now (a split: all of it)
-    const el = targetOf(pageOf(id)); if (!el) return null;
-    const es = splitEls(id, el).filter(e => getComputedStyle(e).visibility !== "hidden").map(e => e.getBoundingClientRect()).filter(r => r.width > 1); if (!es.length) return null;
-    const l = Math.min(...es.map(r => r.left)), t = Math.min(...es.map(r => r.top));
-    return { left: l, top: t, width: Math.max(...es.map(r => r.right)) - l, height: Math.max(...es.map(r => r.bottom)) - t };
+  function slotsFor(k) {
+    const f = floorNow[k] || 0; let s = pageSlots[k];
+    if (!Array.isArray(s) || s.length !== 4 || [0, 1, 2, 3].some(n => !s.includes(n))) s = pageSlots[k] = [0, 1, 2, 3];
+    if (s[0] !== f) { const i = s.indexOf(f); s[i] = s[0]; s[0] = f; }
+    return s;
   }
-  const fmFrom = (q, r) => ({ transformOrigin: "0 0", transform: `translate(${q.left - r.left}px, ${q.top - r.top}px) scale(${q.width / r.width}, ${q.height / r.height})` });
-  function fmFly(m) { m.setAttribute("data-fly", ""); clearTimeout(m.__fly); m.__fly = setTimeout(() => m.removeAttribute("data-fly"), FM_MOVE.duration + 140); }   // (rows don't cut what flies over them)
-  function fmEnter(m) {
-    m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out", pseudoElement: "::before" });
-    if (calm.matches) return;
-    const tiles = [...m.querySelectorAll(".vos-fm-win")].map(t => { const pic = t.querySelector(".vos-fm-pic"); return { t, pic, q: fmBox(t.dataset.id), r: pic.getBoundingClientRect() }; });   // (all read first)
-    fmFly(m);
-    m.querySelectorAll(".vos-fm-lane").forEach((ln, i) => {
-      const d = i * 28;
-      ln.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: d, easing: "ease-out", fill: "backwards", pseudoElement: "::before" });
-      for (const e of ln.querySelectorAll(".vos-fm-name, .vos-fm-empty")) e.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { ...FM_MOVE, duration: 260, delay: d });
-    });
-    for (const { t, pic, q, r } of tiles) {
-      if (!r.width) continue;
-      if (q) pic.animate([{ ...fmFrom(q, r), opacity: 0 }, { opacity: 1, offset: 0.3 }, { transformOrigin: "0 0", transform: "none", opacity: 1 }], FM_MOVE);
-      else pic.animate([{ opacity: 0, transform: "scale(.86)" }, { opacity: 1, transform: "none" }], { ...FM_MOVE, duration: 260, delay: 60 });
-      for (const e of t.querySelectorAll(".vos-fm-ic, .vos-fm-title")) e.animate([{ opacity: 0, scale: "0.7" }, { opacity: 1, scale: "1" }], { ...FM_MOVE, duration: 200, delay: 170 });
-    }
+  const slotOf = (set, k = deskKey()) => slotsFor(k).indexOf(set);          // 0: the desktop, 1..3: that page
+  const deskOfW = id => wsOfTab.get(String(id)) == null ? "default" : String(wsOfTab.get(String(id)));
+  function pageCount(k = deskKey()) {                 // how many pages this desktop has (never fewer than its windows need)
+    const all = orgShared(), nk = all ? "*" : k, had = Math.max(1, Math.min(3, pageN[nk] || 1)); let n = had;
+    if (!orgReady) return n;
+    for (const id of floating) if (!pip.includes(id) && wsOfTab.has(String(id)) && (all || deskOfW(id) === k)) n = Math.max(n, slotsFor(deskOfW(id)).indexOf(floorOf.get(id) || 0));
+    for (const [id, f] of floorFull) if (wsOfTab.has(id) && (all || deskOfW(id) === k) && isFullPage(id)) n = Math.max(n, slotsFor(deskOfW(id)).indexOf(f));
+    if (n !== had) { pageN[nk] = n; pagesSave(); }
+    return n;
   }
-  function fmLeave(m) {
-    const ms = 220, gone = () => m.remove(); browserEl()?.removeAttribute("data-vos-fm");
-    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "ease-in", fill: "forwards", pseudoElement: "::before" });
-    const ss = stackRect(), cur = curFloor(), fly = [];
-    if (!calm.matches) for (const t of m.querySelectorAll(".vos-fm-win")) {
-      const id = t.dataset.id, pic = t.querySelector(".vos-fm-pic"), pin = pip.includes(id);
-      const f = floating.has(id) ? floorOfW(id) : fullFloorOf(id);
-      const b = f === cur || pin ? floating.has(id) ? pxRect(id) : !browserEl()?.hasAttribute("data-ft-desktop") && String(activePage()?.dataset.id) === id ? { x: 0, y: 0, w: ss.width, h: ss.height } : null : null;
-      if (b) fly.push({ t, pic, r: pic.getBoundingClientRect(), q: { left: ss.left + b.x, top: ss.top + b.y, width: b.w, height: b.h } });
-    }
-    fmFly(m);
-    const go = new Set(fly.map(x => x.t));
-    for (const e of m.querySelectorAll(".vos-fm-name, .vos-fm-empty, .vos-fm-title, .vos-fm-ic, .vos-fm-win")) if (!go.has(e)) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out", fill: "forwards" });
-    for (const ln of m.querySelectorAll(".vos-fm-lane")) ln.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards", pseudoElement: "::before" });
-    for (const { pic, r, q } of fly) if (r.width) pic.animate([{ transformOrigin: "0 0", transform: "none", opacity: 1 }, { opacity: 1, offset: 0.6 }, { ...fmFrom(q, r), opacity: 0 }], { duration: ms, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
-    setTimeout(gone, ms + 20);
+  /* 1.0.547: THE SAME PAGES ON EVERY DESKTOP (org.share): a page shows its windows of all desktops. Each keeps its own desktop
+     until its page (or it alone) is brought out: then it comes to the desktop you are on */
+  const pageSlotOf = id => slotsFor(deskOfW(id)).indexOf(floorOf.get(String(id)) || 0);
+  function pageWins(i) {                              // what page i shows, back to front
+    if (!orgShared()) return orgWins(slotsFor(deskKey())[i]);
+    return zOrder.filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && wsOfTab.has(String(id)) && pageSlotOf(id) === i);
   }
-  function fmKey(ev) { if (ev.key === "Escape" && fmEl) { ev.preventDefault(); ev.stopPropagation(); floorManager(false); } }
-  function fmDraw() {
-    if (!fmEl) return;
-    const lanes = fmEl.querySelector(".vos-fm-lanes"); lanes.textContent = "";
-    const wins = zOrder.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && !pip.includes(id) && pageOf(id));
-    const cur = curFloor(), seen = new Set();
-    const fulls = [...floorFull.keys()].filter(id => { if (seen.has(id) || !isFullPage(id) || awayWs(id)) return false; const p = pageOf(id); if (isTiled(p)) for (const m of membersOf(p)) seen.add(m); return true; });   // (full-screen apps: on their floor)
-    for (const e of fmEl.querySelectorAll(".vos-fm-side")) e.remove();
-    for (const sd of ["l", "r"]) {                     // the pinned apps: on every floor - beside the floors, on their own side
-      const mine = pip.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && pageOf(id) && ((pipCorner.get(id) || "bl")[1] === "r" ? "r" : "l") === sd);
-      if (!mine.length) continue;
-      mine.sort((x, y) => (pxRect(x)?.y || 0) - (pxRect(y)?.y || 0));
-      const col = document.createElement("div"); col.className = "vos-fm-side"; col.dataset.side = sd;
-      for (const id of mine) col.appendChild(fmTile(id, ev => { if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation(); floorManager(false); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); }));
-      sd === "l" ? fmEl.insertBefore(col, lanes) : fmEl.appendChild(col);
-    }
-    for (let n = 3; n >= 0; n--) {
-      const mine = [...fulls.filter(id => fullFloorOf(id) === n), ...wins.filter(id => (floorOf.get(id) || 0) === n)];
-      const ln = document.createElement("div"); ln.className = "vos-fm-lane"; ln.dataset.floor = n; ln.toggleAttribute("data-on", n === cur);
-      const lb = document.createElement("button"); lb.type = "button"; lb.className = "vos-fm-name";
-      lb.innerHTML = `<b>${FLOOR_NAMES[n]}</b><span class="vos-fm-ics"></span>`;   // the floor's letter, its windows' icons under it
-      { const ics = lb.querySelector(".vos-fm-ics");
-        const apps = mine.flatMap(fmApps);                             // (a split: each of its apps)
-        for (const id of apps.slice(0, 6)) { const u = appPic(id); const bx = document.createElement("span"); const im = document.createElement("img"); im.alt = ""; if (u) im.src = u; bx.appendChild(im); ics.appendChild(bx); }
-        if (apps.length > 6) { const m = document.createElement("i"); m.textContent = "+" + (apps.length - 6); ics.appendChild(m); } }
-      lb.addEventListener("click", ev => { ev.stopPropagation(); floorManager(false); setFloor(n); });
-      const row = document.createElement("div"); row.className = "vos-fm-row";
-      if (!mine.length) { const h = document.createElement("span"); h.className = "vos-fm-empty"; h.textContent = "Drop windows here"; row.appendChild(h); }
-      for (const id of mine) row.appendChild(fmTile(id, ev => fmDrag(ev, row.querySelector(`.vos-fm-win[data-id="${CSS.escape(String(id))}"]`), id)));
-      ln.addEventListener("click", ev => { if (ev.target.closest(".vos-fm-win")) return; ev.stopPropagation(); floorManager(false); setFloor(n); });   // a click anywhere in a floor's row: that floor
-      ln.append(lb, row); lanes.appendChild(ln);
-    }
-    fmFit(); requestAnimationFrame(fmFit);
-    if (!fmDraw.rs) { fmDraw.rs = true; addEventListener("resize", () => fmEl && fmFit()); }
+  function pageFulls(i) {
+    const o = orgFulls(slotsFor(deskKey())[i]), out = { under: [o.under], front: [o.front] };
+    if (orgShared()) for (const [id, f] of floorFull) if (awayWs(id) && isFullPage(id) && slotsFor(deskOfW(id)).indexOf(f) === i) out.under.push(id);
+    return { under: out.under.filter(Boolean), front: out.front.filter(Boolean) };
   }
-  function fmApps(id) { const v = vSplit(id), m = v ? v.pages.map(p => p.dataset.id) : groupFloat.has(id) || (!floating.has(id) && isTiled(pageOf(id))) ? membersOf(pageOf(id)) : []; return m.length ? m : [id]; }   // a window's apps
-  function fmTile(id, down) {                         // a window in the Floor Manager: its picture (a split: each pane's), its icon, its name
-    const show = groupFloat.has(id) ? (splitFocus.get(id) || id) : id;
-    const t = document.createElement("div"); t.className = "vos-fm-win"; t.dataset.id = id;
-    const ss = stackRect(), full = !floating.has(id), r = full ? { x: 0, y: 0, w: ss.width, h: ss.height } : pxRect(id) || { w: 16, h: 10 };
-    const pic = document.createElement("div"); pic.className = "vos-fm-pic"; t._ar = Math.max(0.3, Math.min(4, Math.max(1, r.w) / Math.max(1, r.h)));   // (its shape: sized in fmFit)
-    const mem = fmApps(id);
-    if (mem.length > 1) {                                          // (beta) a split: each of its apps, side by side as they are
-          const prs = mem.map(m => pageOf(m)?.getBoundingClientRect()).filter(Boolean);
-          const col = prs.length === mem.length && (Math.max(...prs.map(q => q.top)) - Math.min(...prs.map(q => q.top))) > (Math.max(...prs.map(q => q.left)) - Math.min(...prs.map(q => q.left)));
-          pic.setAttribute("data-split", col ? "col" : "row");
-          mem.forEach((m, i) => { const pn = document.createElement("div"); pn.className = "vos-fm-pane"; const q = prs.length === mem.length ? prs[i] : null;
-            if (q) pn.style.flex = `${Math.max(1, Math.round(col ? q.height : q.width))} 1 0`;
-            const u = appPic(m); if (u) { const bx = document.createElement("div"); bx.className = "vos-fm-ic"; const im = document.createElement("img"); im.src = u; im.alt = ""; bx.appendChild(im); pn.appendChild(bx); }
-            pic.appendChild(pn); try { pagePicture(pn, Number(m), q ? { w: q.width, h: q.height } : r); } catch (e) {} });
-    }
-    const ic = mem.length > 1 ? null : appPic(show); if (ic) { const bx = document.createElement("div"); bx.className = "vos-fm-ic"; const im = document.createElement("img"); im.src = ic; im.alt = ""; bx.appendChild(im); pic.appendChild(bx); }   // (as Mission Control's icons)
-    const nm = document.createElement("span"); nm.className = "vos-fm-title"; nm.textContent = (titles.get(show) || "Window").slice(0, 40);
-    t.append(pic, nm);
-    if (mem.length < 2) try { pagePicture(pic, Number(show), r); } catch (e) {}
-    t.addEventListener("pointerdown", down);
-    return t;
+  function pageBring(i, only) {                       // page i's windows of other desktops (or one window) come to this desktop's page i
+    const ws = curWs(); if (!orgShared() || ws == null) return;
+    const wins = only ? [String(only)] : pageWins(i).filter(awayWs), fulls = only ? [] : pageFulls(i).under.filter(awayWs), ids = [...new Set([...wins, ...fulls].flatMap(id => orgApps(id).map(String)))];
+    if (!ids.length) return;
+    for (const id of wins) parked.delete(id);
+    pend(ids, ws);                                    // (pageCarry: the same page there)
+    for (const id of fulls) { const f = floorFull.get(id), k = deskKey() + (f ? "|f" + f : ""), st = floorLast.get(k); if (!st?.full && !orgWins(f).length) floorLast.set(k, { ...st, full: id }); }
+    pageBring.done = tpMove(ids, ws).then(() => { readTiling(); for (const id of ids) chrome.tabs.get(Number(id), t => { void chrome.runtime.lastError; if (t?.discarded) chrome.tabs.reload(t.id, () => void chrome.runtime.lastError); }); });
   }
-  function fmFit() {                                  // (beta) each picture as big as its row allows, in its window's shape - any screen, wide or tall
-    if (!fmEl) return;
-    for (const col of fmEl.querySelectorAll(".vos-fm-side")) {
-      const wins = [...col.querySelectorAll(".vos-fm-win")], W = col.clientWidth, H = col.clientHeight, ic = 34, room = H / wins.length - 18 - ic * 0.45 - 4 - 14;
-      for (const t of wins) { const ar = t._ar || 1.5; let w = W, h = w / ar; if (h > room) { h = Math.max(30, room); w = h * ar; }
-        const pic = t.querySelector(".vos-fm-pic"); pic.style.width = Math.round(w) + "px"; pic.style.height = Math.round(h) + "px"; t.style.width = W + "px"; t.style.setProperty("--ic", ic + "px"); }
-    }
-    for (const row of fmEl.querySelectorAll(".vos-fm-row")) {
-      const wins = [...row.querySelectorAll(".vos-fm-win")]; if (!wins.length) continue;
-      const cs = getComputedStyle(row), H = row.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), W = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      if (H < 20 || W < 40) continue;
-      let ic = 40, ph = H;
-      for (let i = 0; i < 3; i++) { ph = Math.max(24, H - 18 - ic * 0.45 - 4); ic = Math.max(18, Math.min(40, ph * 0.32)); }   // (room under it: half its icon and its name)
-      const maxW = Math.max(60, Math.min(W * 0.45, 560));
-      let sum = 0; const sz = wins.map(t => { let h = ph, w = h * (t._ar || 1.5); if (w > maxW) { w = maxW; h = w / (t._ar || 1.5); } sum += w + 18; return [w, h]; });
-      const k = sum > W && wins.length > 1 ? Math.max(0.55, W / sum) : 1;   // (many in a row: a little smaller first, then it scrolls)
-      wins.forEach((t, i) => { const [w, h] = sz[i], pic = t.querySelector(".vos-fm-pic");
-        pic.style.width = Math.round(w * k) + "px"; pic.style.height = Math.round(h * k) + "px";
-        t.style.width = Math.round(Math.max(w * k, 64)) + "px"; t.style.setProperty("--ic", Math.round(ic * Math.max(0.75, k)) + "px"); });
-    }
+  function pageAdd(k = deskKey()) { const n = pageCount(k); if (n > 2) return 0; pageN[orgShared() ? "*" : k] = n + 1; pagesSave(); queueRender(); return n + 1; }
+  function pageRemove(i) {                            // its windows come back to the desktop
+    const k = deskKey(), n = pageCount(k); if (n < 2 || i < 1 || i > n) return; pageBring(i);
+    const s = slotsFor(k), set = s[i], to = s[0], key = k + (set ? "|f" + set : ""), ids = orgWins(set), from = orgFrom(ids, i);
+    for (const id of [...floating]) if ((floorOf.get(id) || 0) === set && !pip.includes(id) && wsOfTab.has(id) && deskOfW(id) === k) { if (to) floorOf.set(id, to); else floorOf.delete(id); persist(id); }
+    for (const [id, f] of floorFull) if (f === set && deskOfW(id) === k) floorFull.set(id, to);
+    delete bentoOn[key]; delete bentoLayouts[key]; bentoWs.delete(key); floorLast.delete(key);
+    try { vstore.set(BENTO_KEY, JSON.stringify(bentoOn)); vstore.set(BENTO_LAYOUT, JSON.stringify(bentoLayouts)); } catch (e) {}
+    s.splice(i, 1); s.push(set); if (orgShared()) for (const q in pageSlots) if (q !== k) { const z = slotsFor(q); z.push(...z.splice(i, 1)); } pageN[orgShared() ? "*" : k] = n - 1; pagesSave();
+    stillFor(FLOOR_MS + 40); render(); orgFlyIn(ids, from); setTimeout(markPills, 80);
+    const top = topWindow(null); if (ids.length && top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 });
   }
-  function fmDrag(ev, t, id) {
-    if (ev.button !== 0) return;
-    ev.preventDefault(); ev.stopPropagation();
-    const x0 = ev.clientX, y0 = ev.clientY, r = t.getBoundingClientRect();
-    let ghost = null, over = null;
-    const lanes = [...fmEl.querySelectorAll(".vos-fm-lane")];
-    const move = e => {
-      if (!ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return;
-      if (!ghost) { ghost = t.cloneNode(true); ghost.classList.add("vos-fm-ghost"); ghost.style.width = r.width + "px"; fmEl.appendChild(ghost); t.setAttribute("data-lifted", ""); }
-      ghost.style.left = (e.clientX - (x0 - r.left)) + "px"; ghost.style.top = (e.clientY - (y0 - r.top)) + "px";
-      over = lanes.find(l => { const q = l.getBoundingClientRect(); return e.clientY >= q.top && e.clientY <= q.bottom; }) || null;
-      for (const l of lanes) l.toggleAttribute("data-over", l === over);
-    };
-    const up = () => {
-      removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
-      if (!ghost && !floating.has(id)) { floorManager(false); const f = fullFloorOf(id); if (f != null && f !== curFloor()) { const k = deskKey() + (f ? "|f" + f : ""); floorLast.set(k, { ...(floorLast.get(k) || {}), full: String(id) }); setFloor(f); } else activate(id); return; }   // (a full-screen app: to it, on its floor)
-      if (!ghost) { floorManager(false); const f = floorOf.get(id) || 0; if (f !== curFloor()) setFloor(f, { keepActive: true }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); return; }   // a click: you go to it
-      const was = new Map([...fmEl?.querySelectorAll(".vos-fm-win:not(.vos-fm-ghost)") || []].map(e => [e.dataset.id, e.querySelector(".vos-fm-pic").getBoundingClientRect()]));
-      was.set(String(id), ghost.querySelector(".vos-fm-pic").getBoundingClientRect());
-      ghost.remove(); t.removeAttribute("data-lifted");
-      if (over && !floating.has(id)) floorFullMove(id, +over.dataset.floor);
-      else if (over && +over.dataset.floor !== (floorOf.get(id) || 0)) toFloor(id, +over.dataset.floor);
-      fmDraw();
-      if (fmEl && !calm.matches) { fmFly(fmEl);                         // each from where it was (the one you let go: from your hand)
-        const mv = [...fmEl.querySelectorAll(".vos-fm-pic")].map(p => [p, was.get(p.closest(".vos-fm-win").dataset.id), p.getBoundingClientRect()]);
-        for (const [p, q, r] of mv) if (q?.width && r.width && (Math.abs(q.left - r.left) > 1 || Math.abs(q.top - r.top) > 1 || Math.abs(q.width - r.width) > 1)) p.animate([fmFrom(q, r), { transformOrigin: "0 0", transform: "none" }], { ...FM_MOVE, duration: 240 }); }
-    };
-    addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  /* a window goes to another desktop: what was on the desktop stays on the desktop, what was in page 2 is in page 2 there */
+  function pageCarry(id, from, to) {
+    try { id = String(id); const a = from == null ? "default" : String(from), b = to == null ? "default" : String(to); if (a === b || !orgReady) return;
+      if (floating.has(id) || floorOf.has(id)) { const n = slotsFor(b)[slotsFor(a).indexOf(floorOf.get(id) || 0)]; if (n) floorOf.set(id, n); else floorOf.delete(id); }
+      if (floorFull.has(id)) floorFull.set(id, slotsFor(b)[slotsFor(a).indexOf(floorFull.get(id))]); } catch (e) {}
   }
-  let floorUi = null;
-  function floorPanel() {                             // the floors, on the left edge of the desktop: 3 at the top, G at the bottom
+  const orgWins = set => zOrder.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && !pip.includes(id) && (floorOf.get(id) || 0) === set);   // back to front
+  function orgFulls(set) {                            // the full-screen app a page was left with: in front, or behind its windows
+    const st = floorLast.get(deskKey() + (set ? "|f" + set : "")), ok = id => id && isFullPage(id) && !awayWs(id) && (fullFloorOf(id) ?? set) === set;
+    return { front: ok(st?.full) ? st.full : null, under: ok(st?.under) ? st.under : null };
+  }
+  function orgApps(id) { const v = vSplit(id), m = v ? v.pages.map(p => p.dataset.id) : groupFloat.has(id) || (!floating.has(id) && isTiled(pageOf(id))) ? membersOf(pageOf(id)) : []; return m.length ? m : [id]; }   // a window's apps
+  function orgRect(id, ss) {                          // where a page's window is (on the desktop, in pixels)
+    if (!floating.has(id)) return { x: 0, y: 0, w: ss.width, h: ss.height };
+    const l = pageLook.get(id); if (l && (awayWs(id) || floorOfW(id) !== curFloor())) return { x: l.x * ss.width, y: l.y * ss.height, w: l.w * ss.width, h: l.h * ss.height };
+    return pxRect(id, ss);
+  }
+  function orgTile(id, r) {                           // a window in a page: its picture (a split: each pane's), its title bar, its icon
+    const show = groupFloat.has(id) ? (splitFocus.get(id) || id) : id, t = document.createElement("div"); t.className = "vos-org-win"; t.dataset.id = id;
+    const mem = orgApps(id), el = floating.has(id) ? targetOf(pageOf(id)) : null, tb = el && !bareWins.has(id) ? el.querySelector(":scope > .ft-titlebar") : null, th = tb ? Math.min(60, tb.offsetHeight) : 0, body = document.createElement("div"); body.className = "vos-org-body"; const clip = document.createElement("div"); clip.className = "vos-org-clip"; const ics = document.createElement("div"); ics.className = "vos-org-ics";
+    if (th > 8) { const bar = document.createElement("div"); bar.className = "vos-org-tb"; bar.innerHTML = "<i></i><i></i><i></i>"; bar.style.height = th + "px"; const c = getComputedStyle(tb).backgroundColor; if (!/(, 0\)|\/ 0\))$/.test(c)) bar.style.backgroundColor = c; clip.appendChild(bar); }
+    const prs = mem.length > 1 ? mem.map(m => pageOf(m)?.getBoundingClientRect()).filter(q => q && q.width) : [], col = prs.length === mem.length && (Math.max(...prs.map(q => q.top)) - Math.min(...prs.map(q => q.top))) > (Math.max(...prs.map(q => q.left)) - Math.min(...prs.map(q => q.left)));
+    if (col) body.setAttribute("data-col", "");
+    mem.forEach((m, i) => { const pn = document.createElement("div"); pn.className = "vos-org-pane"; pn.dataset.tab = m; const q = prs.length === mem.length && mem.length > 1 ? prs[i] : null;
+      if (q) pn.style.flex = `${Math.max(1, Math.round(col ? q.height : q.width))} 1 0`;
+      const u = appPic(m) || appPic(show); if (u) { const ic = document.createElement("span"); ic.className = "vos-org-ic"; const im = document.createElement("img"); im.src = u; im.alt = ""; ic.appendChild(im); ics.appendChild(ic); }
+      body.appendChild(pn); try { pagePicture(pn, Number(m), q ? { w: q.width, h: q.height } : { w: r.w, h: Math.max(60, r.h - th) }); } catch (e) {} });
+    clip.appendChild(body); t.append(clip, ics); return t;
+  }
+  /* (renderNow) the Organizer as it should be now */
+  function orgAi(b) {                                 // 1.0.549: Claude / ChatGPT in the Organizer: their tab bar icon is not needed (css 08)
+    const v = floorsOn === false || !orgReady ? "" : [["ai-claude", "vosclaude"], ["ai-gpt", "vosgpt"]].filter(q => org.W.some(w => w.k === q[0])).map(q => q[1]).join(" ");
+    if ((b.getAttribute("data-vos-org-ai") || "") !== v) { if (v) b.setAttribute("data-vos-org-ai", v); else b.removeAttribute("data-vos-org-ai"); }
+  }
+  function floorPanel() {
     const b = browserEl(); if (!b) return;
-    if (floorsOn === false) { floorUi?.remove(); floorUi = null; if (b.hasAttribute("data-vos-floor")) b.removeAttribute("data-vos-floor"); return; }
-    if (!floorUi || !floorUi.isConnected) {
-      floorUi = document.createElement("div"); floorUi.className = "vos-floors vos-vars";
-      for (let n = 3; n >= 0; n--) {
-        const x = document.createElement("button"); x.type = "button"; x.dataset.floor = n; x.textContent = FLOOR_NAMES[n];
-        x.title = n ? "Floor " + n : "Ground";
-        x.addEventListener("click", ev => { ev.stopPropagation(); if (Date.now() - floorDropAt > 500) setFloor(n); });   // (a window just let go on it: not a click)
-        floorUi.appendChild(x);
-      }
-      { const x = document.createElement("button"); x.type = "button"; x.className = "vos-floors-fm"; x.title = "Floor Manager (Ctrl+Option+F)";
-        x.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" stroke="none"><rect x="2" y="2" width="12" height="3" rx="1"/><rect x="2" y="6.5" width="12" height="3" rx="1"/><rect x="2" y="11" width="12" height="3" rx="1"/></svg>';
-        x.addEventListener("click", ev => { ev.stopPropagation(); floorManager(); }); floorUi.appendChild(x); }
-      { const step = floorSwipes(40); floorUi.addEventListener("wheel", ev => { ev.preventDefault(); const d = step(ev); if (d) setFloor(curFloor() + d); }, { passive: false }); }   // up: up a floor; down: deeper (towards G)
-      floorUi.addEventListener("pointerleave", () => floorPeekEnd(500));
-      floorUi.addEventListener("pointerenter", () => { if (floorPeek) clearTimeout(peekT); });
-      floorUi.addEventListener("pointerdown", ev => { ev.stopPropagation(); floorMoveStart(ev); });
-      floorUi.dataset.pos = floorPos;
-      b.appendChild(floorUi);
+    orgAi(b);
+    if (floorsOn === false) { if (orgUi) { orgUi.remove(); orgUi = null; orgTiles.clear(); floorEdge?.remove(); floorEdge = null; } orgStrip(); return; }
+    if (!orgReady) return;
+    if (!orgUi || !orgUi.isConnected) { orgTiles.clear(); orgMake(b); }
+    orgStrip();
+    const k = deskKey(), n = pageCount(k), ss = stackRect(), keep = new Set(), box = orgUi.__pgs, add = box.querySelector(".vos-org-new");
+    const pages = () => {
+    for (const e of box.querySelectorAll(".vos-org-pg")) if (+e.dataset.p > n) e.remove();
+    for (let i = 1; i <= n; i++) if (!box.querySelector(`.vos-org-pg[data-p="${i}"]`)) {
+      const e = document.createElement("div"); e.className = "vos-org-pg"; e.dataset.p = i; e.tabIndex = 0; e.setAttribute("role", "button"); e.setAttribute("aria-label", "Page " + i); e.title = "Click: swap with the desktop";
+      e.innerHTML = `<div class="vos-org-sheet"></div>`;
+      box.insertBefore(e, add); if (orgUi.__seen) e.animate([{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
     }
-    const cur = curFloor(), has = new Set();
-    for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !pip.includes(id)) has.add(floorOf.get(id) || 0);
-    for (const x of floorUi.querySelectorAll("[data-floor]")) { const n = +x.dataset.floor; x.toggleAttribute("data-on", n === cur); x.toggleAttribute("data-has", has.has(n)); }
-    if (b.getAttribute("data-vos-floor") !== String(cur)) b.setAttribute("data-vos-floor", String(cur));
-    floorDim(cur);
+    orgUi.toggleAttribute("data-full3", n > 2); orgFit(); };
+    if (orgUi.__seen && box.querySelectorAll(".vos-org-pg").length !== n) orgGlide(pages); else pages();   // (a page more or less: the rest glides)
+    const put = [];                                  // 1.0.547 perf: all read, then all put in (it was a layout per window)
+    for (let i = 1; i <= n; i++) {
+      const sheet = box.querySelector(`.vos-org-pg[data-p="${i}"] > .vos-org-sheet`), fu = pageFulls(i);
+      [...fu.under, ...pageWins(i), ...fu.front].forEach((id, z) => {
+        keep.add(id); const r = orgRect(id, ss), sig = orgApps(id).join() + "|" + bareWins.has(id), at = `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)},${z}`;
+        let t = orgTiles.get(id);
+        if (!t || t.__sig !== sig) { const o = t; t = orgTile(id, r); t.__sig = sig; orgTiles.set(id, t); if (o) put.push(() => o.remove()); }
+        if (t.__at !== at) { t.__at = at; Object.assign(t.style, { left: Math.round(r.x) + "px", top: Math.round(r.y) + "px", width: Math.round(r.w) + "px", height: Math.round(r.h) + "px", zIndex: z + 1 }); t.style.setProperty("--rest", Math.max(0, Math.round(ss.height - r.y - r.h)) + "px"); }
+        if (t.parentNode !== sheet) put.push(() => { sheet.appendChild(t); return t; });
+      });
+      put.push(() => sheet.parentNode.toggleAttribute("data-empty", !sheet.childElementCount) && 0);
+    }
+    for (const t of put.map(f => f())) if (t) orgPics(t);
+    for (const [id, t] of orgTiles) if (!keep.has(id)) { orgTiles.delete(id); if (!t.__fly) t.remove(); }
+    orgUi.__seen = true;
+    if (b.getAttribute("data-vos-floor") !== String(curFloor())) b.setAttribute("data-vos-floor", String(curFloor()));
     if (!floorPanel.q) floorPanel.q = requestAnimationFrame(() => { floorPanel.q = 0; floorHide(); });
     clearTimeout(floorPanel.t); floorPanel.t = setTimeout(floorHide, 420);   // (and once the windows have landed)
   }
-  /* ONE FLOOR PER SWIPE, as many swipes as you like. A swipe that has moved a floor is used up, however long it goes on or
-     glides. The next one: the fingers again - after a pause in the trackpad's own stream, or, while the last still glides,
-     when that had mostly faded and clearly grows again (not a wobble, not the same push going on).
-     entered(): when the pointer came onto the desktop. A scroll that comes in with it (from a page you were scrolling)
-     never moves a floor: it is used up from its first step */
-  function floorSwipes(need, entered) {
-    const WIN = /Win/.test(navigator.platform), PAUSE = 140;
-    let acc = 0, last = -1e9, done = 0, at = 0, peak = 0, low = 0, fell = false, up = 0, prev = 0, alien = false, again = false;
-    const fresh = () => { acc = 0; done = 0; peak = 0; low = 0; fell = false; up = 0; alien = false; };
-    return ev => {
-      const now = ev.timeStamp || performance.now(), d = ev.deltaY * (ev.deltaMode === 1 ? 33 : 1), a = Math.abs(d);
-      if (!a) return 0;
-      const gap = now - last, notch = WIN && a >= 60 && Math.abs(ev.wheelDeltaY) % 120 === 0; last = now;
-      if (gap > (alien ? 300 : PAUSE)) {
-        fresh(); again = false;
-        if (entered && now - entered() < 900) { alien = true; done = Math.sign(d); at = now; peak = a; low = a; fell = true; prev = a; return 0; }   // carried in from a page
-      } else if (done && !alien && Math.sign(d) !== done && a > 3) { fresh(); again = true; }
-      if (done) {                                      // used up: the rest of it, or the next swipe?
-        if (notch && !alien) { if (now - at < 180) return 0; fresh(); }   // (a mouse wheel: each notch)
-        else {
-          if (gap > 45 && !alien && (a < prev * 0.4 || a > prev * 1.6)) { fresh(); again = true; }   // (lifted and down again: a short break, and another speed)
-          else {
-            peak = Math.max(peak, a);
-            if (!fell) { if (a < peak * 0.45) { fell = true; low = a; up = 0; } }
-            else if (a < low) { low = a; up = 0; } else up = a > prev + 0.5 ? up + 1 : a < prev - 0.5 ? 0 : up;
-            prev = a;
-            if (!(fell && up >= 3 && a > low * 2 + 6 && now - at > 140)) return 0;
-            fresh(); again = true;
-          }
-        }
-      }
-      acc += d; prev = a;
-      if (Math.abs(acc) < (again ? need * 1.25 : need)) return 0;
-      done = Math.sign(d); at = now; peak = a; acc = 0; fell = false; up = 0;
-      return done < 0 ? 1 : -1;
+  function orgPics(t) { for (const pn of t.querySelectorAll(".vos-org-pane")) { const id = Number(pn.dataset.tab); if (Date.now() - (picAt.get(id) || 0) > 3000) { picAt.delete(id); try { pagePicture(pn, id, { w: pn.offsetWidth || 400, h: pn.offsetHeight || 300 }); } catch (e) {} } } }   // (just put in a page: as it is now)
+
+  /* ---- where it is, how big: everything in pixels, from the desktop's own area ---- */
+  function orgArea() { const s = stackRect(), d = orgRoom.d, q = orgRoom.s; const l = s.left - (q === "l" ? d : 0), r = s.right + (q === "r" ? d : 0), t = s.top - (q === "t" ? d : 0), b = s.bottom + (q === "b" ? d : 0); return { l, t, r, b, w: r - l, h: b - t }; }
+  function orgDims() {                                // a page's size and the bar's
+    const a = orgArea(), st = orgSticky(), row = orgRow(), w = Math.round(Math.max(84, Math.min(org.w, a.w * .5))), n = pageCount(), size = row ? "row" : w < 132 ? "thin" : w < 250 ? "normal" : "wide", pad = w < 132 ? 7 : 10;   // (1.0.549: lying down it can be as thin: --pd)
+    const cols = size === "wide" ? n : 1, tw = row ? Math.round(w * .8) : (w - 2 * pad - 8 * (cols - 1)) / cols;
+    let W = a.w, H = a.h; if (st) { if (row) H -= Math.round(tw / Math.max(1.3, Math.min(2, a.w / a.h))) + 2 * pad; else W -= w; }
+    const ar = Math.max(1.2, Math.min(2, row ? a.w / a.h : W / H)), th = Math.round(tw / ar), K = Math.min(tw / W, th / H);
+    const bh = th + 2 * pad, ro = Math.round(Math.min(28, 10 + (row ? bh : w) * .1));   // 1.0.549: its corner: less round when it is small. What is in it: the same centre, so the gap is even all the way round
+    return { a, w, size, pad, cols, tw, th, K, W, H, OX: (tw - W * K) / 2, OY: (th - H * K) / 2, bh, ro, ri: ro - pad };
+  }
+  function orgFit() {
+    if (!orgUi) return;
+    const d = orgGeo = orgDims(), u = orgUi, row = orgRow(), st = orgSticky(), key = [d.a.l, d.a.t, d.a.r, d.a.b, innerWidth, innerHeight, d.w, d.size, d.cols, d.tw, d.th, d.K, org.pos, org.mode, u.querySelectorAll(".vos-org-pg").length, u.hasAttribute("data-drag"), org.W.map(w => w.k).join()].join("|");
+    if (u.__key === key) return; u.__key = key;
+    u.dataset.pos = org.pos; u.dataset.mode = org.mode; u.dataset.size = d.size; if (floorEdge) { floorEdge.dataset.pos = org.pos; floorEdge.style.setProperty("--at", d.a.t + "px"); }
+    const V = { "--al": d.a.l, "--at": d.a.t, "--ar": innerWidth - d.a.r, "--ab": innerHeight - d.a.b, "--bw": d.w, "--bh": d.bh, "--tw": d.tw, "--th": d.th, "--ro": d.ro, "--ri": d.ri, "--pd": d.pad }; u.toggleAttribute("data-low", row && d.w < 132);
+    for (const v in V) u.style.setProperty(v, V[v] + "px"); u.style.setProperty("--k", d.K); u.style.setProperty("--cols", d.cols);
+    for (const e of u.querySelectorAll(".vos-org-sheet")) Object.assign(e.style, { width: d.W + "px", height: d.H + "px", transform: `translate(${d.OX}px, ${d.OY}px) scale(${d.K})` });
+    orgRoomFor(d);
+  }
+  /* more than the screen holds: it scrolls */
+  function orgRoomFor(d) {
+    const u = orgUi, z = orgList(), row = orgRow(), st = orgSticky(); if (!z) return; const col = d.size === "wide" ? (d.w - 28) / 2 : 0;
+    u.style.setProperty("--col", Math.round(col) + "px"); let run = [];
+    const close = () => { run.forEach((e, i) => e.toggleAttribute("data-wide", d.size === "wide" && i === run.length - 1 && run.length % 2 === 1)); run = []; };   // (wide, two in a row: one left alone takes the whole row)
+    for (const e of z.children) if (/^(pages|cal|notes|clockcal)$/.test(e.dataset.k)) { e.removeAttribute("data-wide"); close(); } else run.push(e); close();
+    const past = () => { const e = z.lastElementChild; return !!e && (row ? e.offsetLeft + e.offsetWidth + 9 > z.clientWidth : e.offsetTop + e.offsetHeight + 9 > z.clientHeight); };
+    u.style.left = "";
+    const over = past(); if (over !== u.hasAttribute("data-scroll")) u.toggleAttribute("data-scroll", over);
+    if (row && !st) u.style.left = Math.round(d.a.l + (d.a.w - u.offsetWidth) / 2) + "px";   // (in the middle of the desktop)
+  }
+  /* STICKY: the bar has a strip of its own and the desktop starts beside it */
+  function orgStrip() {
+    const b = browserEl(); if (!b) return false;
+    const on = floorsOn !== false && orgReady && !!orgUi && orgSticky(), d = on ? orgDims() : null, s = on ? (orgRow() ? org.pos[2] : org.pos[0]) : "", px = on ? (orgRow() ? d.bh : d.w) : 0;
+    if (orgRoom.s === s && orgRoom.d === px && (b.getAttribute("data-vos-strip") || "") === s) return false;
+    orgRoom = { s, d: px }; document.documentElement.style.setProperty("--vos-strip", px + "px");
+    if (s) b.setAttribute("data-vos-strip", s); else b.removeAttribute("data-vos-strip");
+    stackMoved(); if (orgUi) orgUi.__key = ""; queueRender(); return true;
+  }
+  function orgShift(fn) {                             // the desktop makes room: its windows glide to their new places
+    const els = []; if (!mission && !calm.matches) for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !offFloor(id)) els.push(...splitEls(id, targetOf(pageOf(id))), frames.get(id));
+    flip(els.filter(Boolean), () => { fn(); orgStrip(); stackMoved(); render(); });
+  }
+  function orgSet(o) { const go = () => { Object.assign(org, o); orgSave(); if (orgUi) orgUi.__key = ""; orgWidgets(); orgFit(); }; if (o.mode || (o.pos && orgSticky()) || (o.w && orgSticky())) (o.mode && !o.pos ? orgGlide(() => orgShift(go)) : orgShift(go)); else go(); orgPeek(1500); queueRender(); }
+  function orgAt(el) { let x = 0, y = 0, e = el; while (e && e !== orgUi) { x += e.offsetLeft - (e === el ? 0 : e.scrollLeft); y += e.offsetTop - (e === el ? 0 : e.scrollTop); e = e.offsetParent; } return { x: x + orgUi.offsetLeft, y: y + orgUi.offsetTop }; }   // (its place at rest: not mid-slide)
+
+  /* ---- THE SWAP: the windows themselves fly between the desktop and the page; near the page its small picture takes over
+     (it is above the glass). Only translate, scale and opacity move ---- */
+  function orgFly(e, kf) {                            // a window's part, or its picture
+    e.__orgA?.cancel(); const real = !e.classList.contains("vos-org-win");
+    if (real) e.setAttribute("data-vos-fly", ""); else e.parentNode?.setAttribute("data-fly", "");   // (a page shows nothing past its edges - but for a window on its way)
+    e.__fly = true; e.style.setProperty("transform-origin", "50% 50%", "important");
+    const a = e.__orgA = e.animate(kf, { duration: FLOOR_MS, easing: ORG_GO, fill: "both" });
+    const end = () => { if (e.__orgA !== a) return; e.__orgA = null; e.__fly = false; const sh = e.parentNode; if (real) e.removeAttribute("data-vos-fly"); a.cancel(); e.style.removeProperty("transform-origin"); if (!real && orgTiles.get(e.dataset.id) !== e) e.remove(); if (!real && sh && ![...sh.children].some(x => x.__fly)) sh.removeAttribute("data-fly"); };
+    a.onfinish = end; setTimeout(end, FLOOR_MS + 400); return a;
+  }
+  function orgTo(i) { const p = orgUi?.querySelector(`.vos-org-pg[data-p="${i}"]`); if (!p || !orgGeo) return null; const o = orgAt(p), s = stackRect(), g = orgGeo; return { k: g.K, x: X => o.x + g.OX + (X - s.left) * g.K, y: Y => o.y + g.OY + (Y - s.top) * g.K }; }   // a point of the desktop -> where page i shows it
+  function orgFrom(ids, i) { const tiles = new Map(ids.map(id => [id, orgTiles.get(id)])); for (const t of tiles.values()) if (t) t.__fly = true; return { i, at: orgTo(i), tiles }; }
+  const orgBox = r => ({ cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
+  function orgParts(id) { const el = targetOf(pageOf(id)); return el ? splitEls(id, el) : []; }
+  const orgSeen = e => { const c = getComputedStyle(e); return e.offsetWidth > 0 && c.visibility !== "hidden" && c.display !== "none"; };
+  function orgFlyIn(ids, from) {                      // out of page `from.i`, to their places on the desktop (already drawn there)
+    const b = browserEl(); if (!from?.at || calm.matches || mission || !b?.hasAttribute("data-ft-desktop")) { for (const t of from?.tiles.values() || []) if (t && orgTiles.get(t.dataset.id) !== t) t.remove(); return; }
+    const go = [];                                   // 1.0.547 perf: every place read first, then all of them start
+    for (const id of ids) {
+      for (const e of orgParts(id)) { if (!orgSeen(e)) continue; const r = e.getBoundingClientRect(), c = orgBox(r), p = from.at;
+        go.push(() => orgFly(e, [{ translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1, offset: .55 }, { translate: "0px 0px", scale: 1, opacity: 1 }])); }
+      const f = frames.get(id); if (f) go.push(() => offWhenDone(f.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLOOR_MS })));
+      const t = from.tiles.get(id); if (t?.isConnected) go.push(orgTileFly(t, true));
+    }
+    for (const f of go) f?.();
+  }
+  function orgTileFly(t, out) {                       // a page's picture: from (or to) the window's real place
+    const g = orgGeo, s = stackRect(), p = t.closest(".vos-org-pg"); if (!g || !p) return null; const o = orgAt(p), cx = t.offsetLeft + t.offsetWidth / 2, cy = t.offsetTop + t.offsetHeight / 2;
+    const big = { translate: `${(s.left + cx - (o.x + g.OX + cx * g.K)) / g.K}px ${(s.top + cy - (o.y + g.OY + cy * g.K)) / g.K}px`, scale: 1 / g.K }, small = { translate: "0px 0px", scale: 1 };
+    return () => orgFly(t, out ? [{ ...small, opacity: 1 }, { opacity: 1, offset: .2 }, { opacity: 0, offset: .55 }, { ...big, opacity: 0 }] : [{ ...big, opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1, offset: .8 }, { ...small, opacity: 1 }]);
+  }
+  function orgFlyOut(ids, was, i) {                   // from where they were (was: part -> its box) into page i (already drawn in it)
+    const p = orgTo(i); if (!p || calm.matches || mission) return; const go = [];
+    for (const id of ids) {
+      for (const e of orgParts(id)) { const q = was.get(e); if (!q) continue; const r = e.getBoundingClientRect(); if (!r.width) continue; const c = orgBox(r), a = orgBox(q);
+        go.push(() => orgFly(e, [{ translate: `${a.cx - c.cx}px ${a.cy - c.cy}px`, scale: q.width / r.width, opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0, offset: .8 }, { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, opacity: 0 }])); }
+      const t = orgTiles.get(id); if (t) go.push(orgTileFly(t, false));
+    }
+    for (const f of go) f?.();
+  }
+  function orgLeave(ids) {                            // (before they go) where each part is, and the window's place, for its picture
+    const was = new Map(), ss = stackRect();
+    for (const id of ids) { const r = pxRect(id, ss); pageLook.set(id, { x: r.x / ss.width, y: r.y / ss.height, w: r.w / ss.width, h: r.h / ss.height }); for (const e of orgParts(id)) if (orgSeen(e)) was.set(e, e.getBoundingClientRect()); for (const m of orgApps(id)) picAt.delete(Number(m)); }
+    return was;
+  }
+  function orgSwap(i) {                               // page i <-> the desktop
+    const k = deskKey(), s = slotsFor(k); if (floorsOn === false || i < 1 || i > pageCount(k)) return;
+    orgPeek(1300); setFloor(s[i]);
+  }
+  function orgPeek(ms) { if (!orgUi) return; floorPeek = true; floorHide(); if (orgUi.matches(":hover")) clearTimeout(peekT); else floorPeekEnd(ms); }
+
+  /* ---- the bar itself ---- */
+  function orgMake(b) {
+    const u = orgUi = document.createElement("div"); u.className = "vos-org vos-vars"; u.setAttribute("data-hide", "");
+    u.innerHTML = `<div class="vos-org-list"><div class="vos-org-pgs"><div class="vos-org-new"></div></div></div><div class="vos-org-rz"></div>`;
+    b.appendChild(u); u.__key = ""; u.__pgs = u.querySelector(".vos-org-pgs"); u.__pgs.remove();
+    u.addEventListener("click", ev => {
+      const p = ev.target.closest(".vos-org-pg"); if (Date.now() - floorDropAt < 350) return;
+      if (p) { ev.stopPropagation(); orgSwap(+p.dataset.p); }
+    });
+    u.addEventListener("keydown", ev => { const p = ev.target.closest?.(".vos-org-pg"); if (p && ev.target === p && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); orgSwap(+p.dataset.p); } });
+    u.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); orgMenu(ev.clientX, ev.clientY, ev.target.closest(".vos-org-wg"), ev.target.closest(".vos-org-pg")); });
+    u.addEventListener("pointerleave", () => floorPeekEnd(500));
+    u.addEventListener("pointerenter", () => { if (floorPeek) clearTimeout(peekT); });
+    u.addEventListener("wheel", ev => { const z = ev.target.closest(".vos-org-list"); if (z && orgRow() && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { z.scrollLeft += ev.deltaY; ev.preventDefault(); } ev.stopPropagation(); }, { passive: false });
+    u.addEventListener("focusout", () => setTimeout(floorHide, 200));
+    u.addEventListener("pointerdown", ev => {
+      ev.stopPropagation(); const t = ev.target;
+      if (ev.button !== 0 || (t.tagName === "TEXTAREA" && t === document.activeElement)) return;
+      if (t.closest(".vos-org-rz")) return orgResize(ev);
+      const w = t.closest(".vos-org-win"); if (w && floating.has(w.dataset.id)) return orgTileGrab(ev, w);
+      const g = t.closest(".vos-org-wg"); if (g && orgList().childElementCount > 1) return orgWgGrab(ev, g);   // (alone, the pages move the whole bar)
+      orgMove(ev);
+    });
+    u.querySelector(".vos-org-rz").addEventListener("dblclick", () => orgSet({ w: ORG_W }));
+    orgWidgets();
+  }
+  function orgTrack(ev, start, step, end) {           // a drag: from its first 5 pixels to the pointer's release
+    const x0 = ev.clientX, y0 = ev.clientY, pid = ev.pointerId; let on = false;
+    const mv = e => { if (e.pointerId !== pid) return; if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; on = true; start(e); } step(e, e.clientX - x0, e.clientY - y0); };
+    const up = e => { if (e.pointerId !== pid) return; for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) removeEventListener(n, f, true);
+      if (on) { floorDropAt = Date.now(); end(e, e.type === "pointerup"); } };
+    for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) addEventListener(n, f, true);
+  }
+  /* dragged: it lies down at the bottom center, or snaps to the left or right edge - top, middle or bottom */
+  function orgMove(ev) {
+    const u = orgUi; let a;
+    orgTrack(ev, () => { closeWsMenu(); u.setAttribute("data-moving", ""); }, (e, dx, dy) => { u.style.setProperty("translate", `${dx}px ${dy}px`); }, (e, ok) => {
+      a = u.getBoundingClientRect(); const q = orgArea(), cx = ((orgRow() ? e.clientX : a.left + a.width / 2) - q.l) / q.w,   // (lying down it is wide: where the pointer lets go)
+        cy = (a.top + a.height / 2 - q.t) / q.h, py = (e.clientY - q.t) / q.h, mid = cx > 1 / 3 && cx < 2 / 3 && (cy > 2 / 3 || py > .82 ? "c-b" : cy < 1 / 3 || py < .18 ? "c-t" : "");
+      u.style.removeProperty("translate");
+      if (ok) orgSet({ pos: mid ? mid : (cx < .5 ? "l" : "r") + "-" + (cy < 1 / 3 ? "t" : cy > 2 / 3 ? "b" : "c") });
+      orgFit(); const z = { x: u.offsetLeft, y: u.offsetTop }; u.removeAttribute("data-moving");
+      u.animate([{ translate: `${a.left - z.x}px ${a.top - z.y}px` }, { translate: "0px 0px" }], { duration: 320, easing: "cubic-bezier(.2,.9,.25,1)" });
+      setTimeout(floorHide, 340);
+    });
+  }
+  function orgResize(ev) {
+    ev.preventDefault(); const u = orgUi, w0 = orgGeo?.w || org.w, k = org.pos[0] === "r" ? -1 : 1; closeWsMenu();
+    orgTrack(ev, () => u.setAttribute("data-sizing", ""), (e, dx, dy) => { org.w = Math.round(Math.max(84, Math.min(360, orgRow() ? w0 - dy * 2 * (orgTop() ? -1 : 1) : w0 + dx * k))); orgFit(); },
+      () => { u.removeAttribute("data-sizing"); orgSet({ w: org.w }); });
+  }
+  /* A PAGE'S WINDOW, DRAGGED: it grows back to its size in your hand. Let go on the desktop: it is there. On another page: in it */
+  function orgTileGrab(ev, t) {
+    const id = t.dataset.id, ss = stackRect(), r = orgRect(id, ss), q = t.getBoundingClientRect(), fx = (ev.clientX - q.left) / q.width, fy = Math.min((ev.clientY - q.top) / q.height, 1), K = orgGeo?.K || .12; let g, over = null;
+    const mem = orgApps(id);
+    const mark = p => { if (p === over) return; over?.removeAttribute("data-drop"); over = p; over?.setAttribute("data-drop", ""); g?.style.setProperty("scale", String(p ? K * 1.15 : 1)); };
+    orgTrack(ev, () => {
+      closeWsMenu(); floorPeek = true; clearTimeout(peekT); orgDragOn();
+      g = t.cloneNode(true); g.className = "vos-org-win vos-org-ghost vos-vars"; Object.assign(g.style, { left: "0px", top: "0px", width: r.w + "px", height: r.h + "px", transformOrigin: `${fx * r.w}px ${fy * r.h}px`, scale: String(K), opacity: "", zIndex: "" });
+      browserEl().appendChild(g); t.style.opacity = "0"; void g.offsetWidth; g.style.scale = "1";
+      for (const pn of g.querySelectorAll(".vos-org-pane")) { const cap = vivaldi?.thumbnails?.captureTab; if (!cap) break; const w = Math.min(1600, Math.round(pn.offsetWidth * 1.5)), h = Math.round(w * pn.offsetHeight / Math.max(1, pn.offsetWidth));   // (sharp, at its real size)
+        const done = d => { void chrome.runtime.lastError; const u = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; if (u && g?.isConnected) pn.style.setProperty("background-image", `url("${u}")`, "important"); }; try { const p = cap.call(vivaldi.thumbnails, Number(pn.dataset.tab), { encodeFormat: "jpg", encodeQuality: 80, fullPage: false, width: w, height: h }, done); p?.then?.(done, () => {}); } catch (e) {} }
+    }, e => { g.style.setProperty("translate", `${e.clientX - fx * r.w}px ${e.clientY - fy * r.h}px`); mark(orgHit(e.clientX, e.clientY)); },
+    (e, ok) => {
+      const p = over, own = t.closest(".vos-org-pg"), on = floorOverUi(e.clientX, e.clientY); mark(null); if (!p || p.dataset.p) orgDragOff();
+      const off = ms => { const x = g; setTimeout(() => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" }).onfinish = () => x.remove(), ms); };
+      if (!ok || (!p && on) || p === own || !floating.has(id)) { t.style.opacity = ""; off(0); orgFit(); return floorPeekEnd(700); }
+      if (p) { const i = p.dataset.p ? +p.dataset.p : pageAdd(); orgUi?.removeAttribute("data-drag"); t.style.opacity = ""; if (i) toFloor(id, slotsFor(deskOfW(id))[i]); render(); off(0); return floorPeekEnd(900); }
+      if (awayWs(id)) pageBring(0, id);
+      pageLook.delete(id); const s2 = stackRect(), cur = curFloor();
+      setPx(id, clampRect({ x: e.clientX - fx * r.w - s2.left, y: e.clientY - fy * r.h - s2.top, w: r.w, h: r.h })); if (cur) floorOf.set(id, cur); else floorOf.delete(id);
+      raise(id); persist(id); render(); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); setTimeout(markPills, 80); off(90); floorPeekEnd(700);
+    });
+  }
+  const orgDragOn = () => orgGlide(() => { orgUi.setAttribute("data-drag", ""); orgFit(); });   // (room for a new page)
+  const orgDragOff = () => { if (orgUi?.hasAttribute("data-drag")) orgGlide(() => { orgUi.removeAttribute("data-drag"); orgFit(); }); };
+  function orgHit(x, y) {                             // the page (or the new page's place) under a point
+    if (!orgUi || orgUi.hasAttribute("data-hide")) return null; const z = orgList().getBoundingClientRect(); if (orgUi.hasAttribute("data-scroll") && (x < z.left || x > z.right || y < z.top || y > z.bottom)) return null;   // (scrolled out of sight)
+    for (const e of orgUi.querySelectorAll(".vos-org-pg, .vos-org-new")) { const r = e.getBoundingClientRect(); if (r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return e; }
+    return null;
+  }
+
+  /* ---- it hides when a window comes over it (Floating): nothing is left at the edge; the pointer there brings it back ---- */
+  var floorEdge = null, floorPeek = false, peekT = 0;
+  function floorPeekEnd(ms) { if (orgUi && !liveMove && !orgUi.querySelector(".vos-org-win[style*='opacity: 0']")) orgDragOff(); if (!floorPeek) return; clearTimeout(peekT); peekT = setTimeout(() => { if (orgUi?.matches(":hover")) return; floorPeek = false; orgFit(); floorHide(); }, ms); }
+  function floorHideLive() { const t = performance.now(); if (t - (floorHideLive.at || 0) < 70) return; floorHideLive.at = t; floorHide(); }   // (a window moving: the bar comes back as it uncovers it)
+  const orgBusy = () => orgUi.hasAttribute("data-moving") || orgUi.hasAttribute("data-sizing") || orgUi.hasAttribute("data-wgdrag") || orgUi.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" || !!wsMenuEl?.__org || !!document.querySelector("#browser > .vos-chatwin[data-from]:not([data-min])");   // (a chat out of its widget: the bar stays with it)
+  function floorHide() {
+    const b = browserEl(), u = orgUi;
+    if (!u || !b) { floorEdge?.remove(); floorEdge = null; return; }
+    // a full-screen app (or a window in full view): the bar is away, and comes over it from its edge. (Sticky has its own strip: only a window in full view covers it)
+    const st = orgSticky(), home = b.hasAttribute("data-ft-home"), cov = !home && !!cover && !coverBeside() && !offFloor(cover), full = cov || (!st && !b.hasAttribute("data-ft-desktop") && !home);
+    const R = { l: u.offsetLeft - 6, t: u.offsetTop - 6, r: u.offsetLeft + u.offsetWidth + 6, b: u.offsetTop + u.offsetHeight + 6 };
+    let over = full;
+    if (!over && !st && !home) for (const id of floating) {
+      if (minimized.has(id) || awayWs(id) || offFloor(id) || liveMove?.id === id) continue;   // (the window in your hand never hides it: it may be on its way to a page)
+      const e = targetOf(pageOf(id)); if (!e) continue;
+      const r = e.__orgA ? orgRest(id) : e.getBoundingClientRect();   // (still flying: where it lands)
+      if (r.width && r.left < R.r && r.right > R.l && r.top < R.b && r.bottom > R.t) { over = true; break; }
+    }
+    if (full !== u.hasAttribute("data-full")) u.toggleAttribute("data-full", full);
+    const away = over || (!st && home && org.hide !== false), hide = away && !floorPeek && !orgBusy();   // (on the Launchpad desktop it stays away, the edge brings it. On the others it shows unless a window is over it)
+    if (hide !== u.hasAttribute("data-hide")) u.toggleAttribute("data-hide", hide);
+    if ((over && !st) !== u.hasAttribute("data-over")) u.toggleAttribute("data-over", over && !st);   // (over a window: the glass is darker, its letters stay readable)
+    if (away && !floorEdge) {
+      floorEdge = document.createElement("div"); floorEdge.className = "vos-org-edge"; floorEdge.dataset.pos = org.pos; floorEdge.style.setProperty("--at", (orgGeo?.a.t || 0) + "px");
+      floorEdge.addEventListener("pointerenter", () => { clearTimeout(peekT); if (!floorPeek) peekT = setTimeout(() => { floorPeek = true; floorHide(); }, 180); });   // held there a moment
+      floorEdge.addEventListener("pointerleave", () => { clearTimeout(peekT); floorPeekEnd(900); });
+      b.appendChild(floorEdge);
+    } else if (!away && floorEdge) { floorEdge.remove(); floorEdge = null; floorPeek = false; }
+    if (floorEdge) floorEdge.toggleAttribute("data-full", full);
+    orgTick();
+  }
+  function orgRest(id) { const s = stackRect(), r = pxRect(id, s); return new DOMRect(s.left + r.x, s.top + r.y, r.w, r.h); }
+  /* A WINDOW DRAGGED ONTO A PAGE: let go, it shrinks into it - you stay here. Held there a moment: that page comes to the
+     desktop, the window still in your hand. While you drag, there is room for a new page (up to 3) */
+  const FLOOR_HOLD = 1200;
+  var floorDrag = null, floorHeld = null, floorDropAt = 0;
+  function floorOverUi(x, y) { if (!orgUi || floorsOn === false || orgUi.hasAttribute("data-hide")) return false; const r = orgUi.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
+  function floorLand(id, el, home) {                  // opened by holding, let go on the bar: it glides to its place there
+    floorHeld = null; floorDropAt = Date.now(); orgDragOff();
+    flip([...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean), () => { if (home) setPx(id, home); persist(id); render(); });
+    floorPeekEnd(400);
+  }
+  function floorDragOver(id, x, y) {
+    floorDragOver.x = x; floorDragOver.y = y;
+    if (!orgUi || floorsOn === false || pip.includes(id)) return;
+    clearTimeout(peekT); if (!orgUi.hasAttribute("data-hide")) floorPeek = true;   // (shown while you drag: it does not leave under your hand)
+    if (!orgUi.hasAttribute("data-drag")) { orgDragOn(); }
+    const q = orgArea(), near = orgRow() ? (orgTop() ? y < q.t + 70 : y > q.b - 70) && x > q.l + q.w * .2 && x < q.r - q.w * .2 : org.pos[0] === "r" ? x > q.r - 70 : x < q.l + 70;
+    if (near && orgUi.hasAttribute("data-hide") && !floorPeek) { floorPeek = true; floorHide(); setTimeout(() => { if (liveMove?.id === id) floorDragOver(id, floorDragOver.x, floorDragOver.y); }, 300); }   // (near its edge while dragging: it shows)
+    const hit = orgHit(x, y); if ((floorDrag?.bt || null) === hit) return;
+    floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag?.t);
+    floorDrag = hit ? { bt: hit, at: Date.now(), hold: false } : null;
+    if (!hit) return;
+    hit.setAttribute("data-drop", ""); const fd = floorDrag, i = +hit.dataset.p; if (!i) return;
+    fd.t = setTimeout(() => { if (floorDrag !== fd) return;
+      const n = slotsFor(deskKey())[i]; fd.hold = true; hit.setAttribute("data-hold", "");
+      if (bento.on || bentoOn[deskKey() + (n ? "|f" + n : "")]) return;   // (Bento there: it opens as you let go - the window takes its place in it)
+      floorHeld = id; floorPeek = true;
+      toFloor(id, n); setFloor(n, { keepActive: true, held: id }); raise(id); render();
+      floorDrag = null; setTimeout(() => { hit.removeAttribute("data-drop"); hit.removeAttribute("data-hold"); }, 220); }, FLOOR_HOLD);
+  }
+  function pageSend(id, i) {                          // a window of the desktop to page i (or, 0, one in a page to the desktop)
+    const k = deskKey(), from = slotOf(floorOf.get(id) || 0); if (i > pageCount(k)) i = pageAdd(k); if (from === i) return;
+    if (from && i) return toFloor(id, slotsFor(k)[i]);
+    orgPeek(1300); render();
+    if (i) { const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }
+    else { const f = orgFrom([id], from); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[0]); raise(id); render(); orgFlyIn([id], f); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id, { late: FLOOR_MS + 40 }); }
+  }
+  function floorDropOn(id, el, home, slot) {   // (slot: its place in Bento, as its page shows it)
+                   // home: where it was picked up - it goes back there, in its page
+    const fd = floorDrag; floorDrag = null; floorHeld = null;
+    if (!fd) return false;
+    floorDropAt = Date.now(); clearTimeout(fd.t); fd.bt.removeAttribute("data-drop"); fd.bt.removeAttribute("data-hold");
+    const i = +fd.bt.dataset.p || pageAdd(); orgUi.removeAttribute("data-drag"); if (!i) return false;
+    const n = slotsFor(deskKey())[i], was = orgLeave([id]);
+    if (fd.hold) { toFloor(id, n); if (home) setPx(id, home); persist(id); setFloor(n, { keepActive: true, held: id }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); }
+    else {
+      if (home && floating.has(id)) { setPx(id, home); const ss = stackRect(); pageLook.set(id, { x: home.x / ss.width, y: home.y / ss.height, w: home.w / ss.width, h: home.h / ss.height }); }
+      if (slot) { const ss = stackRect(); pageLook.set(id, { x: slot.x / ss.width, y: slot.y / ss.height, w: slot.w / ss.width, h: slot.h / ss.height }); }
+      stillFor(FLOOR_MS + 40); toFloor(id, n); render(); orgFlyOut([id], was, i);
+      const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 }); else unfocusPage();
+    }
+    floorDropAt = Date.now(); floorPeek = true; floorPeekEnd(900); setTimeout(floorHide, 400);
+    return true;
+  }
+
+  /* ---- WIDGETS: the desktop's own (launchpad.js, vosWidgets): the same clocks, calendar, timer and notes in both places.
+     The PAGES are one of them: it is always there, and moves among the others like any widget ---- */
+  const orgKit = () => window.vosWidgets || null;
+  const orgList = () => orgUi?.querySelector(".vos-org-list");
+  function orgNorm() {                                // one Pages widget, always; what 1.0.545 saved, as it is now
+    const was = (Array.isArray(org.W) ? org.W : []).filter(w => w && w.k), out = [], old = { clock: "clock-dig", analog: "clock-sq" }, pg = was.find(w => w.k === "pages") || { u: "pages", k: "pages" };
+    for (const w of was) { if (w.k === "pages" && w !== pg) continue; if (old[w.k]) w.k = old[w.k]; if (!w.u) w.u = Math.random().toString(36).slice(2, 9); out.push(w); }
+    if (!out.includes(pg)) { const L = orgRow() ? out.filter(w => w.L) : []; out.splice(0, out.length, ...L, pg, ...out.filter(w => !L.includes(w))); }
+    for (const w of out) delete w.L;
+    org.W = out;
+  }
+  function orgGlide(fn) {                             // something in the bar changes: the widgets glide to their new places
+    const u = orgUi, z = orgList(); if (!u || !z || calm.matches || u.hasAttribute("data-hide")) return fn();
+    const old = new Map([...z.children].map(e => [e, e.getBoundingClientRect()])), a = u.getBoundingClientRect(); fn();
+    const b = u.getBoundingClientRect(), o = { duration: 240, easing: "cubic-bezier(.2,.9,.3,1)" };
+    for (const [e, p] of old) { if (!e.isConnected) continue; const q = e.getBoundingClientRect(), dx = p.left - q.left, dy = p.top - q.top; if (Math.abs(dx) + Math.abs(dy) > 1) e.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], o); }
+    if ((b.height > a.height + 2 || b.width > a.width + 2)) u.animate([{ clipPath: `inset(${Math.max(0, a.top - b.top)}px ${Math.max(0, b.right - a.right)}px ${Math.max(0, b.bottom - a.bottom)}px ${Math.max(0, a.left - b.left)}px round ${orgGeo?.ro || 20}px)` }, { clipPath: `inset(0px round ${orgSticky() ? 0 : orgGeo?.ro || 20}px)` }], o);   // (the glass grows; it does not jump)
+  }
+  const orgRefit = () => { if (orgUi) orgUi.__key = ""; orgFit(); setTimeout(floorHide, 60); };
+  function orgAddWg(k, after) {                       // (after: beside that one, 1.0.548)
+    if (k === "pages" || !orgKit()?.kinds[k]) return; const w = { u: Date.now().toString(36) + Math.floor(Math.random() * 1e4), k };
+    if (k === "note") w.c = org.W.filter(x => x.k === "note").length % 4;
+    const at = after ? org.W.findIndex(x => x.u === after) + 1 : 0;
+    orgGlide(() => { if (at) org.W.splice(at, 0, w); else org.W.push(w); orgSave(); orgWidgets(); orgRefit(); }); orgPeek(1500);
+    const e = orgUi?.querySelector(`.vos-org-wg[data-u="${w.u}"]`); if (!e) return; e.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!calm.matches) e.animate([{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    if (k === "note") e.querySelector("textarea")?.focus({ preventScroll: true });
+  }
+  function orgRmWg(w) {                               // (a note's text stays in Vivaldi Notes)
+    if (!w || w.k === "pages") return; const e = orgUi?.querySelector(`.vos-org-wg[data-u="${w.u}"]`);
+    const go = () => orgGlide(() => { org.W = org.W.filter(x => x.u !== w.u); orgSave(); orgWidgets(); orgRefit(); });
+    if (!e || calm.matches || orgUi.hasAttribute("data-hide")) return go();
+    e.style.pointerEvents = "none"; const a = e.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .9 }], { duration: 130, easing: "ease-in", fill: "forwards" }); let done = false; const end = () => { if (done) return; done = true; go(); }; a.onfinish = end; setTimeout(end, 260);
+  }
+  function orgWidgets() {
+    const u = orgUi, z = orgList(); if (!z) return; orgNorm(); const kit = orgKit();
+    if (!kit && org.W.length > 1) { clearTimeout(orgWidgets.t); orgWidgets.t = setTimeout(() => { orgWidgets(); orgRefit(); }, 300); }   // (the desktop's widgets are still loading)
+    const show = org.W.filter(w => w.k === "pages" || kit?.kinds[w.k]), old = new Map([...z.children].map(e => [e.dataset.u, e]));
+    for (const [k, e] of old) if (!show.some(w => w.u === k && w.k === e.dataset.k && (w.f || "") === (e.__f || ""))) { kit?.out(e); e.remove(); old.delete(k); }
+    let at = z.firstChild;
+    for (const w of show) {
+      let e = old.get(w.u);
+      if (!e) { e = document.createElement("div"); e.className = "vos-org-wg"; e.dataset.u = w.u; e.dataset.k = w.k; e.__w = w; e.__f = w.f || "";
+        if (w.k === "pages") e.appendChild(u.__pgs); else { e.classList.add("lp-w-s"); const x = e; e.appendChild(kit.make(w, { get: () => x.__w, saved: orgSave, size: w.k === "cal" || w.k === "clockcal" ? "m" : "s" }));
+          if (w.k === "note") x.firstChild.__more = () => orgAddWg("note", x.__w.u);
+          x.firstChild.__retype = f => { const q = x.__w; if (q.k === "clockcal") q.f = f; else q.k = "clock-" + f; orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); }; } }
+      e.__w = w; if (e !== at) z.insertBefore(e, at); else at = at.nextSibling;
+    }
+    orgDraw(); orgTick(); { const b = browserEl(); if (b) orgAi(b); }
+  }
+  function orgDraw() { const kit = orgKit(); if (kit && orgUi) for (const c of orgUi.querySelectorAll(".vos-org-list > .vos-org-wg > .lp-wcard")) kit.draw(c); }   // (only what changed is written)
+  function orgTick() {                                // clocks and a running timer: each second, while the bar is seen. Else the shared beat is enough
+    const live = !!orgUi && !orgUi.hasAttribute("data-hide") && !document.hidden && !lpOn() && org.W.some(w => /^clock(cal|-num|-pill|-sq)$/.test(w.k) || (w.k === "timer" && ["run", "over"].includes(window.vosOrgTimer?.get().state)));
+    if (live === !!orgTick.on) return; orgTick.on = live; const kit = orgKit(); if (live && kit) { kit.sync(orgUi); orgDraw(); } kit?.live(live);
+  }
+  window.vosOrgTimeUp = () => { if (floorsOn === false || !orgUi || !org.W.some(w => w.k === "timer")) return false; orgPeek(8000); return true; };   // (its timer is done: it shows itself)
+  window.vosOrgBeat = () => { orgTick(); if (orgTick.on) orgDraw(); };
+  (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (orgUi && org.W.length > 1 && !document.hidden) { orgTick(); if (!orgUi.hasAttribute("data-hide")) orgDraw(); } });
+  function orgWgGrab(ev, e) {                         // a widget dragged (the pages too): the others make room
+    const u = orgUi, z = orgList(), w = e.__w, x0 = ev.clientX, y0 = ev.clientY; let g, at = null, auto = 0;
+    const place = v => {
+      const F = orgRow(), two = u.dataset.size === "wide", r = z.getBoundingClientRect(), edge = F ? (v.clientX < r.left + 34 ? -1 : v.clientX > r.right - 34 ? 1 : 0) : (v.clientY < r.top + 34 ? -1 : v.clientY > r.bottom - 34 ? 1 : 0);
+      if (edge && u.hasAttribute("data-scroll")) z.scrollBy(F ? { left: edge * 9 } : { top: edge * 9 });
+      const before = o => { const s = { l: z.offsetLeft - z.scrollLeft + o.offsetLeft - (o.offsetParent === z ? 0 : z.offsetLeft), t: z.offsetTop - z.scrollTop + o.offsetTop - (o.offsetParent === z ? 0 : z.offsetTop), w: o.offsetWidth, h: o.offsetHeight }, b = { l: u.offsetLeft, t: u.offsetTop }, X = v.clientX - b.l, Y = v.clientY - b.t;   // (its place at rest, not mid-glide)
+        return F ? s.l + s.w / 2 < X : !two ? s.t + s.h / 2 < Y : s.t + s.h < Y || (s.t <= Y && (s.w > z.clientWidth * .7 ? s.t + s.h / 2 < Y : s.l + s.w / 2 < X)); };
+      const rest = [...z.children].filter(o => o !== e), n = rest.findIndex(o => !before(o)), ref = n < 0 ? null : rest[n]; if ((ref || null) === e.nextElementSibling) return;
+      orgGlide(() => { z.insertBefore(e, ref); orgRoomFor(orgGeo); });
     };
+    orgTrack(ev, () => {
+      closeWsMenu(); if (z.contains(document.activeElement)) document.activeElement.blur(); const q = e.getBoundingClientRect(), b = u.getBoundingClientRect(); u.setAttribute("data-wgdrag", "");
+      g = e.cloneNode(true); g.removeAttribute("data-u"); g.classList.add("vos-org-lift"); Object.assign(g.style, { width: q.width + "px", height: q.height + "px", left: q.left - b.left + "px", top: q.top - b.top + "px" });
+      u.appendChild(g); orgKit()?.freeze(e, g); e.setAttribute("data-hole", ""); if (!calm.matches) g.animate([{ scale: 1 }, { scale: 1.03 }], { duration: 140, easing: "ease-out" });
+    }, v => {
+      g.style.translate = `${v.clientX - x0}px ${v.clientY - y0}px`; at = v; if (!auto) auto = setInterval(() => place(at), 33);   // (30 times a second is enough; held at an end, the bar scrolls on)
+    }, v => {
+      clearInterval(auto); place(v); const ids = [...z.children].map(o => o.dataset.u); org.W.sort((p, q) => { const i = ids.indexOf(p.u), j = ids.indexOf(q.u); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); orgSave();
+      const a = g.getBoundingClientRect(); e.scrollIntoView({ block: "nearest", inline: "nearest" }); for (const x of e.getAnimations()) x.finish(); const b = e.getBoundingClientRect(), x = g, t = x.style.translate || "0px 0px", [tx, ty] = t.split(" ").map(parseFloat); u.removeAttribute("data-wgdrag");
+      const end = () => { if (!x.isConnected) return; orgKit()?.out(x); x.remove(); e.removeAttribute("data-hole"); }, an = x.animate([{ translate: t, scale: 1.03 }, { translate: `${tx + (b.left + b.width / 2) - (a.left + a.width / 2)}px ${(ty || 0) + (b.top + b.height / 2) - (a.top + a.height / 2)}px`, scale: 1 }], { duration: calm.matches ? 1 : 200, easing: "cubic-bezier(.2,.9,.3,1)", fill: "forwards" }); an.onfinish = end; setTimeout(end, 420); floorPeekEnd(900);
+    });
+  }
+  /* THE NOTES ARE VIVALDI'S: in a folder "Bento Notes" of its Notes panel - so Vivaldi Sync takes them to your other devices.
+     The note widgets (launchpad.js) show them, on the desktop and in the Organizer. cols: each note's colour, kept here */
+  const orgNotes = window.vosNotebook = { list: [], dir: null, trash: null, ok: false, cols: {},
+    call(f, ...a) { return new Promise(r => { try { const p = vivaldi.notes[f](...a, v => { const e = chrome.runtime.lastError; r(e ? null : v ?? null); }); if (p?.then) p.then(v => r(v ?? null), () => r(null)); } catch (e) { r(null); } setTimeout(() => r(null), 4000); }); },
+    async load(make) {
+      if (!this.got) { this.got = true; try { Object.assign(this.cols, JSON.parse(await vstore.get("vosNoteCols") || "{}")); } catch (e) {} }
+      const t = await this.call("getTree"); if (!t) return; const root = t[0], main = (root?.children || []).find(n => n.type === "main") || (root?.type === "main" ? root : null); this.trash = (root?.children || []).find(n => n.type === "trash")?.id || null; this.main = main?.id;
+      const dirs = []; (function walk(n) { for (const c of n?.children || []) if (c.type === "folder") { if (c.title === "Bento Notes") dirs.push(c); walk(c); } })(main || root);
+      this.dir = dirs[0]?.id || null;                  // (two devices may each have made one before they synced: both are shown)
+      if (!this.dir && make && main) this.dir = (await this.call("create", { type: "folder", title: "Bento Notes", parentId: main.id }))?.id || null;
+      const L = dirs.flatMap(d => d.children || []).filter(n => n.type === "note"); this.list = L.map(n => ({ id: String(n.id), content: n.content || "" })); this.ok = true;
+      /* 1.0.548: a note's colour goes with it to the other devices of the same Vivaldi account: marks nobody sees at the end of its
+         title (Vivaldi Sync carries a note's title and text; the colours were only kept here, under this device's own numbers) */
+      let diff = false; for (const n of L) { const id = String(n.id), c = /\u2063*$/.exec(n.title || "")[0].length - 1; if (c >= 0) { if (this.cols[id] !== c) { this.cols[id] = c; diff = true; } } else if (this.cols[id] != null) this.call("update", id, { title: this.title(n.content || "", this.cols[id]) }); }
+      if (diff) vstore.set("vosNoteCols", JSON.stringify(this.cols)); window.vosWidgets?.notes();
+    },
+    color(id, c) { if (!id) return null; if (c == null) return this.cols[id] ?? null; this.cols[id] = c; vstore.set("vosNoteCols", JSON.stringify(this.cols)); const n = this.list.find(x => x.id === id); if (n) this.call("update", id, { title: this.title(n.content, c) }); window.vosWidgets?.notes(); return c; },
+    title: (v, c) => (v.trim().split("\n")[0] || "Note").slice(0, 60) + (c == null ? "" : "\u2063".repeat(c + 1)),
+    async add(v = "") { await this.load(true); if (!this.dir) return null; const n = await this.call("create", { type: "note", parentId: this.dir, title: this.title(v), content: v }); if (!n) return null; await this.load(); return String(n.id); },
+    async put(id, v) { if (!this.ok) await this.load(); const n = id && this.list.find(x => x.id === id); if (!n) return this.add(v); n.content = v; return (await this.call("update", id, { content: v, title: this.title(v, this.cols[id]) })) ? id : null; },
+    async bin(id) { if (!this.trash) await this.load(); if (!this.trash) return false; const ok = await this.call("move", id, { parentId: this.trash }); await this.load(); return !!ok; },
+  };
+  try { let t = 0; for (const e of ["onCreated", "onChanged", "onRemoved", "onMoved", "onImportEnded"]) vivaldi.notes?.[e]?.addListener(() => { if (window.vosNotebook !== orgNotes || !document.querySelector(".lp-wk-note, .lp-wk-notes")) return; clearTimeout(t); t = setTimeout(() => orgNotes.load(), 300); }); } catch (e) {}
+
+  /* 1.0.551: where it sits, as a picture: a small screen, a bar at each place it can have. The blue one is where it is now */
+  function orgWhere(done) {
+    const s = document.createElement("div"); s.className = "vos-org-where"; s.setAttribute("role", "group"); s.setAttribute("aria-label", "Location");
+    for (const [l, p] of [["Left Top", "l-t"], ["Left Middle", "l-c"], ["Left Bottom", "l-b"], ["Top Center", "c-t"], ["Bottom Center", "c-b"], ["Right Top", "r-t"], ["Right Middle", "r-c"], ["Right Bottom", "r-b"]]) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.at = p; b.title = l; b.setAttribute("aria-label", l); b.setAttribute("aria-pressed", String(org.pos === p));
+      b.addEventListener("click", ev => { ev.stopPropagation(); done(); orgSet({ pos: p }); }); s.appendChild(b);
+    }
+    return s;
+  }
+
+  /* ---- its menu: all it can do. On a widget: that widget's first, the rest under Organizer ---- */
+  function orgMenu(x, y, wg, pg) {
+    closeWsMenu(); const m = document.createElement("div"), kit = orgKit(); m.className = "lp-menu vos-vars vos-ws-menu"; m.__org = true; if (!kit) return;
+    const sep = () => { if (m.lastChild && !m.lastChild.classList.contains("lp-menu-sep")) { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); } };
+    const n = pageCount(), w = wg?.__w, own = w && w.k !== "pages", i = +pg?.dataset.p, add = k => () => { orgAddWg(k); orgPeek(1500); }, set = o => () => orgSet(o), size = orgGeo?.size === "row" ? null : orgGeo?.size;
+    const all = [
+      ...(n < 3 ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
+      ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")], "-",
+        ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])].filter((q, j, A) => q !== "-" || j < A.length - 1)], "-",
+      ["Location", [orgWhere]],
+      ["Size", [["Small", 104, "thin"], ["Medium", ORG_W, "normal"], ["Large", 300, "wide"]].map(([l, v, z]) => [l, set({ w: v }), size ? size === z : Math.abs(org.w - v) < 40])], "-",
+      ["Floating", set({ mode: "float" }), !orgSticky()], ["Sticky", set({ mode: "sticky" }), orgSticky()], "-",
+      ["Pages Across Desktops", [["Shared Pages", set({ share: true }), orgShared()], ["Isolated Pages", set({ share: false }), !orgShared()]]],
+      ["Minimize Into", [["Tab Bar", set({ min: "tab" }), org.min === "tab"], ["Pages", set({ min: "page" }), org.min !== "tab"]]]];
+    const put = L => { for (const q of L) { if (q === "-") sep(); else if (Array.isArray(q[1])) kit.nested(m, q[0], q[1], closeWsMenu); else kit.item(m, q[0], q[1], closeWsMenu, q[2] ? "lp-menu-on" : ""); } };
+    if (own) { kit.items(m, wg.querySelector(".lp-wcard"), closeWsMenu); sep(); kit.item(m, "Remove Widget", () => orgRmWg(w), closeWsMenu); sep(); kit.nested(m, "Organizer", all, closeWsMenu); }
+    else { if (i) { kit.item(m, "Swap with Desktop", () => orgSwap(i), closeWsMenu); if (n > 1) kit.item(m, "Remove Page", () => pageRemove(i), closeWsMenu); sep(); } put(all); }
+    m.addEventListener("pointerdown", ev => ev.stopPropagation()); m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
+    (browserEl() || document.body).appendChild(m);
+    m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px"; wsMenuEl = m; orgUi?.setAttribute("data-menu", "");
+    const out = ev => { if (ev.type === "blur" && ev.target !== window) return;   // 1.0.551: (a button elsewhere losing the keyboard, not the window: it closed the menu before a click in it arrived)
+      if (m.isConnected && (ev.type === "keydown" ? ev.key !== "Escape" : ev.target instanceof Node && m.contains(ev.target))) return; for (const t of ["pointerdown", "keydown", "blur"]) removeEventListener(t, out, true); if (wsMenuEl === m) { if (ev.type === "keydown") { ev.preventDefault(); ev.stopPropagation(); } closeWsMenu(); } orgUi?.removeAttribute("data-menu"); floorPeekEnd(600); setTimeout(floorHide, 60); };
+    setTimeout(() => { for (const t of ["pointerdown", "keydown", "blur"]) addEventListener(t, out, true); });
   }
   /* (beta) A SPLIT'S PANES move as one window: each scales about the split's own centre (not its own) */
   function splitEls(id, el) { const vs = vSplit(id), out = [el]; if (vs) for (const p of vs.pages) if (p !== el) out.push(p); const sh = vs && vsShells.get(id); if (sh) out.push(sh); return out.filter(Boolean); }
@@ -4957,242 +5273,20 @@ window.vosBeat = window.vosBeat || (() => {
       const v = `${Math.round((cx - r.left) / k)}px ${Math.round((cy - r.top) / kh)}px`;
       if (e.style.getPropertyValue("--vos-fo") !== v) e.style.setProperty("--vos-fo", v); });
   }
-  /* THE DIM: the whole view at once - the wallpaper and every window below, as one picture (no window is see-through). One
-     layer under each floor (1, 2, 3): deeper floors lie under more of them. Only opacity changes */
-  var dims = null;
-  const FLOOR_DIM = [0, 0.58, 0.45, 0.5];             // (css: the same numbers - .vos-floor-dim[data-i]; floor 3 has its blur too)
-  /* 1.0.538: each layer is the WALLPAPER ITSELF, see-through, lying exactly over the one behind: the windows under it look
-     see-through, all of them as one, and the wallpaper hardly changes (before: a black layer - too dark) */
-  function dimFill(e, n, anim) {                      // n: the floor you are on (how far the picture has stepped back)
-    const b = browserEl(), hr = stack()?.getBoundingClientRect(); if (!b || !hr) return;
-    const key = b.className + "|" + (b.getAttribute("style") || "") + "|" + (document.documentElement.getAttribute("style") || "") + "|" + innerWidth + "x" + innerHeight + "|" + hr.left + "," + hr.top;
-    if (e.__key !== key) {
-      let inn = floorWallMake(b); if (inn === undefined) return;   // (the picture's size is being read: drawn again then)
-      if (!inn) { inn = document.createElement("div"); inn.className = "vos-fw-in"; inn.setAttribute("data-plain", ""); }   // (a colour, or a picture that does not step back)
-      Object.assign(inn.style, { left: -hr.left + "px", top: -hr.top + "px", width: innerWidth + "px", height: innerHeight + "px", scale: String(e.__from ?? FW_SCALE[e.__at ?? n]) });
-      e.__from = undefined; e.replaceChildren(inn); e.__key = key; e.__at ??= n; if (anim) void inn.offsetWidth;
-    }
-    if (e.__at !== n) { e.__at = n; e.firstChild.style.scale = String(FW_SCALE[n]); }
-  }
-  const floorLight = (f, cur) => { let k = 1; for (let i = f + 1; i <= cur; i++) k *= 1 - FLOOR_DIM[i]; return k; };   // how bright floor f's windows are, seen from floor cur
-  /* THE WALLPAPER STEPS BACK TOO, a little less than the windows (it is farther away). The desktop's own is never touched:
-     this is a copy over it, only above G. Smaller, it needs more picture than the screen: first what the screen cuts off of
-     it, then the picture mirrored at its edges - so there is never an end to see */
-  const FW_SCALE = [1, 0.94, 0.88, 0.83], FW_M = 0.115;   // FW_M: how much past each edge of the screen it can show (a little over (1 / .83 - 1) / 2)
-  var floorWall = null;
-  const wallSizes = new Map();                        // picture -> its own size
-  function floorWallMake(b) {                         // the picture and its mirrored edges, as big as the screen (laid out as the real one)
-    const cs = getComputedStyle(b), v = k => cs.getPropertyValue("--browserBackground" + k).trim(), url = /url\((['"]?)(.*?)\1\)/.exec(v("Image"))?.[2];
-    if (!url) return null;                             // a plain colour: nothing to see step back
-    const W = innerWidth, H = innerHeight, size = v("Size") || "auto", pos = v("Position") || "center", inn = document.createElement("div"); inn.className = "vos-fw-in";
-    const add = (x, y, w, h, bx, by, bw, bh, fx, fy) => { const e = document.createElement("i");
-      e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:${bx}px ${by}px;background-size:${bw}px ${bh}px;` + (fx || fy ? `transform:scale(${fx ? -1 : 1},${fy ? -1 : 1});` : ""); inn.appendChild(e); };
-    let iw = W, ih = H, ix = 0, iy = 0;
-    if (size === "cover" || size === "auto" || size === "contain" || /repeat/.test(v("Repeat").replace(/no-repeat/g, ""))) {
-      const n = wallSizes.get(url);
-      if (!n) { const i = new Image(); i.onload = () => { wallSizes.set(url, [i.naturalWidth, i.naturalHeight]); if (floorWall) floorWall.key = ""; for (const d of dims || []) d.__key = ""; queueRender(); }; i.onerror = () => wallSizes.set(url, [0, 0]); i.src = url; return undefined; }
-      if (!n[0] || size !== "cover") return null;      // (tiled, centred or fitted: it has no edges to hide, or bars of its own)
-      const k = Math.max(W / n[0], H / n[1]), at = (t, free, i) => /%$/.test(t) ? free * parseFloat(t) / 100 : /px$/.test(t) ? parseFloat(t) : /left|top/.test(t) ? 0 : /right|bottom/.test(t) ? free : free / 2;
-      iw = n[0] * k; ih = n[1] * k; let p = pos.split(/\s+/); if (p.length < 2) p = /top|bottom/.test(p[0]) ? ["center", p[0]] : [p[0], "center"]; if (/top|bottom/.test(p[0]) || /left|right/.test(p[1])) p.reverse();
-      ix = at(p[0], W - iw); iy = at(p[1], H - ih);
-    }
-    const mx = Math.ceil(W * FW_M), my = Math.ceil(H * FW_M), S = 1;   // S: the pieces overlap by a pixel (no hairline between them)
-    const gl = Math.max(0, Math.ceil(ix + mx)), gr = Math.max(0, Math.ceil(W + mx - ix - iw)), gt = Math.max(0, Math.ceil(iy + my)), gb = Math.max(0, Math.ceil(H + my - iy - ih));
-    const X = [[gl, ix - gl, 0, 1], [gr, ix + iw - S, gr - iw, 1]], Y = [[gt, iy - gt, 0, 1], [gb, iy + ih - S, gb - ih, 1]];
-    for (const [h, y, by] of Y) if (h) for (const [w, x, bx] of X) if (w) add(x, y, w + S, h + S, x < 0 ? 0 : bx + S, y < 0 ? 0 : by + S, iw, ih, 1, 1);
-    for (const [w, x, bx] of X) if (w) add(x, iy, w + S, ih, x < 0 ? 0 : bx + S, 0, iw, ih, 1, 0);
-    for (const [h, y, by] of Y) if (h) add(ix, y, iw, h + S, 0, y < 0 ? 0 : by + S, iw, ih, 0, 1);
-    add(ix, iy, iw, ih, 0, 0, iw, ih, 0, 0);
-    return inn;
-  }
-  function floorWallTo(cur, at) {                     // at: already there (it slid in like that)
-    const b = browserEl(), host = stack(), on = !!b?.hasAttribute("data-ft-desktop"), fw = floorWall;
-    if (!host || (!fw && (!on || !cur))) return;
-    const key = cur ? b.className + "|" + (b.getAttribute("style") || "") + "|" + (document.documentElement.getAttribute("style") || "") + "|" + innerWidth + "x" + innerHeight + "|" + host.offsetLeft + "," + host.offsetTop : "";
-    if (cur && (!fw || fw.key !== key)) {              // (first time, or the picture or the screen changed)
-      const inn = floorWallMake(b); if (inn === undefined) return;
-      for (const e of host.querySelectorAll(":scope > .vos-floor-wall")) if (e !== fw?.el) e.remove();
-      const el = fw?.el || Object.assign(document.createElement("div"), { className: "vos-floor-wall" }), was = at ? cur : fw?.at || 0, hr = host.getBoundingClientRect();
-      if (inn) { Object.assign(inn.style, { left: -hr.left + "px", top: -hr.top + "px", width: innerWidth + "px", height: innerHeight + "px", scale: String(FW_SCALE[was]) }); el.replaceChildren(inn); if (el.parentElement !== host) host.prepend(el); void inn.offsetWidth; }
-      else el.remove();
-      floorWall = { el, inn, key, at: was, t: 0 };
-    }
-    const f = floorWall; if (!f || f.at === cur) return;
-    f.at = cur; clearTimeout(f.t); f.el.removeAttribute("data-off"); if (f.inn) f.inn.style.scale = String(FW_SCALE[cur]);
-    if (!cur) f.t = setTimeout(() => { if (floorWall === f && !f.at) { f.el.setAttribute("data-off", ""); f.t = setTimeout(() => { if (floorWall === f && !f.at) { f.el.remove(); floorWall = null; } }, 30000); } }, 460);   // back on G: the desktop's own wallpaper, as it always was
-  }
-  /* A DESKTOP SLIDES AS IT IS SEEN: each one is on its own floor. While two slide, the dims, the blur and the stepped back
-     wallpaper of both are there, each moving with its desktop; they change only once the slide is over */
-  var look = null;                                    // { from, to, inn: the coming desktop's dims and blur, f: its floor }
-  const DIM_Z = (cur, i) => String(10 + (3 - (cur - i + 1)) * 20 + 19);
+  /* A DESKTOP SLIDES: what belongs to the one you leave (its focus veil, its frozen pages) goes once the slide is over */
+  var look = null;                                    // { from, to }
   function lookStart() {
     if (look) lookEnd();
-    look = { from: deskKey(), to: null, inn: [], f: 0, t: setTimeout(function tick() { if (!look) return; if (sw || swiping) { look.t = setTimeout(tick, 2000); return; } lookEnd(); }, 5000) };
+    look = { from: deskKey(), to: null, t: setTimeout(function tick() { if (!look) return; if (sw || swiping) { look.t = setTimeout(tick, 2000); return; } lookEnd(); }, 5000) };
   }
-  function lookIn(k) {                                // the desktop coming in (k null: its Launchpad, or a full-screen app)
-    const host = stack(); if (!look || !host) return;
-    for (const e of look.inn) e.remove();
-    const f = k == null ? 0 : floorOfDesk(k); Object.assign(look, { to: k == null ? null : String(k), f, inn: [] });
-    for (let i = 1; i <= f; i++) { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-vos-incoming", ""); setStyle(e, "z-index", DIM_Z(f, i)); dimFill(e, f); host.appendChild(e); look.inn.push(e); }
-    if (f === 3) { const s = stackRect(), v = document.createElement("div"); v.className = "ft-veil"; v.setAttribute("data-vos-incoming", ""); host.appendChild(v); place(v, { x: 0, y: 0, w: s.width, h: s.height }, s, fixedOrigin(host)); setStyle(v, "z-index", "990"); look.inn.push(v); }
-    const wall = host.querySelector(":scope > .vos-sw-scene")?.children[1];
-    if (wall) { const inn = f ? floorWallMake(browserEl()) : null; if (inn) Object.assign(inn.style, { left: "0px", top: "0px", width: innerWidth + "px", height: innerHeight + "px", scale: String(FW_SCALE[f]) }); wall.replaceChildren(...(inn ? [inn] : [])); }
-    return look.inn;
-  }
+  function lookIn(k) { if (look) look.to = k == null ? null : String(k); return []; }
   function lookEnd() {
-    const l = look, host = stack(); if (!l) return;
+    const l = look; if (!l) return;
     clearTimeout(l.t); look = null;
-    const now = deskKey();
-    if (now === l.from) { for (const e of l.inn) e.remove(); queueRender(); return; }   // back where it was
-    for (const e of dims || []) e.remove(); dims = null;
+    if (deskKey() === l.from) { queueRender(); return; }   // back where it was
     if (veil) { veil.remove(); veil = null; focusLift = new Set(); }
     if (frozen?.size) { for (const [wv, c] of frozen) { wv.removeAttribute("data-vos-frozen"); c.remove(); } frozen.clear(); freezeGen++; }
-    if (floorWall) { clearTimeout(floorWall.t); floorWall.el.remove(); floorWall = null; }
-    if (l.to !== now || !host) { for (const e of l.inn) e.remove(); queueRender(); return; }
-    // there: what slid in is this desktop's now
-    for (const e of l.inn) { e.removeAttribute("data-vos-incoming"); e.getAnimations().forEach(a => a.cancel()); e.style.removeProperty("translate"); }
-    if (l.f) {
-      dims = [1, 2, 3].map(i => { let e = l.inn.find(x => x.dataset.i === String(i)); if (!e) { e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-off", ""); host.appendChild(e); } return e; });
-      veil = l.inn.find(x => x.classList.contains("ft-veil")) || null;
-      floorWallTo(l.f, true);
-    }
     queueRender();
-  }
-  function floorDim(cur) {
-    if (look) return;
-    if (!cur && !floorDim.pre && Object.values(floorNow).some(Boolean)) { floorDim.pre = 1; const b = browserEl(); if (b) floorWallMake(b); }   // (another desktop is on a floor: the picture's size is known before you swipe there)
-    const was = floorWall?.at || 0, fwIn = floorWall?.inn, from = fwIn && cur > was ? parseFloat(getComputedStyle(fwIn).scale) || 1 : FW_SCALE[was];   // (1.0.540: as big as the wallpaper is this very moment)
-    floorWallTo(cur);
-    const host = stack(), on = !mission && !!browserEl()?.hasAttribute("data-ft-desktop");
-    if (!host || (!dims && (!on || !cur))) return;
-    if (!dims) {
-      for (const e of host.querySelectorAll(":scope > .vos-floor-dim")) e.remove();
-      dims = [1, 2, 3].map(i => { const e = document.createElement("div"); e.className = "vos-floor-dim"; e.dataset.i = i; e.setAttribute("data-off", ""); e.__at = was; host.appendChild(e); return e; });
-      void dims[0].offsetWidth;                        // (off first: it fades in)
-    }
-    dims.forEach((e, n) => { const i = n + 1, show = on && cur >= i;
-      if (e.parentElement !== host) host.appendChild(e);
-      if (show && !e.__key) { e.__at = was; e.__from = from; }   // (its first time: it starts at the wallpaper's size - before: always at full size, two sizes of one picture)
-      if (show || e.__key) dimFill(e, cur, true);      // (it steps back with the one behind, at the same moment)
-      if (show) setStyle(e, "z-index", DIM_Z(cur, i));   // just over floor i-1's windows (leaving: it stays where it was, and fades)
-      if (e.hasAttribute("data-off") === show) e.toggleAttribute("data-off", !show); });
-  }
-  /* (beta) THE PANEL HIDES when a window of this floor comes over it; held at the left edge (no handle), it comes back */
-  var floorEdge = null, floorPeek = false, peekT = 0;
-  /* (beta) THE PANEL MOVES: dragged, it snaps to the left or right edge - top, middle or bottom */
-  var floorPos = "l-c";
-  try { vstore.get("vosFloorsPos").then(v => { if (/^[lr]-[tcb]$/.test(v || "")) { floorPos = v; if (floorUi) floorUi.dataset.pos = v; if (floorEdge) floorEdge.dataset.pos = v; } }); } catch (e) {}
-  function floorMoveStart(ev) {
-    if (ev.button !== 0 || !floorUi) return;
-    const u = floorUi, x0 = ev.clientX, y0 = ev.clientY, r0 = u.getBoundingClientRect(); let on = false;
-    const move = e => {
-      if (!on && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
-      if (!on) { on = true; u.setAttribute("data-moving", ""); }
-      u.style.setProperty("left", Math.max(4, Math.min(innerWidth - r0.width - 4, r0.left + e.clientX - x0)) + "px", "important");
-      u.style.setProperty("top", Math.max(4, Math.min(innerHeight - r0.height - 4, r0.top + e.clientY - y0)) + "px", "important");
-      u.style.setProperty("right", "auto", "important"); u.style.setProperty("bottom", "auto", "important"); u.style.setProperty("transform", "none", "important");
-    };
-    const up = e => {
-      removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true);
-      if (!on) return;
-      addEventListener("click", c => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });   // (a move, not a click on a floor)
-      const r = u.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      floorPos = (cx < innerWidth / 2 ? "l" : "r") + "-" + (cy < innerHeight / 3 ? "t" : cy > innerHeight * 2 / 3 ? "b" : "c");
-      // glide from where it was let go into its place
-      const from = u.getBoundingClientRect();
-      for (const k of ["left", "top", "right", "bottom", "transform"]) u.style.removeProperty(k);
-      u.removeAttribute("data-moving"); u.dataset.pos = floorPos; if (floorEdge) floorEdge.dataset.pos = floorPos;
-      const to = u.getBoundingClientRect();
-      u.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: "0 0" }], { duration: 260, easing: "cubic-bezier(.2,.9,.25,1.05)", composite: "add" });
-      vstore.set("vosFloorsPos", floorPos);
-      setTimeout(floorHide, 300);
-    };
-    addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
-  }
-  function floorPeekEnd(ms) { if (!floorPeek) return; clearTimeout(peekT); peekT = setTimeout(() => { floorPeek = false; floorHide(); }, ms); }
-  function floorHideLive() { const t = performance.now(); if (t - (floorHideLive.at || 0) < 70) return; floorHideLive.at = t; floorHide(); }   // (a window moving: the panel comes back as it uncovers it)
-  function floorHide() {
-    const b = browserEl();
-    if (!floorUi || !b) { floorEdge?.remove(); floorEdge = null; return; }
-    // a full-screen app (or a window in full view): the panel is away, and comes over it when held at its edge
-    const home = b.hasAttribute("data-ft-home"), full = (!b.hasAttribute("data-ft-desktop") && !home) || (!!cover && !coverBeside() && !offFloor(cover));
-    const R = { l: floorUi.offsetLeft - 6, t: floorUi.offsetTop - 6, r: floorUi.offsetLeft + floorUi.offsetWidth + 6, b: floorUi.offsetTop + floorUi.offsetHeight + 6 };
-    let over = full || (home && !curFloor());
-    if (!over && !home) for (const id of floating) {
-      if (minimized.has(id) || awayWs(id) || offFloor(id) || liveMove?.id === id) continue;   // (the window in your hand never hides it: it may be on its way to a number)
-      const e = targetOf(pageOf(id)); if (!e) continue;
-      const r = e.getBoundingClientRect();
-      if (r.width && r.left < R.r && r.right > R.l && r.top < R.b && r.bottom > R.t) { over = true; break; }
-    }
-    if (full !== floorUi.hasAttribute("data-full")) floorUi.toggleAttribute("data-full", full);
-    const hide = over && !floorPeek && !fmEl && !floorUi.hasAttribute("data-moving");
-    if (hide !== floorUi.hasAttribute("data-hide")) floorUi.toggleAttribute("data-hide", hide);
-    if (over && !floorEdge) {
-      floorEdge = document.createElement("div"); floorEdge.className = "vos-floors-edge"; floorEdge.dataset.pos = floorPos;
-      floorEdge.addEventListener("pointerenter", () => { clearTimeout(peekT); if (!floorPeek) peekT = setTimeout(() => { floorPeek = true; floorHide(); }, 280); });   // held there a moment
-      floorEdge.addEventListener("pointerleave", () => { clearTimeout(peekT); floorPeekEnd(900); });
-      b.appendChild(floorEdge);
-    } else if (!over && floorEdge) { floorEdge.remove(); floorEdge = null; floorPeek = false; }
-    if (floorEdge) floorEdge.toggleAttribute("data-full", full);
-  }
-  /* (beta) A WINDOW DRAGGED ONTO A FLOOR'S NUMBER: let go, it shrinks into it and goes to that floor - you stay on yours.
-     Held there a moment: that floor opens, the window still in your hand */
-  const FLOOR_HOLD = 1200;                            // held this long on a number, that floor opens
-  var floorDrag = null, floorHeld = null, floorDropAt = 0;
-  function floorOverUi(x, y) { if (!floorUi || floorsOn === false || floorUi.hasAttribute("data-hide")) return false; const r = floorUi.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
-  function floorLand(id, el, home) {                  // opened by holding, let go on the panel: it glides to its place there
-    floorHeld = null; floorDropAt = Date.now();
-    flip([...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean), () => { if (home) setPx(id, home); persist(id); render(); });
-    floorPeekEnd(400);
-  }
-  function floorDragOver(id, x, y) {
-    floorDragOver.x = x; floorDragOver.y = y;
-    if (!floorUi || floorsOn === false || pip.includes(id)) return;
-    if ((floorPos[0] === "r" ? x > innerWidth - 70 : x < 70) && floorUi.hasAttribute("data-hide") && !floorPeek) { floorPeek = true; floorHide(); setTimeout(() => { if (liveMove?.id === id) floorDragOver(id, floorDragOver.x, floorDragOver.y); }, 300); }   // (near its edge while dragging: it shows)
-    let hit = null;
-    for (const bt of floorUi.querySelectorAll("[data-floor]")) { const r = bt.getBoundingClientRect(); if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 4 && y <= r.bottom + 4) { hit = bt; break; } }
-    if (hit && +hit.dataset.floor === floorOfW(id)) hit = null;
-    if ((floorDrag?.bt || null) === hit) return;
-    floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag?.t);
-    floorDrag = hit ? { bt: hit, at: Date.now(), hold: false } : null;
-    if (hit) { hit.setAttribute("data-drop", ""); const fd = floorDrag; fd.t = setTimeout(() => { if (floorDrag !== fd) return;
-      const n = +hit.dataset.floor;
-      fd.hold = true; hit.setAttribute("data-hold", "");
-      if (bento.on || bentoOn[deskKey() + (n ? "|f" + n : "")]) return;   // (Bento there: it opens as you let go - the window takes its place in it)
-      floorHeld = id; floorPeek = true;
-      toFloor(id, n); setFloor(n, { keepActive: true }); raise(id); render();
-      floorDrag = null; setTimeout(() => { hit.removeAttribute("data-drop"); hit.removeAttribute("data-hold"); }, 220); }, FLOOR_HOLD); }
-  }
-  function floorDropOn(id, el, home) {                // home: where it was picked up - it goes back there, on its new floor
-    const fd = floorDrag; floorDrag = null; floorHeld = null;
-    if (!fd) return false;
-    floorDropAt = Date.now();
-    clearTimeout(fd.t); fd.bt.removeAttribute("data-drop"); fd.bt.removeAttribute("data-hold");
-    const n = +fd.bt.dataset.floor, cur = curFloor();
-    const bc = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }), btn = bc(fd.bt.getBoundingClientRect());
-    const all = () => [...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean);   // (a split: every pane and its shell, as one)
-    const box = els => { const rs = els.map(e => e.getBoundingClientRect()); const L = Math.min(...rs.map(r => r.left)), T = Math.min(...rs.map(r => r.top)), R = Math.max(...rs.map(r => r.right)), B = Math.max(...rs.map(r => r.bottom)); return { rs, c: { x: (L + R) / 2, y: (T + B) / 2 } }; };
-    const fly = (els, toBtn, ms, ease) => { const { rs, c } = box(els), dx = btn.x - c.x, dy = btn.y - c.y;
-      return els.map((e, i) => { e.style.setProperty("transform-origin", `${c.x - rs[i].left}px ${c.y - rs[i].top}px`, "important");   // (about the window's centre - a split's too)
-        const tiny = { transform: `translate(${dx}px, ${dy}px) scale(0.04)`, filter: "opacity(0)" }, full = { transform: "none", filter: "opacity(1)" };
-        return e.animate(toBtn ? [full, tiny] : [tiny, full], { duration: ms, easing: ease, fill: toBtn ? "forwards" : "none" }); }); };
-    const els0 = all(), anims = fly(els0, true, 300, "cubic-bezier(0.4, 0, 0.7, 0.2)");
-    Promise.all(anims.map(a => a.finished.catch(() => {}))).then(() => {
-      const quiet = [...new Set([...els0, ...all()])];
-      for (const e of quiet) e.style.setProperty("transition", "none", "important");   // (its new floor's look at once - no fade from full size)
-      toFloor(id, n);
-      if (home && floating.has(id)) { setPx(id, home); persist(id); }                // back where it was picked up (not at the panel's edge)
-      if (fd.hold) { setFloor(n, { keepActive: true }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); }
-      else { const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top); else unfocusPage(); }
-      render();
-      anims.forEach(a => a.cancel());
-      const now = all();
-      if (fd.hold) fly(now, false, 340, "cubic-bezier(.2,.85,.25,1)");   // you went with it: it comes out of the number
-      else if (n < cur) now.forEach(e => { const f = getComputedStyle(e).filter; e.animate([{ filter: "opacity(0)" }, { filter: f === "none" ? "opacity(1)" : f }], { duration: 320, easing: "ease-out" }); });   // a floor below: it shows there, faint
-      setTimeout(() => { for (const e of new Set([...quiet, ...now])) { e.style.removeProperty("transition"); e.style.removeProperty("transform-origin"); } }, fd.hold ? 380 : 360);
-      floorDropAt = Date.now(); floorPeek = false; setTimeout(floorHide, 400);
-    });
-    return true;
   }
   function bentoSave() {
     if (!bento.on || !bento.root || bento.gesture) return;
@@ -5288,8 +5382,8 @@ window.vosBeat = window.vosBeat || (() => {
     const dx = f.left - l.left, dy = f.top - l.top, sx = f.width / l.width, sy = f.height / l.height;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
     if (!stopped) stopAnims(el);
-    el.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
-                { transformOrigin: "0 0", transform: "none" }], SPR_MOVE);   // (1.0.321: Bento at the windows' speed)
+    offWhenDone(el.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+                { transformOrigin: "0 0", transform: "none" }], SPR_MOVE));   // (1.0.321: Bento at the windows' speed)
   }
   /* 1.0.401 perf: every window (and frame) measured first, then all animated - one layout for the whole Bento move, not one per element */
   const slideAll = pairs => {
@@ -5557,6 +5651,9 @@ window.vosBeat = window.vosBeat || (() => {
         const t = `${px(ss.left + bentoDrag.rect.x - o.x) - px(ss.left + r0.x - o.x)}px ${px(ss.top + bentoDrag.rect.y - o.y) - px(ss.top + r0.y - o.y)}px`;
         el.style.setProperty("translate", t, "important"); frames.get(id)?.style.setProperty("translate", t, "important");
         if (wctlWin && el === wctlWin) wctlSyncFn?.(); }
+      if (!desk) { floorDragOver(id, last.cx, last.cy);               // over the Organizer: its page, no pin, no new place in Bento
+        if (floorOverUi(last.cx, last.cy)) { if (bPin) { bPin = null; pinLook(el, id, null); } bSlot = null; slotShow(null); bColSide = null; clearTimeout(bColT); clearTimeout(topTimer); clearTimeout(deskT); clearTimeout(holdTimer);
+          if (topShown) { snapPreview(null); topShown = false; } top = false; show(null); proposal = null; key = ""; return; } }
       { let pz = desk ? null : pinZoneAt(last.cx, last.cy, id);
         if (pz && !pz.endsWith("!")) {                               // over the pinned column: after a pause only
           if (bColSide !== pz[1]) { bColSide = pz[1]; bColAt = performance.now(); clearTimeout(bColT); bColT = setTimeout(() => { if (!bEnded && !frame) frame = requestAnimationFrame(update); }, 380); }
@@ -5650,6 +5747,10 @@ window.vosBeat = window.vosBeat || (() => {
       removeEventListener("pointerup", onUp, true);
       removeEventListener("pointercancel", onUp, true);
       removeEventListener("keydown", onKey, true);
+      if (floorDrag) {                                               // let go on a page
+        if (ev.type === "pointerup" && !away && !full && !toCard && floorDrag.bt.isConnected) { proposal = null; const was = floorDrag; let ok = false; bTransition(() => { bentoDrag = null; ok = floorDropOn(id, el, null, r0); if (!ok) render(); }); if (ok) return; floorDrag = was; }
+        floorDrag.bt?.removeAttribute("data-drop"); floorDrag.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag.t); floorDrag = null; }
+      const onOrg = floorOverUi(ev.clientX, ev.clientY); floorPeekEnd(400); if (onOrg) flickC = null;
       if (flickC && !away && !full && !toCard) { bSlot = flickSlot(flickC, id, ev.clientY, el); bPin = bSlot.corner; }   // flicked: pinned there
       { const c = bPin && ev.type === "pointerup" && !away && !full && !toCard ? bPin : null;
         if (bPin && !c) pinLook(el, id, null);
@@ -6126,7 +6227,7 @@ window.vosBeat = window.vosBeat || (() => {
     const from = {}, to = {};
     if (sc && sc !== "none" && sc !== "1") { from.scale = sc; to.scale = "1"; }
     if (fl && fl !== "none") { from.filter = fl; to.filter = "brightness(1)"; }
-    if (Object.keys(from).length) el.animate([from, to], { duration: 315, easing: EASE });   // 1.0.401 perf: x0.75 (was 420)
+    if (Object.keys(from).length) offWhenDone(el.animate([from, to], { duration: 315, easing: EASE }));   // 1.0.401 perf: x0.75 (was 420)
   }
 
   function startGesture(e, el, how, shookAt) {
@@ -6306,11 +6407,10 @@ window.vosBeat = window.vosBeat || (() => {
           const cur = pxRect(id, ss);
           const d = { x: last.clientX - ss.left - gOff.x, y: last.clientY - ss.top - gOff.y, w: cur.w, h: cur.h };
           if (!missionDrag) { el.setAttribute("data-ft-mc-held", ""); frames.get(id)?.setAttribute("data-ft-mc-held", "");   // no easing while held: it sticks to the pointer
-            if (floorsOn !== false && !pip.includes(id) && !mission.floorDrag) { mission.floorDrag = true; missionGlide(); queueRender(); } }   // (beta) every floor shows: drop it on one
+          }
           missionDrag = { id, r: d, k: kHeld };
           mcIcons?.querySelector(`[data-id="${CSS.escape(String(id))}"]`)?.setAttribute("data-held", "");   // held: its app icon goes (back when let go)
           place(el, d, ss); placeFrame(id, el, d, ss); missionLook(id, el, { x: d.x, y: d.y, k: kHeld }, d);
-          if (mission.floorDrag) missionLaneOver(id, last.clientX, last.clientY);
           return;
         }
         const dx = last.clientX - sx, dy = last.clientY - sy;
@@ -6361,7 +6461,7 @@ window.vosBeat = window.vosBeat || (() => {
       endLiveMove();
       if (roomLook) {                                                // (dragged out of the room: its real size, where it shows)
         const L = roomLook, ss = stackRect(), r = pxRect(id, ss), px0 = r.x + L.gx, py0 = r.y + L.gy;   // the point held, now
-        for (const e2 of [el, frames.get(id)]) { if (!e2) continue; for (const k of ["scale", "transform-origin", "clip-path", "border-radius"]) e2.style.removeProperty(k); e2.removeAttribute("data-vos-pinlook"); }
+        scaleNow(el, frames.get(id)); for (const e2 of [el, frames.get(id)]) { if (!e2) continue; for (const k of ["scale", "transform-origin", "clip-path", "border-radius"]) e2.style.removeProperty(k); e2.removeAttribute("data-vos-pinlook"); }
         const fin = clampRect({ x: px0 - L.gx * L.k, y: py0 - L.gy * L.k, w: L.w, h: L.h }, ss);
         setPx(id, fin, ss); place(el, fin, ss); placeFrame(id, el, fin, ss); roomLook = null;
       }
@@ -6374,8 +6474,6 @@ window.vosBeat = window.vosBeat || (() => {
       removeEventListener("pointercancel", onUp, true);
       clearTimeout(zoneTimer); clearTimeout(deskTimer);
       const heldMD = missionDrag?.id === id ? missionDrag : null, wasHeld = !!heldMD; missionDrag = null;
-      const mcLane = mission?.floorDrag && wasHeld && ev.type === "pointerup" ? missionLaneAt(ev.clientX, ev.clientY) : null;   // (beta) let go on a floor's lane
-      if (mission?.floorDrag) { mission.floorDrag = false; for (const e of stack()?.querySelectorAll(":scope > .vos-mc-lane[data-over]") || []) e.removeAttribute("data-over"); }
       if (wasHeld) requestAnimationFrame(() => requestAnimationFrame(() => { el.removeAttribute("data-ft-mc-held"); frames.get(id)?.removeAttribute("data-ft-mc-held"); }));
       if (missionSkip === id) missionSkip = null;
       { const t = spArmed && spT && spSide && !leaving && ev.type === "pointerup" ? spT.w : null, side = spSide, pane = spT?.pane;
@@ -6408,8 +6506,7 @@ window.vosBeat = window.vosBeat || (() => {
           }
           return toDeskAndGo(id, ws);                                // dragged up to the desktops (not from the desktops button): you go with it
         }
-        if (inMission) { if (mcLane && !pip.includes(id) && mcLane.n !== floorOfW(id)) { toFloor(id, mcLane.n);
-            const mw = wsStrip?.querySelector(`.vos-ws-win[data-tab="${CSS.escape(String(id))}"]`), mn = mw?.closest(".vos-ws-mini"); if (mn) { mw.toggleAttribute("data-off-floor", +mn.dataset.floor !== mcLane.n); if (!mw.hasAttribute("data-off-floor")) mn.querySelector(".vos-ws-empty")?.remove(); } }   // (beta) on another floor's lane: to that floor
+        if (inMission) {
           if (wasHeld) { missionGlide(); queueRender(); } return; }   // let go elsewhere: it glides back
       }
       { const f0 = ev.type === "pointerup" && leaving && !deskDrop && !inMission ? fling(ev) : null;   // a corner flick past the edge: still a pin
@@ -7312,7 +7409,7 @@ window.vosBeat = window.vosBeat || (() => {
     } catch (e) { wsErr("delete", e); }
   }
   let wsMenuEl = null;
-  const closeWsMenu = () => { wsMenuEl?.remove(); wsMenuEl = null; };
+  const closeWsMenu = () => { wsMenuEl?.remove(); wsMenuEl = null; orgUi?.removeAttribute("data-menu"); };
   function wsMenu(sp, card, x, y, tabs, list) {
     closeWsMenu();
     const m = document.createElement("div");
@@ -7346,7 +7443,10 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* 1.0.405: A WINDOW'S MENU IN MISSION CONTROL - Sleep Now / Keep Awake (App Sleep), Hide / Show Title Bar (a pinned app:
      its app icon beside it too). Kept with the window (persist) */
-  function mcWinMenu(id, x, y) {
+  async function mcWinMenu(id, x, y) {
+    let desks = [], list = [];
+    try { if ((await vstore.get("vosDesktopsOff")) !== "1") { list = (await prefGet("vivaldi.workspaces.list")) || []; const own = await myDesks(list, await tabsQuery({ currentWindow: true }), curWs()); desks = list.filter(w => own.has(String(w.id))); } } catch (e) {}
+    if (!floating.has(id) || awayWs(id)) return;
     closeWsMenu();
     const m = document.createElement("div");
     m.className = "lp-menu vos-vars vos-ws-menu";
@@ -7372,9 +7472,14 @@ window.vosBeat = window.vosBeat || (() => {
     add("Keep Awake", SUN, () => { awake ? keepAwake.delete(id) : keepAwake.add(id); persist(id); }, awake);
     add(bare ? (pinned ? "Show App Icon" : "Show Title Bar") : (pinned ? "Hide App Icon" : "Hide Title Bar"), bare ? BAR : BARE,
         () => { bare ? bareWins.delete(id) : bareWins.add(id); persist(id); render(); });
-    if (!pinned) {                                                   // (beta) its floor
-      const LAY = '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>';
-      for (let n = 3; n >= 0; n--) add(n ? "Floor " + n : "Ground", LAY, () => toFloor(id, n), (floorOf.get(id) || 0) === n);
+    if (!pinned && floorsOn !== false) {                              // its page
+      const k = deskKey(), at = slotOf(floorOf.get(id) || 0), n = pageCount(k), go = i => { if (i === at || !i && !at) return; if (mission) { missionGlide(); toFloor(id, slotsFor(k)[i]); } else pageSend(id, i); };
+      window.vosNested?.(m, "Move to Page", [["Desktop", () => go(0), !at], ...Array.from({ length: n }, (_, x) => ["Page " + (x + 1), () => go(x + 1), at === x + 1]), ...(n < 3 ? ["-", ["New Page", () => { const i = pageAdd(k); if (i) go(i); }]] : [])], closeWsMenu);
+    }
+    if (desks.length) {                                              // 1.0.544: its desktop (you stay where you are)
+      const cur = curWs(), moved = () => { if (wsStrip) openWsStripNow({ refresh: true }); };
+      window.vosNested?.(m, "Move to Desktop", [...desks.map((w, i) => [w.name || "Desktop " + (i + 1), async () => { if (sameWs(w.id, cur)) return; if (mission) missionGlide(); await toDesk(id, w.id); moved(); }, sameWs(w.id, cur)]),
+        "-", ["New Desktop", async () => { if (wsStrip) closeWsStrip(); await toNewDeskNow(id, list); }]], closeWsMenu);
     }
     m.addEventListener("pointerdown", ev => ev.stopPropagation());
     m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
@@ -7382,7 +7487,9 @@ window.vosBeat = window.vosBeat || (() => {
     m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px";
     m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px";
     wsMenuEl = m;
-    setTimeout(() => addEventListener("pointerdown", ev => { if (!m.contains(ev.target)) closeWsMenu(); }, { capture: true, once: true }));
+    setTimeout(() => { const out = ev => { if (m.isConnected && m.contains(ev.target)) return; removeEventListener("pointerdown", out, true); if (wsMenuEl === m) closeWsMenu(); }; addEventListener("pointerdown", out, true);
+      const bye = ev => { if (m.isConnected && (ev.type === "keydown" ? ev.key !== "Escape" : m.contains(ev.target))) return; for (const t of ["keydown", "focusin", "blur"]) removeEventListener(t, bye, true); if (wsMenuEl === m) { if (ev.type === "keydown") { ev.preventDefault(); ev.stopPropagation(); } closeWsMenu(); } };
+      for (const t of ["keydown", "focusin", "blur"]) addEventListener(t, bye, true); });   // (Esc, a click in a page or another app: it goes)   (a click on an item that opens a menu beside it keeps it)
   }
   /* drag a desktop sideways to put it elsewhere (any desktop; New stays last) */
   function wsReorder(row, list) {
@@ -7460,6 +7567,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function capturePic(box, tabId, r, show, cap) {
     if (!box.isConnected) return;
+    if (pagePics.has(tabId) && browserEl()?.hasAttribute("data-vos-still")) return void setTimeout(() => capturePic(box, tabId, r, show, cap), 260);   // 1.0.547 perf: once the windows have landed
     const W = 420, H = Math.max(120, Math.round(W * (r.h / Math.max(1, r.w))));
     const done = d => { void chrome.runtime.lastError; const url = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; if (url) { pagePics.set(tabId, url); show(url); } };
     try {
@@ -7536,7 +7644,7 @@ window.vosBeat = window.vosBeat || (() => {
     const loose = (tabs || []).filter(t => !t.pinned && wsOfTab.has(String(t.id)) && wsOfTab.get(String(t.id)) == null);
     if (!loose.length || unDefaulting || !vivWs() || Date.now() - lastDelete < 3000) return false;
     unDefaulting = true;
-    const n0 = curWs() == null ? curFloor() : null, floorToo = id => { if (n0 == null) return; floorNow[String(id)] = n0; vstore.set(FLOOR_KEY, JSON.stringify(floorNow)); };   // 1.0.536: you stay on the floor you are on
+    const n0 = curWs() == null ? curFloor() : null, floorToo = id => { if (n0 == null) return; pageSlots[String(id)] = [...slotsFor("default")]; pageN[String(id)] = pageCount("default"); floorNow[String(id)] = n0; vstore.set(FLOOR_KEY, JSON.stringify(floorNow)); pagesSave(); };   // (its pages go with it)
     try {
       // desktops exist: the pages go to the one you are on, else this window's first one -
       // never a new desktop (that made "Desktop N" desktops appear, first in the row)
@@ -7882,7 +7990,6 @@ window.vosBeat = window.vosBeat || (() => {
       Object.assign(w.style, { left: -r.left + "px", top: -r.top + "px", width: innerWidth + "px", height: innerHeight + "px",
         clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px)` });
       if (i) w.style.visibility = "hidden";
-      else if (floorWall?.inn && floorWall.at) { const c = floorWall.inn.cloneNode(true); c.style.left = c.style.top = "0px"; w.appendChild(c); }   // (on a floor: stepped back)
       sc.appendChild(w);
     }
     stack.prepend(sc);
@@ -7918,7 +8025,7 @@ window.vosBeat = window.vosBeat || (() => {
   try { CSS.registerProperty({ name: "--vos-in", syntax: "<number>", inherits: false, initialValue: "0" }); } catch (e) {}
   /* (performance) only what moves carries the swipe's numbers - each window, its frame, the wallpapers - and they
      are written once per frame at most; the rest of the page area is never restyled while you swipe */
-  const SW_MOVERS = "#webpage-stack :is([data-ft-float]:not([data-ft-min]):not([data-ft-away]), .ft-frame:not([data-ft-away]), [data-vos-out], [data-vos-incoming], .ft-veil, .vos-floor-dim:not([data-off]), .vos-freeze, [data-vos-swmax], [data-vos-swmax-in]), #webpage-stack > .lp-layer.lp-desktop, #webpage-stack > .vos-sw-scene > .vos-sw-wall";
+  const SW_MOVERS = "#webpage-stack :is([data-ft-float]:not([data-ft-min]):not([data-ft-away]), .ft-frame:not([data-ft-away]), [data-vos-out], [data-vos-incoming], .ft-veil, .vos-freeze, [data-vos-swmax], [data-vos-swmax-in]), #webpage-stack > .lp-layer.lp-desktop, #webpage-stack > .vos-sw-scene > .vos-sw-wall";
   function swMovers(s) {
     s.movers = [...document.querySelectorAll(SW_MOVERS)];
     for (const el of s.movers) { el.style.setProperty("--vos-in", String(s.inV || 0)); el.style.setProperty("--vos-dx", String(s.dxV || 0)); }
@@ -8096,7 +8203,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     const els = [...floating].filter(id => !minimized.has(id) && sameWs(wsOfTab.get(String(id)), t.id))
       .flatMap(id => [...winEls(id), frames.get(id)]).filter(Boolean);
-    if (els.length) lookIn(t.id);                                    // on its own floor, as you left it
+    lookIn(t.id);                                                    // on its own floor, as you left it (1.0.542: an empty one too)
     if (!els.length) {                                               // no windows there: its Launchpad (a copy, for the slide)
       const lp = document.querySelector("#webpage-stack > .lp-layer.lp-desktop:not(.vos-lp-ghost)");
       if (lp) {
@@ -8387,7 +8494,7 @@ window.vosBeat = window.vosBeat || (() => {
         }, 190);                                                     // 1.0.401 perf: x0.75 rounded up (was 250) - after its 180ms fly
         return;
       }
-      page.animate([{ translate: `${last[0]}px ${last[1]}px` }, { translate: "0px 0px" }], { duration: 165, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" });   // 1.0.401 perf: x0.75 (was 220)
+      offWhenDone(page.animate([{ translate: `${last[0]}px ${last[1]}px` }, { translate: "0px 0px" }], { duration: 165, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" }));   // 1.0.401 perf: x0.75 (was 220)
       page.style.removeProperty("translate"); page.removeAttribute("data-vos-mc-held"); icon?.removeAttribute("data-held");
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
@@ -8396,7 +8503,7 @@ window.vosBeat = window.vosBeat || (() => {
   let mcIcons = null;
   function missionIcons(slots, s) {
     if (!mission || !slots?.size || mission.frozen) {
-      if (mcIcons) { const box = mcIcons; mcIcons = null; box.setAttribute("data-out", ""); setTimeout(() => box.remove(), 140); }   // 1.0.401 perf: x0.75 rounded up (was 180) - .vos-mc-icons[data-out]
+      if (mcIcons) { const box = mcIcons; mcIcons = null; box.setAttribute("data-out", ""); setTimeout(() => box.remove(), 300); }   // 1.0.401 perf: x0.75 rounded up (was 180) - .vos-mc-icons[data-out]
       return;
     }
     if (!mcIcons) { mcIcons = document.createElement("div"); mcIcons.className = "vos-mc-icons"; (browserEl() || document.body).appendChild(mcIcons); }
@@ -8445,13 +8552,13 @@ window.vosBeat = window.vosBeat || (() => {
   function missionGlide() {                           // the windows glide to their new places (not jump)
     const b = browserEl();
     b?.setAttribute("data-vos-mission-anim", "");
-    clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b?.removeAttribute("data-vos-mission-anim"), 260);   // 1.0.401 perf: x0.75 rounded up (was 340) - its 0.26s transitions
+    clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b?.removeAttribute("data-vos-mission-anim"), 310);   // 1.0.401 perf: x0.75 rounded up (was 340) - its 0.26s transitions
   }
   /* IN AND OUT OF MISSION CONTROL: one move per window, from where you see it to where it belongs - its floor's size and
      place, its light. (Before, the place glided but the floor's size came at once, around another point, and settled only
      when the glide was over: the windows of other floors jumped on the way back.) Every box is read once before and once
      after; a window that is out of sight there fades where it is */
-  const MC_MOVE = { duration: 230, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" };
+  const MC_MOVE = { duration: 280, easing: "linear(0 0%, 0 17.86%, 0.0339 18.48%, 0.0954 19.61%, 0.1736 21.08%, 0.2633 22.81%, 0.3595 24.78%, 0.4568 26.96%, 0.5496 29.33%, 0.6337 31.88%, 0.7063 34.59%, 0.7671 37.45%, 0.8168 40.46%, 0.8569 43.61%, 0.8891 46.90%, 0.9148 50.31%, 0.9353 53.85%, 0.9515 57.51%, 0.9643 61.29%, 0.9743 65.17%, 0.9821 69.17%, 0.9880 73.28%, 0.9923 77.48%, 0.9955 81.79%, 0.9977 86.20%, 0.9991 90.71%, 0.9998 95.31%, 1.0000 100.00%)" };   // (css --vos-go-mc: STILL WHILE IT MOVES)
   function mcParts() {
     const out = new Set();
     for (const id of floating) { if (minimized.has(id) || awayWs(id)) continue;
@@ -8463,7 +8570,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const mcSeen = cs => cs.visibility !== "hidden" && cs.display !== "none" && !/opacity\(0\)/.test(cs.filter);
   function mcGlide(b, change) {
-    const was = new Map(), light = id => mission || !id || pip.includes(id) ? 1 : floorLight(floorOfW(id), curFloor()), wid = e => e.dataset?.ftFloat || e.dataset?.ftFor || null;
+    const was = new Map(), light = id => mission || !id || pip.includes(id) ? 1 : 1, wid = e => e.dataset?.ftFloat || e.dataset?.ftFor || null;
     const t = [performance.now()], T = i => { t[i] = performance.now(); if (i === 4) perf.mcGlide = t.slice(1).map((x, j) => +(x - t[j]).toFixed(1)); };   // (Q.perf: read, redraw, read, start)
     for (const e of mcParts()) { const r = e.getBoundingClientRect(); was.set(e, { r, on: r.width > 1 && mcSeen(getComputedStyle(e)), k: light(wid(e)) }); }
     for (const e of was.keys()) if (e.__mcA) { e.__mcA.cancel(); e.__mcA = null; }
@@ -8474,6 +8581,7 @@ window.vosBeat = window.vosBeat || (() => {
       const w = was.get(e); if (!w || !w.r.width) continue;
       const cs = getComputedStyle(e), l = e.getBoundingClientRect(), on = l.width > 1 && mcSeen(cs);
       if (!w.on && !on) continue;
+      if (!on && e.classList.contains("ft-frame")) continue;   // (a frame leaving is hidden at once: nothing to fade)
       const m = cs.transform === "none" ? null : new DOMMatrixReadOnly(cs.transform), sc = parseFloat(cs.scale) || 1, [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
       const k = m ? m.a : 1, tx = m ? m.e : 0, ty = m ? m.f : 0;
       now.push({ e, w, l, on, ox, oy, sc, bx: l.left - (ox + sc * tx - sc * k * ox), by: l.top - (oy + sc * ty - sc * k * oy), W: e.offsetWidth || l.width, H: e.offsetHeight || l.height });
@@ -8489,9 +8597,9 @@ window.vosBeat = window.vosBeat || (() => {
         a = e.animate([{ ...at(w.r), ...(lit < 1 ? { filter: `opacity(${lit})` } : {}) }, { ...at(l), ...(lit < 1 ? { filter: "opacity(1)" } : {}) }], MC_MOVE);
       } else if (on) a = e.animate([{ ...at(l, 0.92), filter: "opacity(0)" }, { ...at(l), filter: "opacity(1)" }], MC_MOVE);
       else { e.setAttribute("data-vos-mc-out", "");                   // another floor's, out of sight there
-        a = e.animate([{ ...at(w.r), filter: "opacity(1)" }, { ...at(w.r, 0.94), filter: "opacity(0)" }], { duration: 150, easing: "ease-out", fill: "forwards" }); }
+        a = e.animate([{ ...at(w.r), filter: "opacity(1)" }, { ...at(w.r, 0.94), filter: "opacity(0)" }], { duration: 280, easing: "linear(0 0%, 0 17.86%, 0.1162 21.68%, 0.2253 25.51%, 0.3286 29.34%, 0.4263 33.16%, 0.5184 36.99%, 0.6046 40.82%, 0.6846 44.64%, 0.7579 48.47%, 0.8237 52.30%, 0.8812 56.12%, 0.9293 59.95%, 0.9666 63.78%, 0.9911 67.60%, 1.0000 71.43%, 1 100%)", fill: "forwards" }); }
       e.__mcA = a; const end = () => { if (e.__mcA !== a) return; e.__mcA = null;
-        if (on) return;
+        if (on) return a.cancel();                       // (offWhenDone)
         e.setAttribute("data-vos-mc-gone", ""); e.removeAttribute("data-vos-mc-out"); a.cancel();   // (faded: out of sight at once - not a frame of it again)
         requestAnimationFrame(() => requestAnimationFrame(() => e.removeAttribute("data-vos-mc-gone"))); };
       a.onfinish = on ? end : () => setTimeout(end, 150);   // (the faded ones are put away once all is still: hiding a page holds the next frames up to 66 ms)
@@ -8505,9 +8613,21 @@ window.vosBeat = window.vosBeat || (() => {
     const b = browserEl(), turn = !!m !== !!mission, go = () => { mission = m; b?.toggleAttribute("data-vos-mission", !!m); render(); };
     if (instant || !b) return go();
     if (!turn) { missionGlide(); return go(); }
-    b.setAttribute("data-vos-mission-anim", ""); clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b.removeAttribute("data-vos-mission-anim"), 260);   // (light shadows while they move)
+    b.setAttribute("data-vos-mission-anim", ""); clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b.removeAttribute("data-vos-mission-anim"), 310);   // (light shadows while they move)
     if (calm.matches) return go();
-    mcGlide(b, go);
+    stillFor(320); mcGlide(b, go);
+  }
+  /* the desktops panel unrolls from the top: its box (the strip) comes down over it while the panel, inside, is held where it
+     is - two moves the graphics chip does alone (1.0.542: was a clip-path, drawn on the main thread at every step) */
+  function panelRoll(strip, panel, open, how) {
+    const r = panel.getBoundingClientRect(), t = strip.getBoundingClientRect().top, H = r.bottom - t, keep = [strip.style.cssText, panel.style.cssText];
+    const S = (e, o) => { for (const [k, v] of Object.entries(o)) e.style.setProperty(k, v, "important"); };
+    S(strip, { left: r.left + "px", right: "auto", width: r.width + "px", "padding-bottom": "0px", "border-radius": "0 0 20px 20px" });
+    S(panel, { width: r.width + "px", "max-width": "none", "box-sizing": "border-box", margin: `${r.top - t}px 0 0 0` });
+    const up = { transform: `translateY(${-H}px)` }, down = { transform: `translateY(${H}px)` }, no = { transform: "translateY(0px)" };
+    const a = strip.animate(open ? [up, no] : [no, up], how); panel.animate(open ? [down, no] : [no, down], how);
+    if (open) a.finished.catch(() => {}).then(() => { [strip.style.cssText, panel.style.cssText] = keep; for (const e of [strip, panel]) for (const x of e.getAnimations()) x.cancel(); });
+    return a;
   }
   let wsClosedAt = 0;                                // 1.0.405: when it last closed (the tap that closed it never opens it again)
   function closeWsStrip(instant, keepMission) {
@@ -8524,8 +8644,8 @@ window.vosBeat = window.vosBeat || (() => {
     removeEventListener("keydown", wsKey, true);
     removeEventListener("pointerdown", wsOut, true);
     const pn = st.querySelector(".vos-ws-panel") || st;            // back up, under the tab bar
-    st.querySelector(".vos-ws-row")?.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-16px)", opacity: 0 }], { duration: 150, easing: "ease-in", fill: "forwards" });   // 1.0.401 perf: x0.75 (200, 220 -> 150, 165)
-    pn.animate([{ clipPath: "inset(0 0 0 0 round 18px)" }, { clipPath: "inset(0 0 100% 0 round 18px)" }], { duration: 165, easing: "cubic-bezier(0.4, 0, 0.8, 0.4)", fill: "forwards" })
+    st.querySelector(".vos-ws-row")?.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-16px)", opacity: 0 }], { duration: 280, easing: "linear(0 0%, 0 17.86%, 0.0120 22.32%, 0.0445 26.79%, 0.0935 31.25%, 0.1562 35.71%, 0.2306 40.18%, 0.3154 44.64%, 0.4093 49.11%, 0.5117 53.57%, 0.6219 58.04%, 0.7397 62.50%, 0.8652 66.96%, 1.0000 71.43%, 1 100%)", fill: "forwards" });
+    panelRoll(st, pn, false, { duration: 280, easing: "linear(0 0%, 0 17.86%, 0.0032 21.54%, 0.0128 25.22%, 0.0288 28.91%, 0.0510 32.59%, 0.0796 36.27%, 0.1148 39.96%, 0.1568 43.64%, 0.2059 47.32%, 0.2627 51.00%, 0.3278 54.69%, 0.4023 58.37%, 0.4874 62.05%, 0.5853 65.74%, 0.6991 69.42%, 0.8340 73.10%, 1.0000 76.79%, 1 100%)", fill: "forwards" })
       .finished.catch(() => {}).then(() => st.remove()) && setTimeout(() => st.remove(), 2500);
   }
   // a click outside the strip closes it - its own right-click menu and the Workspaces button are not outside
@@ -8724,8 +8844,8 @@ window.vosBeat = window.vosBeat || (() => {
     // the frosted panel itself never moves (a moving blur flickers): it is revealed from the top,
     // and only its desktops slide down
     if (!opts?.refresh) {
-      panel.animate([{ clipPath: "inset(0 0 100% 0 round 20px)" }, { clipPath: "inset(0 0 0 0 round 20px)" }], { duration: 225, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });   // 1.0.401 perf: x0.75 (was 300)
-      row.animate([{ transform: "translateY(-24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 225, easing: "cubic-bezier(0.2, 0.9, 0.25, 1)" });
+      panelRoll(strip, panel, true, MC_MOVE);
+      row.animate([{ transform: "translateY(-24px)", opacity: 0 }, { transform: "none", opacity: 1 }], MC_MOVE);
     }
     wsStrip = strip; strip.__list = list;
     { const pb = strip.offsetTop + panel.offsetTop + panel.offsetHeight;   // Mission Control: the windows below the panel
@@ -8798,7 +8918,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* DESKTOP SWIPE (like macOS Spaces): what is on this desktop slides away toward the one
      you chose, and the new desktop's windows slide in from that side - one transform on
      elements already on the graphics card (no pictures taken, nothing re-laid out) */
-  const SWIPE_ITEMS = "#webpage-stack > :is(.vos-floor-dim, .ft-veil, .vos-freeze):not([data-off]):not([data-vos-incoming]), #webpage-stack [data-ft-float]:not([data-ft-min]):not([data-ft-away]), .ft-frame:not([data-ft-away]), #webpage-stack > .lp-layer.lp-desktop:not([style*='visibility']):not(.vos-lp-ghost)";
+  const SWIPE_ITEMS = "#webpage-stack > :is(.ft-veil, .vos-freeze):not([data-off]):not([data-vos-incoming]), #webpage-stack [data-ft-float]:not([data-ft-min]):not([data-ft-away]), .ft-frame:not([data-ft-away]), #webpage-stack > .lp-layer.lp-desktop:not([style*='visibility']):not(.vos-lp-ghost)";
   let swipeGen = 0;
   async function swipeTo(sp, list, dir) {
     const b = browserEl(), gen = ++swipeGen;
@@ -8853,7 +8973,7 @@ window.vosBeat = window.vosBeat || (() => {
     { const sc = scene();                                            // the wallpapers slide too: this one out, the other in
       if (sc && sc.children[1].style.visibility === "hidden") sceneAt(parseFloat(sc.children[0].style.translate) || 0, dir * D);
       lookStart();
-      if (sp.id != null && !fullIn && [...floating].some(id => !minimized.has(id) && sameWs(wsOfTab.get(String(id)), sp.id)))   // the dims and the blur of both, each with its desktop
+      if (sp.id != null && !fullIn)                                    // the dims and the blur of both, each with its desktop
         for (const e of lookIn(sp.id) || []) e.animate([{ translate: `${dir * D}px 0px` }, { translate: "0px 0px" }], { duration: ms, easing: ease, fill: "both" });
       sceneGo(-dir * D, 0, ms, ease);
       if (sc && fullOut) sc.children[0].style.visibility = "hidden";   // an app over it: no wallpaper to see
@@ -9057,8 +9177,9 @@ window.vosBeat = window.vosBeat || (() => {
     const uncover = sp.id != null ? coverPanes(sp.id) : null;       // (the one coming: its split panes held by their photos)
     try { return await switchWsNow(sp, list); } finally { uncover?.(); }
   }
+  var deskGo = 0;                                     // when you last went to another desktop
   async function switchWsNow(sp, list) {
-    const was = curWs();
+    const was = curWs(); deskGo = Date.now();
     // 1.0.404 perf: no tab list read first (it was read and never used: one round trip, every tab copied); the window id asked meanwhile
     const widP = winId();
     const fresh = await prefGet("vivaldi.workspaces.list");
@@ -10760,6 +10881,11 @@ window.vosBeat = window.vosBeat || (() => {
     document.addEventListener("contextmenu", e => {               // 1.0.395: a long press on a window's button is its hold, not a menu
       if (isTouch() && e.target.closest?.(".ft-lights, .ft-titlebar button, .ft-inner button, .vos-fsctl .vos-pc, .vos-pin-ctl .vos-pc")) { e.preventDefault(); e.stopPropagation(); }
     }, true);
+    document.addEventListener("contextmenu", e => {               // 1.0.544: a right click on a window's title bar: its menu
+      const w = e.target.closest?.(".ft-titlebar")?.closest("[data-ft-float]"), id = w?.dataset.ftFloat;
+      if (!id || e.defaultPrevented || !floating.has(id) || mission) return;
+      e.preventDefault(); e.stopPropagation(); mcWinMenu(id, e.clientX, e.clientY);
+    }, true);
     document.addEventListener("click", e => {
       const btn = e.target.closest?.(".ft-lights button, .ft-titlebar button, .ft-inner button");
       if (!btn) return;
@@ -10824,6 +10950,9 @@ window.vosBeat = window.vosBeat || (() => {
       if (holdDesktop === id) { holdDesktop = null; queueRender(); return; } // keep it minimized
       holdDesktop = null;
       const w = winOf(id);
+      if (w && offFloor(w) && lateSent?.id === id && Date.now() - lateSent.at < 400) { lateSent = null; setTimeout(() => { if (activePage()?.dataset.id === id && offFloor(w)) floorShow(floorLast.get(floorKey())); }, 60); return; }   // (asked for just before you left its floor)
+      const came = Date.now() - deskGo < 1500 && !tabPress; deskGo = 0;   // you went to its desktop: Vivaldi shows the tab it had last, you did not choose it - its page stays a page
+      if (came && (w ? floating.has(w) && !awayWs(w) && offFloor(w) : !awayWs(id) && offFloorFull(id))) { setTimeout(() => { if (activePage()?.dataset.id === id) floorShow(floorLast.get(floorKey())); queueRender(); }, 60); return; }
       if (w && floating.has(w) && !awayWs(w) && offFloor(w)) { if (tabPress) tabPress.w = w; else setFloor(floorOfW(w), { keepActive: true }); }   // (beta) a window on another floor chosen: you go to its floor (a tab pressed: when it is let go - a click, not a drag)
       if (!w && !awayWs(id) && offFloorFull(id)) setFloor(fullFloorOf(id), { keepActive: true });   // (beta) a full-screen app on another floor chosen: you go to its floor
       if (w && minimized.has(w)) return restore(w);                 // its tab was clicked
@@ -10976,7 +11105,11 @@ window.vosBeat = window.vosBeat || (() => {
     tabsQuery({}).then(ts => { for (const t of ts) if (t.url && !tabUrl.has(String(t.id))) tabUrl.set(String(t.id), t.url); });
     tabPressWatch();
     vstore.get("vosFloorsOn").then(v => { if (v === "0") { floorsOn = false; queueRender(); } });
-    if (!handed) vstore.get(FLOOR_KEY).then(j => { try { const o = JSON.parse(j || "{}"); if (o && typeof o === "object") Object.assign(floorNow, o); } catch (e) {} queueRender(); });
+    for (const e of document.querySelectorAll("#browser > :is(.vos-floors, .vos-floors-edge, .vos-fm, .vos-org, .vos-org-edge, .vos-org-ghost), #webpage-stack > :is(.vos-floor-wall, .vos-floor-dim, .vos-floor-blur)")) e.remove();   // (an older version's)
+    Promise.all([handed ? null : vstore.get(FLOOR_KEY), vstore.get(PAGES_KEY), vstore.get(ORG_KEY), vstore.get("vosFloorsPos")]).then(([now, pages, o, pos]) => {
+      const J = t => { try { const v = JSON.parse(t || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } };
+      const N = J(now), q = J(pages); if (N) Object.assign(floorNow, N); if (q) { Object.assign(pageSlots, q.slots || {}); Object.assign(pageN, q.n || {}); }
+      orgLoad(J(o), pos); orgReady = true; queueRender(); });
     Promise.all([vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([on, layout]) => {
       try { const o = JSON.parse(on || "{}"); if (o && typeof o === "object") Object.assign(bentoOn, o); } catch (e) {}
       try { const l = JSON.parse(layout || "{}"); if (l && typeof l === "object" && !l.s && !l.w) Object.assign(bentoLayouts, l); } catch (e) {}
@@ -10988,29 +11121,12 @@ window.vosBeat = window.vosBeat || (() => {
       if (ev.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (bentoHistory(ev.shiftKey)) { ev.preventDefault(); ev.stopPropagation(); }
     }, true);
-    { let deskAt = -1e9, onDesk = false;
-      const isDesk = t => !!t?.closest?.("#webpage-stack") && !t.closest("[data-ft-float], .ft-frame, webview, .webpageview");
-      document.addEventListener("pointerover", ev => { const o = isDesk(ev.target); if (o && !onDesk) deskAt = ev.timeStamp || performance.now(); onDesk = o; }, { capture: true, passive: true });
-      document.addEventListener("pointerout", ev => { if (!ev.relatedTarget) onDesk = false; }, { capture: true, passive: true });   // (into a page, or out of the window)
-      const step = floorSwipes(60, () => deskAt);                                    // (beta) floors: scroll up / down on the desktop itself (not in a window) - up a floor / deeper
-      document.addEventListener("wheel", ev => {
-        const b = browserEl(), t = ev.target;
-        if (!b?.hasAttribute("data-ft-desktop") || mission || lpOn() || fmEl || !t?.closest) return;
-        if (!t.closest("#webpage-stack") || t.closest("[data-ft-float], .ft-frame, .lp-menu, input, textarea, select")) return;
-        for (let e = t; e && e.id !== "webpage-stack"; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return;   // (something there that scrolls: it scrolls)
-        if (Math.abs(ev.deltaY) < Math.abs(ev.deltaX) * 1.5) return;   // (sideways: not a floor change)
-        const d = step(ev); if (d) setFloor(curFloor() + d);
-      }, { capture: true, passive: true });
-    }
-    document.addEventListener("keydown", ev => {                     // (beta) floors: Ctrl+Option+Up/Down - up a floor / deeper; with Shift: the front window goes there
-      if (!lpOn() && ev.ctrlKey && ev.altKey && !ev.metaKey && ev.code === "KeyF" && !ev.target?.closest?.("input, textarea, [contenteditable]")) { ev.preventDefault(); ev.stopPropagation(); return floorManager(); }   // the Floor Manager
-      if (lpOn() || !ev.ctrlKey || !ev.altKey || ev.metaKey || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+    document.addEventListener("keydown", ev => {                     // the pages: Ctrl+Option+1, 2, 3 - swap it with the desktop; with Shift: the front window goes into it
+      const i = /^Digit([123])$/.exec(ev.code)?.[1] | 0; if (!i || lpOn() || mission || floorsOn === false || !ev.ctrlKey || !ev.altKey || ev.metaKey) return;
       if (ev.target?.closest?.("input, textarea, [contenteditable]")) return;
-      const n = curFloor() + (ev.key === "ArrowUp" ? 1 : -1);
-      if (n < 0 || n > 3) return;
+      if (i > pageCount() + (ev.shiftKey ? 1 : 0)) return;
       ev.preventDefault(); ev.stopPropagation();
-      if (ev.shiftKey) { const w = topWindow(null); if (w) { toFloor(w, n); setFloor(n, { keepActive: true }); } }
-      else setFloor(n);
+      if (ev.shiftKey) { const w = topWindow(null); if (w) pageSend(w, i); } else orgSwap(i);
     }, true);
     LOG("loaded");
   }
@@ -11264,8 +11380,8 @@ function vosChatPopup(K) {
     }
     for (const ms of [140, 520, 1100]) setTimeout(() => { try {
       const f = win?.querySelector(".vos-chat-frame[data-on]"); if (!f || typeof f.executeScript !== "function") return;
-      const fx = Math.min(0.95, Math.max(0.05, (parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2) / (win.offsetWidth || 1))), up = win.dataset.side === "above";
-      f.executeScript({ code: `(() => { let e = document.elementFromPoint(Math.round(innerWidth * ${fx}), ${up} ? innerHeight - 3 : 3);
+      const fx = Math.min(0.95, Math.max(0.05, (parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2) / (win.offsetWidth || 1))), sd = win.dataset.side, fy = Math.min(0.95, Math.max(0.05, (parseFloat(win.style.getPropertyValue("--vos-caret")) || 0) / (win.offsetHeight || 1)));
+      f.executeScript({ code: `(() => { let e = document.elementFromPoint(${sd === "right" ? "3" : sd === "left" ? "innerWidth - 3" : `Math.round(innerWidth * ${fx})`}, ${sd === "right" || sd === "left" ? `Math.round(innerHeight * ${fy})` : sd === "above" ? "innerHeight - 3" : "3"});
         while (e) { const c = getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/rgba\([^)]*, 0\)$/.test(c)) return c; e = e.parentElement; }
         return getComputedStyle(document.body || document.documentElement).backgroundColor; })()` }, res => {
         void chrome.runtime.lastError; const c = res?.[0];
@@ -11325,7 +11441,7 @@ function vosChatPopup(K) {
       p.addEventListener("pointerenter", () => clearTimeout(p.__t)); p.addEventListener("pointerleave", () => { clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 4000); }); }
     p.dataset.ai = K.key; p.dataset.look = lookNow(); p.title = "Open the " + K.name + " chat";
     p.replaceChildren(Object.assign(document.createElement("span"), { className: "vos-say-text", textContent: text }));
-    const ic = widget(), b = ic?.getBoundingClientRect(), dn = below();
+    const og = inOrg(), ic = og || widget(), b = og ? atRest(og) : ic?.getBoundingClientRect(), dn = og ? b.top < innerHeight / 2 : below(); if (og) window.vosFloors?.peek?.(9000);
     p.removeAttribute("data-on"); p.style.left = "0px"; p.style.top = "-999px";
     const pw = p.offsetWidth, ph = p.offsetHeight, cx = b?.width ? b.left + b.width / 2 : innerWidth - 40;
     const x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2));
@@ -11394,38 +11510,55 @@ function vosChatPopup(K) {
   // 1.0.516: the bubble's glow is ONE inner glow round the bubble and its arrow (one outline, no seam): an SVG over the chat,
   // its edge and soft light drawn along that outline and kept inside it; the arrow's base is filled so no line crosses it
   const GO = 12;                                                       // (room above and below the bubble, for its arrow)
-  function bubGlow(W, H, c, dn) {
+  function bubGlow(W, H, c, side) {                                    // 1.0.548: the arrow on any of its four sides
     const g = win?.querySelector(":scope > .vos-chat-glow"); if (!g) return;
-    const r = 16, a = 9.5, h = 10.5, t = GO, b = GO + H, f = n => Math.round(n * 10) / 10;
-    let d = `M${r} ${t}`;
-    const tipDn = `L${f(c - h)} ${t}L${f(c - 2)} ${f(t - a + 1.6)}Q${f(c)} ${f(t - a)} ${f(c + 2)} ${f(t - a + 1.6)}L${f(c + h)} ${t}`;
-    const tipUp = `L${f(c + h)} ${b}L${f(c + 2)} ${f(b + a - 1.6)}Q${f(c)} ${f(b + a)} ${f(c - 2)} ${f(b + a - 1.6)}L${f(c - h)} ${b}`;
-    if (dn) d += tipDn;
-    d += `L${W - r} ${t}A${r} ${r} 0 0 1 ${W} ${t + r}L${W} ${b - r}A${r} ${r} 0 0 1 ${W - r} ${b}`;
-    if (!dn) d += tipUp;
-    d += `L${r} ${b}A${r} ${r} 0 0 1 0 ${b - r}L0 ${t + r}A${r} ${r} 0 0 1 ${r} ${t}Z`;
-    const tip = dn ? `M${f(c - h)} ${t}` + tipDn.slice(tipDn.indexOf("L", 1)) + "Z" : `M${f(c + h)} ${b}` + tipUp.slice(tipUp.indexOf("L", 1)) + "Z";
-    g.setAttribute("width", W); g.setAttribute("height", H + 2 * GO); g.setAttribute("viewBox", `0 0 ${W} ${H + 2 * GO}`);
+    const r = 16, a = 9.5, h = 10.5, f = n => Math.round(n * 10) / 10, flat = side === "right" || side === "left", L = flat ? H : W, D = flat ? W : H, sw = side === "below" || side === "left" ? 1 : 0;
+    // (u: along the arrow's edge, v: in from it)
+    const p = side === "above" ? (u, v) => `${f(GO + u)} ${f(GO + H - v)}` : side === "right" ? (u, v) => `${f(GO + v)} ${f(GO + u)}` : side === "left" ? (u, v) => `${f(GO + W - v)} ${f(GO + u)}` : (u, v) => `${f(GO + u)} ${f(GO + v)}`;
+    const arc = (u, v) => `A${r} ${r} 0 0 ${sw} ${p(u, v)}`, tip = `L${p(c - 2, 1.6 - a)}Q${p(c, -a)} ${p(c + 2, 1.6 - a)}L${p(c + h, 0)}`;
+    const d = `M${p(r, 0)}L${p(c - h, 0)}${tip}L${p(L - r, 0)}${arc(L, r)}L${p(L, D - r)}${arc(L - r, D)}L${p(r, D)}${arc(0, D - r)}L${p(0, r)}${arc(r, 0)}Z`;
+    g.setAttribute("width", W + 2 * GO); g.setAttribute("height", H + 2 * GO); g.setAttribute("viewBox", `0 0 ${W + 2 * GO} ${H + 2 * GO}`);
     for (const e of g.querySelectorAll("[data-d]")) e.setAttribute("d", d);
-    g.querySelector(".g-fill").setAttribute("d", tip);
+    g.querySelector(".g-fill").setAttribute("d", `M${p(c - h, 0)}${tip}Z`);
+  }
+  /* 1.0.548: OUT OF THE WIDGET IT WAS OPENED FROM (Claude / ChatGPT in the Organizer or on the desktop), not only the tab bar's icon:
+     beside it, the arrow on it. Above it from a bottom bar, or where there is no room at its sides */
+  let from = null, fromAt = null;
+  const CARD = ".lp-wk-ai-" + (K.key === "vosgpt" ? "gpt" : "claude");
+  const inOrg = () => document.querySelector(`#browser[data-vos-org-ai~="${K.key}"] > .vos-org ${CARD}`);   // 1.0.549: its widget, where the tab bar has no icon of it
+  const atRest = e => { const q = e.closest(".vos-org") && window.vosFloors?.at?.(e); return q ? new DOMRect(q.x, q.y, e.offsetWidth, e.offsetHeight) : e.getBoundingClientRect(); };   // (not mid-slide)
+  function anchor(W) {                                                 // what it comes out of: { b: its box, side }
+    const shown = !!from?.isConnected;
+    if (shown) { const r = atRest(from); if (r.width) fromAt = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; }
+    if (!from || !fromAt) return { b: widget()?.getBoundingClientRect(), side: below() ? "below" : "above" };
+    const b = fromAt, R = innerWidth - b.right, Lf = b.left, need = (W || 0) + GAP + 14, bar = from.closest(".vos-org")?.dataset.pos;
+    const side = bar === "c-b" ? "above" : bar === "c-t" ? "below" : Math.max(R, Lf) >= need ? (R >= Lf ? "right" : "left") : innerHeight - b.bottom > b.top ? "below" : "above";
+    return { b, side };
+  }
+  function putBy(W, h, gap) {                                          // put there at this width and height; returns the side and the arrow's place along it
+    const { b, side } = anchor(W), flat = side === "right" || side === "left";
+    const H = Math.max(200, Math.min(h, innerHeight - 16 - (b?.height && !flat ? (side === "below" ? b.bottom : innerHeight - b.top) + gap : 0)));
+    win.style.width = W + "px"; win.style.height = H + "px"; win.dataset.side = side;
+    if (flat) {
+      const cy = b.top + b.height / 2, y = Math.min(Math.max(8, cy - H / 2), innerHeight - H - 8);
+      win.style.top = y + "px"; win.style.bottom = ""; win.style.left = (side === "right" ? b.right + gap : b.left - gap - W) + "px";
+      return { side, H, c: Math.min(Math.max(28, cy - y), H - 28) };
+    }
+    const cx = b?.width ? b.left + b.width / 2 : innerWidth - 24 - W / 2, x = Math.min(Math.max(8, cx - W / 2), innerWidth - W - 8);
+    win.style.left = x + "px";
+    if (!b?.width) { win.style.top = "56px"; win.style.bottom = ""; }
+    else if (side === "below") { win.style.top = b.bottom + gap + "px"; win.style.bottom = ""; }
+    else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + gap + "px"; }
+    return { side, H, c: Math.min(Math.max(22, cx - x), W - 22) };
   }
   function place() {                                                   // stick to the widget (or stay where it was moved to)
     if (!win) return;
     if (bub()) {                                                       // 1.0.514: a bubble - always out of its icon, its own size
       window.vosPipDock?.reserve(K.key, null); win.dataset.dock = ""; win.removeAttribute("data-free");
       for (const g of win.querySelectorAll(":scope > .vos-chat-grip")) g.removeAttribute("data-off");
-      const b = widget()?.getBoundingClientRect(), dn = below();
-      const W = Math.min(bsize.w, innerWidth - 16), H = Math.max(200, Math.min(bsize.h, innerHeight - 16 - (b?.height ? (dn ? b.bottom : innerHeight - b.top) + GAP + 6 : 0)));
-      win.style.width = W + "px"; win.style.height = H + "px";
-      const cx = b?.width ? b.left + b.width / 2 : innerWidth - 24 - W / 2, x = Math.min(Math.max(8, cx - W / 2), innerWidth - W - 8);
-      win.style.left = x + "px";
-      if (!b?.width) { win.style.top = "56px"; win.style.bottom = ""; }
-      else if (dn) { win.style.top = b.bottom + GAP + 6 + "px"; win.style.bottom = ""; }
-      else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + GAP + 6 + "px"; }
-      win.dataset.side = dn ? "below" : "above";
-      const cr = Math.min(Math.max(22, cx - x), W - 22);
-      win.style.setProperty("--vos-caret", cr + "px");
-      bubGlow(W, H, cr, dn);
+      const W = Math.min(bsize.w, innerWidth - 16), q = putBy(W, bsize.h, GAP + 6);
+      win.style.setProperty("--vos-caret", q.c + "px");
+      bubGlow(W, q.H, q.c, q.side);
       return;
     }
     if (big) {                                                         // 1.0.513: FULL SCREEN (green) - the desktop, beside the pinned apps
@@ -11461,17 +11594,7 @@ function vosChatPopup(K) {
       win.dataset.side = "below"; win.style.setProperty("--vos-caret", W / 2 + "px");
       return;
     }
-    const b = widget()?.getBoundingClientRect(), dn = below();
-    const W = Math.min(size.w, innerWidth - 16), H = Math.min(size.h, innerHeight - 16 - (b?.height ? (dn ? b.bottom : innerHeight - b.top) + GAP : 0));
-    win.style.width = W + "px"; win.style.height = Math.max(200, H) + "px";
-    const cx = b?.width ? b.left + b.width / 2 : innerWidth - 24 - W / 2;
-    const x = Math.min(Math.max(8, cx - W / 2), innerWidth - W - 8);
-    win.style.left = x + "px";
-    if (!b?.width) { win.style.top = "56px"; win.style.bottom = ""; }
-    else if (dn) { win.style.top = b.bottom + GAP + "px"; win.style.bottom = ""; }
-    else { win.style.top = "auto"; win.style.bottom = innerHeight - b.top + GAP + "px"; }
-    win.dataset.side = dn ? "below" : "above";
-    win.style.setProperty("--vos-caret", Math.min(Math.max(18, cx - x), W - 18) + "px");
+    win.style.setProperty("--vos-caret", putBy(Math.min(size.w, innerWidth - 16), size.h, GAP).c + "px");
   }
   // 1.0.454: its edges and corners size it as any window's do (the edge you pull moves, the other stays); sized, it stays
   // where it is (not pinned to the widget any more - double-click the bar on top to pin it back)
@@ -11501,7 +11624,7 @@ function vosChatPopup(K) {
     const mv = e => {
       const dx = e.clientX - x0, dy = e.clientY - y0; let { left: x, top: y, width: w, height: hh } = r0;
       if (bub()) {                                                    // 1.0.514: a bubble grows / shrinks round its arrow
-        const W = r0.width + (edge.includes("e") ? dx : edge.includes("w") ? -dx : 0) * 2, H = r0.height + (edge.includes("s") ? dy : edge.includes("n") ? -dy : 0);
+        const flat = win.dataset.side === "right" || win.dataset.side === "left", W = r0.width + (edge.includes("e") ? dx : edge.includes("w") ? -dx : 0) * (flat ? 1 : 2), H = r0.height + (edge.includes("s") ? dy : edge.includes("n") ? -dy : 0) * (flat ? 2 : 1);
         bsize = { w: Math.round(Math.max(MIN_W, Math.min(innerWidth - 16, W))), h: Math.round(Math.max(MIN_H, Math.min(innerHeight - 16, H))) }; place(); return; }
       if (dock) {                                                     // pinned: its inner edges, as a pinned app's (the side's width)
         if (edge.includes("w")) w = r0.width - dx; if (edge.includes("e")) w = r0.width + dx;
@@ -11614,24 +11737,24 @@ function vosChatPopup(K) {
     }
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) win.addEventListener(t, ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(win);
-    try { new ResizeObserver(() => { if (win && bub() && !win.hasAttribute("data-min")) bubGlow(win.offsetWidth, win.offsetHeight, parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2, win.dataset.side !== "above"); }).observe(win); } catch (e) {}
+    try { new ResizeObserver(() => { if (win && bub() && !win.hasAttribute("data-min")) bubGlow(win.offsetWidth, win.offsetHeight, parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2, win.dataset.side || "below"); }).observe(win); } catch (e) {}
     place();
   }
   addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
   // 1.0.514: BUBBLE - a click outside it (anywhere in Vivaldi, a page too) puts it back into its icon; its icon does that itself
-  const outside = t => win && bub() && !win.hasAttribute("data-min") && !dragEnd && !win.contains(t) && !t?.closest?.(".vos-chain-" + K.key + ", #vos-ai-say, .vos-setwin, .lp-set");
+  const outside = t => win && bub() && !win.hasAttribute("data-min") && !dragEnd && !win.contains(t) && !t?.closest?.(".vos-chain-" + K.key + ", " + CARD + ", #vos-ai-say, .vos-setwin, .lp-set");
   addEventListener("pointerdown", e => { if (outside(e.target)) minimize(); }, true);
   addEventListener("focusin", e => { const t = e.target; if (t?.tagName === "WEBVIEW" && outside(t)) minimize(); }, true);
   const motion = (show) => {
-    const o = `var(--vos-caret) ${below() ? "0" : "100%"}`;
+    const sd = win.dataset.side || "below", o = sd === "right" ? "0 var(--vos-caret)" : sd === "left" ? "100% var(--vos-caret)" : `var(--vos-caret) ${sd === "below" ? "0" : "100%"}`;
     // 1.0.489: out of its tab bar icon and back into it (the icon's centre, shrunk to the icon's size)
-    const ic = widget()?.getBoundingClientRect(), r = win.getBoundingClientRect();
+    const ic = anchor(win.offsetWidth).b, r = win.getBoundingClientRect();
     const gone = ic && ic.width && r.width
       ? `translate(${Math.round(ic.left + ic.width / 2 - (r.left + r.width / 2))}px, ${Math.round(ic.top + ic.height / 2 - (r.top + r.height / 2))}px) scale(${Math.max(0.04, ic.width / r.width).toFixed(3)})`
       : "scale(0.92)";
     const go = ic && ic.width ? "50% 50%" : o;
     if (bub()) {                                                       // 1.0.519: a bubble grows out of its arrow's tip and goes back into it
-      const tip = `${parseFloat(getComputedStyle(win).getPropertyValue("--vos-caret")) || r.width / 2}px ${below() ? "-10px" : `calc(100% + 10px)`}`;
+      const c = (parseFloat(getComputedStyle(win).getPropertyValue("--vos-caret")) || r.width / 2) + "px", tip = sd === "right" ? `-10px ${c}` : sd === "left" ? `calc(100% + 10px) ${c}` : `${c} ${sd === "below" ? "-10px" : "calc(100% + 10px)"}`;
       return win.animate(show ? [{ opacity: 0, transformOrigin: tip, transform: "scale(0.08)" }, { opacity: 1, transformOrigin: tip, transform: "scale(1.012)", offset: 0.7 }, { opacity: 1, transformOrigin: tip, transform: "none" }]
         : [{ opacity: 1, transformOrigin: tip, transform: "none" }, { opacity: 1, transformOrigin: tip, transform: "scale(0.5)", offset: 0.55 }, { opacity: 0, transformOrigin: tip, transform: "scale(0.06)" }],
         { duration: show ? 300 : 230, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)", fill: show ? "none" : "forwards" });
@@ -11640,12 +11763,13 @@ function vosChatPopup(K) {
       : [{ opacity: 1, transformOrigin: go, transform: "none" }, { opacity: 1, transformOrigin: go, transform: "scale(0.6)", offset: 0.4 }, { opacity: 0, transformOrigin: go, transform: gone }],   // 1.0.519: smooth all the way into the icon, fading only at the end
       { duration: show ? 260 : 260, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)", fill: show ? "none" : "forwards" });
   };
-  async function open() {
+  async function open(el) {
+    const was = from; from = el?.closest?.(".lp-wcard") || inOrg(); if (from !== was) fromAt = null; if (from && !el) from.scrollIntoView({ block: "nearest", inline: "nearest" });   // (from a widget, or its tab bar icon)
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
     if (!win) build();
     { const p = document.getElementById("vos-ai-say"); if (p?.dataset.ai === K.key) p.removeAttribute("data-on"); }   // 1.0.514: the full bubble now
-    win.removeAttribute("data-min"); place();
+    win.removeAttribute("data-min"); win.toggleAttribute("data-from", !!from?.closest(".vos-org")); if (from?.closest(".vos-org[data-hide]")) window.vosFloors?.peek?.(900); place();
     setActive(); mark(); checkKind();
     // 1.0.525: the arrow appears WITH the popup: no colour fade of its own while it opens (its colour, read from the chat page, is
     // put on at once, not dissolved in after the popup is already there)
@@ -11657,7 +11781,7 @@ function vosChatPopup(K) {
   function minimize() {                                               // into the widget: the chat goes on
     if (!win || win.hasAttribute("data-min")) return;
     const a = motion(false);
-    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); window.vosPipDock?.reserve(K.key, null);   // (pinned: the pinned apps take its room back)
+    a.onfinish = () => { win?.setAttribute("data-min", ""); a.cancel(); mark(); if (from) window.vosFloors?.settle?.(); window.vosPipDock?.reserve(K.key, null);   // (pinned: the pinned apps take its room back)
       if (loose && win) { setLoose(false); big = null; win.removeAttribute("data-big"); } };   // 1.0.516: the popup taken out of the bubble: a bubble again
     win.setAttribute("data-going", ""); setTimeout(() => win?.removeAttribute("data-going"), 250); mark();
   }
@@ -11692,11 +11816,12 @@ function vosChatPopup(K) {
     const w = win, shown = !w.hasAttribute("data-min");
     let a = null; if (shown) try { w.setAttribute("data-going", ""); a = motion(false); } catch (e) {}   // 1.0.519: red goes back into its icon too, not a cut
     win = null; body = null; frames.clear(); mark();
+    w.removeAttribute("data-from"); if (from) window.vosFloors?.settle?.();
     if (a) { a.onfinish = () => w.remove(); setTimeout(() => w.isConnected && w.remove(), 600); } else w.remove();
   }
   window[K.api] = {
-    async toggle() {                                                  // the widget: out of it, back into it
-      if (!win || win.hasAttribute("data-min")) open(); else minimize();
+    async toggle(el) {                                                // the widget: out of it, back into it
+      if (!win || win.hasAttribute("data-min")) open(el); else minimize();
     },
     open, minimize, close, mark, pinOut, pinned: () => !!dock, look: () => lookNow(), isOpen: () => !!win && !win.hasAttribute("data-min"),
   };
@@ -11711,7 +11836,7 @@ function vosChatPopup(K) {
       const now = full() && !b.hasAttribute("data-launchpad");
       if (now === was) return; was = now;
       if (now) { if (win && !win.hasAttribute("data-min") && !dock) { auto = true; minimize(); } }   // 1.0.513: pinned, it stays beside it
-      else if (auto) { auto = false; if (win && win.hasAttribute("data-min")) open(); }
+      else if (auto) { auto = false; if (win && win.hasAttribute("data-min")) open(from); }
     };
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 250); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit", "data-launchpad"] });
     was = full();
