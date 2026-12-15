@@ -621,12 +621,6 @@
   border-top: 0.5px solid var(--lp-ios-sep) !important;
 }
 #browser .lp-ios-row:active { background: rgba(127, 127, 127, 0.16) !important; }
-#browser .lp-ios-ficon { flex: none !important; width: 24px !important; height: 24px !important; color: var(--lp-blue) !important; }
-#browser .lp-ios-ficon svg { width: 100% !important; height: 100% !important; }
-#browser .lp-ios-rtitle { flex: 1 !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; font: 400 16px/1.25 -apple-system, "Segoe UI", system-ui, sans-serif !important; }
-#browser .lp-ios-rsub { flex: none !important; color: var(--lp-ios-sub) !important; font: 400 15px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; }
-#browser .lp-ios-check { flex: none !important; width: 20px !important; height: 20px !important; color: var(--lp-blue) !important; }
-#browser .lp-ios-check svg { width: 100% !important; height: 100% !important; }
 #browser .lp-gal-row { display: flex !important; flex-wrap: wrap !important; gap: 18px !important; align-items: flex-start !important; padding: 0 4px !important; }
 #browser .lp-gal-cell {
   display: flex !important;
@@ -931,22 +925,6 @@
   font: 400 17px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important;
   cursor: pointer !important;
 }
-#browser .lp-picker .lp-ios-row { user-select: none !important; outline: none !important; }
-#browser .lp-picker .lp-ios-row:focus-visible { box-shadow: inset 0 0 0 2px var(--lp-blue) !important; }
-#browser .lp-ios-more {
-  flex: none !important;
-  width: 26px !important;
-  height: 26px !important;
-  border: 0 !important;
-  border-radius: 50% !important;
-  background: transparent !important;
-  color: var(--lp-ios-sub) !important;
-  font: 700 16px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important;
-  cursor: pointer !important;
-  opacity: 0 !important;
-}
-#browser .lp-ios-row:hover .lp-ios-more { opacity: 1 !important; }
-#browser .lp-ios-more:hover { background: rgba(127, 127, 127, 0.16) !important; }
 #browser .lp-ios-input {
   flex: 1 !important;
   min-width: 0 !important;
@@ -960,31 +938,12 @@
   color: var(--lp-text) !important;
   font: 400 15px/30px -apple-system, "Segoe UI", system-ui, sans-serif !important;
 }
-#browser .lp-ios-form {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 8px !important;
-  padding: 8px 14px 12px !important;
-  border-top: 0.5px solid var(--lp-ios-sep) !important;
-}
-#browser .lp-ios-form .lp-ios-input { flex: none !important; box-shadow: inset 0 0 0 1px var(--lp-ios-sep) !important; }
-#browser .lp-ios-form .lp-ios-input:focus { box-shadow: inset 0 0 0 2px var(--lp-blue) !important; }
-#browser .lp-ios-formbtns { display: flex !important; justify-content: flex-end !important; gap: 8px !important; }
 #browser .lp-ios-hint { margin: 10px 16px 0 !important; font: 400 12px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-ios-sub) !important; }
 #browser .lp-ios-row[data-dragging] { opacity: 0.35 !important; }
-#browser .lp-ios-ghost {
-  position: fixed !important;
-  z-index: 10 !important;
-  pointer-events: none !important;
-  border-radius: 10px !important;
-  background: var(--lp-ios-group) !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25) !important;
-  opacity: 0.95 !important;
-}
 #browser .lp-ios-row[data-drop="into"] { background: color-mix(in srgb, var(--lp-blue) 18%, transparent) !important; }
 #browser .lp-ios-row[data-drop="before"] { box-shadow: inset 0 2px 0 var(--lp-blue) !important; }
 #browser .lp-ios-row[data-drop="after"] { box-shadow: inset 0 -2px 0 var(--lp-blue) !important; }
-#browser .lp-picker + .lp-menu, #browser .lp-sheet > .lp-menu { z-index: 11 !important; }
+#browser .lp-sheet > .lp-menu { z-index: 11 !important; }
 
 /* ==========================================================================
    The desktop: the Launchpad on the wallpaper - no veil, no blur - under the
@@ -1166,7 +1125,7 @@
 /* Clock & Calendar: the same margin on all four sides, the clock as tall as the month
    (its face is drawn with a margin of its own, so it is scaled to fill its box exactly) */
 #browser .lp-wk-clockcal { padding: 16px !important; gap: 18px !important; align-items: stretch !important; }
-#browser .lp-wk-clockcal .lp-clock { align-self: stretch !important; height: 100% !important; width: auto !important; aspect-ratio: 1 !important; transform: scale(1.2) !important; }
+#browser .lp-wk-clockcal .lp-clock { align-self: stretch !important; height: 100% !important; width: auto !important; aspect-ratio: 1 !important; }
 #browser .lp-wk-clockcal .lp-cal-mon { flex: 1 !important; gap: 6px !important; }
 #browser .lp-wk-clockcal .lp-cal-month { padding-left: 3px !important; }
 #browser .lp-wk-clockcal .lp-cal-grid { align-content: space-between !important; }
@@ -1197,6 +1156,24 @@
 #browser .lp-clock-sq .lp-sh, #browser .lp-clock-sq .lp-shub { fill: var(--sq-sec) !important; }
 #browser .lp-clock-sq .lp-hub2 { fill: var(--sq-face) !important; }
 #browser .lp-clock.lp-clock-sq .lp-sh { transform-origin: 82px 82px !important; }
+
+/* 1.0.559: the wide Square face (launchpad.js clockWide) */
+#browser .lp-sq-wide .lp-sq-hr { stroke: var(--sq-mark) !important; stroke-width: 1.2 !important; opacity: 1 !important; }
+#browser .lp-sq-wide .lp-sq-min { stroke-width: 1.05 !important; }
+#browser .lp-sq-wide .lp-sq-nums { font-size: 25.4px !important; }
+#browser .lp-clock-sq { --sq-mark: #6e6e73; }
+#browser.theme-dark .lp-clock-sq { --sq-mark: #b8b8bd; }
+#browser .lp-wk-clock-wide { background: var(--lp-wg) !important; padding: 0 !important; }
+#browser .lp-wk-clock-wide .lp-clock-sq { width: 100% !important; aspect-ratio: auto !important; max-width: none !important; margin: 0 !important; }
+/* 1.0.559: a clock's own look (its right-click menu), whatever the theme: in the Launchpad, the Organizer and the tab bar clock's popup */
+#browser#browser .lp-wcard[data-look="light"], #browser#browser .lp-wcard[data-look="light"] .lp-clock-sq {
+  --lp-wg: #fff; --lp-wg-text: #000; --lp-wg-sub: rgba(60,60,67,.66); --lp-face: #fff; --lp-hand: #000; --lp-chip: rgba(118,118,128,.14); --lp-orange: #ff9500; --lp-red: #ff3b30; --lp-tile-ring: rgba(0,0,0,.06);
+  --sq-face: #fff; --sq-ink: #000; --sq-num: #1d1d1f; --sq-q: #48484a; --sq-minor: #c7c7cc; --sq-sec: #f0952b; --sq-mark: #6e6e73;
+}
+#browser#browser .lp-wcard[data-look="dark"], #browser#browser .lp-wcard[data-look="dark"] .lp-clock-sq {
+  --lp-wg: #121214; --lp-wg-text: #fff; --lp-wg-sub: rgba(235,235,245,.66); --lp-face: #000; --lp-hand: #fff; --lp-chip: rgba(118,118,128,.28); --lp-orange: #ff9f0a; --lp-red: #ff453a; --lp-tile-ring: rgba(255,255,255,.12);
+  --sq-face: #121214; --sq-ink: #fff; --sq-num: #e8e8ed; --sq-q: #c7c7cc; --sq-minor: #545458; --sq-sec: #ff9f0a; --sq-mark: #b8b8bd;
+}
 
 /* one roundness for icons and widgets */
 #browser { --lp-round-icon: 16px; --lp-round-widget: 28px; }   /* Apple: icon 72 x 22.4%, widget 198 x 14.5% */
@@ -1321,13 +1298,12 @@
    on the graphics card; the hand inside does not turn by itself */
 #browser .lp-wcard svg.lp-clock.lp-sec {
   position: absolute !important; margin: 0 !important; max-width: none !important; aspect-ratio: auto !important;
-  transform: none !important; pointer-events: none !important; overflow: visible !important;
-  transform-origin: 50% 50% !important; will-change: rotate;
+  pointer-events: none !important; overflow: visible !important;
+  transform-origin: 50% 50% !important; will-change: transform;   /* 1.0.553: transform - Chrome turns an SVG by `rotate` on the main thread, 60 times a second, all day */
   animation-name: lp-sweep-layer !important; animation-duration: 60s !important; animation-timing-function: linear !important; animation-iteration-count: infinite !important;   /* its delay (the second it starts at) is set on it */
 }
-#browser .lp-wcard svg.lp-clock.lp-sec .lp-sh { animation: none !important; }
 #browser .lp-wcard svg.lp-clock.lp-sec .lp-face, #browser .lp-wcard svg.lp-clock.lp-sec .lp-sq-face { display: none !important; }
-@keyframes lp-sweep-layer { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes lp-sweep-layer { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 /* 1.0.403 perf: the desktop Launchpad put aside under the windows (visibility: hidden - launchpad.js parkDesk): its second hands
    stop and give back their layers, so nothing is animated (no frame made) for a clock nobody sees. When it comes back its hands
    start again from the right second (launchpad.js syncDesk: secSync). The swipe's copy of it (.vos-lp-ghost) keeps them going */
@@ -1354,7 +1330,6 @@
 #browser .vos-upd .vos-upd-copy[hidden] { display: none !important; }
 
 /* the Tab Bar section of the widget gallery: a switch per widget (iOS) */
-#browser .lp-tb-group { margin: 0 4px 6px !important; }
 #browser .lp-tb-ic { display: flex !important; align-items: center !important; justify-content: center !important; color: var(--lp-text) !important; }
 #browser .lp-tb-ic svg { width: 20px !important; height: 20px !important; }
 #browser .lp-switch { flex: none !important; position: relative !important; width: 51px !important; height: 31px !important; padding: 0 !important; border: 0 !important; border-radius: 16px !important;
@@ -1368,11 +1343,6 @@
 #browser .lp-layer[data-edge-compact] .lp-edge-btn { width: 38px !important; padding: 0 !important; justify-content: center !important; gap: 0 !important; }
 #browser .lp-layer[data-edge-compact] .lp-edge-btn > span { display: none !important; }
 /* the Date's look, under its switch */
-#browser .lp-tb-seg { display: flex !important; gap: 6px !important; padding: 8px 14px 10px 14px !important; }
-#browser .lp-tb-seg button { flex: 1 1 0 !important; height: 30px !important; border: 0 !important; border-radius: 9px !important; cursor: pointer !important;
-  background: color-mix(in srgb, var(--lp-text, #fff) 9%, transparent) !important; color: var(--lp-text, inherit) !important;
-  font: 500 13px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; font-variant-numeric: tabular-nums !important; }
-#browser .lp-tb-seg button[data-on] { background: var(--lp-blue, #0a84ff) !important; color: #fff !important; }
 
 /* 1.0.136: Bookmarks opened from the desktop: the sheet alone over the desktop - no Launchpad behind it */
 #browser .lp-layer[data-sheet-only] { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
@@ -1383,8 +1353,6 @@
 /* 1.0.137: an iOS nested menu item: a chevron at the end; its list opens in place, with a row back */
 #browser .lp-menu .lp-menu-nest { position: relative !important; padding-right: 30px !important; }
 #browser .lp-menu .lp-menu-chev { position: absolute !important; right: 10px !important; top: 50% !important; width: 12px !important; height: 12px !important; translate: 0 -50% !important; opacity: 0.55 !important; }
-#browser .lp-menu .lp-menu-back { font-weight: 600 !important; }
-#browser .lp-menu .lp-menu-sub { display: contents !important; }
 
 /* 1.0.139 ---------- the widget gallery ---------- */
 /* a preview never jiggles (editing mode is for the grid) */
@@ -1409,8 +1377,6 @@
 #browser .lp-tb-name { font: 600 13px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif !important; }
 #browser .lp-tb-state { font: 500 11px/1 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-ios-sub) !important; }
 #browser .lp-tb-tile[data-on] .lp-tb-state { color: var(--lp-blue, #0a84ff) !important; }
-#browser .lp-tb-segbox { display: flex !important; align-items: center !important; gap: 10px !important; margin: 0 6px 4px !important; }
-#browser .lp-tb-segbox .lp-tb-seg { flex: 1 !important; padding: 0 !important; max-width: 360px !important; }
 
 /* ---------- clock widgets: a medium one is balanced - the face and the time as one centred group ---------- */
 #browser .lp-w-m :is(.lp-wk-clock-num, .lp-wk-clock-pill, .lp-wk-clock-sq) { justify-content: center !important; gap: clamp(24px, 6%, 48px) !important; padding: 16px 28px !important; }
@@ -1449,7 +1415,7 @@
   transition: background-color 0.33s ease, color 0.33s ease, border-color 0.33s ease, fill 0.33s ease !important; }   /* (1.0.340: the circles' 0.45s - 1.0.401 perf: 0.33s, with 04/07) */
 /* 1.0.142: Clock & Calendar - its clock the same size as the Pills clock widget on its own (same frame, no extra scale) */
 #browser .lp-wk-clockcal { padding: 14px !important; }
-#browser .lp-wk-clockcal .lp-clock { transform: none !important; height: 100% !important; }
+#browser .lp-wk-clockcal .lp-clock { height: 100% !important; }   /* (1.0.556: no transform here: .lp-sec, the second hand's own layer, turns with it) */
 
 /* 1.0.143: a sheet's scroll bar shows only while scrolling, over the content - which goes edge to edge under it */
 #browser .lp-ios { position: relative !important; }
@@ -1562,17 +1528,13 @@
 #browser .lp-iconpick .lp-ip-v[data-on] { background: var(--colorBg, rgba(255, 255, 255, 0.9)) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18) !important; }
 #browser .lp-iconpick .lp-ip-pv { display: inline-flex !important; width: 18px !important; height: 18px !important; border-radius: 5px !important; overflow: hidden !important; background: rgba(128, 128, 128, 0.18) !important; }
 #browser .lp-iconpick .lp-ip-pv:empty { background: transparent !important; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.45) !important; }
-#browser .lp-iconpick .lp-ip-pv img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
 
 /* 1.0.218: the icon picker is a draft - Cancel / Save at the top; the picked icon marked */
-#browser .lp-iconpick .lp-ip-top { display: flex !important; align-items: center !important; gap: 8px !important; margin: 0 0 10px !important; }
-#browser .lp-iconpick .lp-ip-top .lp-ip-mode { flex: 1 !important; margin: 0 !important; }
 #browser .lp-iconpick .lp-ip-save[disabled] { opacity: 0.45 !important; cursor: default !important; }
 #browser .lp-iconpick .lp-ip-cell[data-sel] { background: var(--lp-chip, rgba(118, 118, 128, 0.16)) !important; box-shadow: inset 0 0 0 2px var(--colorHighlightBg, #007aff) !important; }
 
 /* 1.0.221: the icon picker's Light | Dark - two icon tiles as in the Launchpad (56px), the name under each; the one being
    chosen ringed */
-#browser .lp-iconpick .lp-ip-top { align-items: center !important; }
 #browser .lp-iconpick .lp-ip-mode { display: flex !important; justify-content: center !important; gap: 18px !important; padding: 0 !important; background: transparent !important; border-radius: 0 !important; }
 #browser .lp-iconpick .lp-ip-v { flex: 0 0 auto !important; flex-direction: column !important; height: auto !important; gap: 6px !important; padding: 4px !important; border-radius: 16px !important; background: transparent !important; box-shadow: none !important; font: 500 11px -apple-system, "Segoe UI", system-ui, sans-serif !important; opacity: 0.72 !important; transition: opacity 0.12s ease !important; }   /* 1.0.401 perf: 0.15 -> 0.12 */
 #browser .lp-iconpick .lp-ip-v:hover { opacity: 0.9 !important; }
@@ -1847,21 +1809,7 @@
 #browser > .vos-chatwin > .vos-chat-box { display: flex !important; flex-direction: column !important; }
 #browser > .vos-chatwin .vos-chat-body { position: relative !important; flex: 1 1 auto !important; min-height: 0 !important; }
 /* 1.0.453: the store Claude can't use Vivaldi's tabs: a line above the chat says so (Set Up: Settings > Claude) */
-#browser > .vos-chatwin .vos-chat-note { display: none !important; flex: none !important; align-items: center !important; gap: 10px !important; padding: 16px 12px 10px 14px !important;
-  font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #6b4a14 !important; background: #fdf1dc !important; border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important; }
-#browser.theme-dark > .vos-chatwin .vos-chat-note { color: #f3d6a4 !important; background: #3a2f1e !important; border-bottom-color: rgba(255, 255, 255, 0.08) !important; }
-#browser > .vos-chatwin[data-store] .vos-chat-note { display: flex !important; }
-#browser > .vos-chatwin .vos-chat-note > span { flex: 1 1 auto !important; }
-#browser > .vos-chatwin .vos-chat-note > button { flex: none !important; border: 0 !important; border-radius: 7px !important; padding: 5px 11px !important; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; color: #fff !important; background: #d97757 !important; cursor: pointer !important; }
 /* 1.0.453: its handle - the top edge, a small bar shows on hover: drag to move it, double-click to pin it back to the widget */
-#browser > .vos-chatwin > .vos-chat-handle { position: absolute !important; z-index: 3 !important; top: 3px !important; left: 50% !important; width: 120px !important; height: 12px !important; margin-left: -60px !important; cursor: grab !important; }
-#browser > .vos-chatwin[data-sizing] > .vos-chat-handle { cursor: grabbing !important; }
-#browser > .vos-chatwin > .vos-chat-handle::after { content: "" !important; position: absolute !important; left: 42px !important; right: 42px !important; top: 3px !important; height: 5px !important; border-radius: 3px !important;
-  background: rgba(127, 127, 127, 0.55) !important; opacity: 0 !important; transition: opacity 0.15s ease !important; }
-#browser > .vos-chatwin:hover > .vos-chat-handle::after, #browser > .vos-chatwin[data-sizing] > .vos-chat-handle::after { opacity: 1 !important; }
-#browser > .vos-chatwin .vos-chat-frame { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; border: 0 !important; visibility: hidden; }
-#browser > .vos-chatwin .vos-chat-frame[data-on] { visibility: inherit; }
-#browser > .vos-chatwin[data-sizing] .vos-chat-frame { pointer-events: none !important; }
 /* 1.0.454: every edge and corner sizes it, as a window's (double-click an edge: the first size) */
 /* 1.0.504: the AI popups' inner glow, in the AI's colour - Claude orange, ChatGPT blue: bright as it opens, then calm (1.0.506: it stays)
    Over the chat, never takes a click. Settings > Claude / ChatGPT > Glow off: none */
@@ -1876,7 +1824,6 @@
 #browser > .vos-chatwin[data-ai="vosgpt"] { --vos-ai-glow: 59 130 246; }
 #browser[data-ai-noglow] > .vos-chatwin > .vos-chat-box::after { display: none !important; }   /* Settings > Glow off */
 #browser.theme-dark > .vos-chatwin > .vos-chat-box::after { box-shadow: inset 0 0 0 1px rgb(var(--vos-ai-glow) / .8), inset 0 0 12px 1px rgb(var(--vos-ai-glow) / .5), inset 0 0 36px 4px rgb(var(--vos-ai-glow) / .2) !important; }
-#browser > .vos-chatwin > .vos-chat-grip { position: absolute !important; z-index: 2 !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="n"], [data-edge="s"]) { left: 14px !important; right: 14px !important; height: 8px !important; cursor: ns-resize !important; }
 #browser > .vos-chatwin > .vos-chat-grip:is([data-edge="e"], [data-edge="w"]) { top: 14px !important; bottom: 14px !important; width: 8px !important; cursor: ew-resize !important; }
 #browser > .vos-chatwin > .vos-chat-grip[data-edge="n"] { top: -4px !important; }
@@ -2139,8 +2086,12 @@
 #browser.theme-dark .lp-wcard[data-c="3"] { --nt: #2a4224; --nt-text: #dcf3d5; }
 #browser.theme-dark .lp-menu-cols [data-c="4"] { --nt: #121214; }
 #browser.theme-dark .lp-menu-cols > button { box-shadow: inset 0 0 0 1px rgba(255,255,255,.34) !important; }
-#browser .lp-nt { flex: 1 1 0 !important; display: block !important; box-sizing: border-box !important; width: 100% !important; min-height: 0 !important; height: auto !important; margin: 0 !important; border: 0 !important; outline: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; resize: none !important; padding: 14px 16px !important; font: 400 14px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: inherit !important; caret-color: currentColor !important; user-select: text !important; -webkit-user-select: text !important; scrollbar-width: none !important; cursor: default !important; }
+#browser .lp-nt { flex: 1 1 0 !important; display: block !important; box-sizing: border-box !important; width: 100% !important; min-height: 0 !important; height: auto !important; margin: 0 !important; border: 0 !important; outline: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; resize: none !important; padding: 14px 16px !important; font: 400 calc(14px * var(--nt-k, 1))/1.45 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: inherit !important; caret-color: currentColor !important; user-select: text !important; -webkit-user-select: text !important; scrollbar-width: none !important; cursor: default !important; }
 #browser .lp-nt:focus { cursor: text !important; }
+#browser textarea.lp-nt { -webkit-text-fill-color: transparent !important; } #browser textarea.lp-nt::placeholder { -webkit-text-fill-color: currentColor !important; }   /* 1.0.560: .lp-nt-view draws the text */
+#browser textarea.lp-nt[data-tick] { cursor: pointer !important; }
+#browser .lp-nt.lp-nt-view { position: absolute !important; inset: 0 !important; overflow: hidden !important; pointer-events: none !important; user-select: none !important; -webkit-user-select: none !important; white-space: pre-wrap !important; overflow-wrap: break-word !important; text-align: left !important; }
+#browser .lp-nt-view > div[data-done] { opacity: .5; } #browser .lp-nt-view > div[data-done] > .lp-nt-bl + span { text-decoration: line-through; }
 #browser .lp-nt::-webkit-scrollbar, #browser .lp-nt-list::-webkit-scrollbar { display: none !important; width: 0 !important; }
 #browser .lp-nt::placeholder { color: inherit !important; opacity: .62 !important; }
 #browser .lp-wcard[data-err]::after { content: "Not saved"; position: absolute; right: 10px; bottom: 6px; font-size: 10px; color: var(--lp-red); }
@@ -2180,7 +2131,7 @@
 #browser.theme-dark .vos-org-wg { --lp-wg: #121214; --lp-wg-text: #fff; --lp-wg-sub: rgba(235,235,245,.66); --lp-face: #000; --lp-hand: #fff; --lp-chip: rgba(118,118,128,.28); --lp-orange: #ff9f0a; --lp-red: #ff453a; --lp-green: #30d158; --lp-tile-ring: rgba(255,255,255,.12); }
 #browser .vos-org-wg > .lp-wcard { width: 100% !important; height: 100% !important; padding: 10px !important; }
 #browser .vos-org-wg > .lp-wk-clock-sq, #browser .vos-org-wg > :is(.lp-wk-note, .lp-wk-notes) { padding: 0 !important; }
-#browser .vos-org-wg .lp-nt { font-size: 13px !important; padding: 13px 14px !important; }
+#browser .vos-org-wg .lp-nt { font-size: calc(13px * var(--nt-k, 1)) !important; padding: 13px 14px !important; }
 #browser .vos-org-wg .lp-nt-list { padding: 9px 6px 8px 7px !important; }
 #browser .vos-org-wg .lp-nt-row { padding: 4px 8px 4px 21px !important; }
 #browser .vos-org-wg .lp-nt-none { padding: 4px 15px !important; }
@@ -2240,14 +2191,14 @@
 #browser .vos-org-wg > .lp-wk-clockcal :is(.lp-dday, .lp-ddate) { display: none !important; }
 #browser .vos-org-wg > .lp-wk-clockcal .lp-dtime { font-size: min(47cqh, 35cqw) !important; letter-spacing: -.03em !important; }
 #browser .vos-org-wg > .lp-wk-clockcal[data-f="dig"] .lp-cc-day, #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal .lp-cc-day { flex: none; padding: 0; display: flex; align-items: baseline; justify-content: center; gap: .3em; font-size: max(13px, 17cqh); letter-spacing: 0; }
-#browser .vos-org-wg > .lp-wk-clockcal[data-f="dig"] .lp-cc-day > b, #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal .lp-cc-day > b { font-size: .72em; }
+#browser .vos-org-wg > .lp-wk-clockcal[data-f="dig"] .lp-cc-day > b, #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal .lp-cc-day > b { font-size: 1em; line-height: 1; letter-spacing: 0; }   /* 1.0.555: one line, one size */
 /* narrow */
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal { flex-direction: column !important; justify-content: flex-start !important; }
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal[data-f="dig"] { justify-content: center !important; }
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal .lp-clock:not(.lp-sec) { width: 88cqw !important; height: 88cqw !important; margin: 6cqw 0 0 !important; }
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal[data-f="sq"] .lp-clock:not(.lp-sec) { width: 100cqw !important; height: 100cqw !important; margin: 0 !important; }
-#browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal:not([data-f="dig"]) .lp-cc-day { flex: 1 1 0; align-items: center; min-height: 0; padding-bottom: 4px; font-size: clamp(13px, 18cqw, 18px); line-height: 1; }
-#browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal[data-f="dig"] .lp-cc-day { font-size: max(13px, 18cqw); }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal:not([data-f="dig"]) .lp-cc-day { flex: 1 1 0; align-items: center; min-height: 0; padding-bottom: 4px; font-size: clamp(12px, 16cqw, 16px); line-height: 1; }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-clockcal[data-f="dig"] .lp-cc-day { font-size: max(12px, 16cqw); }
 /* wide: the whole month beside it */
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-clockcal .lp-dclock { justify-content: center !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-clockcal .lp-cc-day { display: none !important; }
@@ -2258,9 +2209,25 @@
 #browser .lp-ai { all: unset; box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 14px; cursor: default; font: 500 13.5px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; color: var(--lp-wg-sub); white-space: nowrap; overflow: hidden; border-radius: inherit; transition: background-color .15s; }
 #browser .lp-ai:hover { background: var(--lp-chip); } #browser .lp-ai:focus-visible { outline: 2px solid var(--lp-blue, #0a84ff); outline-offset: -3px; }
 #browser .lp-ai > :is(.vos-claude-ic, .vos-gpt-ic) { flex: none !important; width: 22px !important; height: 22px !important; color: var(--lp-wg-text) !important; } #browser .lp-ai > .vos-claude-ic { color: #d97757 !important; }
-#browser .lp-ai-t { overflow: hidden; text-overflow: ellipsis; } #browser .lp-ai-t > i { font-style: normal; white-space: pre; } #browser [data-size="wide"] .lp-ai-t > i { display: none; }
+/* 1.0.558: a name that does not fit goes to a second line, which is not seen: only "Ask" is left, never half a name */
+#browser .lp-ai-t { display: flex; flex-wrap: wrap; flex: 1 1 0; min-width: 0; height: 1.2em; overflow: hidden; } #browser .lp-ai-t > b { font-weight: inherit; } #browser .lp-ai-t > i { font-style: normal; white-space: pre; } #browser [data-size="wide"] .lp-ai-t > i { display: none; }
 #browser :is([data-size="thin"], [data-size="row"]) .lp-ai { justify-content: center; padding: 0; } #browser :is([data-size="thin"], [data-size="row"]) .lp-ai-t { display: none; }
 #browser :is([data-size="thin"], [data-size="row"]) .lp-ai > :is(.vos-claude-ic, .vos-gpt-ic) { width: 28px !important; height: 28px !important; }
+/* 1.0.560: CLAUDE AND CHATGPT IN ONE WIDGET: two buttons, each opens its own chat */
+#browser .lp-wcard.lp-wk-ai { gap: 8px !important; padding: 10px !important; flex-direction: column !important; align-items: stretch !important; }
+#browser .lp-w-m > .lp-wcard.lp-wk-ai { flex-direction: row !important; }
+#browser .lp-ai.lp-ai-h { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; gap: 14px; padding: 0 18px; font-size: 17px; color: var(--lp-wg-text); background: var(--lp-chip); border-radius: calc(var(--lp-round-widget, 28px) - 10px); }
+#browser .lp-ai.lp-ai-h:hover { background: color-mix(in srgb, var(--lp-wg-text) 7%, var(--lp-chip)); } #browser .lp-ai.lp-ai-h:active { scale: .98; }
+#browser .lp-ai-h > .lp-ai-t > i { display: none; }
+#browser .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 34px !important; height: 34px !important; }
+#browser .lp-w-m .lp-ai.lp-ai-h { flex-direction: column; justify-content: center; gap: 14px; padding: 0; } #browser .lp-w-m .lp-ai-h > .lp-ai-t { flex: none; }
+#browser .lp-w-m .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 56px !important; height: 56px !important; }
+#browser .vos-org-wg > .lp-wcard.lp-wk-ai { padding: 6px !important; gap: 5px !important; }
+#browser .vos-org-wg .lp-ai.lp-ai-h { font-size: 13.5px; gap: 10px; padding: 0 12px; border-radius: max(6px, calc(var(--ri, 18px) - 6px)); }
+#browser .vos-org-wg .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 22px !important; height: 22px !important; }
+#browser :is([data-size="wide"], [data-size="row"]) .vos-org-wg > .lp-wcard.lp-wk-ai { flex-direction: row !important; }
+#browser [data-size="wide"] .vos-org-wg .lp-ai-h { justify-content: center; } #browser [data-size="wide"] .vos-org-wg .lp-ai-h > .lp-ai-t { flex: none; }
+#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg .lp-ai.lp-ai-h { padding: 0; justify-content: center; }
 #browser .lp-settings .lp-set-sub2 { margin-top: 12px !important; }
 @media (prefers-reduced-motion: reduce) { #browser :is(.lp-nt-add, .lp-menu-cols > button, .lp-wk-note, .lp-wk-notes) { transition: none !important; } }
 #browser .lp-wcard[data-nosec] .lp-clock :is(.lp-sh, .lp-shub) { display: none !important; }   /* 1.0.547: no second hand */
@@ -2289,3 +2256,49 @@
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-clockcal[data-f="sq"] .lp-cal-mon .lp-cal-grid { grid-template-columns: repeat(7, 10cqh) !important; font-size: 6.1cqh !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-clockcal[data-f="sq"] .lp-cal-mon .lp-cal-grid > span { width: 10cqh !important; height: 10cqh !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-clockcal[data-f="sq"] .lp-cal-mon .lp-cal-month { padding-left: 1.4cqh !important; }
+
+/* 1.0.556: Settings - a container a group: its name big, then its parts, a thin line between them */
+#browser .lp-settings .lp-set-panel { display: flex !important; flex-direction: column !important; gap: 14px !important; padding: 18px 16px 16px !important; border-radius: 20px !important; background: var(--lp-ios-group) !important; color: var(--lp-text) !important; }
+#browser .lp-settings .lp-set-group { margin: 0 !important; padding: 0 !important; font: 700 22px/1.15 -apple-system, "Segoe UI", system-ui, sans-serif !important; letter-spacing: -0.2px !important; color: inherit !important; }
+#browser .lp-settings .lp-set-panel > p { margin: -8px 0 0 !important; font: 400 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-ios-sub) !important; }
+#browser .lp-settings .lp-set-panel > .lp-set-card { padding: 0 !important; border-radius: 0 !important; background: none !important; }
+#browser .lp-settings .lp-set-panel > .lp-set-card + .lp-set-card { padding-top: 14px !important; border-top: 0.5px solid var(--lp-ios-sep) !important; }
+#browser .lp-settings .lp-set-panel > .lp-set-card h3 { font-size: 15px !important; }
+#browser .lp-settings .lp-set-panel > .lp-set-card .lp-set-manual { top: 0 !important; right: 0 !important; }
+#browser .lp-settings .lp-set-panel > .lp-set-card + .lp-set-card .lp-set-manual { top: 14px !important; }
+#browser .lp-settings .lp-set-tbtiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
+#browser .lp-settings .lp-set-tbtiles .lp-tb-tile { position: relative !important; width: 100% !important; height: 108px !important; padding: 10px 4px 8px !important; background: rgba(127, 127, 127, 0.1) !important; }
+#browser .lp-settings .lp-set-more { display: flex !important; flex-direction: column !important; gap: 10px !important; }
+#browser .lp-settings .lp-set-more[hidden] { display: none !important; }
+#browser .lp-settings .lp-set-where { display: flex !important; } #browser .lp-settings .lp-set-where .vos-org-where { margin: 0 !important; }
+/* the pictures: plain boxes */
+#browser .lp-settings .lp-art { width: 100% !important; height: 96px !important; border-radius: 14px !important; overflow: hidden !important; display: grid !important; place-items: center !important; background: rgba(127, 127, 127, 0.11) !important; contain: strict; --w: #fff; --l: #c9cdd4; --s: #dfe6ee; }
+:is(#browser.theme-dark .vos-setwin:not([data-look="light"]), #browser .vos-setwin[data-look="dark"]) .lp-art { --w: #4a4b51; --l: #7b7d85; --s: #313238; }
+#browser .lp-art-stage { position: relative !important; width: 320px !important; height: 120px !important; zoom: 0.8; }
+#browser .lp-art-stage > i { position: absolute !important; display: block !important; box-sizing: border-box !important; border-radius: 6px; background: var(--w); transform-origin: 50% 50%; }
+#browser .lp-art-stage > i[data-in] { animation: lp-art-in 0.62s cubic-bezier(0.2, 0.8, 0.2, 1) var(--dl, 0ms) both; }
+@keyframes lp-art-in { from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k0, 1)); } to { opacity: 1; transform: none; } }
+#browser .lp-art-stage > :is([data-k="win"], [data-k="win2"], [data-k="chat"], [data-k="chat2"]) { box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 5px 14px rgba(0, 0, 0, 0.16); }
+#browser .lp-art-stage > :is([data-k="win"], [data-k="win2"])::before { content: ""; position: absolute; left: 5px; top: 4px; width: 4px; height: 4px; border-radius: 50%; background: #ff5f57; box-shadow: 6px 0 #febc2e, 12px 0 #28c840; }
+#browser .lp-art-stage > [data-k="win2"] { background: color-mix(in srgb, var(--lp-blue) 24%, var(--w)); }
+#browser .lp-art-stage > [data-k="desk"] { border-radius: 9px; background: var(--s); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.22); }
+#browser .lp-art-stage > [data-k="desk2"] { border-radius: 9px; background: color-mix(in srgb, var(--lp-blue) 22%, var(--s)); box-shadow: 0 0 0 2px var(--lp-blue); }
+#browser .lp-art-stage > [data-k="day"] { border-radius: 12px 0 0 12px; background: radial-gradient(circle at 46% 34%, #ffd76a 0 9px, transparent 10px), linear-gradient(#bfe1ff, #e9f5ff 62%, #a9d6a0 63%); }
+#browser .lp-art-stage > [data-k="night"] { border-radius: 0 12px 12px 0; background: radial-gradient(circle at 60% 30%, #23305a 0 8px, transparent 9px), radial-gradient(circle at 55% 33%, #f2efe0 0 9px, transparent 10px), linear-gradient(#23305a, #40507f 62%, #24402f 63%); }
+#browser .lp-art-stage > [data-k="glass"] { border-radius: 9px; background: color-mix(in srgb, var(--l) 60%, transparent); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.5); }
+#browser .lp-art-stage > [data-k="page"] { border-radius: 4px; background: color-mix(in srgb, var(--w) 72%, transparent); }
+#browser .lp-art-stage > [data-k="note"] { border-radius: 7px; background: repeating-linear-gradient(transparent 0 7px, rgba(120, 90, 0, 0.28) 7px 8px) 7px 5px / calc(100% - 14px) 66% no-repeat, #ffdf7e; box-shadow: 0 3px 9px rgba(0, 0, 0, 0.14); }
+#browser .lp-art-stage > :is([data-k="foot"], [data-k="dot"], [data-k="pill"]) { border-radius: 4px; background: var(--l); }
+#browser .lp-art-stage > [data-k="dot2"] { border-radius: 4px; background: var(--lp-blue); }
+#browser .lp-art-stage > [data-k="bar"] { border-radius: 9px 9px 0 0; background: var(--w); box-shadow: 0 0.5px 0 rgba(127, 127, 127, 0.4); }
+#browser .lp-art-stage[data-tab="bottom"] > [data-k="bar"] { border-radius: 0 0 9px 9px; box-shadow: 0 -0.5px 0 rgba(127, 127, 127, 0.4); }
+#browser .lp-art-stage[data-tab="left"] > [data-k="bar"] { border-radius: 9px 0 0 9px; box-shadow: 0.5px 0 0 rgba(127, 127, 127, 0.4); }
+#browser .lp-art-stage[data-tab="right"] > [data-k="bar"] { border-radius: 0 9px 9px 0; box-shadow: -0.5px 0 0 rgba(127, 127, 127, 0.4); }
+#browser .lp-art-stage > :is([data-k="claude"], [data-k="gpt"]) { border-radius: 50%; background: #d97757; } #browser .lp-art-stage > [data-k="gpt"] { background: #4f7cff; }
+#browser .lp-art-stage > [data-k="chat"] { border-radius: 11px; background: linear-gradient(#d97757, #d97757) 10px 12px / 34px 5px no-repeat, linear-gradient(var(--l), var(--l)) 10px 23px / 48px 5px no-repeat, linear-gradient(var(--l), var(--l)) 10px 42px / 50px 8px no-repeat, var(--w); }
+#browser .lp-art-stage > [data-k="chat2"] { border-radius: 11px; background: linear-gradient(#4f7cff, #4f7cff) 10px 12px / 26px 5px no-repeat, linear-gradient(var(--l), var(--l)) 10px 23px / 42px 5px no-repeat, linear-gradient(var(--l), var(--l)) 10px 42px / 50px 8px no-repeat, var(--w); }
+#browser .lp-art-stage > [data-k="track"] { border-radius: 4px; background: rgba(127, 127, 127, 0.28); }
+#browser .lp-art-stage > [data-k="fill"] { border-radius: 4px; background: var(--lp-green); transform-origin: 0 50%; animation: lp-art-fill 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) 0.12s both; }
+@keyframes lp-art-fill { from { transform: scaleX(0.04); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #browser .lp-art-stage > i { animation: none !important; } }
+#browser .lp-settings .lp-ios-body[data-new] .lp-switch, #browser .lp-settings .lp-ios-body[data-new] .lp-switch::after { transition: none !important; }

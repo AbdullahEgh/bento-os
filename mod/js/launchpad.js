@@ -533,9 +533,18 @@
   }
   /* the search field is an address bar too: an address opens the site, words
      search the web (when no bookmark matches, or with the "Search" tile) */
-  const looksLikeUrl = q => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^localhost(:\d+)?(\/|$)/i.test(q) ||
+  /* 1.0.560: VIVALDI'S OWN PAGES: vivaldi://extensions - any capitals, a space or a colon missing, chrome:// too - open that page, never a search */
+  const VIV_AT = { settings: "chrome-extension://mpognobbkildjkofajifpdfhcoklimli/components/settings/settings.html", about: "chrome-extension://mpognobbkildjkofajifpdfhcoklimli/components/about/about.html",
+    history: "chrome://vivaldi-webui/startpage?section=history", bookmarks: "chrome://vivaldi-webui/startpage?section=bookmarks", notes: "chrome://vivaldi-webui/startpage?section=notes" };
+  const vivAddr = q => { const m = /^(vivaldi|chrome)(?:\s*:?\s*\/\/\s*|:)([a-z][\w-]*)\/?((?:[/?#]\S*)|(?:\w\S*))?$/i.exec((q || "").trim()); if (!m) return null; const h = m[2].toLowerCase(); return (m[1].toLowerCase() === "vivaldi" && !m[3] && VIV_AT[h]) || m[1].toLowerCase() + "://" + h + (m[3] ? "/" + m[3].replace(/^\//, "") : ""); };
+  addEventListener("keydown", ev => {                // the address bar: Enter on such an address (a suggestion under the pointer never wins)
+    const f = ev.target; if (ev.key !== "Enter" || ev.isComposing || !f?.matches?.("#browser .UrlBar-AddressField input, #browser input.vivaldi-addressfield")) return;
+    const u = vivAddr(f.value); if (!u) return; ev.preventDefault(); ev.stopImmediatePropagation();
+    f.blur(); chrome.tabs.query({ active: true, currentWindow: true }, l => { const t = l?.[0]; if (t && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !/startpage/.test(t.pendingUrl || t.url || "")) chrome.tabs.update(t.id, { url: u }, () => void chrome.runtime.lastError); else openUrl(u, true); });
+  }, true);
+  const looksLikeUrl = q => !!vivAddr(q) || /^[a-z][a-z0-9+.-]*:\/\//i.test(q) || /^localhost(:\d+)?(\/|$)/i.test(q) ||
                             (!/\s/.test(q) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/|$)/i.test(q));
-  const toUrl = q => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) ? q : "https://" + q;
+  const toUrl = q => /^[a-z][a-z0-9+.-]*:\/\//i.test(q) ? vivAddr(q) || q : vivAddr(q) || "https://" + q;
   function webSearch(q) {
     close();
     if (chrome.search?.query) chrome.search.query({ text: q, disposition: "NEW_TAB" }, () => void chrome.runtime.lastError);
@@ -897,6 +906,10 @@
     lp.menu = m;
     lp.layer.setAttribute("data-raised", "");
   }
+  function orgMenuItem(m, add, done) {              // 1.0.553: the Organizer's own menu, whole, in the desktop's
+    const F = window.vosFloors; if (!F?.menu) return;
+    if (F.enabled) nestedItem(m, "Organizer", [...F.menu(), "-", ["Turn Off Organizer", () => F.enable(false)]], done); else add("Turn On Organizer", () => F.enable(true));
+  }
   function spaceMenu(x, y) {                       // the empty space: like the iOS / macOS desktop
     closeMenu();
     const m = document.createElement("div");
@@ -913,6 +926,7 @@
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
     sep();
+    if (lp.desktop) orgMenuItem(m, add, closeMenu);
     nestedItem(m, "Background", backItems(), closeMenu);   // 1.0.540
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
@@ -1051,6 +1065,7 @@
       if (ev.key !== "Enter") return;                // the chosen suggestion, an address, the first match, a web search
       const q = search.value.trim();
       if (!q) return;
+      if (vivAddr(q)) return goTo(q);
       if (lp.sel >= 0 && lp.rows[lp.sel]) return lp.rows[lp.sel].run();
       if (looksLikeUrl(q)) return goTo(q);
       if (lp.rows[0]?.kind === "app") return lp.rows[0].run();       // the first matching app
@@ -1082,9 +1097,33 @@
     if (desk) return;                                // the desktop: just there, no focus taken
     openFx(layer, grid, search);
   }
+  /* 1.0.560: THE ENTRANCE (as the iPhone's Home Screen): every icon and widget springs out to its place, the middle ones first.
+     Only opacity, scale and translate, all started and ended together (a later one waits inside its own keyframes): the graphics chip
+     does it alone, no frame of the page is drawn for it. Nothing stays on them after */
+  const SPRING = (() => { const z = .74, w = 9.2, d = w * Math.sqrt(1 - z * z), n = 28; return "linear(" + Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return i === n ? "1" : (1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4); }).join(", ") + ")"; })();
+  const ENTER = 680, SPREAD = 150;
+  function enterFx(layer, grid) {
+    if (!layer?.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    const a = layer.getBoundingClientRect(), all = [...grid.children].filter(e => e.matches(".lp-app, .lp-widget") && !e.hasAttribute("data-drag-src")).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.bottom > a.top && r.top < a.bottom);
+    if (!all.length || all.length > 160) return false;
+    const x0 = Math.min(...all.map(q => q[1].left)), x1 = Math.max(...all.map(q => q[1].right)), y0 = Math.max(a.top, Math.min(...all.map(q => q[1].top))), y1 = Math.min(a.bottom, Math.max(...all.map(q => q[1].bottom)));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, far = Math.max(1, Math.hypot(x1 - x0, y1 - y0) / 2);
+    for (const [e, r] of all) {
+      const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy, o = Math.min(1, Math.hypot(dx, dy) / far) * SPREAD / ENTER, from = { scale: e.matches(".lp-widget") ? "0.86" : "0.7", translate: `${(-dx * .14).toFixed(1)}px ${(-dy * .14).toFixed(1)}px` };
+      e.animate([{ ...from, opacity: 0, offset: 0 }, { ...from, opacity: 0, offset: o, easing: SPRING }, { opacity: 1, offset: o + .3 }, { scale: "1", translate: "0px 0px", offset: 1 - SPREAD / ENTER + o }, { scale: "1", translate: "0px 0px", opacity: 1, offset: 1 }], { duration: ENTER, id: "lp-enter" });
+    }
+    return true;
+  }
+  let deskGone = 0, swipeEnd = 0;
+  function deskIn() {                                // the desktop's icons, when they are shown again (not slid in by a swipe, not back from a blink)
+    const b = document.getElementById("browser"), now = performance.now();
+    if (!lp?.desktop || document.hidden || b.hasAttribute("data-vos-swipe") || now - swipeEnd < 600 || now - deskGone < 250) return;
+    enterFx(lp.layer, lp.grid);
+  }
   function openFx(layer, grid, search) {             // (1.0.403: shared by a new overlay and the one put aside - the same animations)
     layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });   /* 1.0.401 perf: 220/320 -> 160/240 (fewer frames of the full-window blur) */
-    grid.animate([{ transform: "scale(1.08)", opacity: 0 }, { transform: "none", opacity: 1 }],
+    if (enterFx(layer, grid)) search.parentElement?.animate([{ opacity: 0, translate: "0px -10px" }, { opacity: 1, translate: "0px 0px" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    else grid.animate([{ transform: "scale(1.08)", opacity: 0 }, { transform: "none", opacity: 1 }],
                  { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     setTimeout(() => search.focus(), 30);
     document.getElementById("browser")?.setAttribute("data-launchpad", "");
@@ -1200,7 +1239,7 @@
       b.append(ic, tx);
       if (r.url && r.kind !== "app") b.appendChild(addButton(r.url, r.kind === "go" ? "" : r.title));
       if (r.kind === "app" && rows[i + 1] && rows[i + 1].kind !== "app") b.setAttribute("data-last-app", "");
-      b.addEventListener("pointerenter", () => selectRow(i));
+      b.addEventListener("pointermove", () => { if (lp?.sel !== i) selectRow(i); });   // (1.0.560: moved onto it - not a list that came under a still pointer)
       b.addEventListener("click", ev => { ev.stopPropagation(); r.run(); });
       box.appendChild(b);
     });
@@ -1355,8 +1394,19 @@
   const MI = (d, fill) => `<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const MENU_ICONS = [                              // one thin line weight (as Vivaldi's own icons)
     [/^desktops$|^move to desktop/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
-    [/^organizer$|^move to page|^swap with page|^new page$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 5v14M5.7 8.5h1.2M5.7 11.500h1.2"/>')],   // 1.0.545
+    [/^organizer$|^move to page|^swap with page|^new page$|^page \d$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 5v14M5.7 8.5h1.2M5.7 11.500h1.2"/>')],   // 1.0.545
+    // 1.0.553: no item without its icon
+    [/^tab bar$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17M7 7.500h4"/>')],
+    [/^small$/i, MI('<rect x="9.500" y="7" width="5" height="10" rx="1.800"/>')],
+    [/^medium$/i, MI('<rect x="7.500" y="5.500" width="9" height="13" rx="2.200"/>')],
+    [/^large$/i, MI('<rect x="5" y="4" width="14" height="16" rx="2.800"/>')],
+    [/^shared pages$/i, MI('<rect x="4.500" y="4.500" width="11" height="11" rx="2.500"/><path d="M19.500 9v8a2.500 2.500 0 0 1-2.500 2.500H9"/>')],
+    [/^isolated pages$/i, MI('<rect x="6.500" y="6.500" width="11" height="11" rx="2.500"/>')],
+    [/^turn (on|off) organizer$/i, MI('<path d="M12 4v7M7.500 6.500a7 7 0 1 0 9 0"/>')],
+    [/^notes sync/i, MI('<path d="M5 9.500A7.500 7.500 0 0 1 19 9M19 5v4h-4M19 14.500A7.500 7.500 0 0 1 5 15M5 19v-4h4"/>')],
     [/^close$/i, MI('<path d="M7 7l10 10M17 7L7 17"/>')],             // 1.0.544: a window's buttons' menus
+    [/^ai$/i, MI('<path d="M11 5l1.6 4.400L17 11l-4.400 1.600L11 17l-1.600-4.400L5 11l4.400-1.600zM18 15.500v4M16 17.500h4"/>')],   // 1.0.560
+    [/^claude & chatgpt$/i, MI('<path d="M4 5h11v7H9l-3 2.500V12H4z"/><path d="M18 9h2v7.500h-2V19l-3-2.500H9.500"/>')],
     [/^minimize$/i, MI('<path d="M6 12h12"/>')],
     [/focus mode$/i, MI('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>')],
     [/^pin to the side/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="6" y="11.5" width="5.5" height="5" rx="1.2" fill="currentColor" stroke="none"/>')],
@@ -1365,20 +1415,27 @@
     [/^full screen$/i, MI('<path d="M5.500 5.500h10l-10 10z M18.500 18.500h-10l10-10z"/>', 1)],   // 1.0.547: as the green button's
     [/^exit full screen/i, MI('<path d="M11.200 11.200V3.700l-7.500 7.500z M12.800 12.800v7.500l7.500-7.500z"/>', 1)],
     [/^full screen on a new/i, MI('<rect x="3.500" y="5" width="13" height="12" rx="2.500"/><path d="M19.500 9v9a2.500 2.500 0 0 1-2.500 2.500H8"/><path d="M10 9v4M8 11h4"/>')],
-    [/^light mode/i, MI('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>')],
-    [/^dark mode/i, MI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>')],   // macOS: a circle, its left half dark
+    [/^light( mode)?$/i, MI('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>')],
+    [/^dark( mode)?$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>')],   // macOS: a circle, its left half dark
     [/^dim$/i, MI('<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity="0.55"/>')],
     [/^blur$/i, MI('<circle cx="8" cy="9" r="3" opacity="0.5"/><circle cx="15.5" cy="10.5" r="4" opacity="0.75"/><circle cx="10" cy="16" r="3.2"/>')],
     [/^background$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M6 16.5l4.3-4.6 3.2 3.2 2-2 3 3.4"/><circle cx="15.5" cy="9.5" r="1.4"/>')],
+    [/^appearance$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>')],
+    [/^follow system$/i, MI('<rect x="3.500" y="5" width="17" height="11" rx="2"/><path d="M9 20h6M12 16v4"/>')],
     [/^both modes/i, MI('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M20 4v12.5a3.5 3.5 0 0 1-3.5 3.5H4z" fill="currentColor" stroke="none"/>')],
     [/^cancel timer/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>')],   // 1.0.546: the widgets
     [/^digital$/i, MI('<rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M8 10v4M12 10.5v.1M12 13.5v.1M16 10v4"/>')],
     [/^square$/i, MI('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 7.5V12l3 2"/>')],
+    [/^wide$/i, MI('<rect x="2.500" y="6" width="19" height="12" rx="4"/><path d="M12 8.800V12l2.600 1.600"/>')],
     [/^pills$/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 5.800v2M12 16.200v2M5.800 12h2M16.200 12h2"/>')],
     [/^(clock|numbers$)/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')],
     [/^bullet points$/i, MI('<path d="M9.500 7H20M9.500 12H20M9.500 17H20"/><g fill="currentColor" stroke="none"><circle cx="5" cy="7" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="17" r="1.5"/></g>')],   // 1.0.547: the Organizer's menu
     [/^(claude|chatgpt)$/i, MI('<path d="M5 6h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 17h-6l-4 3.500V17H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 6z"/>')],
     [/^location$/i, MI('<path d="M12 20.500s6.500-5.700 6.500-10.500a6.500 6.500 0 0 0-13 0c0 4.800 6.500 10.500 6.500 10.500z"/><circle cx="12" cy="10" r="2.300"/>')],
+    [/^text size$/i, MI('<path d="M3 18.500L8 6l5 12.500M4.700 14.500h6.600M14.500 18.500l3-8 3 8M15.600 15.800h3.800"/>')],   // 1.0.556
+    [/^bigger/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 8.300v7.400M8.300 12h7.400"/>')],
+    [/^smaller/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M8.300 12h7.400"/>')],
+    [/^default/i, MI('<path d="M5.500 9.500A7.300 7.300 0 1 1 5 14M5 5v4.500h4.500"/>')],
     [/^size$/i, MI('<path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>')],
     [/^floating$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><rect x="6" y="8" width="4" height="8" rx="1.500"/>')],
     [/^hide on launchpad$/i, MI('<path d="M4 5v14M20 12H9M13 8l-4 4 4 4"/>')],
@@ -1992,10 +2049,12 @@
     "clock-num":  { name: "Clock", sub: "Numbers" },
     "clock-pill": { name: "Clock", sub: "Pills" },
     "clock-sq":   { name: "Clock", sub: "Square" },
+    "clock-wide": { name: "Clock", sub: "Wide", sizes: ["m"] },             // 1.0.559: the Square face over the whole wide card
     "clock-dig":  { name: "Clock", sub: "Digital", sizes: ["s"] },
     "cal":        { name: "Calendar", sub: "Month" },
     "timer":      { name: "Timer", sub: "" },
     "clockcal":   { name: "Clock & Calendar", sub: "", sizes: ["m"] },
+    "ai":         { name: "Claude & ChatGPT", sub: "" },                     // 1.0.560: both in one card, each its own button
     "ai-claude":  { name: "Claude", sub: "", sizes: ["s"], org: true },     // (1.0.547: the Organizer's)
     "ai-gpt":     { name: "ChatGPT", sub: "", sizes: ["s"], org: true },
     "note":       { name: "Sticky Note", sub: "" },
@@ -2004,8 +2063,10 @@
   const CLOCKS = [["Numbers", "num"], ["Pills", "pill"], ["Square", "sq"], ["Digital", "dig"]];   // 1.0.547: every clock's types (its right-click menu)
   const DIG = '<div class="lp-dclock"><div class="lp-dtime"></div><div class="lp-dday"></div><div class="lp-ddate"></div></div>';
   const faceOf = w => w.k === "clockcal" ? w.f || "pill" : w.k.slice(6);
-  const isClock = k => k === "clock-num" || k === "clock-pill" || k === "clock-sq" || k === "clock-dig" || k === "clockcal";
+  const isClock = k => k === "clock-num" || k === "clock-pill" || k === "clock-sq" || k === "clock-wide" || k === "clock-dig" || k === "clockcal";
   const isCal = k => k === "cal" || k === "clockcal";
+  const LOOKS = [["Light", "light"], ["Dark", "dark"], ["Follow System", ""]];   // 1.0.559: a clock's look, its own (w.look; none: as Vivaldi is, which follows the system)
+  const lookOf = (card, v) => { if (v === "light" || v === "dark") card.dataset.look = v; else card.removeAttribute("data-look"); };
   let widgets = [];                                 // [{ id, k, s: "s" | "m" }], saved
   const saveWidgets = () => vstore.set(WG_KEY, widgets);
   function widgetEl(w, preview) {
@@ -2064,11 +2125,13 @@
   const pad = n => String(n).padStart(2, "0");
   function buildWidget(card, w) {
     card.textContent = "";
-    card.__key = ""; card.toggleAttribute("data-nosec", !!w.ns);   // (its second hand put away: right-click)
+    card.__key = ""; card.toggleAttribute("data-nosec", !!w.ns); lookOf(card, isClock(w.k) && w.look);   // (its second hand put away, its own look: right-click)
     if (w.k === "clockcal") {
       const f = faceOf(w); card.dataset.f = f;
       card.innerHTML = (f === "dig" ? DIG : f === "sq" ? clockSq(1, 46) : clockSvg(f === "pill")) + '<div class="lp-cal-mon"><div class="lp-cal-month"></div><div class="lp-cal-grid"></div></div><div class="lp-cc-day"><b></b><i></i></div>';
       liftSecond(card);
+    } else if (w.k === "clock-wide") {
+      card.innerHTML = clockSq(2.36, 23); requestAnimationFrame(() => drawWidget(card, w)); liftSecond(card);
     } else if (w.k === "clock-num" || w.k === "clock-pill" || w.k === "clock-sq") {
       card.innerHTML = clockSvg(w.k === "clock-pill", w.k === "clock-sq") + (w.s === "m"
         ? '<div class="lp-dclock"><div class="lp-dtime"></div><div class="lp-dday"></div><div class="lp-ddate"></div></div>' : "");
@@ -2078,7 +2141,7 @@
       card.innerHTML = (w.s === "m" ? '<div class="lp-cal-left"><div class="lp-cal-wd"></div><div class="lp-cal-big"></div><div class="lp-cal-my"></div></div>' : "") +
                        '<div class="lp-cal-mon"><div class="lp-cal-month"></div><div class="lp-cal-grid"></div></div>';
     } else if (w.k === "clock-dig") card.innerHTML = DIG;
-    else if (w.k === "ai-claude" || w.k === "ai-gpt") buildAi(card, w.k);
+    else if (w.k === "ai" || w.k === "ai-claude" || w.k === "ai-gpt") buildAi(card, w.k);
     else if (w.k === "note" || w.k === "notes") buildNote(card, w.k === "notes");
     else if (w.k === "timer") buildTimer(card, w);
     drawWidget(card, w);
@@ -2183,7 +2246,8 @@
       const cx = hx - r, cy = hy - r, b = ux * cx + uy * cy;
       return b + Math.sqrt(b * b - cx * cx - cy * cy + r * r);
     };
-    const edge = edgeOf(Hx, Hy, R), sq = edgeOf(73, 73, 28);   // sq: Apple's square face, for the marks' lengths
+    const edge = edgeOf(Hx, Hy, R); if (aspect > 1.08) return clockWide(aspect, rx, W, x0, edge);
+    const sq = edgeOf(73, 73, 28);   // sq: Apple's square face, for the marks' lengths
     const f = v => v.toFixed(2), dx = Hx - 73;
     let s = `<svg class="lp-clock lp-clock-sq" viewBox="${f(x0)} 0 ${f(W)} 164"><rect class="lp-sq-face" x="${f(x0)}" y="0" width="${f(W)}" height="164" rx="${rx}"/>`;
     for (let i = 0; i < 60; i++) {
@@ -2202,6 +2266,22 @@
          '<g class="lp-sh"><rect x="81.1" y="11.48" width="1.8" height="85.28" rx="0.9"/></g>' +
          '<circle class="lp-shub" cx="82" cy="82" r="3.12"/><circle class="lp-hub2" cx="82" cy="82" r="1.31"/></svg>';
     return s;
+  }
+  /* 1.0.559: the WIDE Square face: the marks grow with the width (the hours' most, towards the corners), the numbers come in from the
+     edge and are drawn wider as it is wider; the hands are slimmer. k, t: how wide it is */
+  function clockWide(a, rx, W, x0, edge) {
+    const f = v => v.toFixed(2), k = Math.min(a, 2.5), t = 1 - (1 - Math.min(1, (a - 1) / 1.5)) ** 2;
+    let s = `<svg class="lp-clock lp-clock-sq lp-sq-wide" viewBox="${f(x0)} 0 ${f(W)} 164"><rect class="lp-sq-face" x="${f(x0)}" y="0" width="${f(W)}" height="164" rx="${rx}"/>`;
+    for (let i = 0; i < 60; i++) {
+      const n = i * Math.PI / 30, sn = Math.sin(n), cs = Math.cos(n), e = edge(sn, cs), q = Math.min(i % 30, 30 - i % 30), hr = i % 5 === 0;
+      const from = e - 164 * (q === 0 ? .1 : q === 15 ? .09 * k : q === 5 ? .0827 + .0824 * k : q === 10 ? .0279 + .182 * k : .046 + .046 * (k - 1) * Math.abs(sn));
+      s += `<line class="${hr ? "lp-sq-hr" : "lp-sq-min"}" x1="${f(82 + from * sn)}" y1="${f(82 - from * cs)}" x2="${f(82 + e * sn)}" y2="${f(82 - e * cs)}"/>`;
+    }
+    const X = 164 * (a / 2 - .2153 - .18 * t), Y = 164 * (.245 + .025 * t), z = `scale(${f(1 + .5 * t)} ${f(1 - .08 * t)})`;
+    s += '<g class="lp-sq-nums" text-anchor="middle">' + [[0, -Y, 12], [X, 0, 3], [0, Y, 6], [-X, 0, 9]].map(([x, y, n]) => `<text transform="translate(${f(82 + x)} ${f(82 + y)}) ${z}" y="8.95" textLength="${n === 12 ? 21.6 : 12.4}" lengthAdjust="spacingAndGlyphs">${n}</text>`).join("") + "</g>";
+    return s + '<g class="lp-hh"><rect x="81.2" y="70" width="1.6" height="12"/><rect x="79.2" y="38.2" width="5.6" height="36" rx="2.8"/></g>' +
+      '<g class="lp-mh"><rect x="81.2" y="70" width="1.6" height="12"/><rect x="79.45" y="15.6" width="5.1" height="60" rx="2.55"/></g><circle class="lp-hub" cx="82" cy="82" r="4.5"/>' +
+      '<g class="lp-sh"><rect x="81.4" y="14.4" width="1.2" height="82" rx="0.6"/></g><circle class="lp-shub" cx="82" cy="82" r="3.4"/><circle class="lp-hub2" cx="82" cy="82" r="1.5"/></svg>';
   }
   // centre a number in its circle by the digits' real outline (fonts leave more room
   // below the digits than above them, so centring the line puts them a little low)
@@ -2230,13 +2310,13 @@
   function drawWidget(card, w, now = new Date()) {
     if (isClock(w.k)) {
       const sec = now.getSeconds(), min = now.getMinutes() + sec / 60, hr = (now.getHours() % 12) + min / 60;
-      if (w.k === "clock-sq" || (w.k === "clockcal" && card.dataset.f === "sq")) {
+      if (w.k === "clock-sq" || w.k === "clock-wide" || (w.k === "clockcal" && card.dataset.f === "sq")) {
         if (!card.__sqW) { card.__sqW = true; cardIn(card); }   // (1.0.403 perf: the shared observer, not one more per card)
         if (card.__sized !== true) { card.__cw = card.clientWidth; card.__ch = card.clientHeight; card.__sized = card.__ch > 0; card.__fh = 0;
           if (w.k === "clockcal" && card.__sized) { const f = card.querySelector("svg.lp-clock-sq:not(.lp-sec)"), cs = f && getComputedStyle(f), fw = parseFloat(cs?.width) || 0, fh = parseFloat(cs?.height) || 0; if (Math.abs(fh - card.__ch) < 2 || Math.abs(fw - card.__cw) < 2) card.__fh = fh; } }   // measured again only when its size changes
         if (card.__sized) {                            // 1.0.548: its corner is read each time (it can change with the size unchanged: Rounding, moved between the desktop and the Organizer)
           const cc = w.k === "clockcal", W = card.__cw, H = card.__ch, br = getComputedStyle(card).borderTopLeftRadius, n = parseFloat(br) || 0, r = Math.min(br.endsWith("%") ? n * H / 100 : n, W / 2, H / 2);
-          const asp = cc || w.s === "m" ? 1 : Math.round(W / H * 1000) / 1000, rx = cc && !card.__fh ? 46 : Math.round(r * 164 / (cc ? card.__fh : H) * 10) / 10;   // (Clock & Calendar: the card's corner where the face reaches it, else a rounder one of its own)
+          const asp = cc || (w.s === "m" && w.k !== "clock-wide") ? 1 : Math.round(W / H * 1000) / 1000, rx = cc && !card.__fh ? 46 : Math.round(r * 164 / (cc ? card.__fh : H) * 10) / 10;   // (Clock & Calendar: the card's corner where the face reaches it, else a rounder one of its own)
           if (asp !== card.__asp || rx !== card.__rx) {  // the face takes the card's shape and corners
             card.__asp = asp; card.__rx = rx;
             const t = document.createElement("template"); t.innerHTML = clockSq(asp, rx); card.querySelector("svg.lp-clock-sq:not(.lp-sec)")?.replaceWith(t.content.firstChild);
@@ -2247,7 +2327,7 @@
       const c = card.querySelector(".lp-clock-sq") ? 82 : 50;     // the Square face's centre is (82, 82)
       const rot = (sel, deg) => { const e = card.querySelector(sel), v = `rotate(${deg.toFixed(1)} ${c} ${c})`; if (e && e.getAttribute("transform") !== v) e.setAttribute("transform", v); };
       rot(".lp-hh", hr * 30); rot(".lp-mh", min * 6);
-      if ((w.s === "m" && w.k !== "clockcal") || w.k === "clock-dig" || (w.k === "clockcal" && w.f === "dig")) {
+      if ((w.s === "m" && w.k !== "clockcal" && w.k !== "clock-wide") || w.k === "clock-dig" || (w.k === "clockcal" && w.f === "dig")) {
         const loc = undefined;
         setText(card.querySelector(".lp-dtime"), now.toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""));
         setText(card.querySelector(".lp-dday"), now.toLocaleDateString(loc, { weekday: "long" }));
@@ -2295,10 +2375,10 @@
 
   /* 1.0.547: Claude and ChatGPT: a click opens their chat (the tab bar's popup) */
   function buildAi(card, k) {
-    const gpt = k === "ai-gpt", name = gpt ? "ChatGPT" : "Claude";
-    card.innerHTML = `<button type="button" class="lp-ai" title="Open ${name}"><span class="${gpt ? "vos-gpt-ic" : "vos-claude-ic"}" aria-hidden="true"></span><span class="lp-ai-t"><i>Ask </i>${name}</span></button>`;
+    const one = (gpt, cls) => { const name = gpt ? "ChatGPT" : "Claude"; return `<button type="button" class="lp-ai${cls}" data-ai="${gpt ? "vosgpt" : "vosclaude"}" title="Open ${name}"><span class="${gpt ? "vos-gpt-ic" : "vos-claude-ic"}" aria-hidden="true"></span><span class="lp-ai-t"><i>Ask </i><b>${name}</b></span></button>`; };
+    card.innerHTML = k === "ai" ? one(false, " lp-ai-h") + one(true, " lp-ai-h") : one(k === "ai-gpt", "");
     let x = 0, y = 0; card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
-    card.addEventListener("click", ev => { if (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5) return; ev.stopPropagation(); (gpt ? window.vosGptChat : window.vosClaudeChat)?.toggle(card); });   // 1.0.548: out of this widget
+    card.addEventListener("click", ev => { const b = ev.target.closest(".lp-ai"); if (!b || (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5) || lp?.swallow || lp?.editing && card.closest(".lp-grid")) return; ev.stopPropagation(); (b.dataset.ai === "vosgpt" ? window.vosGptChat : window.vosClaudeChat)?.toggle(k === "ai" ? b : card); });   // 1.0.548: out of this widget (1.0.560: out of its half)
   }
 
   /* ---- the Timer: keeps running with the Launchpad closed; a chime at the end, then it
@@ -2514,20 +2594,23 @@
 
   /* a click on the tab bar clock: the Clock & Calendar widget in a popup above it */
   let clkPop = null, clkAt = null, clkFace; vstore.get("vosClockFace").then(f => { if (CLOCKS.some(c => c[1] === f)) clkFace = f; });
+  let clkLook = ""; vstore.get("vosClockLook").then(v => { clkLook = v || ""; });
   let clkNs = false; vstore.get("vosClockNoSec").then(v => { clkNs = v === "1"; });
   function openClkPop(btn) {
     if (clkPop) return;
     closeTmPop(); closeTmMenu();
     const pop = document.createElement("div");
     pop.className = "vos-tm-pop vos-clk-pop vos-vars";
-    const put = f => { const n = widgetEl({ id: "", k: "clockcal", s: "m", f, ns: clkNs }, true), o = pop.firstElementChild; if (o) cardsOut(o); pop.replaceChildren(n); clkFace = f; };
+    const put = f => { const n = widgetEl({ id: "", k: "clockcal", s: "m", f, ns: clkNs, look: clkLook }, true), o = pop.firstElementChild; if (o) cardsOut(o); pop.replaceChildren(n); clkFace = f; };
     put(clkFace);
     pop.addEventListener("contextmenu", ev => {                      // 1.0.547: its clock's type
       ev.preventDefault(); ev.stopPropagation(); pop.__menu?.remove();
       const m = pop.__menu = document.createElement("div"); m.className = "lp-menu vos-vars vos-tm-menu"; const done = () => { m.remove(); removeEventListener("pointerdown", off, true); };
       const off = e => { if (!m.contains(e.target)) done(); };
       for (const [l, f] of CLOCKS) menuItem(m, l, () => { put(f); vstore.set("vosClockFace", f); }, done, (clkFace || "pill") === f ? "lp-menu-on" : "");
-      if (clkFace !== "dig") { const x = document.createElement("div"); x.className = "lp-menu-sep"; m.appendChild(x); menuItem(m, "Second Hand", () => { clkNs = !clkNs; vstore.set("vosClockNoSec", clkNs ? "1" : "0"); put(clkFace); }, done, clkNs ? "" : "lp-menu-on"); }
+      { const x = document.createElement("div"); x.className = "lp-menu-sep"; m.appendChild(x); }
+      nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { clkLook = v; vstore.set("vosClockLook", v); put(clkFace); }, clkLook === v]), done);
+      if (clkFace !== "dig") { menuItem(m, "Second Hand", () => { clkNs = !clkNs; vstore.set("vosClockNoSec", clkNs ? "1" : "0"); put(clkFace); }, done, clkNs ? "" : "lp-menu-on"); }
       m.addEventListener("pointerdown", e => e.stopPropagation()); m.addEventListener("click", e => e.stopPropagation());
       pop.parentElement.appendChild(m); m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8) + "px";
       addEventListener("pointerdown", off, true);
@@ -2659,7 +2742,7 @@
      them all; a click opens one in its place. The text is Vivaldi's (js/floating-tile.js: vosNotebook). A click writes, a drag moves
      the widget; colours, another note and Delete are in the right-click menu ---- */
   const NOTE_COLS = ["Yellow", "Pink", "Blue", "Green", "Plain"];
-  const noteTitle = v => (v.trim().replace(/^• */, "").split("\n")[0] || "New Note").slice(0, 80);
+  const noteTitle = v => (v.trim().replace(/^[•✓] */, "").split("\n")[0] || "New Note").slice(0, 80);
   /* 1.0.547: BULLET POINTS: "- " or "* " at the start of a line makes one, Enter goes on with the next, Enter on an empty one ends
      the list. In the right-click menu: the chosen lines (or the whole note) as a list, and back */
   const typeIn = (ta, a, b, v) => { ta.setSelectionRange(a, b); if (!document.execCommand(v ? "insertText" : "delete", false, v)) { ta.setRangeText(v, a, b, "end"); ta.dispatchEvent(new Event("input")); } };   // (undo still works)
@@ -2667,43 +2750,80 @@
     if (ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey || ta.selectionStart !== ta.selectionEnd) return;
     const at = ta.selectionStart, from = ta.value.lastIndexOf("\n", at - 1) + 1, line = ta.value.slice(from, at);
     if (ev.key === " " && /^\s*[-*]$/.test(line)) { ev.preventDefault(); typeIn(ta, at - 1, at, "• "); }
-    else if (ev.key === "Enter" && !ev.shiftKey) { const m = /^(\s*• ?)(.*)$/.exec(line); if (!m) return; ev.preventDefault(); if (m[2].trim() || (ta.value[at] ?? "\n") !== "\n") typeIn(ta, at, at, "\n" + m[1].replace(/ ?$/, " ")); else typeIn(ta, from, at, ""); }
-    else if (ev.key === "Backspace" && /^\s*• $/.test(line)) { ev.preventDefault(); typeIn(ta, from, at, ""); }
+    else if (ev.key === "Enter" && !ev.shiftKey) { const m = /^(\s*[•✓] ?)(.*)$/.exec(line); if (!m) return; ev.preventDefault(); if (m[2].trim() || (ta.value[at] ?? "\n") !== "\n") typeIn(ta, at, at, "\n" + m[1].replace("✓", "•").replace(/ ?$/, " ")); else typeIn(ta, from, at, ""); }
+    else if (ev.key === "Backspace" && /^\s*[•✓] $/.test(line)) { ev.preventDefault(); typeIn(ta, from, at, ""); }
   }
   function bulletLines(ta) {
     const v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd; if (a === b) { a = 0; b = v.length; }
     a = v.lastIndexOf("\n", a - 1) + 1; { const e = v.indexOf("\n", Math.max(a, b - 1)); b = e < 0 ? v.length : e; }
-    const L = v.slice(a, b).split("\n"), on = L.some(l => l.trim()) && L.every(l => !l.trim() || /^\s*• /.test(l));
-    const out = L.map(l => on ? l.replace(/^(\s*)• /, "$1") : !l.trim() && L.length > 1 || /^\s*• /.test(l) ? l : "• " + l).join("\n");
+    const L = v.slice(a, b).split("\n"), on = L.some(l => l.trim()) && L.every(l => !l.trim() || /^\s*[•✓] /.test(l));
+    const out = L.map(l => on ? l.replace(/^(\s*)[•✓] /, "$1") : !l.trim() && L.length > 1 || /^\s*[•✓] /.test(l) ? l : "• " + l).join("\n");
     ta.focus({ preventScroll: true }); typeIn(ta, a, b, out);
+  }
+  /* 1.0.556: THE TEXT SIZE of the notes: Cmd (Ctrl) with + - 0 while writing in one, or the right-click menu. One for all of them */
+  const NOTE_K = [.8, .9, 1, 1.15, 1.3, 1.5, 1.75, 2]; let noteK = 1;
+  const noteKSet = v => { noteK = NOTE_K.includes(+v) ? +v : 1; const s = document.documentElement.style; if (noteK === 1) s.removeProperty("--nt-k"); else s.setProperty("--nt-k", noteK); };
+  const noteSize = d => { noteKSet(d ? NOTE_K[Math.max(0, Math.min(NOTE_K.length - 1, NOTE_K.indexOf(noteK) + d))] : 1); vstore.set("vosNoteSize", String(noteK)); };
+  vstore.get("vosNoteSize").then(noteKSet);
+  try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosNoteSize" in ch) noteKSet(ch.vosNoteSize.newValue); }); } catch (e) {}   // (the other windows)
+  function sizeKey(ev) {                              // (the key's place too: an Arabic keyboard)
+    if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return false;
+    const c = ev.code, k = ev.key, d = c === "NumpadAdd" || c === "Equal" || k === "+" || k === "=" ? 1 : c === "NumpadSubtract" || c === "Minus" || k === "-" ? -1 : c === "Digit0" || c === "Numpad0" || k === "0" ? 0 : null;
+    if (d === null) return false; ev.preventDefault(); noteSize(d); return true;
+  }
+  /* 1.0.560: DONE: a bullet clicked is a check mark, its line dimmed and struck through; again: back. In the note's text it is "✓ ".
+     The text you see is a layer over the textarea (the same font and breaks), which draws those lines; the textarea keeps all the rest */
+  const noteView = card => card.querySelector(".lp-nt-view");
+  function paintNote(card) {
+    const ta = card.querySelector("textarea"), z = noteView(card); if (!ta || !z) return; const L = ta.value.split("\n");
+    while (z.childElementCount > L.length) z.lastElementChild.remove();
+    L.forEach((t, i) => { let e = z.children[i]; if (e?.__t === t) return; if (!e) { e = document.createElement("div"); z.appendChild(e); } e.__t = t; e.textContent = "";
+      const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); if (!m) { e.textContent = t || "\u200b"; return; }
+      const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; const g = /^ */.exec(m[3])[0]; s.textContent = m[3].slice(g.length); e.append(m[1], b, g, s); });
+    if (z.scrollTop !== ta.scrollTop) z.scrollTop = ta.scrollTop;
+  }
+  function bulletAt(card, x, y) {                     // the line whose bullet is there (a little around it too)
+    const z = noteView(card); if (!z) return -1; const a = z.getBoundingClientRect(); if (y < a.top || y > a.bottom) return -1;
+    return [...z.children].findIndex(e => { const r = e.querySelector(".lp-nt-bl")?.getBoundingClientRect(); return r && y >= r.top - 1 && y <= r.bottom + 1 && x >= r.left - 9 && x <= r.right + 4; });
+  }
+  function bulletDone(card, i) {
+    const ta = card.querySelector("textarea"), L = ta.value.split("\n"), m = /^(\s*)([•✓])/.exec(L[i] || ""); if (!m) return;
+    const at = L.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + m[1].length, c = m[2] === "•" ? "✓" : "•", a = ta.selectionStart, b = ta.selectionEnd;
+    if (document.activeElement === ta) { typeIn(ta, at, at + 1, c); ta.setSelectionRange(a, b); } else { ta.setRangeText(c, at, at + 1, "preserve"); ta.dispatchEvent(new Event("input")); }
   }
   function buildNote(card, many) {
     card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") +
-      '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea>';
+      '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
     const save = () => { clearTimeout(t); t = 0; const r = ref(), v = ta.value; if (!r) return Promise.resolve();   // (one after the other: a new note is made once)
       card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v); card.toggleAttribute("data-err", !id); if (id && id !== r.id) r.id = id; }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
       return card.__q; };
     card.__flush = () => t ? save() : (card.__q || Promise.resolve());
-    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; ta.value = ""; drawNote(card, card.__get());
+    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; ta.value = ""; paintNote(card); drawNote(card, card.__get());
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) (many && !card.__open ? card.querySelector(".lp-nt-list") : ta).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" }); };
-    ta.addEventListener("input", () => { card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
+    const away = ev => { if (!card.contains(ev.target) && !ev.target?.closest?.(".lp-menu")) ta.blur(); };   // 1.0.560: a click anywhere else: done writing
+    ta.addEventListener("focus", () => addEventListener("pointerdown", away, true)); ta.addEventListener("blur", () => removeEventListener("pointerdown", away, true));
+    ta.addEventListener("scroll", () => { const z = noteView(card); if (z) z.scrollTop = ta.scrollTop; }, { passive: true });
+    ta.addEventListener("pointermove", ev => { if (!ev.buttons) ta.toggleAttribute("data-tick", /[•✓]/.test(ta.value) && bulletAt(card, ev.clientX, ev.clientY) >= 0); }, { passive: true });
+    ta.addEventListener("input", () => { paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
     ta.addEventListener("blur", () => { if (t) save(); });
-    for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else bulletKey(ta, ev); } });
+    for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev)) bulletKey(ta, ev); } });
     ta.addEventListener("wheel", ev => { if (ta.scrollHeight > ta.clientHeight + 1) ev.stopPropagation(); }, { passive: true });
     card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
-    ta.addEventListener("mousedown", ev => { if (document.activeElement !== ta) ev.preventDefault(); });   // (not being written in: a press may be the start of a drag)
+    ta.addEventListener("mousedown", ev => { if (document.activeElement !== ta || bulletAt(card, ev.clientX, ev.clientY) >= 0) ev.preventDefault(); });   // (not being written in: a press may be the start of a drag)
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
       if (row) return card.__show(row.dataset.n);
       if (b) { if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
+      if (ev.target === ta) { const i = bulletAt(card, ev.clientX, ev.clientY); if (i >= 0) { ev.stopPropagation(); return bulletDone(card, i); } }
       if (ev.target === ta && document.activeElement !== ta) { ta.focus({ preventScroll: true }); const c = document.caretPositionFromPoint?.(ev.clientX, ev.clientY); const at = c?.offsetNode === ta ? c.offset : ta.value.length; ta.setSelectionRange(at, at); }
     });
   }
   function drawNote(card, w) {
     const N = window.vosNotebook, ta = card.querySelector("textarea"); if (!ta) return; if (N && !N.ok && Date.now() - (N.asked || 0) > 5000) { N.asked = Date.now(); N.load(); } const list = N?.list || [];
+    { const r = w.k === "notes" ? "id" : "n", o = w.k === "notes" ? card.__open : card.__get?.(), to = o?.[r] && N?.ok && !list.some(n => n.id === o[r]) && N.aka?.[o[r]]; if (to) { o[r] = to; w = { ...w, n: to }; if (r === "n") card.__saved?.(); } }   // (made again by the notes' sync)
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
       card.toggleAttribute("data-open", !!card.__open);
@@ -2713,7 +2833,7 @@
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;
-    if (!card.__dirty && document.activeElement !== ta && (N?.ok || !id) && ta.value !== (n?.content ?? "")) ta.value = n?.content ?? "";
+    if (!card.__dirty && document.activeElement !== ta && (N?.ok || !id) && ta.value !== (n?.content ?? "")) { ta.value = n?.content ?? ""; paintNote(card); }
   }
   /* the widgets, for the Organizer (js/floating-tile.js) and for their right-click menu on the desktop */
   const menuItem = (m, label, fn, done, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-menu-item" + (cls ? " " + cls : ""); menuLabel(b, label); b.addEventListener("click", ev => { ev.stopPropagation(); done(); fn(); }); m.appendChild(b); return b; };
@@ -2725,17 +2845,20 @@
     notes() { for (const root of new Set([document, parked?.layer, spare?.layer])) for (const c of root?.querySelectorAll(".lp-wk-note, .lp-wk-notes") || []) { const w = c.__get?.(); if (w) drawNote(c, w); } },
     items(m, card, done) {                            // what a widget's own menu has (Remove Widget is added by the one who shows it)
       const w = card?.__get?.(), N = window.vosNotebook; if (!w) return;
-      if (isClock(w.k) && card.__retype) nestedItem(m, "Clock Type", CLOCKS.filter(([, f]) => f !== "dig" || w.k === "clockcal" || (w.s || "s") === "s").map(([l, f]) => [l, () => card.__retype(f), faceOf(w) === f]), done);
+      if (isClock(w.k) && card.__retype) nestedItem(m, "Clock Type", (w.s === "m" && w.k !== "clockcal" && !card.closest(".vos-org") ? [...CLOCKS, ["Wide", "wide"]] : CLOCKS).filter(([, f]) => f !== "dig" || w.k === "clockcal" || (w.s || "s") === "s").map(([l, f]) => [l, () => card.__retype(f), faceOf(w) === f]), done);
+      if (isClock(w.k)) nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { if (v) w.look = v; else delete w.look; lookOf(card, v); card.__saved?.(); staleAside(); }, (w.look || "") === v]), done);
       if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { if (w.ns) delete w.ns; else w.ns = 1; card.toggleAttribute("data-nosec", !!w.ns); card.__saved?.(); staleAside(); }, done, w.ns ? "" : "lp-menu-on");
       if (w.k === "timer") { const st = tmState(), org = !!card.closest(".vos-org"); if (st !== "idle") menuItem(m, "Cancel Timer", () => tmDo("cancel", null, org), done); nestedItem(m, "Set Time", PRESETS.map(p => [presetLabel(p), () => tmChange(p, org), Math.round(tm.dur / 60000) === p]), done); }
       if (w.k === "note" || w.k === "notes") {
         const id = w.k === "note" ? w.n : card.__open?.id, one = w.k === "note" || !!card.__open;
         if (one) { const row = document.createElement("div"); row.className = "lp-menu-cols"; const now = (id && N?.color(id)) ?? (w.k === "note" ? w.c ?? 0 : 4);
           NOTE_COLS.forEach((name, c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(c === +now)); b.addEventListener("click", ev => { ev.stopPropagation(); done(); if (w.k === "note") { w.c = c; card.__saved?.(); } if (id) N?.color(id, c); drawNote(card, w); }); row.appendChild(b); }); m.appendChild(row); }
-        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*• /.test(ta.value) ? "lp-menu-on" : ""); }
+        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); }
+        { const q = isMac ? "\u2318" : "Ctrl "; nestedItem(m, "Text Size", [[`Bigger (${q}+)`, () => noteSize(1)], [`Smaller (${q}\u2212)`, () => noteSize(-1)], [`Default (${q}0)`, () => noteSize(0), noteK === 1]], done); }
         if (w.k === "note" && card.__more) menuItem(m, "New Note", card.__more, done);   // 1.0.548: one more beside it, this one stays
         else menuItem(m, "New Note", () => card.__show("").then(() => card.querySelector("textarea").focus({ preventScroll: true })), done);
         const rest = (N?.list || []).filter(n => n.id !== id); if (rest.length && w.k === "note") nestedItem(m, "Show Note", rest.slice(0, 12).map(n => [noteTitle(n.content), () => card.__show(n.id)]), done);
+        menuItem(m, "Notes Sync\u2026", () => { settingsSheet.open = "notes"; settingsWindow(); }, done);
         if (id) menuItem(m, "Delete Note", async () => { await card.__flush(); card.__dirty = false; if (await N.bin(id)) card.__show(w.k === "notes" ? null : ""); }, done, "lp-danger");
       }
     },
@@ -2830,7 +2953,10 @@
     galHead(body, "Tab Bar", "Tap one to show or hide it in the tab bar");
     const g = document.createElement("div"); g.className = "lp-gal-row lp-tb-tiles";
     body.append(g);
-    const items = [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["chatgpt", "ChatGPT"]];
+    tbTiles(g, [["bento", "Bento"], ["desktops", "Desktops"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["chatgpt", "ChatGPT"]]);
+  }
+  function tbTiles(g, items) {                        // a tile each: the Widgets screen's, and Settings' (1.0.556)
+    const tbw = window.vosTabbarWidgets;
     tbw.get().then(st => {
       for (const [k, name] of items) {
         const row = document.createElement("button"); row.type = "button"; row.className = "lp-tb-tile";
@@ -2867,6 +2993,8 @@
             (row.closest(".lp-ios") || document.body).appendChild(m);
             const r = gear.getBoundingClientRect(), host = m.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 };
             m.style.position = "absolute"; m.style.left = Math.round(r.left - host.left) + "px"; m.style.top = Math.round(r.bottom - host.top + 6) + "px";
+            if (r.bottom + 6 + m.offsetHeight > host.bottom - 8) m.style.top = Math.round(r.top - host.top - 6 - m.offsetHeight) + "px";   // (no room under it: over it)
+            if (r.left + m.offsetWidth > host.right - 8) m.style.left = Math.round(host.right - host.left - 8 - m.offsetWidth) + "px";
             setTimeout(() => addEventListener("pointerdown", function off(e2) { if (!m.contains(e2.target)) { m.remove(); removeEventListener("pointerdown", off, true); } }, true));
           });
           row.appendChild(gear);
@@ -2957,9 +3085,10 @@
       secSync(lp.layer); lp.layer.removeAttribute("data-lp-park");  // 1.0.403 perf: its second hands go again, from the right second
       lp.layer.style.removeProperty("visibility");
       if (lp.stale) { lp.stale = false; render(); }
+      deskIn();
       lastSec = -1; ensureTick(); try { onTick(); } catch (e) {}   // (1.0.403: drawn now even in the same second as the last tick)
     }
-    else if (want && !lp) { if (parked) cardsOut(parked.layer); parked?.layer.remove(); parked = null; open({ desktop: true }); }
+    else if (want && !lp) { if (parked) cardsOut(parked.layer); parked?.layer.remove(); parked = null; open({ desktop: true }); deskIn(); }
     else if (!want && lp?.desktop && !drag && !b.hasAttribute("data-vos-swipe")) parkDesk();   // windows open: put aside, as it is (after a swipe has slid it out)
     else if (want && lp?.desktop && lp.layer.parentElement !== stack) { close(true, true); open({ desktop: true }); }   // the page area was rebuilt
   }
@@ -2969,7 +3098,8 @@
     p.layer.style.setProperty("visibility", "hidden", "important");
     p.layer.setAttribute("data-lp-park", "");       // 1.0.403 perf: hidden, its second hands stop (09-launchpad.css) - no frames drawn for nothing under the windows
     ringsOff(p.layer);                               // (and a running timer's ring: drawn again on the first tick when it comes back)
-    parked = p; ensureTick();
+    for (const e of p.grid.children) for (const x of e.getAnimations()) if (x.id === "lp-enter") x.cancel();
+    parked = p; deskGone = performance.now(); ensureTick();
   }
   /* 1.0.403 perf: the + (or the toggle) over the empty desktop puts its Launchpad aside instead of throwing it away - it
      comes back at once when the overlay closes (it was built again, every icon loaded again, each time) */
@@ -2977,6 +3107,7 @@
   (function watchDesk() {
     const b = document.getElementById("browser");
     if (!b) return setTimeout(watchDesk, 50);
+    new MutationObserver(() => { const on = b.hasAttribute("data-vos-swipe"); if (watchDesk.sw && !on) swipeEnd = performance.now(); watchDesk.sw = on; }).observe(b, { attributes: true, attributeFilter: ["data-vos-swipe"] });   // (first: syncDesk reads it)
     new MutationObserver(syncDesk).observe(b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins", "data-vos-swipe", "data-vos-empty"] });
     (window.vosBeat || (f => setInterval(() => { if (!document.hidden) f(); }, 2500)))(syncDesk);
     syncDesk();
@@ -3442,15 +3573,21 @@
   function settingsSheet() {
     if (!lp) return;
     const body = sheetBox("lp-settings", "Bento OS Settings");
+    body.setAttribute("data-new", ""); setTimeout(() => body.removeAttribute("data-new"), 600);
     const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
     const SET_IC = { desks: [ic("^desktops$|^move to desktop"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
+      org: [ic("^organizer$|^move to page|^swap with page|^new page$"), "#16a394"], popup: [ic("^(claude|chatgpt)$"), "#8e5cd9"],
+      tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
+      min: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9M8.500 9.800L12 13.300l3.500-3.500"/><rect x="5" y="16.500" width="14" height="4" rx="1.800" fill="currentColor" stroke="none"/></svg>', "#0a84ff"],
+      notes: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h14v10l-5 5H5z"/><path d="M19 14.500h-5v5M8.500 9h7M8.500 12.500h4"/></svg>', "#e0a400"],
       update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"],
       chatgpt: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>', "#000"] };
+    let host = null;                                 // 1.0.554: the column of the group being made
     const card = (col, title, sub, icon) => {
-      const c = el("section", "lp-set-card"), h = el("h3");
+      const c = el("section", "lp-set-card"), h = el("h3"); if (!title) { host.append(c); return c; }   // (1.0.556: the only part of its group: the group's name is enough)
       if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i);
         // 1.0.458: Claude's own logo (its shape from the Claude extension in this Vivaldi, at run time); none there: the drawn one
         if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>';
@@ -3461,7 +3598,51 @@
         // white on its black tile; offline: the drawn bubble
         if (icon === "chatgpt") try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; if (x) { i.innerHTML = '<span class="lp-set-gpt-logo"></span>'; return; }
           const im = new Image(); im.className = "lp-set-gpt-img"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onload = () => i.replaceChildren(im); im.src = "https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128"; }); } catch (e) {} }
-      h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); cols[col].append(c); return c; };
+      h.append(el("span", "", title)); c.append(h); if (sub) c.append(el("p", "", sub)); host.append(c); return c; };
+    /* a page's picture: a few boxes on a small stage (one short move as it opens, on the graphics chip only).
+       [kind, x, y, w, h, and where it comes from: dx, dy, its size, when] */
+    const stage = boxes => { const st = el("div", "lp-art-stage"); for (const [k, x, y, w, h, dx = 0, dy = 0, k0 = 1, dl = 0] of boxes) {
+      const i = el("i"); i.dataset.k = k; i.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      if (dx || dy || k0 !== 1 || dl) { i.setAttribute("data-in", ""); for (const [n, v] of [["--dx", dx + "px"], ["--dy", dy + "px"], ["--k0", k0], ["--dl", dl + "ms"]]) i.style.setProperty(n, v); }
+      st.append(i); } return st; };
+    /* 1.0.557: the pictures show your own arrangement: the tab bar on its side, the Organizer at its place. Drawn again when that changes */
+    const live = [], place = () => { const b = document.getElementById("browser")?.classList, o = window.vosFloors;
+      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", min: o?.enabled && o.org.min !== "tab" ? "page" : "tab" }; };
+    let placeKey = JSON.stringify(place());
+    const replace = () => { const p = place(), k = JSON.stringify(p); if (k === placeKey) return; placeKey = k; for (const f of live) f(p); };
+    { const mo = new MutationObserver(() => body.isConnected ? replace() : off()), on = () => setTimeout(() => body.isConnected ? replace() : off(), 350), off = () => { mo.disconnect(); removeEventListener("click", on, true); };
+      const b = document.getElementById("browser"); if (b) mo.observe(b, { attributes: true, attributeFilter: ["class"] }); addEventListener("click", on, true); }
+    // the tab bar in a picture: its box, then [size along it, from its end] things in it, as the real one has them
+    const barArt = (p, x, y, w, h, t, kind = "bar") => { const s = p.tab, up = s === "left" || s === "right";
+      return [kind, s === "right" ? x + w - t : x, s === "bottom" ? y + h - t : y, up ? t : w, up ? h : t]; };
+    const onBar = (p, x, y, w, h, t, end, len, d) => { const s = p.tab, up = s === "left" || s === "right", o = (t - d) / 2;
+      return up ? [s === "left" ? x + o : x + w - t + o, y + h - end - len, d, len] : [x + w - end - len, s === "top" ? y + o : y + h - t + o, len, d]; };
+    const orgArt = p => { const row = p.org[0] === "c", end = p.org[0] === "r", v = p.org[2];
+      if (row) { const y = v === "t" ? 18 : 80, dy = v === "t" ? -20 : 20, w = [106, v === "t" ? 48 : 20, 108, 52];
+        return [["desk", 60, 12, 200, 96], ["glass", 112, y, 96, 22, 0, dy], ["page", 116, y + 4, 22, 14, 0, dy], ["page", 142, y + 4, 22, 14, 0, dy], ["note", 168, y + 4, 36, 14, 0, dy], ["win", ...w, 153 - 160, y + 11 - w[1] - 26, .14, 180]]; }
+      const x = end ? 222 : 68, y = v === "t" ? 18 : v === "b" ? 30 : 24, dx = end ? 20 : -20, wx = end ? 88 : 124;
+      return [["desk", 60, 12, 200, 96], ["glass", x, y, 30, 72, dx, 0], ["page", x + 4, y + 4, 22, 14, dx, 0], ["page", x + 4, y + 22, 22, 14, dx, 0], ["note", x + 4, y + 40, 22, 28, dx, 0], ["win", wx, 30, 108, 60, x + 15 - wx - 54, y + 29 - 60, .14, 180]]; };
+    const tabArt = p => { const B = [40, 22, 240, 76, 18], s = p.tab, dx = s === "left" ? -16 : s === "right" ? 16 : 0, dy = s === "top" ? -16 : s === "bottom" ? 16 : 0, up = !!dx;
+      return [["desk", 40, 22, 240, 76], barArt(p, ...B), ["pill", ...(up ? onBar(p, ...B, 44, 24, 8) : onBar(p, ...B, 90, 60, 8))], ...[[28, "dot", 60], [14, "dot2", 120], [0, "dot", 180]].map(([o, k, dl]) => [k, ...onBar(p, ...B, 8 + o * (up ? .85 : 1), 8, 8), dx, dy, 1, dl]),
+        ["win", s === "left" ? 109 : s === "right" ? 91 : 100, s === "top" ? 52 : s === "bottom" ? 30 : 41, 120, 38]]; };
+    const aiArt = p => { const B = [40, 16, 240, 88, 16], s = p.tab, a = onBar(p, ...B, 76, 8, 8), g = onBar(p, ...B, 60, 8, 8), up = s === "left" || s === "right";
+      const y = s === "top" ? 38 : s === "bottom" ? 24 : 31, x = s === "left" ? 66 : s === "right" ? 104 : 92, c = (k, i, x, dl) => [k, x, y, 70, 58, Math.round(i[0] + 4 - x - 35), Math.round(i[1] + 4 - y - 29), .12, dl];
+      return [["desk", 40, 16, 240, 88], barArt(p, ...B), ["claude", ...a], ["gpt", ...g], c("chat", a, x, 60), c("chat2", g, x + 80, 170)]; };
+    // the small ones (64 x 44): a window's place left empty, and where it went
+    const gone = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/>`;
+    const toTab = p => p.tab === "top" ? gone(14, 16, 36, 20) + '<rect x="26" y="6" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>'
+      : p.tab === "bottom" ? gone(14, 8, 36, 20) + '<rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>'
+      : gone(p.tab === "left" ? 18 : 10, 11, 36, 22) + `<rect x="${p.tab === "left" ? 6 : 54}" y="16" width="4" height="12" rx="2" fill="currentColor" opacity="0.85"/>`;
+    const toPage = p => { const v = p.org[2], end = p.org[0] === "r";
+      const pan = (x, y, w, h, px, py) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="currentColor" opacity="0.3"/><rect x="${px}" y="${py}" width="7" height="6" rx="1.500" fill="currentColor" opacity="0.9"/>`;
+      if (p.org[0] === "c") return v === "t" ? gone(15, 19, 34, 19) + pan(18, 5, 28, 10, 22, 7) : gone(15, 6, 34, 19) + pan(18, 29, 28, 10, 22, 31);
+      const y = v === "t" ? 5 : v === "b" ? 13 : 9; return gone(end ? 8 : 22, 10, 34, 24) + pan(end ? 47 : 6, y, 11, 26, end ? 49 : 8, y + 7); };
+    const group = (col, name, line, art, build) => {    // 1.0.556: a container: its name big, the line, the picture, then its parts
+      host = el("section", "lp-set-panel"); host.dataset.g = name; host.append(el("h2", "lp-set-group", name)); if (line) host.append(el("p", "", line));
+      if (art) { const a = el("div", "lp-art"); a.setAttribute("aria-hidden", "true"); const draw = p => { const s = stage(typeof art === "function" ? art(p) : art); s.dataset.tab = p.tab; return s; }; a.append(draw(place())); host.append(a);
+        if (typeof art === "function") { let was = JSON.stringify(art(place())); live.push(p => { const k = JSON.stringify(art(p)); if (k !== was) { was = k; a.replaceChildren(draw(p)); } }); } }
+      cols[col].append(host); build();
+    };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     // 1.0.479: "Show in Tab Bar" - a switch for a tab bar widget (Claude, ChatGPT), the same as Launchpad's Tab Bar tiles
     const tbSwitch = (host, k, what) => {
@@ -3493,14 +3674,22 @@
       const paint = v => { for (const b of g.children) { const on = b.__v === v; b.toggleAttribute("data-on", on); b.setAttribute("aria-checked", String(on)); } };
       for (const [v, label, pic] of items) {
         const b = el("button"); b.__v = v; b.setAttribute("role", "radio");
-        if (pic) b.insertAdjacentHTML("beforeend", pic);
+        if (pic) b.insertAdjacentHTML("beforeend", typeof pic === "function" ? pic(place()) : pic);
+        if (typeof pic === "function") live.push(p => { const s = b.querySelector("svg"); if (s) s.outerHTML = pic(p); });
         b.append(el("span", "", label)); tap(b, () => { paint(v); pick(v); }); g.append(b);
       }
       paint(now); host.append(g);
       return paint;
     };
+    /* ---- THE GROUPS ---- */
+    const row = (c, label, get, set, sub) => { const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"), tx = el("span", "lp-set-rowtext"); tx.append(el("span", "", label)); if (sub) tx.append(el("small", "", sub)); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label);
+        const paint = v => sw.setAttribute("aria-checked", String(!!v));
+        Promise.resolve(get()).then(paint).catch(() => paint(true));
+        tap(sw, () => { const v = sw.getAttribute("aria-checked") !== "true"; paint(v); Promise.resolve(set(v)).catch(() => {}); });
+        r.append(tx, sw); c.append(r); };
+    group(0, "Desktop", "Click a picture to change it.", null, () => {
     { // the wallpaper: a picture per appearance, dim and blur
-      const c = card(0, "Wallpaper", "Click a picture to change it.", "wall");
+      const c = card(0, "Wallpaper", "", "wall");
       const row = el("div", "lp-set-walls"), pics = {};
       const paint = async () => {
         const t = await modeThemes();
@@ -3531,38 +3720,80 @@
         null, v => window.vosAppearance.set(v));
       isDarkNow().then(d => paint(!!d));
     }
-    {   // Desktops and the Organizer, each on or off
-      const c = card(1, "Desktops & Organizer", "", "desks"), tbw = window.vosTabbarWidgets;
-      const row = (label, get, set) => { const r = el("div", "lp-set-row"), sw = el("button", "lp-switch"); sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", label);
-        const paint = v => sw.setAttribute("aria-checked", String(!!v));
-        Promise.resolve(get()).then(paint).catch(() => paint(true));
-        tap(sw, () => { const v = sw.getAttribute("aria-checked") !== "true"; paint(v); Promise.resolve(set(v)).catch(() => {}); });
-        r.append(el("span", "", label), sw); c.append(r); };
-      row("Desktops", async () => !desksOff && (tbw ? !!(await tbw.get())?.desktops : true),
-        v => { desksOff = !v; vstore.set("vosDesktopsOff", v ? "0" : "1"); return tbw?.set("desktops", v); });   // (off: no Desktops in the tab bar or the desktop menu)
-      if (window.vosFloors) { row("Organizer", () => window.vosFloors.enabled, v => window.vosFloors.enable(v)); row("Sticky Organizer", () => window.vosFloors.sticky, v => window.vosFloors.setSticky(v)); row("Shared Pages", () => window.vosFloors.shared, v => window.vosFloors.setShared(v)); }
-    }
-    if (window.vosSleepMin) {
-      const c = card(1, "App Sleep", "Apps on desktops you aren't using sleep after this time. A sleeping app reloads, so unsaved text is lost.", "sleep");
-      choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
-    }
+    });
+    group(1, "Windows", "Hold a window's red button for focus mode.", null, () => {
     {
       const win = inner => `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="1" y="1" width="62" height="42" rx="7" fill="currentColor" opacity="0.13"/>${inner}</svg>`;
-      const c = card(1, "Title Bar Double Click", "Hold a window's red button for focus mode.", "title");
+      const c = card(1, "Double Click a Title Bar", "", "title");
       const paint = choice(c, "lp-set-tiles", [
         ["zoom", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.75"/>')],
-        ["minimize", "Minimize", win('<rect x="14" y="8" width="36" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>')]],
+        ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : toTab(p))]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
       if (window.vosFloors) {                        // 1.0.547: where a minimized window goes
-        c.append(el("p", "lp-set-sub lp-set-sub2", "Minimize windows into"));
-        const pm = choice(c, "lp-set-tiles", [
-          ["tab", "Tab Bar", win('<rect x="14" y="8" width="36" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="26" y="34" width="12" height="4" rx="2" fill="currentColor" opacity="0.85"/>')],
-          ["page", "Pages", win('<rect x="22" y="10" width="34" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/><rect x="6" y="8" width="11" height="28" rx="3" fill="currentColor" opacity="0.3"/><rect x="8" y="15" width="7" height="6" rx="1.500" fill="currentColor" opacity="0.9"/>')]],
+        const pm = choice(card(1, "Minimize Windows Into", "", "min"), "lp-set-tiles", [
+          ["tab", "Tab Bar", p => win(toTab(p))],
+          ["page", "Pages", p => win(toPage(p))]],
           "page", v => window.vosFloors.setOrg({ min: v }));
-        pm(window.vosFloors.org.min === "tab" ? "tab" : "page");
+        const now = () => pm(window.vosFloors.org.min === "tab" ? "tab" : "page"); now(); live.push(now);
       }
     }
+    if (window.vosSleepMin) {
+      const c = card(1, "App Sleep", "Apps on other desktops rest after this time. They reload when you open them: unsaved text is lost.", "sleep");
+      choice(c, "lp-set-chips", [[5, "5 min"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [0, "Never"]], window.vosSleepState?.().min, v => window.vosSleepMin(v));
+    }
+    });
+    if (window.vosPins) group(0, "Pin Apps", "A pinned app stays small at the side. Hold a window's yellow button to pin it.",   // 1.0.560
+      [["desk", 60, 12, 200, 96], ["win", 112, 26, 96, 60], ["win2", 66, 78, 38, 24, 58, -26, 1.7, 100], ["win2", 216, 78, 38, 24, -58, -26, 1.7, 220]], () => {
+      const P = window.vosPins, c = card(0), more = el("div", "lp-set-more"); more.hidden = !P.get("on");
+      row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; });
+      row(more, "Drag to Corner", () => P.get("drag"), v => P.set("drag", v), "Drag a window to a corner to pin it");
+      row(more, "Shake to Clean", () => P.get("shake"), v => P.set("shake", v), "Shake a window to pin the others. Shake again to bring them back");
+      c.append(more);
+    });
+    group(0, "Desktops", "A set of apps for each thing you do. Hold a window at the top to move it to another.",
+      [["desk", 26, 26, 82, 56, 30, 0, .9], ["desk2", 119, 18, 82, 56, 0, 0, .96], ["desk", 212, 26, 82, 56, -30, 0, .9], ["win", 36, 38, 34, 26, 30, 0, .9], ["win", 130, 29, 38, 30, 0, 0, .96], ["win2", 160, 39, 32, 26, 0, 8, .9, 110], ["win", 236, 38, 40, 32, -30, 0, .9], ["pill", 142, 92, 18, 6], ["dot", 164, 92, 6, 6], ["dot", 174, 92, 6, 6]], () => {
+      const c = card(1), tbw = window.vosTabbarWidgets;
+      row(c, "Desktops", async () => !desksOff && (tbw ? !!(await tbw.get())?.desktops : true),
+        v => { desksOff = !v; vstore.set("vosDesktopsOff", v ? "0" : "1"); return tbw?.set("desktops", v); }, "In the tab bar and the desktop's menu");
+    });
+    if (window.vosFloors) group(1, "Organizer", "Drag windows in and out. Click a page to swap it with the desktop. Right-click for more.",
+      orgArt, () => {
+      const F = window.vosFloors, c = card(1), more = el("div", "lp-set-more"); more.hidden = !F.enabled;
+      row(c, "Organizer", () => F.enabled, v => { F.enable(v); more.hidden = !v; });
+      row(more, "Sticky", () => F.sticky, v => { F.setSticky(v); where(); }, "Always there, with its own space");
+      row(more, "Shared Pages", () => F.shared, v => F.setShared(v), "The same pages on every desktop");
+      more.append(el("p", "lp-set-sub lp-set-sub2", "Size"));
+      const W = [[104, "Small"], [188, "Medium"], [300, "Large"]]; choice(more, "lp-set-chips", W, W.reduce((a, b) => Math.abs(b[0] - F.org.w) < Math.abs(a[0] - F.org.w) ? b : a)[0], v => F.setOrg({ w: v }));
+      more.append(el("p", "lp-set-sub lp-set-sub2", "Location")); const at = el("div", "lp-set-where"); more.append(at); c.append(more);
+      const where = () => { const f = F.menu().find(q => q[0] === "Location")?.[1][0]; if (f) at.replaceChildren(f(() => setTimeout(where))); }; where();
+    });
+    if (window.vosNoteSync) group(0, "Notes", "",
+      [["desk", 40, 22, 96, 66], ["desk", 184, 22, 96, 66], ["foot", 72, 90, 32, 5], ["foot", 216, 90, 32, 5], ["note", 66, 36, 44, 38], ["note", 210, 36, 44, 38, -144, 0, 1, 160]], () => {
+    {                                                 // 1.0.555: with Vivaldi's own sync
+      const N = window.vosNoteSync, c = card(0, "Notes Sync", "", "notes"), line = el("p", "lp-set-ver"); c.setAttribute("data-notes", "");
+      row(c, "Sync Notes", async () => !(await N.state())?.off, v => N.turn(v));
+      const paint = async () => {
+        if (!c.isConnected && c.__was) { if (N.onInfo === paint) N.onInfo = null; return; } c.__was = true;
+        const i = await N.info(), who = [...new Set(i.others.map(o => o.name))].join(" and ");
+        mend.hidden = !i.on || !i.stuck;
+        line.textContent = i.why === "off" ? "Off." : i.on && i.stuck ? "Vivaldi Sync is stuck, so notes can take 10 minutes. Repair keeps all your notes." : i.why ? "Sign in to Vivaldi Sync first." : i.err ? "Not saved. Bento tries again." : who ? `On, with your ${who} computer.` : "On. Your other computer needs Bento OS 1.0.555 and Vivaldi Sync.";
+        c.toggleAttribute("data-ok", i.on && !i.err && !i.stuck);
+      };
+      const mend = el("button", "lp-set-btn", "Repair"); mend.type = "button"; mend.setAttribute("data-main", ""); mend.hidden = true;   // 1.0.558
+      tap(mend, async () => { mend.disabled = true; line.textContent = "Repairing..."; const ok = await N.fix().catch(() => false); mend.disabled = false; if (ok) { mend.hidden = true; line.textContent = "Done. Vivaldi reads your notes again now."; } else line.textContent = "Not possible: turn on Notes in Vivaldi's Sync settings."; });
+      c.append(line, mend); N.onInfo = paint; N.now().then(paint);
+      if (settingsSheet.open === "notes") { settingsSheet.open = ""; requestAnimationFrame(() => c.scrollIntoView({ block: "center" })); }
+    }
+    });
+    if (window.vosTabbarWidgets) group(1, "Tab Bar", "",
+      tabArt, () => {
+      const g = el("div", "lp-set-tbtiles"); card(1, "Widgets", "", "tabbar").append(g); tbTiles(g, [["bento", "Bento"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]]);
+    });
+    group(0, "Claude & ChatGPT", "",
+      aiArt, () => {
+      { const c = card(0, "Popup", "", "popup"); bubbleSwitch(c); glowSwitch(c);   // (one setting for both)
+        if (settingsSheet.open === "ai") { settingsSheet.open = ""; requestAnimationFrame(() => c.scrollIntoView({ block: "start" })); } }
     { // 1.0.439: CLAUDE FOR VIVALDI - the Claude extension can read and use Vivaldi's tabs only as "Claude for Vivaldi" (the
       // installer makes it from your own Claude extension: mod/claude). Here: is it on, and if not, how to turn it on
       const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = window.vosClaudeDir || (isMac ? "~/Library/Application Support/Claude for Vivaldi" : "C:\\Users\\<you>\\AppData\\Local\\Claude for Vivaldi");   // (1.0.441: the real folder, as the installer wrote it)
@@ -3572,11 +3803,11 @@
       // 1.0.458: one card, two parts - Claude in Vivaldi (the extension) and the Claude app (the connector)
       const part = (title) => { const d = el("div", "lp-set-part"); d.append(el("h4", "lp-set-sub", title)); c.append(d); return d; };
       const p1 = part("In Vivaldi");
-      cols[0].prepend(c); p1.append(line);                             // (1.0.441: first in Settings)
+      p1.append(line);
       // 1.0.479: company PCs block the installer's Command Prompt line, so the Windows lines are the full installer (PowerShell,
       // for home PCs) and the Unzip Line (Command Prompt: it only unzips what Update / Make saved in Downloads)
-      manualButton(c, isMac ? "The full installer, for Terminal. It also makes Claude for Vivaldi."
-        : "Home PCs: run the full installer in PowerShell. Company PCs: click Update Claude for Vivaldi, then paste the Unzip Line in Command Prompt.",
+      manualButton(c, isMac ? "Paste it in Terminal."
+        : "PowerShell on a home PC. On a company PC: Update Claude for Vivaldi, then the Unzip Line.",
         () => isMac ? [["Terminal", updateLines(window.vosVersion)[0][1]], ["Unzip Line", unzipLine]]
           : [["PowerShell", updateLines(window.vosVersion)[0][1]], ["Unzip Line (Command Prompt)", unzipLine]], el, tap);
       // 1.0.449: the installer downloads Claude and makes Claude for Vivaldi by itself; only adding it to Vivaldi is yours (once):
@@ -3588,7 +3819,7 @@
         : `tar -xf "%USERPROFILE%\\Downloads\\${CLAUDE_ZIP}" -C "%LOCALAPPDATA%" && explorer "%LOCALAPPDATA%\\Claude for Vivaldi"`;
       const show = x => {
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
-        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can see your tabs." + (x.version ? " Version " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
+        if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can use your tabs." + (x.version ? " Version " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
         if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
         // 1.0.474: NOT MADE YET - "Make Claude for Vivaldi": Vivaldi makes it itself (claudeMake: no installer, nothing run - for PCs
         // whose company rules block installer scripts) and saves Claude for Vivaldi.zip in Downloads; you unzip it and add the folder.
@@ -3597,9 +3828,9 @@
           const made = async (r) => {
             line.textContent = `“${CLAUDE_ZIP}” (Claude ${r.ver}) is in Downloads. Add it to Vivaldi once:`;
             how.textContent = ""; btns.textContent = "";
-            for (const t of [isMac ? "Double-click the zip, then move the “Claude for Vivaldi” folder somewhere it can stay." :
-                               "Right-click the zip > Extract All, or paste the Unzip Line in Command Prompt.",
-                             "In Extensions, turn on Developer mode, click Load Unpacked and pick the “Claude for Vivaldi” folder that has manifest.json in it.",
+            for (const t of [isMac ? "Unzip it, and move its folder somewhere it can stay." :
+                               "Right-click the zip > Extract All, or use the Unzip Line.",
+                             "In Extensions: Developer mode, Load Unpacked, pick the folder with manifest.json.",
                              "Developer mode greyed out? Your company blocks it."]) how.append(el("li", "", t));
             btn("Open Extensions", () => open("vivaldi://extensions"), true);
             if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
@@ -3610,8 +3841,8 @@
           const madeDir = (r) => {                                    // 1.0.520: written straight into its folder - only Load Unpacked is left
             line.textContent = `Claude for Vivaldi (Claude ${r.ver}) is ready. Add it to Vivaldi once:`;
             how.textContent = ""; btns.textContent = "";
-            for (const t of ["In Extensions, turn on Developer mode.", "Click Load Unpacked and pick this folder: " + r.dir,
-                             "From then on it updates itself.", "Developer mode greyed out? Your company blocks it."]) how.append(el("li", "", t));
+            for (const t of ["In Extensions, turn on Developer mode.", "Click Load Unpacked and pick: " + r.dir,
+                             "Developer mode greyed out? Your company blocks it."]) how.append(el("li", "", t));
             btn("Open Extensions", () => open("vivaldi://extensions"), true);
             btn("Show Folder", () => { try { vivaldi.utilities.openFolder(r.dir); } catch (e) {} });
             btn("Copy Folder", b2 => navigator.clipboard.writeText(r.dir).then(() => { b2.textContent = "Copied"; setTimeout(() => (b2.textContent = "Copy Folder"), 1500); }, () => {}));
@@ -3627,15 +3858,15 @@
           };
           vstore.get("vosClaudeMade").then(r => {
             if (r?.ver && !c.__making) return r.dir ? madeDir(r) : made(r);
-            line.textContent = "Claude can't see your tabs yet. Make Claude for Vivaldi here: no installer runs.";
+            line.textContent = "Claude can't use your tabs yet.";
             btns.textContent = ""; btn("Make Claude for Vivaldi", () => make(), true); p1.append(btns);
           });
           return;
         }
-        line.textContent = (x ? "Claude can't see your tabs yet. " : "Claude for Vivaldi is ready. ") + "Add it to Vivaldi once:";
+        line.textContent = x ? "Claude can't use your tabs yet." : "Ready. Add it to Vivaldi once:";
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
-        if (x) steps.push("Set Up removes the Web Store Claude. You sign in again after.");
-        steps.push("Turn on Developer mode, click Load Unpacked and paste the folder.");
+        if (x) steps.push("Set Up replaces the Web Store Claude. Sign in again after.");
+        steps.push("Developer mode, Load Unpacked, paste the folder.");
         for (const t of steps) how.append(el("li", "", t));
         // 1.0.454: Set Up does it all in one go (Web Store Claude out, folder copied, Extensions opened, the steps shown)
         if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(); }, true);
@@ -3650,10 +3881,10 @@
       // reload arrow in Extensions). Works on company PCs that block installer scripts
       async function checkCurrent(x) {
         const [rv, latest] = await Promise.all([claudePing(), claudeLatest()]);
-        if (!c.isConnected || line.textContent.indexOf("Claude can see your") !== 0) return;
+        if (!c.isConnected || line.textContent.indexOf("Claude can use your") !== 0) return;
         // 1.0.488: a newer Bento OS may carry a newer fix - this Bento OS can't tell, so: not "up to date" then
         const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
-        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Out of date: Claude may see only one tab."; }
+        if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Out of date. It may see only one tab."; }
         else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
         else line.textContent += " Up to date.";
         btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
@@ -3667,8 +3898,7 @@
         if (u?.ok && u.at === "now") { line.textContent = `Updated to Claude ${u.ver}.`; setTimeout(recheck, 1500); return; }
         if (u?.ok) {                                                  // saved in its folder; Vivaldi loads it at its next start
           line.textContent = `Claude ${u.ver} is saved. It loads the next time Vivaldi starts.`;
-          for (const t of ["Still out of date after a restart? Vivaldi loads Claude for Vivaldi from another folder.",
-                           "Then, once: in Extensions remove Claude for Vivaldi, click Load Unpacked and pick: " + u.dir]) how.append(el("li", "", t));
+          for (const t of ["Still out of date after a restart? In Extensions, remove it, click Load Unpacked and pick: " + u.dir]) how.append(el("li", "", t));
           btn("Open Extensions", () => open("vivaldi://extensions"), true);
           btn("Show Folder", () => { try { vivaldi.utilities.openFolder(u.dir); } catch (e) {} });
           btn("Copy Folder", b2 => navigator.clipboard.writeText(u.dir).then(() => { b2.textContent = "Copied"; setTimeout(() => (b2.textContent = "Copy Folder"), 1500); }, () => {}));
@@ -3687,12 +3917,12 @@
         btns.textContent = "";
         for (const t of [isMac ? "Paste the Unzip Line in Terminal and press Enter."
                            : "Paste the Unzip Line in Command Prompt and press Enter.",
-                         "Using another folder? Copy the zip's “Claude for Vivaldi” files into it.",
+                         "Another folder? Copy the zip's files into it.",
                          "Then click Reload Claude."]) how.append(el("li", "", t));
         btn("Copy Unzip Line", bb => navigator.clipboard.writeText(unzipLine).then(() => { bb.textContent = "Copied ✓"; setTimeout(() => (bb.textContent = "Copy Unzip Line"), 1800); }, () => {}), true);
         btn("Reload Claude", () => {
           if (rv) { claudeReload(); line.textContent = "Reloading Claude for Vivaldi…"; setTimeout(recheck, 3500); }
-          else { line.textContent = "In Extensions, click the reload arrow on Claude for Vivaldi, then open Settings again."; open("vivaldi://extensions"); }
+          else { line.textContent = "In Extensions, click its reload arrow."; open("vivaldi://extensions"); }
         });
         if (r.id != null && chrome.downloads?.show) btn("Show Zip", () => chrome.downloads.show(r.id));
         p1.append(how, btns);
@@ -3701,7 +3931,7 @@
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === CID && c.isConnected) recheck(); }); } catch (e) {}
       try { chrome.management.get(CID, x => { void chrome.runtime.lastError; show(x || null); }); }
       catch (e) { line.textContent = "Claude for Vivaldi lets Claude read and use your tabs: load " + dir + " in vivaldi://extensions (Developer mode, Load Unpacked)."; }
-      tbSwitch(c, "claude", "Claude"); bubbleSwitch(c); glowSwitch(c);
+      tbSwitch(c, "claude", "Claude");
       // 1.0.454: THE CLAUDE APP - the Bento OS connector (installed by the installer as "Bento OS.mcpb"; the Claude app asks
       // once to add it). Connected = a connector answered Bento OS in the last minute
       if (window.vosBridgeKey) {
@@ -3710,8 +3940,8 @@
         let tm = 0; const paint = () => {
           if (!app.isConnected && tm) return clearInterval(tm);
           const st = window.vosBridgeState || {}, on = st.connected && Date.now() - st.at < 60000;
-          app.textContent = on ? "Connected. Claude can open apps, desktops and split views."
-            : "Open \u201cBento OS.mcpb\u201d with the Claude app and click Install. Keep the Claude app open.";
+          app.textContent = on ? "Connected."
+            : "Open \u201cBento OS.mcpb\u201d with the Claude app, then Install.";
           row.hidden = on; app.parentElement?.toggleAttribute("data-ok", on);
         };
         const b = el("button", "lp-set-btn", "Show Connector"); tap(b, () => { try { vivaldi.utilities.openFolder(vo); } catch (e) {} }); row.append(b);
@@ -3721,26 +3951,27 @@
     { // 1.0.476: CHATGPT - OpenAI's ChatGPT extension (from the Chrome Web Store; nothing of OpenAI's in Bento OS). Installed:
       // Open ChatGPT (the tab bar widget's popup) and the widget on/off. Not there: Get ChatGPT opens its Chrome Web Store page
       const c = card(0, "ChatGPT", "", "chatgpt"), line = el("p", "lp-set-ver"), btns = el("div", "lp-set-btnrow");
-      const cl = cols[0].querySelector(".lp-set-card"); if (cl && cl !== c) cl.after(c);   // right under Claude
       c.append(line, btns);
       const btn = (label, fn, main) => { const b = el("button", "lp-set-btn", label); if (main) b.setAttribute("data-main", ""); tap(b, () => fn(b)); btns.append(b); return b; };
-      tbSwitch(c, "chatgpt", "ChatGPT"); bubbleSwitch(c); glowSwitch(c);                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
+      tbSwitch(c, "chatgpt", "ChatGPT");                              // 1.0.479: in place of Open ChatGPT / Add to Tab Bar
       const show = x => {
         line.textContent = ""; btns.textContent = ""; c.removeAttribute("data-ok");
         if (!x) {
-          line.textContent = "Get the ChatGPT extension, then open it from the tab bar.";
+          line.textContent = "It needs the ChatGPT extension.";
           btn("Get ChatGPT", () => chrome.tabs.create({ url: GPT_STORE, active: true }, () => { void chrome.runtime.lastError; closeSettings(); }), true);
           return;
         }
         if (!x.enabled) { line.textContent = "The ChatGPT extension is turned off."; btn("Turn On", () => chrome.management.setEnabled(GPT_ID, true, () => { void chrome.runtime.lastError; recheck(); }), true); return; }
-        line.textContent = "Opens from the tab bar." + (x.version ? " Version " + x.version + "." : ""); c.setAttribute("data-ok", "");
+        line.textContent = "Ready." + (x.version ? " Version " + x.version + "." : ""); c.setAttribute("data-ok", "");
       };
       const recheck = () => { try { chrome.management.get(GPT_ID, x => { void chrome.runtime.lastError; show(x || null); }); } catch (e) { show(null); } };
       try { for (const ev of ["onInstalled", "onUninstalled", "onEnabled", "onDisabled"]) chrome.management[ev]?.addListener(id => { if ((id?.id || id) === GPT_ID && c.isConnected) recheck(); }); } catch (e) {}
       recheck();
     }
+    });
+    if (window.vosVersion) group(1, "Updates", "", null, () => {
     if (window.vosVersion) {
-      const c = card(0, "Update", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
+      const c = card(0, "Bento OS", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
       let tag = tagFor && newer(tagFor, window.vosVersion) ? tagFor : "";
       const say = text => { line.textContent = text; b.textContent = tag ? "Update…" : "Check for Updates"; b.toggleAttribute("data-main", !!tag); };
       say(tag ? `Version ${tag} is available. You have ${window.vosVersion}.` : "Version " + window.vosVersion);
@@ -3769,6 +4000,7 @@
       const logRow = el("button", "lp-set-link"); logRow.append(el("span", "", "Update Log"), el("b", "", "›"));
       tap(logRow, () => push("Update Log", updateLog)); c.append(logRow);
     }
+    });
     // a page inside the sheet (iOS: it slides in, Back slides it out)
     function push(title, build) {
       const box = body.closest(".lp-ios"), head = box.querySelector(".lp-ios-head"), h = head.querySelector(".lp-ios-title");
@@ -3839,7 +4071,7 @@
      your windows, moves by its title bar, and closes with its red button (or Escape). Built as before, then lifted out */
   let setWin = null, setWinAt = null;
   function closeSettings() { if (!setWin) return false; const w = setWin; setWin = null; removeEventListener("keydown", setWinKey, true); removeEventListener("pointerdown", setWinOut, true); removeEventListener("focusin", setWinFocusOut, true);
-    w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => w.remove()); setTimeout(() => w.remove(), 600); return true; }
+    w.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 120, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}).then(() => { w.remove(); window.vosFloors?.under?.(); }); setTimeout(() => w.remove(), 600); return true; }
   let setFrontAt = 0, setMoving = false;
   const setLayer = back => {                         // 1.0.491: behind, it goes into the windows' layer (their stacking is theirs alone: from outside, nothing can be under them)
     const st = document.getElementById("webpage-stack"), b = document.getElementById("browser"), w = setWin;
@@ -3861,7 +4093,7 @@
   const setWinKey = ev => { if (ev.key === "Escape" && setWin && setWin.contains(document.activeElement || null)) { ev.stopPropagation(); closeSettings(); } };
   function settingsWindow() {
     if (setWin) {                                                     // open already: to the front (the log, when asked)
-      if (settingsSheet.open === "log") { setWin.remove(); setWin = null; } else { setFront(true); setWin.focus({ preventScroll: true }); setWin.animate([{ transform: "scale(1.02)" }, { transform: "none" }], { duration: 160 }); return; }
+      if (settingsSheet.open) { setWin.remove(); setWin = null; } else { setFront(true); setWin.focus({ preventScroll: true }); setWin.animate([{ transform: "scale(1.02)" }, { transform: "none" }], { duration: 160 }); return; }
     }
     sheetOnly(settingsSheet);
     const sheet = lp?.sheet, box = sheet?.querySelector(".lp-ios.lp-settings");
@@ -3894,8 +4126,14 @@
     (document.getElementById("browser") || document.body).appendChild(w);
     const W = w.offsetWidth, H = w.offsetHeight;
     const at = setWinAt || { x: Math.round((innerWidth - W) / 2), y: Math.round(Math.max(56, (innerHeight - H) / 2)) };
-    const place = (x, y) => { x = Math.min(Math.max(120 - W, x), innerWidth - 120); y = Math.min(Math.max(8, y), innerHeight - 48); w.style.left = x + "px"; w.style.top = y + "px"; setWinAt = { x, y }; };
+    // 1.0.552: a Sticky Organizer is over it (the glass blurs it): its title bar always stays out of that strip
+    const place = (x, y) => { const q = window.vosFloors?.strip?.() || {}, d = k => q.s === k ? q.d : 0, wd = w.offsetWidth || W;
+      x = Math.min(Math.max(d("l") + 120 - wd, x), innerWidth - d("r") - 120); y = Math.min(Math.max(d("t") ? q.t : 8, y), innerHeight - (d("b") ? q.b : 0) - 48);
+      w.style.left = x + "px"; w.style.top = y + "px"; setWinAt = { x, y }; window.vosFloors?.under?.(); };
     place(at.x, at.y);
+    window.vosSetFit = () => { if (setWin !== w || !w.isConnected) return;
+      const pr = w.parentElement?.id === "webpage-stack" && w.parentElement.getBoundingClientRect(); if (pr) { w.style.setProperty("--vos-sw-dx", -pr.left + "px"); w.style.setProperty("--vos-sw-dy", -pr.top + "px"); }   // (behind the windows: their area just moved)
+      place(parseFloat(w.style.left), parseFloat(w.style.top)); };
     head?.addEventListener("pointerdown", ev => {                     // its title bar moves it
       if (ev.button !== 0 || ev.target.closest("button, a, input")) return;
       ev.preventDefault(); const r = w.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top, pid = ev.pointerId;
@@ -3919,7 +4157,7 @@
           const wd = r.width + (k.includes("e") ? dx : k.includes("w") ? -dx : 0), ht = r.height + (k.includes("s") ? dy : k.includes("n") ? -dy : 0);
           last = size(wd, ht);
           w.style.left = (k.includes("w") ? r.right - last[0] : r.left) + "px"; w.style.top = (k.includes("n") ? r.bottom - last[1] : r.top) + "px";
-          setWinAt = { x: parseFloat(w.style.left), y: parseFloat(w.style.top) }; };
+          setWinAt = { x: parseFloat(w.style.left), y: parseFloat(w.style.top) }; window.vosFloors?.under?.(); };
         const up = e => { if (e.pointerId !== pid) return; g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); vstore.set("vosSetSize", { w: last[0], h: last[1] }); };
         g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
       });
@@ -4643,8 +4881,8 @@
     const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
     let x = await get();
     if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
-    if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { settingsWindow(); return "later"; }   // 1.0.470 (1.0.494: straight to Settings > Claude, where it is made in Vivaldi - not the blocked PowerShell line)
-    if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "Bento OS makes it with its next update (it downloads Claude by itself). Then Set Up again."); return "later"; }
+    if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { settingsSheet.open = "ai"; settingsWindow(); return "later"; }   // 1.0.470 (1.0.494: straight to Settings > Claude, where it is made in Vivaldi - not the blocked PowerShell line)
+    if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "It comes with the next update. Then click Set Up again."); return "later"; }
     // (1.0.462: no more restart through the Bento OS app - you keep Vivaldi's own Dock icon; added once, it stays)
     let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)
     if (x) {                                                          // the Web Store Claude: out first (Vivaldi asks; you sign in again after)
@@ -4653,14 +4891,14 @@
     }
     if (!copied) { try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {} }
     const tab = await new Promise(r => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, t => { void chrome.runtime.lastError; r(t); }));
-    const pick = isMac ? (copied ? "In the window that opens: press \u2318\u21e7G, then \u2318V and Return, then Open." : "In the window that opens: press \u2318\u21e7G, type " + dir + ", Return, then Open.")
-                       : (copied ? "In the window that opens: click the Folder box, press Ctrl+V and Enter, then Select Folder." : "In the window that opens: type " + dir + " in the Folder box, Enter, then Select Folder.");
-    updateNotice(null, "Add Claude for Vivaldi", "Two clicks are yours (Vivaldi asks them of you):", false,
-      ["Turn on Developer mode (top right of Extensions).", "Click Load Unpacked.", pick]);
+    const pick = isMac ? (copied ? "Press \u2318\u21e7G, \u2318V, Return, then Open." : "Press \u2318\u21e7G, type " + dir + ", Return, then Open.")
+                       : (copied ? "Click the Folder box, press Ctrl+V, Enter, then Select Folder." : "Type " + dir + " in the Folder box, Enter, then Select Folder.");
+    updateNotice(null, "Add Claude for Vivaldi", "Three steps in Extensions:", false,
+      ["Turn on Developer mode, top right.", "Click Load Unpacked.", pick]);
     const done = info => {
       if (info?.id !== CID || info.installType !== "development") return;
       chrome.management.onInstalled.removeListener(done);
-      updateNotice(null, "Claude for Vivaldi is ready", "Claude can now open and use your tabs. It stays up to date by itself.");
+      updateNotice(null, "Claude for Vivaldi is ready", "Claude can use your tabs now.");
       if (tab?.id != null) chrome.tabs.remove(tab.id, () => void chrome.runtime.lastError);
       setTimeout(() => window.vosClaudeChat?.open?.(), 900);
     };
@@ -4711,7 +4949,7 @@
     sep();
     const hadDesks = !!deskSub(m);
     const darkItemAt = m.children.length;             // (the desktops come in here once known)
-    { const F = window.vosFloors; if (F?.enabled) { const n = F.pages(); nestedItem(m, "Organizer", [...Array.from({ length: n }, (_, x) => ["Swap with Page " + (x + 1), () => F.swap(x + 1)]), ...(n < 3 ? [["New Page", () => F.add()]] : []), "-", ["Floating", () => F.setSticky(false), !F.sticky], ["Sticky", () => F.setSticky(true), F.sticky]], closeDesk); } }   // 1.0.545
+    orgMenuItem(m, add, closeDesk);
     nestedItem(m, "Background", backItems(), closeDesk);   // 1.0.540: the same switches as in Settings > Wallpaper
     if (window.vosAppearance) add(dark ? "Light Mode" : "Dark Mode", () => window.vosAppearance.set(!dark));   // (beta) the appearance, from the desktop
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
@@ -5103,7 +5341,7 @@
   const DO = {
     async bento_status() {
       const list = await desks(), tabs = await cb(chrome.tabs.query, { windowId: winId() }) || [], front = tabs.find(t => t.active);
-      return { bento: window.vosVersion || "", desktop: deskName(list, curDesk()), inFront: front ? { tabId: front.id, title: front.title, url: front.url } : null, desktops: list.length, apps: tabs.filter(isApp).length, sync: await syncState() };
+      return { bento: window.vosVersion || "", desktop: deskName(list, curDesk()), inFront: front ? { tabId: front.id, title: front.title, url: front.url } : null, desktops: list.length, apps: tabs.filter(isApp).length, sync: await syncState(), notesSync: await window.vosNoteSync?.info() };
     },
     async list_tabs({ desktop } = {}) {
       const list = await desks(); let tabs = (await cb(chrome.tabs.query, {}) || []).filter(isApp);

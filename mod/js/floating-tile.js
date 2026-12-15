@@ -121,6 +121,7 @@ window.vosBeat = window.vosBeat || (() => {
   const noTitle = new Set();        // floating windows with the title bar hidden
   let cover = null;                 // the window held to full view (over the tab bar and Vivaldi's buttons)
   const pip = [];                   // windows held small in the bottom-left corner, oldest first
+  const pinP = { on: true, drag: true, shake: true };   // 1.0.560: Settings > Pin Apps: pinning at all; by a drag to a corner; the others by a shake
   const bareWins = new Set();       // 1.0.405: windows shown with no title bar (a pinned app: no app icon beside it) - from its Mission Control menu
   const keepAwake = new Set();      // 1.0.405: windows that never sleep (App Sleep) - from its Mission Control menu
   const PIP_PAGE = 1;              // a pinned app's page scale unless you change it (Ctrl + / -: kept for that pin) - 1.0.405: its own 100%, not shrunk (was 75%: small, squeezed text, and every pin / unpin re-laid the page out twice)
@@ -192,12 +193,12 @@ window.vosBeat = window.vosBeat || (() => {
     const mine = KEEP();
     for (const n in mine) { const a = mine[n], b = k.sets[n]; if (!b) continue;
       if (a instanceof Set) for (const x of b) a.add(x); else if (a instanceof Map) for (const [x, y] of b) a.set(x, y); else if (Array.isArray(a)) a.push(...b); else Object.assign(a, b); }
-    ({ cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk } = k.one);
+    ({ cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk, fullPast = [] } = k.one);
     Object.assign(bento, k.bento, { gesture: null, handles: [], handlesKey: "", pendingFlip: null });
     return true;
   }
   if (window.__vosLive) window.__vosLive.keep.windows = () => ({ sets: KEEP(), bento: { ...bento },
-    one: { cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk } });
+    one: { cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk, fullPast } });
 
   /* ---------------- DOM helpers ---------------- */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -250,6 +251,13 @@ window.vosBeat = window.vosBeat || (() => {
   const pend = (ids, ws) => { const until = Date.now() + 2500; for (const i of ids) { if (wsOfTab.has(String(i))) pageCarry(i, wsOfTab.get(String(i)), ws); wsPending.set(String(i), { ws, until }); wsOfTab.set(String(i), ws); } wsNowAt = 0; };
   const deskShown = new Map();                       // desktop -> the tab it showed last
   let underId = null;                                 // the full-screen page under the floating windows
+  /* 1.0.560: THE FULL-SCREEN APPS, the newest last (one was remembered: the others were lost behind it). Behind the windows is the
+     newest one of this desktop's page; closed, minimized or a window again: the one before it. Home lets go of them */
+  let fullPast = [];
+  const fullMem = id => { const p = pageOf(id); return p && isTiled(p) ? membersOf(p).map(String) : [String(id)]; };
+  function fullNote(id) { id = String(id); if (fullPast[fullPast.length - 1] === id) return; const m = fullMem(id); fullPast = fullPast.filter(x => x !== id && !m.includes(x)); fullPast.push(id); }
+  const fullHere = (id, set) => isFullPage(id) && !awayWs(id) && (fullFloorOf(id) ?? set) === set;
+  function fullBack(set = curFloor()) { for (let i = fullPast.length - 1; i >= 0; i--) if (fullHere(fullPast[i], set)) return fullPast[i]; return null; }
   let liveMove = null;                                // { id, base } a window being moved (by a translate)
   function endLiveMove() {                            // the move is over: its real place, the translate gone
     if (!liveMove) return;
@@ -897,6 +905,9 @@ window.vosBeat = window.vosBeat || (() => {
       // window of its own is stale and is cleared)
       const ext = tab => { try { return JSON.parse(tab.vivExtData || "{}") || {}; } catch { return {}; } };
       const splitHome = new Map();                                  // split id -> its window tab
+      for (const tab of tabs || []) { const u = tab.url || tab.pendingUrl; if (u && !tabUrl.has(String(tab.id))) tabUrl.set(String(tab.id), u); }
+      for (const tab of tabs || []) if (!wsOfTab.has(String(tab.id)) && ext(tab).panelId == null) wsOfTab.set(String(tab.id), ext(tab).workspaceId ?? null);   // 1.0.558: each on its desktop from the first frame
+      wsNowAt = 0;
       for (const tab of tabs || []) {
         const x = ext(tab);
         if (x.tiling?.id && x[EXT_KEY]?.g) splitHome.set(String(x.tiling.id), String(tab.id));
@@ -946,6 +957,7 @@ window.vosBeat = window.vosBeat || (() => {
           splitsDone.add(String(sp));
           groupFloat.add(id);
         }
+        { const n = floorOfDesk(ext(tab).workspaceId ?? null); if (n && !floorOf.has(id)) floorOf.set(id, n); }   // 1.0.558: on its desktop, not in a page
         floating.add(id); noTitle.add(id); raise(id);
         persist(id);
         any = true;
@@ -959,7 +971,7 @@ window.vosBeat = window.vosBeat || (() => {
           setTimeout(() => chrome.tabs.reload(tab.id, () => void chrome.runtime.lastError), 400);
         }
       }
-      if (any) { LOG("restored floating windows"); queueRender(); }
+      if (any) { LOG("restored floating windows"); bento.ws = null; bentoWs.clear(); bento.comingUntil = Date.now() + 2500; setTimeout(queueRender, 2600); queueRender(); }   // (this desktop's own Bento, with the windows there)
     });
   }
 
@@ -1280,7 +1292,7 @@ window.vosBeat = window.vosBeat || (() => {
       const REACH = 110, gap = tx <= ty ? (vx < 0 ? wr.left - L : R - wr.right) : (vy < 0 ? wr.top - T : B - wr.bottom);
       if (gap > REACH) return null;
     }
-    const pinned = !pip.includes(id);
+    const pinned = !pip.includes(id) && pinP.on && pinP.drag;        // (1.0.560: not when a drag does not pin)
     if (tx <= ty) {                                                  // the left or right edge
       const side = vx < 0 ? "l" : "r";
       if (pinned && (near.t || near.b)) return "pin:" + (near.t ? "t" : "b") + side;
@@ -1313,7 +1325,7 @@ window.vosBeat = window.vosBeat || (() => {
     return h && v ? v + h : null;
   }
   function pinZoneAt(x, y, id) {
-    if (pip.includes(id) || mission) return null;
+    if (pip.includes(id) || mission || !pinP.on || !pinP.drag) return null;
     const ss = stackRect(), ly = y - ss.top, raw = x - ss.left;
     if (x < 0 || x > innerWidth) return null;
     { const k = cornerAt(x, y); if (k) return k + "!"; }             // a corner of the desktop (even pushed into the screen's corner): pinned there
@@ -2301,7 +2313,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (panelTabs.has(String(id))) return;                          // a side panel's page stays in its panel
     origin.set(id, { tiled: isTiled(page), group: isTiled(page) ? groupOf(page) : "" });
     noTitle.add(id);                                              // floating windows never show a title bar
-    if (!floorOf.has(String(id)) && curFloor()) floorOf.set(String(id), curFloor());   // a new window: on the floor you are on
+    if (!floorOf.has(String(id))) { const f = wsOfTab.has(String(id)) ? floorOfDesk(wsOfTab.get(String(id))) : curFloor(); if (f) floorOf.set(String(id), f); }   // a new window: on the floor you are on
     floating.add(id); minimized.delete(id); raise(id);
     floorFull.delete(String(id)); for (const m of groupFloat.has(id) && page ? membersOf(page) : []) floorFull.delete(m);
     persist(id);
@@ -2896,13 +2908,14 @@ window.vosBeat = window.vosBeat || (() => {
       const a0 = pendingActive ?? activePage()?.dataset.id, ap = pageOf(a0);
       if (floorsOn !== false && a0 != null && isFullPage(a0) && !awayWs(a0) && fullFloorOf(a0) == null) floorFull.set(String(a0), curFloor());   // (beta) its floor: the one it is first seen on
       if (underId && offFloorFull(underId)) underId = null;
-      if (ap && !winOf(a0) && !isStart(ap) && !isTiled(ap)) { if (!offFloorFull(a0)) underId = String(a0); }
+      if (ap && !winOf(a0) && !isStart(ap)) { if (!offFloorFull(a0)) { underId = String(a0); if (isFullPage(a0)) fullNote(a0); } }
       else if (ap && isStart(ap)) underId = null;
-      const up = underId && pageOf(underId);
-      if (!up || winOf(underId) || isTiled(up)) underId = null;
-      else if ((String(a0) !== underId || mission) && !awayWs(underId)) {
-        mark(up, "data-ft-under");
-        for (let p = up.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
+      else if (ap) underId = fullBack();                             // (a window in front)
+      const up = underId && pageOf(underId), mem = up ? fullMem(underId) : [];
+      if (!up || winOf(underId)) underId = null;
+      else if ((!mem.includes(String(a0)) || mission) && !awayWs(underId) && !(mission && isTiled(up))) for (const m of mem) {   // (1.0.560: a full-screen split too)
+        const e = pageOf(m); if (!e) continue; mark(e, "data-ft-under");
+        for (let p = e.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
       }
     }
     lap("markWindows");
@@ -2923,7 +2936,7 @@ window.vosBeat = window.vosBeat || (() => {
     // Mission Control over a full-screen page: the desktop shows (its windows too), the page is one of the windows
     const actM = pendingActive ?? activePage()?.dataset.id, apM = pageOf(actM);
     const mcOver = !!mission && !!apM && !winOf(actM) && !isStart(apM) && !isTiled(apM) && underId === String(actM);
-    const upM = mission && underId && !awayWs(underId) && pageOf(underId) && !winOf(underId) && (!mission.frozen || mission.frozen.has(underId)) ? underId : null;
+    const upM = mission && underId && !awayWs(underId) && pageOf(underId) && !isTiled(pageOf(underId)) && !winOf(underId) && (!mission.frozen || mission.frozen.has(underId)) ? underId : null;
     const mItems = mission ? windows.filter(w => !awayWs(w.id) && w.id !== missionSkip && (!mission.frozen || mission.frozen.has(w.id))).map(w => ({ id: w.id })) : [];
     if (upM) mItems.push({ id: upM, r: { x: 0, y: 0, w: s.width, h: s.height } });
     const slots = mission && (b.hasAttribute("data-ft-desktop") || mcOver) ? missionSlots(mItems, s) : null;
@@ -3023,7 +3036,7 @@ window.vosBeat = window.vosBeat || (() => {
     lap("splitsRetile");
     wsAnimate(windows);
     lap("wsAnimate");
-    b.toggleAttribute("data-ft-wins", mcOver || windows.some(w => !awayWs(w.id)));
+    b.toggleAttribute("data-ft-wins", mcOver || windows.some(w => !awayWs(w.id) && !offFloor(w.id)));   // (1.0.556: one in a page is not on the desktop)
     floorPanel();   // windows on this desktop (js/launchpad.js)
     veilFor(focusSet.size > 0, s);
     bentoAfterPlace(s);
@@ -3246,7 +3259,7 @@ window.vosBeat = window.vosBeat || (() => {
   // the Launchpad opens an app in the Start Page tab it was opened from: that tab floats once it has a site
   window.vosFloatNext = tabId => { const id = String(tabId); floatOnLoad.add(id); floatOnLoadAt.set(id, Date.now()); siteReady.delete(id); };
   async function showDesktop() {
-    underId = null;                                   // Home: the desktop itself
+    underId = null; { const f = curFloor(); fullPast = fullPast.filter(id => !fullHere(id, f)); }   // Home: the desktop itself
     const w = topWindow(null);
     if (w) {
       const id = groupFloat.has(w) ? (splitFocus.get(w) || w) : w;
@@ -3392,8 +3405,9 @@ window.vosBeat = window.vosBeat || (() => {
         if (wasFloating) {
           // stay on the desktop: focus the next window before the tab goes away.
           // It stays a hidden floating window until removed, so it never flashes.
-          const next = topWindow(id);
+          const next = topWindow(id), full = next ? null : fullBack();
           if (next) { raise(next); activate(next); }
+          else if (full) activate(full);                             // 1.0.560: the full-screen app that was behind it
           else {
             // only minimized windows left: stay on the desktop (wallpaper, no windows)
             // by making one of their tabs active without bringing it back
@@ -3545,7 +3559,7 @@ window.vosBeat = window.vosBeat || (() => {
       const w2 = targetOf(pageOf(id));
       if (w2?.hasAttribute("data-ft-float") && !pip.includes(id)) startGesture(ev, w2, "move", ev.timeStamp);   // (its next shake counts once the hand rests a moment)
     };
-    const onMove = ev => { if (ev.pointerId !== pid) return; last = ev; if (how === "move" && shakeP(ev.clientX, ev.timeStamp)) return pinShakeOff(ev); if (!frame) frame = requestAnimationFrame(apply); };
+    const onMove = ev => { if (ev.pointerId !== pid) return; last = ev; if (how === "move" && pinP.shake && shakeP(ev.clientX, ev.timeStamp)) return pinShakeOff(ev); if (!frame) frame = requestAnimationFrame(apply); };
     const onUp = ev => {
       if (ev.pointerId !== pid) return;
       cancelAnimationFrame(frame); frame = 0;
@@ -3729,6 +3743,7 @@ window.vosBeat = window.vosBeat || (() => {
     const others = [...floating].filter(p => p !== win && !minimized.has(p) && !awayWs(p)).map(p => targetOf(pageOf(p)));   // the stack, and Bento closing / opening the gap, glide too
     if (what === "zoom") { pipOff(win); cover = null; fullOnNewDesk(win); return; }   // held: a desktop of its own, the app full screen there
     else {
+      if (!pinP.on && !pip.includes(win)) return;
       const r = el.getBoundingClientRect();                          // (55% of the Vivaldi window: pipRect)
       flip([el, ...others], () => {
         if (!pipOff(win)) {
@@ -3754,11 +3769,22 @@ window.vosBeat = window.vosBeat || (() => {
       if (v) pipReserve.set(key, { c: v.c, h: Math.round(v.h), w: Math.round(v.w || 0) || null, set: v.set }); else pipReserve.delete(key); render(); },
     line: (key, ev) => { const el = document.querySelector(`.vos-pip-hdiv[data-a="ai:${key}"], .vos-pip-hdiv[data-b="ai:${key}"]`); if (!el) return false; aiRowResize(ev, el.dataset.a, el.dataset.b); return true; },   // 1.0.513: its inner edge, on the line with a pinned app: that line
     area: () => { const s = stackRect(), a = bArea(s, true); return { left: s.left + a.x, top: s.top + a.y, width: a.w, height: a.h }; },   // 1.0.513: full screen (beside the pinned apps)
-    edge: (x, y) => { const s = stackRect(); if (y < s.top || y > s.bottom) return null; const side = x - s.left < 28 ? "l" : s.right - x < 28 ? "r" : null;   // 1.0.513: a popup dragged to a side: pinned there
+    edge: (x, y) => { const s = stackRect(); if (!pinP.on || !pinP.drag || y < s.top || y > s.bottom) return null; const side = x - s.left < 28 ? "l" : s.right - x < 28 ? "r" : null;   // 1.0.513: a popup dragged to a side: pinned there
       return side ? (y - s.top < s.height / 2 ? "t" : "b") + side : null; },
   };
+  /* 1.0.560: SETTINGS > PIN APPS. Pin Apps off: what is pinned becomes a window again */
+  function pinsTold() {
+    dispatchEvent(new Event("vos-pins")); if (pinP.on || !pip.length) return;
+    const l = [...pip], seen = l.filter(p => !awayWs(p) && !minimized.has(p) && !offFloor(p));
+    glideMark(SPR_GROW.duration + 150);
+    flip(seen.map(p => targetOf(pageOf(p))).filter(Boolean), () => zoomsAfter(() => { for (const p of l) { pipOff(p); persist(p); } render(); }));
+  }
+  const pinsRead = (v, told) => { try { const o = JSON.parse(v || "{}"), was = JSON.stringify(pinP); for (const k in pinP) pinP[k] = o[k] !== false; if (told && was !== JSON.stringify(pinP)) pinsTold(); } catch (e) {} };
+  setTimeout(() => vstore.get("vosPins").then(v => { pinsRead(v); dispatchEvent(new Event("vos-pins")); if (!pinP.on) setTimeout(pinsTold, 4500); }), 0);
+  try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosPins" in ch) pinsRead(ch.vosPins.newValue, true); }); } catch (e) {}   // (the other windows)
+  window.vosPins = { get: k => pinP[k], set(k, v) { if (pinP[k] === !!v) return; pinP[k] = !!v; vstore.set("vosPins", JSON.stringify(pinP)); pinsTold(); } };
   window.vosPinApp = async id => {
-    id = String(id);
+    id = String(id); if (!pinP.on) return false;
     for (let i = 0; i < 80 && !(floating.has(id) && targetOf(pageOf(id))); i++) await new Promise(r => setTimeout(r, 100));
     if (!floating.has(id)) return false;
     if (!pip.includes(id)) holdAct("minimize", id);
@@ -4086,6 +4112,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (maxPg && btn.dataset.act === "close") return;                // (focus mode is for windows)
     if (maxPg) { if (winOf(maxPg.dataset.id) || isTiled(maxPg) || isStart(maxPg)) return; win = maxPg.dataset.id; }
     else if (!win || !floating.has(win) || minimized.has(win)) return;
+    if (btn.dataset.act === "minimize" && !pinP.on && !pip.includes(win)) return;   // 1.0.560: no pinning: a long press is a click
     const hold = { btn, x: ev.clientX, y: ev.clientY, pid: ev.pointerId };
     btn.setAttribute("data-ft-holding", "");
     hold.t = setTimeout(() => {
@@ -4112,7 +4139,8 @@ window.vosBeat = window.vosBeat || (() => {
     if (what === "close") return [["Close", click], ...(own && !pinned ? [[focusSet.has(win) ? "Exit Focus Mode" : "Focus Mode", () => holdAct("close", win)]] : [])];
     if (what === "unpin") return [["Back to the Desktop", click]];
     if (what === "minimize") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Minimize", click],
-      ...(own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
+      ...(own && !pinned && !big && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < 3 ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
+      ...(!pinP.on ? [] : own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
     if (what === "zoom") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Full Screen", click],
       ...(own && !pinned ? [["Full Screen on a New Desktop", () => holdAct("zoom", win)]] : [])];
     if (what !== "res") return null;
@@ -4160,13 +4188,20 @@ window.vosBeat = window.vosBeat || (() => {
       off = m.matches(":hover") || btn.matches(":hover") ? 0 : off + 1; if (off >= 3) btnMenuClose();
     }, 100);
   }
+  let btnLeft = 0;                                   // while the pointer is on a button: has it gone (onto a page: looked at, not heard)?
+  const btnWatch = () => { clearInterval(btnLeft); btnLeft = !btnRestOn ? 0 : setInterval(() => { if (btnRestOn?.isConnected && btnRestOn.matches(":hover")) return; clearInterval(btnLeft); btnLeft = 0; btnRestOn = btnSpent = btnCame = null; clearTimeout(btnRestT); btnRestT = 0; }, 150); };
+  let btnCame = null;                                // 1.0.560: a button that came under a still pointer (its window just appeared): no menu until the pointer moves on it
+  addEventListener("pointermove", ev => {
+    if (!btnRestOn && !ev.buttons && ev.target?.classList && (btnCame = ev.target.closest(BTN_MENU))) { btnRestOn = btnCame; btnWatch(); }
+    const btn = btnCame; if (!btn || ev.pointerType !== "mouse" || ev.buttons) return; btnCame = null;
+    if (btn !== btnRestOn || btnMenu?.btn === btn || btnSpent === btn || !btn.isConnected) return;
+    clearTimeout(btnRestT); btnRestT = setTimeout(() => btnMenuOpen(btn), btnMenu ? 90 : BTN_REST); }, { capture: true, passive: true });   // (one open already: the next button's at once)
   addEventListener("pointerover", ev => {
     if (ev.pointerType !== "mouse" || ev.buttons) return;
     const btn = ev.target?.closest?.(BTN_MENU);
     if (btn === btnRestOn) return;
     btnRestOn = btn || null; clearTimeout(btnRestT); btnRestT = 0; if (btn !== btnSpent) btnSpent = null;
-    if (!btn || btnMenu?.btn === btn || btnSpent === btn) return;
-    btnRestT = setTimeout(() => btnMenuOpen(btn), btnMenu ? 90 : BTN_REST);   // (one open already: the next button's at once)
+    btnCame = btn || null; btnWatch();
   }, { capture: true, passive: true });
   addEventListener("pointerdown", ev => { const btn = ev.target?.closest?.(BTN_MENU); if (btn) { btnSpent = btn; clearTimeout(btnRestT); } if (btnMenu && !btnMenu.m.contains(ev.target)) btnMenuClose(); }, true);
   addEventListener("keydown", ev => { if (btnMenu && ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); btnSpent = btnMenu.btn; btnMenuClose(); } }, true);
@@ -4592,9 +4627,10 @@ window.vosBeat = window.vosBeat || (() => {
   const BENTO_LAYOUT = "vivaldiOsBentoLayout";
   let bLayoutSaved = null;                          // the remembered layout (loaded at start)
   const hostOf = id => {
-    try { return new URL(pageOf(id)?.querySelector("webview")?.getAttribute("src") || "").hostname; } catch (e) { return ""; }
+    try { return new URL(pageOf(id)?.querySelector("webview")?.getAttribute("src") || tabUrl.get(String(id)) || "").hostname; } catch (e) { return ""; }
   };
-  const bSerialize = n => n.t === "w" ? { w: n.win, h: hostOf(n.win) }
+  const pageMark = id => { let h = 0; const u = tabUrl.get(String(id)) || ""; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) | 0; return h; };   // 1.0.558: which page, as a number: two windows of one site keep their own slots
+  const bSerialize = n => n.t === "w" ? { w: n.win, h: hostOf(n.win), u: pageMark(n.win) }
     : { s: n.axis, r: +n.ratio.toFixed(4), a: bSerialize(n.a), b: bSerialize(n.b) };
   let bSaved = "";
   /* BENTO PER DESKTOP (workspace): each desktop has its own Bento - on or off (off by
@@ -4626,6 +4662,7 @@ window.vosBeat = window.vosBeat || (() => {
     const w = topWindow(null);
     if (w) return activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w, { late: calm.matches ? 0 : FLOOR_MS + 40 });
     if (ok(st?.under)) return activate(st.under);
+    { const f = fullBack(); if (f) return activate(f); }
     if (isFullPage(activePage()?.dataset.id)) return showDesktop();
     unfocusPage();
   }
@@ -4635,7 +4672,7 @@ window.vosBeat = window.vosBeat || (() => {
     const b = browserEl(), ap = activePage(); if (!b || mission) return null;
     if (ap && !winOf(ap.dataset.id) && !isStart(ap) && (b.hasAttribute("data-ft-maxpage") || isTiled(ap))) return shownEl(ap);
     const u = b.hasAttribute("data-ft-desktop") && underId && !awayWs(underId) ? pageOf(underId) : null;
-    return u?.hasAttribute("data-ft-under") ? u : null;
+    return u?.hasAttribute("data-ft-under") ? shownEl(u) : null;
   }
   function fullGoEnd() {
     const g = fullGo; if (!g) return; fullGo = null;
@@ -4660,12 +4697,12 @@ window.vosBeat = window.vosBeat || (() => {
       done();
     });
   }
-  function setFloor(n, opts) {                        // set n comes to the desktop; the one that was there goes into its page (opts.held: a window in your hand)
+  function setFloor(n, opts) {                        // set n comes to the desktop; the one that was there goes into its page 
     n = Math.max(0, Math.min(3, n | 0));
     if (floorsOn === false || n === curFloor()) return;
     pageBring(slotOf(n));
     const k = deskKey(), s = slotsFor(k), i = s.indexOf(n), fullOut = opts?.keepActive ? null : fullSeen(), hurry = fullGo?.st && fullGo.key === floorKey() ? fullGo.st : null;
-    const fly = !!orgUi && orgReady && !mission && !sw && !swiping && !calm.matches, notHeld = id => id !== opts?.held, outW = orgWins(s[0]).filter(notHeld), inW = orgWins(n).filter(notHeld);
+    const fly = !!orgUi && orgReady && !mission && !sw && !swiping && !calm.matches, outW = orgWins(s[0]), inW = orgWins(n);
     if (fly && i > pageCount(k)) { pageN[k] = i; floorPanel(); }
     const was = fly ? orgLeave(outW) : null, from = fly ? orgFrom(inW, i) : null; if (!fly) for (const id of outW) pageLook.delete(id);
     fullGoEnd();
@@ -4676,7 +4713,7 @@ window.vosBeat = window.vosBeat || (() => {
     stillFor(FLOOR_MS + 40);
     s[i] = s[0]; s[0] = n; floorNow[k] = n; vstore.set(FLOOR_KEY, JSON.stringify(floorNow)); pagesSave();
     const st = floorLast.get(floorKey());
-    underId = st?.under && isFullPage(st.under) && !awayWs(st.under) && !offFloorFull(st.under) ? st.under : null;
+    underId = fullBack();
     cover = null;
     if (st?.cover && floating.has(st.cover) && !minimized.has(st.cover) && !awayWs(st.cover) && !offFloor(st.cover) && !pip.includes(st.cover) && (!opts?.keepActive || winOf(activePage()?.dataset.id) === st.cover)) { raise(st.cover); cover = st.cover; }   // (its window in full view: still so)
     try { wctlOff(); } catch (e) {}
@@ -4692,19 +4729,19 @@ window.vosBeat = window.vosBeat || (() => {
     floorsOn = !!on; vstore.set("vosFloorsOn", on ? "1" : "0");
     stackMoved(); queueRender(); setTimeout(markPills, 80);
   }
-  window.vosFloors = { get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, get enabled() { return floorsOn !== false; }, enable: floorsEnable,
-    pages: () => pageCount(), slots: () => [...slotsFor(deskKey())], swap: i => orgSwap(i), add: () => pageAdd(), remove: i => pageRemove(i), widget: k => orgAddWg(k), get org() { return org; }, setOrg: o => orgSet(o), notes: () => orgNotes, get shared() { return orgShared(); }, setShared: v => orgSet({ share: !!v }), get sticky() { return orgSticky(); }, at: el => orgAt(el), peek: ms => orgPeek(ms), settle() { if (!orgUi) return; floorPeek = true; floorPeekEnd(700); }, setSticky: v => orgSet({ mode: v ? "sticky" : "float" }) };
+  window.vosFloors = { strip: () => ({ s: orgRoom.s, d: orgRoom.d, t: stackRect().top, b: innerHeight - stackRect().bottom }), under: () => { floorHideLive(); clearTimeout(floorHideLive.end); floorHideLive.end = setTimeout(floorHide, 110); }, get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, get enabled() { return floorsOn !== false; }, enable: floorsEnable,
+    pages: () => pageCount(), slots: () => [...slotsFor(deskKey())], swap: i => orgSwap(i), add: () => pageAdd(), remove: i => pageRemove(i), widget: k => orgAddWg(k), get org() { return org; }, setOrg: o => orgSet(o), notes: () => orgNotes, get shared() { return orgShared(); }, setShared: v => orgSet({ share: !!v }), get sticky() { return orgSticky(); }, at: el => orgAt(el), menu: () => orgItems(), peek: ms => orgPeek(ms), settle() { if (!orgUi) return; floorPeek = true; floorPeekEnd(700); }, setSticky: v => orgSet({ mode: v ? "sticky" : "float" }) };
   var tabOutBusy = false, tabLeaving = null;           // an icon leaving its split (its drag: tabOutMark)
   var tabMoved = null, floorGatherAt = 0, floorGathers = [], tabPress = null, tabPressEnd = 0;
-  function tabPressWatch() {                           // a tab clicked: its floor; a tab dragged (reordered): you stay on your floor
-    addEventListener("pointerdown", ev => { if (ev.button === 0 && ev.target?.closest?.("#tabs-container .tab-position")) tabPress = { x: ev.clientX, y: ev.clientY, moved: false, w: null }; }, true);
+  function tabPressWatch() {                           // a tab clicked: its window comes; a tab dragged (reordered): it stays in its page
+    addEventListener("pointerdown", ev => { const tp = ev.button === 0 && ev.target?.closest?.("#tabs-container .tab-position"); if (tp) tabPress = { x: ev.clientX, y: ev.clientY, moved: false, w: null, id: ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.target.closest(".close") ? null : tp.querySelector('[id^="tab-"]')?.id.slice(4) }; }, true);
     addEventListener("pointermove", ev => { if (tabPress && !tabPress.moved && Math.hypot(ev.clientX - tabPress.x, ev.clientY - tabPress.y) > 5) tabPress.moved = true; }, true);
     const up = () => { const t = tabPress; if (!t) return; tabPressEnd = Date.now();
       setTimeout(() => {
         tabPress = null;
         if (tabMoved) { tabMoved.at = Date.now(); markPills(); }
         const w = t.w || winOf(activePage()?.dataset.id);
-        if (!t.moved) { if (t.w && offFloor(t.w)) setFloor(floorOfW(t.w), { keepActive: true }); return; }
+        if (!t.moved) { const me = t.w || (t.id && activePage()?.dataset.id === t.id ? t.id : null); if (me) pageOut(me); return; }   // (already the active tab: Vivaldi reports no switch)
         setTimeout(() => { if (w && offFloor(w) && !pip.includes(w)) { const top = topWindow(null); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top); else unfocusPage(); } }, 700);   // (dropped among its own floor's tabs: this floor's front window again)
       }, 60); };
     addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
@@ -4762,7 +4799,7 @@ window.vosBeat = window.vosBeat || (() => {
     return zOrder.filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && wsOfTab.has(String(id)) && pageSlotOf(id) === i);
   }
   function pageFulls(i) {
-    const o = orgFulls(slotsFor(deskKey())[i]), out = { under: [o.under], front: [o.front] };
+    const o = orgFulls(slotsFor(deskKey())[i]), out = { under: [...o.under], front: [o.front] };
     if (orgShared()) for (const [id, f] of floorFull) if (awayWs(id) && isFullPage(id) && slotsFor(deskOfW(id)).indexOf(f) === i) out.under.push(id);
     return { under: out.under.filter(Boolean), front: out.front.filter(Boolean) };
   }
@@ -4794,9 +4831,10 @@ window.vosBeat = window.vosBeat || (() => {
       if (floorFull.has(id)) floorFull.set(id, slotsFor(b)[slotsFor(a).indexOf(floorFull.get(id))]); } catch (e) {}
   }
   const orgWins = set => zOrder.filter(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && !pip.includes(id) && (floorOf.get(id) || 0) === set);   // back to front
-  function orgFulls(set) {                            // the full-screen app a page was left with: in front, or behind its windows
-    const st = floorLast.get(deskKey() + (set ? "|f" + set : "")), ok = id => id && isFullPage(id) && !awayWs(id) && (fullFloorOf(id) ?? set) === set;
-    return { front: ok(st?.full) ? st.full : null, under: ok(st?.under) ? st.under : null };
+  function orgFulls(set) {                            // a page's full-screen apps: the one in front, and all those behind its windows (1.0.560: all)
+    const st = floorLast.get(deskKey() + (set ? "|f" + set : "")), ok = id => id && isFullPage(id) && !awayWs(id) && (fullFloorOf(id) ?? set) === set, front = ok(st?.full) ? st.full : null, seen = new Set(front ? fullMem(front) : []), under = [];
+    for (const id of [...fullPast].reverse().concat([...floorFull.keys()])) { if (seen.has(id) || !ok(id) || fullFloorOf(id) !== set) continue; for (const m of fullMem(id)) seen.add(m); under.unshift(id); }
+    return { front, under };
   }
   function orgApps(id) { const v = vSplit(id), m = v ? v.pages.map(p => p.dataset.id) : groupFloat.has(id) || (!floating.has(id) && isTiled(pageOf(id))) ? membersOf(pageOf(id)) : []; return m.length ? m : [id]; }   // a window's apps
   function orgRect(id, ss) {                          // where a page's window is (on the desktop, in pixels)
@@ -4818,7 +4856,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* (renderNow) the Organizer as it should be now */
   function orgAi(b) {                                 // 1.0.549: Claude / ChatGPT in the Organizer: their tab bar icon is not needed (css 08)
-    const v = floorsOn === false || !orgReady ? "" : [["ai-claude", "vosclaude"], ["ai-gpt", "vosgpt"]].filter(q => org.W.some(w => w.k === q[0])).map(q => q[1]).join(" ");
+    const v = floorsOn === false || !orgReady ? "" : [["ai-claude", "vosclaude"], ["ai-gpt", "vosgpt"]].filter(q => org.W.some(w => w.k === q[0] || w.k === "ai")).map(q => q[1]).join(" ");
     if ((b.getAttribute("data-vos-org-ai") || "") !== v) { if (v) b.setAttribute("data-vos-org-ai", v); else b.removeAttribute("data-vos-org-ai"); }
   }
   function floorPanel() {
@@ -4884,7 +4922,7 @@ window.vosBeat = window.vosBeat || (() => {
     const u = orgUi, z = orgList(), row = orgRow(), st = orgSticky(); if (!z) return; const col = d.size === "wide" ? (d.w - 28) / 2 : 0;
     u.style.setProperty("--col", Math.round(col) + "px"); let run = [];
     const close = () => { run.forEach((e, i) => e.toggleAttribute("data-wide", d.size === "wide" && i === run.length - 1 && run.length % 2 === 1)); run = []; };   // (wide, two in a row: one left alone takes the whole row)
-    for (const e of z.children) if (/^(pages|cal|notes|clockcal)$/.test(e.dataset.k)) { e.removeAttribute("data-wide"); close(); } else run.push(e); close();
+    for (const e of z.children) if (/^(pages|cal|notes|clockcal|ai)$/.test(e.dataset.k)) { e.removeAttribute("data-wide"); close(); } else run.push(e); close();
     const past = () => { const e = z.lastElementChild; return !!e && (row ? e.offsetLeft + e.offsetWidth + 9 > z.clientWidth : e.offsetTop + e.offsetHeight + 9 > z.clientHeight); };
     u.style.left = "";
     const over = past(); if (over !== u.hasAttribute("data-scroll")) u.toggleAttribute("data-scroll", over);
@@ -4897,7 +4935,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (orgRoom.s === s && orgRoom.d === px && (b.getAttribute("data-vos-strip") || "") === s) return false;
     orgRoom = { s, d: px }; document.documentElement.style.setProperty("--vos-strip", px + "px");
     if (s) b.setAttribute("data-vos-strip", s); else b.removeAttribute("data-vos-strip");
-    stackMoved(); if (orgUi) orgUi.__key = ""; queueRender(); return true;
+    stackMoved(); if (orgUi) orgUi.__key = ""; queueRender(); window.vosSetFit?.(); return true;   // (Settings: not lost under it)
   }
   function orgShift(fn) {                             // the desktop makes room: its windows glide to their new places
     const els = []; if (!mission && !calm.matches) for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !offFloor(id)) els.push(...splitEls(id, targetOf(pageOf(id))), frames.get(id));
@@ -4927,7 +4965,7 @@ window.vosBeat = window.vosBeat || (() => {
     for (const id of ids) {
       for (const e of orgParts(id)) { if (!orgSeen(e)) continue; const r = e.getBoundingClientRect(), c = orgBox(r), p = from.at;
         go.push(() => orgFly(e, [{ translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1, offset: .55 }, { translate: "0px 0px", scale: 1, opacity: 1 }])); }
-      const f = frames.get(id); if (f) go.push(() => offWhenDone(f.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLOOR_MS })));
+      const f = frames.get(id); if (f) go.push(() => { f.style.setProperty("opacity", "0"); clearTimeout(f.__flyT); f.__flyT = setTimeout(() => f.style.removeProperty("opacity"), FLOOR_MS); });   // 1.0.553: (an animation of nothing kept the main thread awake)
       const t = from.tiles.get(id); if (t?.isConnected) go.push(orgTileFly(t, true));
     }
     for (const f of go) f?.();
@@ -4984,10 +5022,15 @@ window.vosBeat = window.vosBeat || (() => {
     orgWidgets();
   }
   function orgTrack(ev, start, step, end) {           // a drag: from its first 5 pixels to the pointer's release
-    const x0 = ev.clientX, y0 = ev.clientY, pid = ev.pointerId; let on = false;
-    const mv = e => { if (e.pointerId !== pid) return; if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; on = true; start(e); } step(e, e.clientX - x0, e.clientY - y0); };
-    const up = e => { if (e.pointerId !== pid) return; for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) removeEventListener(n, f, true);
-      if (on) { floorDropAt = Date.now(); end(e, e.type === "pointerup"); } };
+    const x0 = ev.clientX, y0 = ev.clientY, pid = ev.pointerId; let on = false, done = false, at = ev;
+    // 1.0.553: the cover every other drag has: without it the web page under the pointer took the moves and the release, and the
+    // drag hung in the air. From the press on, just under the bar (a click still reaches it); over everything once it moves
+    const sh = document.createElement("div"); sh.className = "ft-shield"; sh.style.setProperty("z-index", "1899", "important"); document.body.appendChild(sh);
+    sh.__end = () => up({ pointerId: pid, type: "pointercancel", clientX: at.clientX, clientY: at.clientY });
+    const off = () => { done = true; sh.remove(); for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) removeEventListener(n, f, true); };
+    const mv = e => { if (e.pointerId !== pid) return; if (e.pointerType === "mouse" && !e.buttons) return up({ pointerId: pid, type: "pointerup", clientX: e.clientX, clientY: e.clientY }); at = e;   // (let go where nobody saw it)
+      if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; on = true; sh.style.removeProperty("z-index"); start(e); } if (step(e, e.clientX - x0, e.clientY - y0) === true) { off(); floorDropAt = Date.now(); } };   // (true: another drag goes on with it)
+    const up = e => { if (e.pointerId !== pid || done) return; off(); if (on) { floorDropAt = Date.now(); end(e, e.type === "pointerup"); } };
     for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) addEventListener(n, f, true);
   }
   /* dragged: it lies down at the bottom center, or snaps to the left or right edge - top, middle or bottom */
@@ -5008,18 +5051,32 @@ window.vosBeat = window.vosBeat || (() => {
     orgTrack(ev, () => u.setAttribute("data-sizing", ""), (e, dx, dy) => { org.w = Math.round(Math.max(84, Math.min(360, orgRow() ? w0 - dy * 2 * (orgTop() ? -1 : 1) : w0 + dx * k))); orgFit(); },
       () => { u.removeAttribute("data-sizing"); orgSet({ w: org.w }); });
   }
-  /* A PAGE'S WINDOW, DRAGGED: it grows back to its size in your hand. Let go on the desktop: it is there. On another page: in it */
+  /* A PAGE'S WINDOW, DRAGGED: you hold it by its title bar (1.0.553). Off the bar it is a window again in your hand - the same drag as any
+     window's: it snaps, splits, goes to a pinned corner or back into a page. On another page: in it */
   function orgTileGrab(ev, t) {
-    const id = t.dataset.id, ss = stackRect(), r = orgRect(id, ss), q = t.getBoundingClientRect(), fx = (ev.clientX - q.left) / q.width, fy = Math.min((ev.clientY - q.top) / q.height, 1), K = orgGeo?.K || .12; let g, over = null;
+    const id = t.dataset.id, ss = stackRect(), r = orgRect(id, ss), q = t.getBoundingClientRect(), K = orgGeo?.K || .12, gy = Math.round(Math.max(12, (parseFloat(t.querySelector(".vos-org-tb")?.style.height) || 24) / 2)),
+      gx = Math.round(Math.max(Math.min(r.w / 2, 96), Math.min((ev.clientX - q.left) / q.width * r.w, r.w - 70))), small = String(K * 1.15); let g, over = null, big = false;   // (gx, gy: the point held - on the title bar, past its lights)
     const mem = orgApps(id);
-    const mark = p => { if (p === over) return; over?.removeAttribute("data-drop"); over = p; over?.setAttribute("data-drop", ""); g?.style.setProperty("scale", String(p ? K * 1.15 : 1)); };
+    const mark = p => { if (p === over) return; over?.removeAttribute("data-drop"); over = p; over?.setAttribute("data-drop", ""); };
+    const size = b => { if (b !== big) { big = b; g?.style.setProperty("scale", b ? "1" : small); } };
+    const lift = e => {                               // off the bar: the real window, in the same place, under its picture until it has grown
+      const home = { ...r }, x = g, off = e2 => x.style.setProperty("translate", `${e2.clientX - gx}px ${e2.clientY - gy}px`);
+      pageLook.delete(id); const s2 = stackRect(), cur = curFloor();
+      setPx(id, clampRect({ x: e.clientX - gx - s2.left, y: e.clientY - gy - s2.top, w: r.w, h: r.h })); if (cur) floorOf.set(id, cur); else floorOf.delete(id);
+      raise(id); render(); const w = targetOf(pageOf(id)); t.style.opacity = "";
+      if (!w?.hasAttribute("data-ft-float")) return false;
+      addEventListener("pointermove", off, true);
+      setTimeout(() => { const a = x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: "forwards" }), end = () => { removeEventListener("pointermove", off, true); x.remove(); }; a.onfinish = end; setTimeout(end, 300); }, calm.matches ? 0 : 230);
+      startGesture(e, w, "move", undefined, home); setTimeout(markPills, 80); return true;
+    };
     orgTrack(ev, () => {
       closeWsMenu(); floorPeek = true; clearTimeout(peekT); orgDragOn();
-      g = t.cloneNode(true); g.className = "vos-org-win vos-org-ghost vos-vars"; Object.assign(g.style, { left: "0px", top: "0px", width: r.w + "px", height: r.h + "px", transformOrigin: `${fx * r.w}px ${fy * r.h}px`, scale: String(K), opacity: "", zIndex: "" });
-      browserEl().appendChild(g); t.style.opacity = "0"; void g.offsetWidth; g.style.scale = "1";
+      g = t.cloneNode(true); g.className = "vos-org-win vos-org-ghost vos-vars"; Object.assign(g.style, { left: "0px", top: "0px", width: r.w + "px", height: r.h + "px", transformOrigin: `${gx}px ${gy}px`, scale: String(K), opacity: "", zIndex: "" });
+      browserEl().appendChild(g); t.style.opacity = "0"; void g.offsetWidth; g.style.scale = small;
       for (const pn of g.querySelectorAll(".vos-org-pane")) { const cap = vivaldi?.thumbnails?.captureTab; if (!cap) break; const w = Math.min(1600, Math.round(pn.offsetWidth * 1.5)), h = Math.round(w * pn.offsetHeight / Math.max(1, pn.offsetWidth));   // (sharp, at its real size)
         const done = d => { void chrome.runtime.lastError; const u = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; if (u && g?.isConnected) pn.style.setProperty("background-image", `url("${u}")`, "important"); }; try { const p = cap.call(vivaldi.thumbnails, Number(pn.dataset.tab), { encodeFormat: "jpg", encodeQuality: 80, fullPage: false, width: w, height: h }, done); p?.then?.(done, () => {}); } catch (e) {} }
-    }, e => { g.style.setProperty("translate", `${e.clientX - fx * r.w}px ${e.clientY - fy * r.h}px`); mark(orgHit(e.clientX, e.clientY)); },
+    }, e => { g.style.setProperty("translate", `${e.clientX - gx}px ${e.clientY - gy}px`); const p = orgHit(e.clientX, e.clientY), out = !p && !floorOverUi(e.clientX, e.clientY); mark(p); size(out);
+      if (out && !bento.on && !awayWs(id) && floating.has(id) && !pip.includes(id)) return lift(e); },   // (Bento on, or another desktop's window: it comes as you let go)
     (e, ok) => {
       const p = over, own = t.closest(".vos-org-pg"), on = floorOverUi(e.clientX, e.clientY); mark(null); if (!p || p.dataset.p) orgDragOff();
       const off = ms => { const x = g; setTimeout(() => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" }).onfinish = () => x.remove(), ms); };
@@ -5027,7 +5084,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (p) { const i = p.dataset.p ? +p.dataset.p : pageAdd(); orgUi?.removeAttribute("data-drag"); t.style.opacity = ""; if (i) toFloor(id, slotsFor(deskOfW(id))[i]); render(); off(0); return floorPeekEnd(900); }
       if (awayWs(id)) pageBring(0, id);
       pageLook.delete(id); const s2 = stackRect(), cur = curFloor();
-      setPx(id, clampRect({ x: e.clientX - fx * r.w - s2.left, y: e.clientY - fy * r.h - s2.top, w: r.w, h: r.h })); if (cur) floorOf.set(id, cur); else floorOf.delete(id);
+      setPx(id, clampRect({ x: e.clientX - gx - s2.left, y: e.clientY - gy - s2.top, w: r.w, h: r.h })); if (cur) floorOf.set(id, cur); else floorOf.delete(id);
       raise(id); persist(id); render(); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); setTimeout(markPills, 80); off(90); floorPeekEnd(700);
     });
   }
@@ -5048,7 +5105,7 @@ window.vosBeat = window.vosBeat || (() => {
     const b = browserEl(), u = orgUi;
     if (!u || !b) { floorEdge?.remove(); floorEdge = null; return; }
     // a full-screen app (or a window in full view): the bar is away, and comes over it from its edge. (Sticky has its own strip: only a window in full view covers it)
-    const st = orgSticky(), home = b.hasAttribute("data-ft-home"), cov = !home && !!cover && !coverBeside() && !offFloor(cover), full = cov || (!st && !b.hasAttribute("data-ft-desktop") && !home);
+    const st = orgSticky(), home = b.hasAttribute("data-ft-home") || (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins") && !liveMove), cov = !home && !!cover && !coverBeside() && !offFloor(cover), full = cov || (!st && !b.hasAttribute("data-ft-desktop") && !home);
     const R = { l: u.offsetLeft - 6, t: u.offsetTop - 6, r: u.offsetLeft + u.offsetWidth + 6, b: u.offsetTop + u.offsetHeight + 6 };
     let over = full;
     if (!over && !st && !home) for (const id of floating) {
@@ -5058,6 +5115,14 @@ window.vosBeat = window.vosBeat || (() => {
       if (r.width && r.left < R.r && r.right > R.l && r.top < R.b && r.bottom > R.t) { over = true; break; }
     }
     if (full !== u.hasAttribute("data-full")) u.toggleAttribute("data-full", full);
+    // 1.0.552: STICKY is glass over the windows too: one that reaches under it shows through, blurred, and the glass is darker (light letters)
+    let under = false;
+    if (st && !home) for (const id of floating) {
+      if (minimized.has(id) || awayWs(id) || offFloor(id)) continue;
+      const e = targetOf(pageOf(id)); if (e && orgUnder(e.__orgA ? orgRest(id) : e.getBoundingClientRect(), R)) { under = true; break; }
+    }
+    if (st && !under) { const e = document.querySelector("#browser .vos-setwin"); under = !!e && orgUnder(e.getBoundingClientRect(), R); }
+    if (under !== u.hasAttribute("data-under")) u.toggleAttribute("data-under", under);
     const away = over || (!st && home && org.hide !== false), hide = away && !floorPeek && !orgBusy();   // (on the Launchpad desktop it stays away, the edge brings it. On the others it shows unless a window is over it)
     if (hide !== u.hasAttribute("data-hide")) u.toggleAttribute("data-hide", hide);
     if ((over && !st) !== u.hasAttribute("data-over")) u.toggleAttribute("data-over", over && !st);   // (over a window: the glass is darker, its letters stay readable)
@@ -5070,17 +5135,12 @@ window.vosBeat = window.vosBeat || (() => {
     if (floorEdge) floorEdge.toggleAttribute("data-full", full);
     orgTick();
   }
+  const orgUnder = (r, R) => r.width > 0 && r.left < R.r - 14 && r.right > R.l + 14 && r.top < R.b - 14 && r.bottom > R.t + 14;   // (R is 6px bigger: 8px under it, not a touch)
   function orgRest(id) { const s = stackRect(), r = pxRect(id, s); return new DOMRect(s.left + r.x, s.top + r.y, r.w, r.h); }
-  /* A WINDOW DRAGGED ONTO A PAGE: let go, it shrinks into it - you stay here. Held there a moment: that page comes to the
-     desktop, the window still in your hand. While you drag, there is room for a new page (up to 3) */
-  const FLOOR_HOLD = 1200;
-  var floorDrag = null, floorHeld = null, floorDropAt = 0;
+  /* A WINDOW DRAGGED ONTO A PAGE: let go, it shrinks into it - you stay here. Held there, nothing happens (1.0.559).
+     While you drag, there is room for a new page (up to 3) */
+  var floorDrag = null, floorDropAt = 0;
   function floorOverUi(x, y) { if (!orgUi || floorsOn === false || orgUi.hasAttribute("data-hide")) return false; const r = orgUi.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
-  function floorLand(id, el, home) {                  // opened by holding, let go on the bar: it glides to its place there
-    floorHeld = null; floorDropAt = Date.now(); orgDragOff();
-    flip([...splitEls(id, targetOf(pageOf(id)) || el), frames.get(id)].filter(Boolean), () => { if (home) setPx(id, home); persist(id); render(); });
-    floorPeekEnd(400);
-  }
   function floorDragOver(id, x, y) {
     floorDragOver.x = x; floorDragOver.y = y;
     if (!orgUi || floorsOn === false || pip.includes(id)) return;
@@ -5089,16 +5149,8 @@ window.vosBeat = window.vosBeat || (() => {
     const q = orgArea(), near = orgRow() ? (orgTop() ? y < q.t + 70 : y > q.b - 70) && x > q.l + q.w * .2 && x < q.r - q.w * .2 : org.pos[0] === "r" ? x > q.r - 70 : x < q.l + 70;
     if (near && orgUi.hasAttribute("data-hide") && !floorPeek) { floorPeek = true; floorHide(); setTimeout(() => { if (liveMove?.id === id) floorDragOver(id, floorDragOver.x, floorDragOver.y); }, 300); }   // (near its edge while dragging: it shows)
     const hit = orgHit(x, y); if ((floorDrag?.bt || null) === hit) return;
-    floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag?.t);
-    floorDrag = hit ? { bt: hit, at: Date.now(), hold: false } : null;
-    if (!hit) return;
-    hit.setAttribute("data-drop", ""); const fd = floorDrag, i = +hit.dataset.p; if (!i) return;
-    fd.t = setTimeout(() => { if (floorDrag !== fd) return;
-      const n = slotsFor(deskKey())[i]; fd.hold = true; hit.setAttribute("data-hold", "");
-      if (bento.on || bentoOn[deskKey() + (n ? "|f" + n : "")]) return;   // (Bento there: it opens as you let go - the window takes its place in it)
-      floorHeld = id; floorPeek = true;
-      toFloor(id, n); setFloor(n, { keepActive: true, held: id }); raise(id); render();
-      floorDrag = null; setTimeout(() => { hit.removeAttribute("data-drop"); hit.removeAttribute("data-hold"); }, 220); }, FLOOR_HOLD);
+    floorDrag?.bt?.removeAttribute("data-drop");
+    floorDrag = hit ? { bt: hit } : null; hit?.setAttribute("data-drop", "");
   }
   function pageSend(id, i) {                          // a window of the desktop to page i (or, 0, one in a page to the desktop)
     const k = deskKey(), from = slotOf(floorOf.get(id) || 0); if (i > pageCount(k)) i = pageAdd(k); if (from === i) return;
@@ -5107,20 +5159,29 @@ window.vosBeat = window.vosBeat || (() => {
     if (i) { const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }
     else { const f = orgFrom([id], from); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[0]); raise(id); render(); orgFlyIn([id], f); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id, { late: FLOOR_MS + 40 }); }
   }
+  /* 1.0.559: AN APP IN A PAGE CHOSEN (its icon in the tab bar, a keyboard switch): it alone comes to the desktop, its page keeps
+     the rest. (Only a click on the page itself swaps it whole: orgSwap) */
+  function pageOut(id) {
+    const w = winOf(id);
+    if (w && floating.has(w)) { if (!awayWs(w) && offFloor(w)) pageSend(w, 0); return; }
+    if (awayWs(id) || !offFloorFull(id)) return;      // a full-screen app (a full-screen split: whole)
+    const p = pageOf(id), set = fullFloorOf(id), i = slotOf(set), mem = p && isTiled(p) ? membersOf(p) : [String(id)], key = deskKey() + (set ? "|f" + set : ""), st = floorLast.get(key), was = underId, out = x => mem.includes(String(x)) ? null : x;
+    if (st) floorLast.set(key, { ...st, full: out(st.full), under: out(st.under) });   // (the page forgets it)
+    for (const m of new Set([...mem, String(id)])) if (m === String(id) || floorFull.has(m)) floorFull.set(m, curFloor());
+    orgPeek(1300); stillFor(FLOOR_MS + 40); fullGoEnd();
+    fullMove(null, { full: String(id), under: was, cover: null }, i, () => activate(id)); render(); setTimeout(markPills, 80);
+  }
   function floorDropOn(id, el, home, slot) {   // (slot: its place in Bento, as its page shows it)
                    // home: where it was picked up - it goes back there, in its page
-    const fd = floorDrag; floorDrag = null; floorHeld = null;
+    const fd = floorDrag; floorDrag = null;
     if (!fd) return false;
-    floorDropAt = Date.now(); clearTimeout(fd.t); fd.bt.removeAttribute("data-drop"); fd.bt.removeAttribute("data-hold");
+    floorDropAt = Date.now(); fd.bt.removeAttribute("data-drop");
     const i = +fd.bt.dataset.p || pageAdd(); orgUi.removeAttribute("data-drag"); if (!i) return false;
     const n = slotsFor(deskKey())[i], was = orgLeave([id]);
-    if (fd.hold) { toFloor(id, n); if (home) setPx(id, home); persist(id); setFloor(n, { keepActive: true, held: id }); raise(id); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); render(); }
-    else {
-      if (home && floating.has(id)) { setPx(id, home); const ss = stackRect(); pageLook.set(id, { x: home.x / ss.width, y: home.y / ss.height, w: home.w / ss.width, h: home.h / ss.height }); }
-      if (slot) { const ss = stackRect(); pageLook.set(id, { x: slot.x / ss.width, y: slot.y / ss.height, w: slot.w / ss.width, h: slot.h / ss.height }); }
-      stillFor(FLOOR_MS + 40); toFloor(id, n); render(); orgFlyOut([id], was, i);
-      const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 }); else unfocusPage();
-    }
+    if (home && floating.has(id)) { setPx(id, home); const ss = stackRect(); pageLook.set(id, { x: home.x / ss.width, y: home.y / ss.height, w: home.w / ss.width, h: home.h / ss.height }); }
+    if (slot) { const ss = stackRect(); pageLook.set(id, { x: slot.x / ss.width, y: slot.y / ss.height, w: slot.w / ss.width, h: slot.h / ss.height }); }
+    stillFor(FLOOR_MS + 40); toFloor(id, n); render(); orgFlyOut([id], was, i);
+    const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 }); else unfocusPage();
     floorDropAt = Date.now(); floorPeek = true; floorPeekEnd(900); setTimeout(floorHide, 400);
     return true;
   }
@@ -5207,27 +5268,163 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* THE NOTES ARE VIVALDI'S: in a folder "Bento Notes" of its Notes panel - so Vivaldi Sync takes them to your other devices.
      The note widgets (launchpad.js) show them, on the desktop and in the Organizer. cols: each note's colour, kept here */
-  const orgNotes = window.vosNotebook = { list: [], dir: null, trash: null, ok: false, cols: {},
+  const orgNotes = window.vosNotebook = { list: [], dir: null, trash: null, ok: false, cols: {}, aka: {}, uids: {},
     call(f, ...a) { return new Promise(r => { try { const p = vivaldi.notes[f](...a, v => { const e = chrome.runtime.lastError; r(e ? null : v ?? null); }); if (p?.then) p.then(v => r(v ?? null), () => r(null)); } catch (e) { r(null); } setTimeout(() => r(null), 4000); }); },
     async load(make) {
-      if (!this.got) { this.got = true; try { Object.assign(this.cols, JSON.parse(await vstore.get("vosNoteCols") || "{}")); } catch (e) {} }
+      if (!this.got) { this.got = true; try { Object.assign(this.cols, JSON.parse(await vstore.get("vosNoteCols") || "{}")); Object.assign(this.aka, JSON.parse(await vstore.get("vosNoteAka") || "{}")); } catch (e) {} }
       const t = await this.call("getTree"); if (!t) return; const root = t[0], main = (root?.children || []).find(n => n.type === "main") || (root?.type === "main" ? root : null); this.trash = (root?.children || []).find(n => n.type === "trash")?.id || null; this.main = main?.id;
       const dirs = []; (function walk(n) { for (const c of n?.children || []) if (c.type === "folder") { if (c.title === "Bento Notes") dirs.push(c); walk(c); } })(main || root);
       this.dir = dirs[0]?.id || null;                  // (two devices may each have made one before they synced: both are shown)
       if (!this.dir && make && main) this.dir = (await this.call("create", { type: "folder", title: "Bento Notes", parentId: main.id }))?.id || null;
-      const L = dirs.flatMap(d => d.children || []).filter(n => n.type === "note"); this.list = L.map(n => ({ id: String(n.id), content: n.content || "" })); this.ok = true;
+      const L = dirs.flatMap(d => d.children || []).filter(n => n.type === "note"); this.list = L.map(n => ({ id: String(n.id), content: n.content || "" })); for (const n of L) this.uids[n.id] = this.uid(n.title); this.ok = true;
       /* 1.0.548: a note's colour goes with it to the other devices of the same Vivaldi account: marks nobody sees at the end of its
          title (Vivaldi Sync carries a note's title and text; the colours were only kept here, under this device's own numbers) */
-      let diff = false; for (const n of L) { const id = String(n.id), c = /\u2063*$/.exec(n.title || "")[0].length - 1; if (c >= 0) { if (this.cols[id] !== c) { this.cols[id] = c; diff = true; } } else if (this.cols[id] != null) this.call("update", id, { title: this.title(n.content || "", this.cols[id]) }); }
+      let diff = false; for (const n of L) { const id = String(n.id), c = this.tone(n.title); if (c >= 0) { if (this.cols[id] !== c) { this.cols[id] = c; diff = true; } } else if (this.cols[id] != null) this.call("update", id, { title: this.title(n.content || "", this.cols[id], this.uids[id]) }); }
       if (diff) vstore.set("vosNoteCols", JSON.stringify(this.cols)); window.vosWidgets?.notes();
     },
-    color(id, c) { if (!id) return null; if (c == null) return this.cols[id] ?? null; this.cols[id] = c; vstore.set("vosNoteCols", JSON.stringify(this.cols)); const n = this.list.find(x => x.id === id); if (n) this.call("update", id, { title: this.title(n.content, c) }); window.vosWidgets?.notes(); return c; },
-    title: (v, c) => (v.trim().split("\n")[0] || "Note").slice(0, 60) + (c == null ? "" : "\u2063".repeat(c + 1)),
-    async add(v = "") { await this.load(true); if (!this.dir) return null; const n = await this.call("create", { type: "note", parentId: this.dir, title: this.title(v), content: v }); if (!n) return null; await this.load(); return String(n.id); },
-    async put(id, v) { if (!this.ok) await this.load(); const n = id && this.list.find(x => x.id === id); if (!n) return this.add(v); n.content = v; return (await this.call("update", id, { content: v, title: this.title(v, this.cols[id]) })) ? id : null; },
-    async bin(id) { if (!this.trash) await this.load(); if (!this.trash) return false; const ok = await this.call("move", id, { parentId: this.trash }); await this.load(); return !!ok; },
+    color(id, c) { if (!id) return null; if (c == null) return this.cols[id] ?? null; this.cols[id] = c; vstore.set("vosNoteCols", JSON.stringify(this.cols)); const n = this.list.find(x => x.id === id); if (n) this.call("update", id, { title: this.title(n.content, c, this.uids[id]) }); window.vosWidgets?.notes(); return c; },
+    /* its title: the first line; then its name for the sync (u), and its colour (c), in marks nobody sees: 2060-2064 */
+    MK: [0x2060, 0x2061, 0x2062, 0x2064].map(x => String.fromCharCode(x)).join(""), CM: String.fromCharCode(0x2063),
+    title(v, c, u) { return (v.trim().split("\n")[0] || "Note").slice(0, 60) + [...(u || "")].map(x => { const i = parseInt(x, 36); return this.MK[i >> 4] + this.MK[(i >> 2) & 3] + this.MK[i & 3]; }).join("") + (c == null || c < 0 ? "" : this.CM.repeat(c + 1)); },
+    tone(t) { let n = 0; t ||= ""; while (t[t.length - 1 - n] === this.CM) n++; return n - 1; },
+    uid(t) { t = (t || "").slice(0, (t || "").length - this.tone(t) - 1); let i = t.length; while (i > 0 && this.MK.includes(t[i - 1])) i--; const m = t.slice(i), o = []; for (let k = 0; k + 2 < m.length; k += 3) o.push(Math.min(35, this.MK.indexOf(m[k]) * 16 + this.MK.indexOf(m[k + 1]) * 4 + this.MK.indexOf(m[k + 2])).toString(36)); return o.join(""); },
+    async add(v = "") { await this.load(true); if (!this.dir) return null; const n = await this.call("create", { type: "note", parentId: this.dir, title: this.title(v, null, "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)), content: v }); if (!n) return null; await this.load(); return String(n.id); },
+    same(old, id) { for (const k of Object.keys(this.aka)) if (this.aka[k] === old) this.aka[k] = id; this.aka[old] = id; vstore.set("vosNoteAka", JSON.stringify(this.aka)); },   // (a note made again: the widgets that show it follow)
+    async put(id, v) { if (!this.ok) await this.load(); if (id && this.aka[id] && !this.list.some(x => x.id === id)) id = this.aka[id]; if (id && !this.list.some(x => x.id === id)) await this.load(); if (id) noteSync.hand.set(id, Date.now()); const n = id && this.list.find(x => x.id === id); if (!n) return this.add(v); n.content = v; return (await this.call("update", id, { content: v, title: this.title(v, this.cols[id], this.uids[id]) })) ? id : null; },
+    async bin(id) { if (!this.trash) await this.load(); if (!this.trash) return false; noteSync.byHand.add(String(id)); const ok = await this.call("move", id, { parentId: this.trash }); await this.load(); return !!ok; },
   };
   try { let t = 0; for (const e of ["onCreated", "onChanged", "onRemoved", "onMoved", "onImportEnded"]) vivaldi.notes?.[e]?.addListener(() => { if (window.vosNotebook !== orgNotes || !document.querySelector(".lp-wk-note, .lp-wk-notes")) return; clearTimeout(t); t = setTimeout(() => orgNotes.load(), 300); }); } catch (e) {}
+
+  /* 1.0.555: THE NOTES SYNC WITH VIVALDI'S OWN SYNC, TWICE: as notes (Vivaldi's), and each one also as a bookmark in "Bento Notes"
+     under Other Bookmarks. Why: Vivaldi Sync can refuse one note for ever ("conflict"); bookmarks get through. A bookmark: its
+     title is the note's first line, its description the text, its address (about:blank#bento-note.<hex>) the rest. Per note the
+     newest edit wins; a text it replaces without having been read there first goes to the notes' trash.
+     rec: uid -> { t text, c colour, m when, d deleted, h what it was before }; map: Vivaldi's note id -> { u uid, h }. The uid is
+     also in the note's title, in marks nobody sees: so a note that comes both ways, or was made again, is known as one */
+  const noteHash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  const noteSync = window.vosNoteSync = {
+    KEY: "vosNoteSync2", AT: "about:blank#bento-", NAME: "Bento Notes", WAIT: 20000, GONE: 60000, STUCK: 900000, others: [], on: false, why: "", err: "", hand: new Map(), byHand: new Set(), t: 0, due: 0,
+    async state() { try { return JSON.parse(await vstore.get(this.KEY) || "null"); } catch (e) { return null; } },
+    keep(s) { return new Promise(r => { try { chrome.storage.local.set({ [this.KEY]: JSON.stringify(s) }, () => { void chrome.runtime.lastError; r(); }); } catch (e) { r(); } }); },
+    bm: (f, ...a) => new Promise(r => { try { chrome.bookmarks[f](...a, v => { const e = chrome.runtime.lastError; r(e ? null : v ?? null); }); } catch (e) { r(null); } setTimeout(() => r(null), 5000); }),
+    ask: f => new Promise(r => { try { vivaldi.sync[f](v => { void chrome.runtime.lastError; r(v || null); }); } catch (e) { r(null); } setTimeout(() => r(null), 1500); }),
+    async drop(id) { await this.bm("remove", id); await this.bm("remove", id); },          // (the first puts it in the bookmarks' trash)
+    pack: o => [...new TextEncoder().encode(JSON.stringify(o))].map(b => b.toString(16).padStart(2, "0")).join(""),   // (Vivaldi makes these addresses lower case)
+    open: x => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(x.match(/../g), b => parseInt(b, 16)))); } catch (e) { return null; } },
+    async turn(on) { const s = await this.state() || {}; s.off = !on; await this.keep(s); await this.now(); },
+    async info() { const s = await this.state(); return { on: this.on, why: this.why, err: this.err, at: s?.at || 0, name: s?.name, others: this.others, notes: s?.rec ? Object.values(s.rec).filter(r => !r.d && r.t.trim()).length : 0, conflict: !!s?.bad, stuck: this.stuck }; },
+    /* 1.0.558: Vivaldi's own switch for notes in its Sync settings, off and on again: it then reads all notes from the server and
+       sends what is missing. The notes here stay. Remembered (s.fix), so a Vivaldi closed in between turns it on at the next start */
+    async fix() {
+      const e = await this.ask("getEngineState"), L = e?.dataTypes, s0 = { all: false }, set = (all, n) => { vivaldi.sync.setTypes(all, L.map(t => ({ ...t, enabled: t.dataType === "notes" ? n : s0.all || t.enabled }))); vivaldi.sync.setupComplete(); }, s = await this.state() || {};
+      const ready = q => !!q?.isFirstSetupComplete && !q.disableReasons?.length;   // (without sync set up, Vivaldi itself crashes on this switch)
+      if (!L?.length || !ready(e) || !s.fix && !e.syncEverything && !L.some(t => t.dataType === "notes" && t.enabled)) return false;
+      const all = s0.all = s.fix ? s.fix.all : !!e.syncEverything;
+      if (!s.fix) { s.fix = { all }; await this.keep(s); set(false, false); await new Promise(r => setTimeout(r, 4000)); if (!ready(await this.ask("getEngineState"))) return false; }
+      set(all, true); const q = await this.state() || {}; delete q.fix; delete q.bad; this.stuck = false; await this.keep(q); this.tell(); return true;
+    },
+    tell() { try { this.onInfo?.(); } catch (e) {} },
+    soon(ms = 1500) { const at = Date.now() + ms; if (this.due > Date.now() && this.due < at && ms > 5000) return; clearTimeout(this.t); this.due = at; this.t = setTimeout(() => { this.due = 0; this.now(); }, ms); },
+    now() { return navigator.locks.request("vos-note-sync", () => this.run()).catch(e => { this.err = "failed"; console.warn("Bento OS notes sync", e); this.tell(); }); },
+    writing(id) { const e = document.activeElement; return Date.now() - (this.hand.get(id) || 0) < 8000 || (document.hasFocus() && !!e && (e.isContentEditable || /^(TEXTAREA|INPUT)$/.test(e.tagName))); },
+    /* two reports of one note: the same answer on every computer, whichever came first */
+    join(x, y) { const key = r => [r.m, r.t, r.d || 0, r.c, JSON.stringify(r.h || [])], a = key(x), b = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? x : y; return x; },
+    async run() {
+      const s = { ...(await this.state() || {}) }, now = Date.now(); s.map ||= {}; s.rec ||= {}; s.wait ||= {}; s.sent ||= {}; s.binned ||= {}; delete s.healed;
+      const win = /Win/.test(navigator.platform), eng = this.test ? { isFirstSetupComplete: true } : await this.ask("getEngineState");
+      this.why = s.off ? "off" : eng?.isFirstSetupComplete ? "" : "nosync"; this.on = !this.why; if (!this.on) return this.tell();
+      s.dev ||= (win ? "windows-" : "mac-") + Math.random().toString(36).slice(2, 7); s.name = win ? "Windows" : /Mac/.test(navigator.platform) ? "Mac" : "Linux";
+      const { map, rec } = s, sum = (t, c) => noteHash(t + "\n" + c), fl = v => Math.floor(+v || 0), us = v => Math.round((+v || 0) * 1000);   // (when it was made: to the microsecond)
+      let next = 0; const later = ms => { next = next ? Math.min(next, ms) : ms; };
+      /* what the bookmarks say */
+      const top = (await this.bm("getTree"))?.[0], rest = (top?.children || []).find(n => n.folderType === "other") || (top?.children || []).find(n => String(n.id) === "2"); if (!rest) throw new Error("bookmarks");
+      const dirs = rest.children.filter(n => !n.url && n.title === this.NAME).sort((a, b) => a.dateAdded - b.dateAdded), marks = new Map(), pcs = new Map(), came = new Map();
+      for (const b of dirs.flatMap(d => d.children || [])) {
+        const m = /^about:blank#bento-(note|computer)\.([0-9a-f]+)$/i.exec(b.url || ""), q = m && this.open(m[2]); if (!q) continue;
+        if (m[1] === "computer") { if (q.dev) (pcs.get(q.dev) || pcs.set(q.dev, []).get(q.dev)).push({ b, q }); continue; }
+        const t = b.description || ""; if (!q.u || !(+q.m > 0)) continue; (marks.get(q.u) || marks.set(q.u, []).get(q.u)).push(b);
+        if (q.x !== noteHash(t)) continue;             // (half arrived: the rest comes)
+        const r = { t, c: +q.c || 0, m: +q.m, ...(q.h ? { h: q.h } : {}), ...(q.d ? { d: 1 } : {}) }; came.set(q.u, came.has(q.u) ? this.join(came.get(q.u), r) : r);
+      }
+      this.others = [...pcs].filter(([d]) => d !== s.dev).map(([, L]) => ({ name: L[0].q.name, at: Math.max(...L.map(p => +p.q.at || 0)) })).filter(p => now - p.at < 40 * 864e5);
+      /* this Vivaldi's notes: what was edited or deleted since the last time */
+      const tree = await orgNotes.call("getTree"); if (!tree) throw new Error("notes"); const L = new Map(), bin = new Map(); let dirId = null, trash = null;
+      (function walk(n, inB, inT) { for (const c of n?.children || []) { const id = String(c.id); if (c.type === "trash") { trash = c.id; walk(c, false, true); } else if (c.type === "folder") { const b = !inT && c.title === "Bento Notes"; if (b && !dirId) dirId = c.id; walk(c, b || (inB && !inT), inT); } else if (c.type === "note") { if (inT || inB) { const u = orgNotes.uid(c.title), a = us(c.dateAdded); (inT ? bin : L).set(id, { t: c.content || "", c: orgNotes.tone(c.title), u: u || "a" + a.toString(36), x: !u, a, y: c.title === "Bento copy", m: fl(c.dateModified), kids: (c.children || []).length }); } } else walk(c, inB, inT); } })(tree[0], false, false);
+      const old = (r, t) => (r.h || []).includes(noteHash(t)), past = r => [...(r.h || []), noteHash(r.t)].slice(-12), gone = [], spare = [];
+      for (const id of Object.keys(map)) {
+        const n = L.get(id), q = map[id], r = rec[q.u]; if (!n) { gone.push(id); continue; } if (!r) { delete map[id]; continue; }
+        const c = n.c < 0 ? r.c : n.c, i = came.get(q.u); if (sum(n.t, c) === q.h) continue; q.h = "";
+        if (n.t === r.t && c === r.c) { q.h = sum(r.t, r.c); continue; }
+        if (i && i.t === n.t && i.c === c) continue;                                        // (the same edit, also come as Vivaldi's note)
+        if (n.t !== r.t && old(r, n.t) && !this.writing(id)) continue;                      // (Vivaldi's note came later than its bookmark: an older text)
+        if (r.t !== n.t) r.h = past(r); r.t = n.t; r.c = c; r.m = Math.max(now, r.m + 1); delete r.d;
+      }
+      const living = u => Object.values(map).some(q => q.u === u), kill = r => Object.assign(r, { h: past(r), t: "", c: 0, m: Math.max(now, r.m + 1), d: 1 });
+      for (const id of gone) { const u = map[id].u, r = rec[u]; delete map[id]; if (bin.has(id)) s.binned[id] = 1; if (!r || r.d || living(u)) { this.byHand.delete(id); continue; } if (this.byHand.delete(id)) kill(r); else s.wait[u] = now + this.GONE - this.WAIT; }
+      /* 1.0.558: ONLY WHAT YOU DELETE IS DELETED EVERYWHERE. A note the sync took away or put in the trash was read as deleted by
+         you, and went on all your computers. Now it is made again, unless one of them says you deleted it */
+      /* the other computers' */
+      for (const [u, i] of came) { const a = rec[u]; if (!a) { rec[u] = i; s.wait[u] = now; continue; } const w = this.join(a, i); if (w.m === i.m && w.t === i.t && !a.d && a.t.trim() && a.t !== i.t && !old(i, a.t) && !i.d) spare.push(a.t); rec[u] = w; }
+      for (const id of bin.keys()) s.binned[id] ||= 1;
+      /* notes not known yet */
+      for (const [id, n] of L) if (!map[id]) {
+        const u = n.u, r = rec[u]; map[id] = { u, h: "" };
+        if (!r) { rec[u] = { t: n.t, c: Math.max(0, n.c), m: n.m || now }; continue; }
+        if (r.d) { if (s.binned[id] || (n.m > r.m && !old(r, n.t))) { rec[u] = { t: n.t, c: Math.max(0, n.c), m: Math.max(s.binned[id] ? now : n.m, r.m + 1), h: r.h || [] }; delete s.binned[id]; } continue; }   // (put back from the trash, or edited after it was deleted elsewhere: it lives)
+        if (n.t !== r.t && !old(r, n.t) && n.t.trim()) { if (n.m > r.m) { r.h = past(r); r.t = n.t; if (n.c >= 0) r.c = n.c; r.m = n.m; } else spare.push(n.t); }
+      }
+      /* 1.0.558: Vivaldi Sync refuses something: nothing is made again for it (each new one was refused too, and while something is
+         refused Vivaldi syncs ALL of it only every 10 minutes). Settings offers Repair: see fix() */
+      const cyc = this.test?.cycle || await this.ask("getLastCycleState"); if (cyc?.commitStatus === "success") { delete s.bad; for (const w of Object.values(s.sent)) w.n = 0; } else if (cyc?.commitStatus === "conflict") s.bad ||= now;
+      this.stuck = !!s.bad && now - s.bad > this.STUCK; const busy = !!document.activeElement?.closest?.(".lp-nt") || [...this.hand.values()].some(v => now - v < 8000), made = async (u, r) => {
+        if (!dirId) { await orgNotes.load(true); dirId = orgNotes.dir; if (!dirId) throw new Error("notes"); }
+        const n = await orgNotes.call("create", { type: "note", parentId: dirId, title: orgNotes.title(r.t, r.c, u), content: r.t }); if (!n) return null; const id = String(n.id);
+        orgNotes.cols[id] = r.c; L.set(id, { t: r.t, c: r.c, u, a: us(n.dateAdded) || now * 1000, m: now, kids: 0 }); return id; };
+      /* ...and into Vivaldi */
+      const by = {}; for (const [id, q] of Object.entries(map)) (by[q.u] ||= []).push(id); let did = 0;
+      for (const [u, r] of Object.entries(rec)) {
+        if (r.d) { if (r.j && !rec[r.j]) continue; for (const id of by[u] || []) { delete map[id]; s.binned[id] = 1; if (trash) await orgNotes.call("move", id, { parentId: trash }); did++; } continue; }
+        const h = sum(r.t, r.c); let ids = by[u] || [];
+        if (!ids.length) {
+          if (!r.t.trim()) continue; 
+          const w = (s.wait[u] || 0) + this.WAIT - now; if (w > 0) { later(w); continue; }    // (it may be on its way as Vivaldi's own note)
+          const id = await made(u, r); if (id) { map[id] = { u, h }; did++; } delete s.wait[u]; continue;
+        }
+        delete s.wait[u];
+        for (const id of ids) if (map[id].h !== h) { const n = L.get(id); if (!n || n.t !== r.t || n.c !== r.c || n.x) { if (!await orgNotes.call("update", id, { content: r.t, title: orgNotes.title(r.t, r.c, u) })) continue; orgNotes.cols[id] = r.c; did++; } map[id].h = h; }
+        if (busy) { if (ids.length > 1) later(10000); continue; }
+        if (ids.length > 1) { ids.sort((p, q) => L.get(q).a - L.get(p).a); for (const id of ids.slice(1)) if (!L.get(id).kids) { orgNotes.same(id, ids[0]); delete map[id]; await orgNotes.call("update", id, { title: "Bento copy" }); await orgNotes.call("remove", id); await orgNotes.call("remove", id); did++; } }   // (the same one on every computer: the last made stays)
+      }
+      if (trash) for (const t of new Set(spare)) { const n = await orgNotes.call("create", { type: "note", parentId: dirId || trash, title: orgNotes.title(t), content: t }); if (n) await orgNotes.call("move", n.id, { parentId: trash }); }
+      /* the bookmarks: only what is different */
+      let home = dirs[dirs.length - 1]?.id, fresh = false; const put = async (b, o) => { if (b) return this.bm("update", b.id, o); home ||= (await this.bm("create", { parentId: rest.id, title: this.NAME }))?.id; if (!home) throw new Error("bookmarks"); return this.bm("create", { parentId: home, ...o }); };
+      let bad = 0;
+      for (const [u, r] of Object.entries(rec)) {
+        const M = (marks.get(u) || []).sort((p, q) => q.dateAdded - p.dateAdded); let b = M[0]; for (const x of M.slice(1)) await this.drop(x.id);
+        if (r.d && now - r.m > 1.04e10) { if (b) await this.drop(b.id); delete rec[u]; continue; }
+        if (!b && (r.d || !r.t.trim())) continue;
+        const o = { title: r.d ? "Deleted" : orgNotes.title(r.t), url: this.AT + "note." + this.pack({ u, m: r.m, c: r.c, x: noteHash(r.t), ...(r.h?.length ? { h: r.h } : {}), ...(r.d ? { d: 1 } : {}) }), description: r.t };
+        // (a bookmark can be refused too: made again, 10 times at most - the notes never)
+        const again = b && this.stuck && s.sent[u] && (s.sent[u].n || 0) < 10 && now - s.sent[u].t > this.STUCK * Math.min(4, 2 ** (s.sent[u].n || 0)); if (b && !again && b.url === o.url && (b.description || "") === o.description) continue;
+        if (again) { if (s.sent[u].n && !fresh) { fresh = true; home = null; } await this.drop(b.id); b = null; }   // (refused twice: perhaps it is the folder - a new one)
+        if (await put(b, o)) { const w = s.sent[u], n = w?.m === r.m ? w.n || 0 : 0; s.sent[u] = { t: now, m: r.m, n: again ? n + 1 : n }; } else bad++;
+      }
+      { let M = pcs.get(s.dev) || []; if (home) { for (const p of M) if (p.b.parentId !== home) await this.drop(p.b.id); M = M.filter(p => p.b.parentId === home); } if (!M.length || now - Math.max(...M.map(p => +p.q.at || 0)) > 864e5) await put(M[0]?.b, { title: s.name + " (Bento OS)", url: this.AT + "computer." + this.pack({ dev: s.dev, name: s.name, at: now }), description: "Bento OS keeps your notes in this folder, so Vivaldi Sync takes them to your other computers." }); }
+      for (const d of dirs.slice(0, -1)) if (d.id !== home && !(await this.bm("getChildren", d.id))?.length) await this.bm("removeTree", d.id);
+      for (const k of ["wait", "sent"]) for (const u of Object.keys(s[k])) if (!rec[u]) delete s[k][u];
+      for (const id of Object.keys(s.binned)) if (map[id] || (!bin.has(id) && !L.has(id))) delete s.binned[id];
+      s.at = now; await this.keep(s); this.err = bad ? "failed" : ""; if (did) { vstore.set("vosNoteCols", JSON.stringify(orgNotes.cols)); await orgNotes.load(); } if (next) this.soon(Math.max(1000, next + 200)); this.tell();
+    },
+  };
+  /* a note deleted in Vivaldi's own Notes panel or page is deleted by you: a press or a key there just before */
+  { let at = 0; const touch = e => { if (e.target?.closest?.("[class*='notes' i], [id*='notes' i]") && !e.target.closest(".vos-org, .lp-wcard")) at = Date.now(); };
+    for (const t of ["pointerdown", "keydown", "contextmenu"]) document.addEventListener(t, touch, { capture: true, passive: true });
+    for (const e of ["onMoved", "onRemoved"]) try { vivaldi.notes[e].addListener(id => { if (Date.now() - at < 10000) noteSync.byHand.add(String(id)); }); } catch (x) {} }
+  try { for (const e of ["onCreated", "onChanged", "onRemoved", "onMoved"]) vivaldi.notes?.[e]?.addListener(() => noteSync.soon(2500)); } catch (e) {}
+  try { const ours = n => /^about:blank#bento-/i.test(n?.url || ""); chrome.bookmarks.onCreated.addListener((id, n) => { if (ours(n)) noteSync.soon(); }); chrome.bookmarks.onChanged.addListener((id, n) => { if (ours(n)) noteSync.soon(); }); chrome.bookmarks.onRemoved.addListener((id, i) => { if (ours(i?.node)) noteSync.soon(); }); chrome.bookmarks.onImportEnded?.addListener(() => noteSync.soon()); } catch (e) {}
+  { let n = 0; (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (++n % 120 === 0) noteSync.now(); }); }   // (every 5 minutes: does Vivaldi Sync still refuse something?)
+  noteSync.state().then(s => s?.fix && setTimeout(() => noteSync.fix(), 6000));
+  noteSync.soon(8000);
 
   /* 1.0.551: where it sits, as a picture: a small screen, a bar at each place it can have. The blue one is where it is now */
   function orgWhere(done) {
@@ -5240,19 +5437,23 @@ window.vosBeat = window.vosBeat || (() => {
   }
 
   /* ---- its menu: all it can do. On a widget: that widget's first, the rest under Organizer ---- */
-  function orgMenu(x, y, wg, pg) {
-    closeWsMenu(); const m = document.createElement("div"), kit = orgKit(); m.className = "lp-menu vos-vars vos-ws-menu"; m.__org = true; if (!kit) return;
-    const sep = () => { if (m.lastChild && !m.lastChild.classList.contains("lp-menu-sep")) { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); } };
-    const n = pageCount(), w = wg?.__w, own = w && w.k !== "pages", i = +pg?.dataset.p, add = k => () => { orgAddWg(k); orgPeek(1500); }, set = o => () => orgSet(o), size = orgGeo?.size === "row" ? null : orgGeo?.size;
-    const all = [
+  function orgItems() {                               // 1.0.553: one list, in the Organizer's menu and in the desktop's
+    const kit = orgKit(), n = pageCount(), add = k => () => { orgAddWg(k); orgPeek(1500); }, set = o => () => orgSet(o), size = orgGeo?.size === "row" ? null : orgGeo?.size;
+    return [
       ...(n < 3 ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
-      ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")], "-",
-        ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])].filter((q, j, A) => q !== "-" || j < A.length - 1)], "-",
+      ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")],
+        ["AI", [...(window.vosClaudeChat && window.vosGptChat ? [["Claude & ChatGPT", add("ai")]] : []), ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
       ["Location", [orgWhere]],
       ["Size", [["Small", 104, "thin"], ["Medium", ORG_W, "normal"], ["Large", 300, "wide"]].map(([l, v, z]) => [l, set({ w: v }), size ? size === z : Math.abs(org.w - v) < 40])], "-",
       ["Floating", set({ mode: "float" }), !orgSticky()], ["Sticky", set({ mode: "sticky" }), orgSticky()], "-",
       ["Pages Across Desktops", [["Shared Pages", set({ share: true }), orgShared()], ["Isolated Pages", set({ share: false }), !orgShared()]]],
       ["Minimize Into", [["Tab Bar", set({ min: "tab" }), org.min === "tab"], ["Pages", set({ min: "page" }), org.min !== "tab"]]]];
+  }
+  function orgMenu(x, y, wg, pg) {
+    closeWsMenu(); const m = document.createElement("div"), kit = orgKit(); m.className = "lp-menu vos-vars vos-ws-menu"; m.__org = true; if (!kit) return;
+    const sep = () => { if (m.lastChild && !m.lastChild.classList.contains("lp-menu-sep")) { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); } };
+    const n = pageCount(), w = wg?.__w, own = w && w.k !== "pages", i = +pg?.dataset.p;
+    const all = orgItems();
     const put = L => { for (const q of L) { if (q === "-") sep(); else if (Array.isArray(q[1])) kit.nested(m, q[0], q[1], closeWsMenu); else kit.item(m, q[0], q[1], closeWsMenu, q[2] ? "lp-menu-on" : ""); } };
     if (own) { kit.items(m, wg.querySelector(".lp-wcard"), closeWsMenu); sep(); kit.item(m, "Remove Widget", () => orgRmWg(w), closeWsMenu); sep(); kit.nested(m, "Organizer", all, closeWsMenu); }
     else { if (i) { kit.item(m, "Swap with Desktop", () => orgSwap(i), closeWsMenu); if (n > 1) kit.item(m, "Remove Page", () => pageRemove(i), closeWsMenu); sep(); } put(all); }
@@ -5290,6 +5491,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function bentoSave() {
     if (!bento.on || !bento.root || bento.gesture) return;
+    if (bWins(bento.root).some(l => bComing(l.win))) return;
     const j = JSON.stringify(bSerialize(bento.root));
     if (j === bSaved) return;
     bSaved = j;
@@ -5341,11 +5543,10 @@ window.vosBeat = window.vosBeat || (() => {
     const free = new Set(members), leaves = [], got = new Map();
     const walk = n => { if (n.w != null) leaves.push(n); else { walk(n.a); walk(n.b); } };
     walk(saved);
-    for (const l of leaves) if (free.has(l.w)) { got.set(l, l.w); free.delete(l.w); }          // the same tab
-    for (const l of leaves) if (!got.has(l) && l.h) {                                         // else the same site
-      const id = [...free].find(x => hostOf(x) === l.h);
-      if (id) { got.set(l, id); free.delete(id); }
-    }
+    // the same page, else the same tab, else the same site (after a restart a tab has a new number, maybe another one's old one)
+    const url = (l, x) => !!l.u && pageMark(x) === l.u, host = (l, x) => !!l.h && hostOf(x) === l.h;
+    for (const ok of [(l, x) => x === l.w && url(l, x), url, (l, x) => x === l.w && (!l.h || host(l, x)), host, (l, x) => x === l.w])
+      for (const l of leaves) if (!got.has(l)) { const id = [...free].find(x => ok(l, x)); if (id) { got.set(l, id); free.delete(id); } }
     if (!got.size) return null;
     const build = n => {
       if (n.w != null) return got.has(n) ? bLeaf(got.get(n)) : null;
@@ -5418,7 +5619,10 @@ window.vosBeat = window.vosBeat || (() => {
   };
   // front first; only windows that are really there: a tab Vivaldi has not loaded yet (after a
   // restart or an update) has no page to show, and would leave an empty slot until it loads
-  const bMembers = () => [...zOrder].reverse().filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && !awayWs(id) && !offFloor(id) && !!targetOf(pageOf(id)));   // (this floor's)   // the corner stack is not Bento's
+  // 1.0.558: as Vivaldi starts its pages come one by one: a window still on its way keeps its slot (a moment only), and the
+  // layout is not saved until all are there - half of it was saved over the real one
+  const bComing = id => Date.now() < (bento.comingUntil || 0) && !targetOf(pageOf(id));
+  const bMembers = () => [...zOrder].reverse().filter(id => floating.has(id) && !minimized.has(id) && !pip.includes(id) && !awayWs(id) && !offFloor(id) && (!!targetOf(pageOf(id)) || bComing(id)));   // (this floor's)   // the corner stack is not Bento's
 
   /* keep the tree in step with the windows (render calls this first) */
   function bentoSync(s) {
@@ -5749,7 +5953,7 @@ window.vosBeat = window.vosBeat || (() => {
       removeEventListener("keydown", onKey, true);
       if (floorDrag) {                                               // let go on a page
         if (ev.type === "pointerup" && !away && !full && !toCard && floorDrag.bt.isConnected) { proposal = null; const was = floorDrag; let ok = false; bTransition(() => { bentoDrag = null; ok = floorDropOn(id, el, null, r0); if (!ok) render(); }); if (ok) return; floorDrag = was; }
-        floorDrag.bt?.removeAttribute("data-drop"); floorDrag.bt?.removeAttribute("data-hold"); clearTimeout(floorDrag.t); floorDrag = null; }
+        floorDrag.bt?.removeAttribute("data-drop"); floorDrag = null; }
       const onOrg = floorOverUi(ev.clientX, ev.clientY); floorPeekEnd(400); if (onOrg) flickC = null;
       if (flickC && !away && !full && !toCard) { bSlot = flickSlot(flickC, id, ev.clientY, el); bPin = bSlot.corner; }   // flicked: pinned there
       { const c = bPin && ev.type === "pointerup" && !away && !full && !toCard ? bPin : null;
@@ -6230,7 +6434,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (Object.keys(from).length) offWhenDone(el.animate([from, to], { duration: 315, easing: EASE }));   // 1.0.401 perf: x0.75 (was 420)
   }
 
-  function startGesture(e, el, how, shookAt) {
+  function startGesture(e, el, how, shookAt, home) {   // (home: its place from before, if it comes out of a page: dropped on a page it is there again)
     { const g = el.dataset.ftFloat;                                  // full view / the corner stack: a press only picks it
       if (!mission && pip.includes(g)) return pipGesture(e, el, g, how);
       if (!mission && cover === g) { e.preventDefault(); e.stopPropagation(); raise(g); activate(splitFocus.get(g) || g); render(); return; } }
@@ -6378,7 +6582,7 @@ window.vosBeat = window.vosBeat || (() => {
         shook = ev.timeStamp;                                        // Bento on: Bento off; else the others pinned to the corners / back
         if (perf.shakes.length > 20) perf.shakes.shift();
         perf.shakes.push({ id, bento: !!bento.on, at: Math.round(ev.timeStamp) });
-        if (bento.on) bentoToggle(false); else shakeWindows(id);
+        if (bento.on) bentoToggle(false); else if (pinP.on && pinP.shake) shakeWindows(id);
       }
       if (!moved && Math.hypot(px - sx, py - sy) > 4 && roomOn.has(id)) {   // moved or resized by hand: out of the room - a window again
         const ss = stackRect(), cur = pxRect(id, ss), prev = roomPrev.get(id);
@@ -6479,8 +6683,7 @@ window.vosBeat = window.vosBeat || (() => {
       { const t = spArmed && spT && spSide && !leaving && ev.type === "pointerup" ? spT.w : null, side = spSide, pane = spT?.pane;
         splitOff(); spT = null;
         if (t) { persist(id); if (backToBento.delete(id)) bento.skip.delete(id); splitInto(id, t, side, pane); return; } }
-      if (how === "move" && floorDrag) { if (ev.type === "pointerup" && !leaving && floorDropOn(id, el, s0)) return; floorDrag?.bt?.removeAttribute("data-drop"); floorDrag?.bt?.removeAttribute("data-hold"); floorDrag = null; }   // (beta) let go on a floor's number
-      if (how === "move" && floorHeld === id) { floorHeld = null; if (ev.type === "pointerup" && !leaving && floorOverUi(ev.clientX, ev.clientY)) return floorLand(id, el, s0); }
+      if (how === "move" && floorDrag) { if (ev.type === "pointerup" && !leaving && floorDropOn(id, el, home || s0)) return; floorDrag?.bt?.removeAttribute("data-drop"); floorDrag = null; }   // (beta) let go on a floor's number
       if (how === "move") floorPeekEnd(400);
       setTimeout(floorHide, 60); setTimeout(floorHide, 420);        // (beta) moved off the floors panel: it comes back
       if (deskDrop) {                                               // the desktops panel is open
@@ -7569,7 +7772,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (!box.isConnected) return;
     if (pagePics.has(tabId) && browserEl()?.hasAttribute("data-vos-still")) return void setTimeout(() => capturePic(box, tabId, r, show, cap), 260);   // 1.0.547 perf: once the windows have landed
     const W = 420, H = Math.max(120, Math.round(W * (r.h / Math.max(1, r.w))));
-    const done = d => { void chrome.runtime.lastError; const url = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; if (url) { pagePics.set(tabId, url); show(url); } };
+    const done = d => { void chrome.runtime.lastError; const url = typeof d === "string" ? d : d?.image || d?.dataUrl || ""; if (url) { pagePics.set(tabId, url); show(url); } else { picAt.delete(tabId); const n = (box.__tries || 0) + 1; box.__tries = n; if (n < 8) setTimeout(() => { if (box.isConnected && !pagePics.has(tabId)) pagePicture(box, tabId, r); }, 300 * n); } };   // 1.0.558: not loaded yet (a start): again
     try {
       const p = cap.call(vivaldi.thumbnails, tabId, { encodeFormat: "jpg", encodeQuality: 70, fullPage: false, width: W, height: H }, done);
       if (p && typeof p.then === "function") p.then(done, () => {});
@@ -8155,7 +8358,7 @@ window.vosBeat = window.vosBeat || (() => {
     const upS = !mcMax && b.hasAttribute("data-ft-desktop") && underId && !awayWs(underId) ? pageOf(underId) : null;
     const apFull = ap && !winOf(apId) && !isStart(ap) && (b.hasAttribute("data-ft-maxpage") || isTiled(ap)) ? shownEl(ap) : null;   // a full-screen page, or a full-screen split
     if (apFull) { apFull.setAttribute("data-vos-swmax", ""); sw.max = apFull; if (sc) sc.children[0].style.visibility = "hidden"; }
-    else if (upS?.hasAttribute("data-ft-under")) { upS.setAttribute("data-vos-swmax", "under"); sw.max = upS; if (sc) sc.children[0].style.visibility = "hidden"; }   // a full-screen page under the windows: it slides with them
+    else if (upS?.hasAttribute("data-ft-under")) { const e = shownEl(upS); e.setAttribute("data-vos-swmax", "under"); sw.max = e; if (sc) sc.children[0].style.visibility = "hidden"; }   // a full-screen page under the windows: it slides with them
     else if (cover && sc) sc.children[0].style.visibility = "hidden";   // a window in full view: the same
     swUnmove([...document.querySelectorAll("#webpage-stack [style*='--vos-dx'], #webpage-stack [style*='--vos-in']")]);   // nothing left from a swipe before
     stack.style.removeProperty("--vos-dx"); stack.style.removeProperty("--vos-in");
@@ -8565,7 +8768,7 @@ window.vosBeat = window.vosBeat || (() => {
       const el = targetOf(pageOf(id)); if (!el) continue;
       for (const e of splitEls(id, el)) out.add(e);
       const f = frames.get(id); if (f) out.add(f); }
-    if (mcMax) out.add(mcMax); else if (underId && !awayWs(underId) && !winOf(underId)) { const p = pageOf(underId); if (p && !isStart(p)) out.add(p); }
+    if (mcMax) out.add(mcMax); else if (underId && !awayWs(underId) && !winOf(underId)) { const p = pageOf(underId); if (p && !isStart(p) && !isTiled(p)) out.add(p); }
     return out;
   }
   const mcSeen = cs => cs.visibility !== "hidden" && cs.display !== "none" && !/opacity\(0\)/.test(cs.filter);
@@ -8610,7 +8813,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function missionMode(m, instant) {
     if (!m && !mission) return;
-    const b = browserEl(), turn = !!m !== !!mission, go = () => { mission = m; b?.toggleAttribute("data-vos-mission", !!m); render(); };
+    const b = browserEl(), turn = !!m !== !!mission, go = () => { mission = m; b?.toggleAttribute("data-vos-mission", !!m); if (orgUi) orgUi.inert = !!m; render(); };
     if (instant || !b) return go();
     if (!turn) { missionGlide(); return go(); }
     b.setAttribute("data-vos-mission-anim", ""); clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b.removeAttribute("data-vos-mission-anim"), 310);   // (light shadows while they move)
@@ -8939,14 +9142,14 @@ window.vosBeat = window.vosBeat || (() => {
     if (deskInfo) dotsMark(deskInfo.ds.findIndex(w => sameWs(w.id, sp.id)));   // the dot moves on now, not after the slide
     const side = dir > 0 ? "next" : "prev";
     const ms = sp.ms || 300, ease = sp.ease || "cubic-bezier(0.25, 0.8, 0.3, 1)";
-    b.style.setProperty("--vos-swipe-ms", ms + "ms"); b.style.setProperty("--vos-swipe-ease", ease);
-    const D = swDist(); b.style.setProperty("--vos-swipe-dist", D + "px");
+    const D = swDist();                                              // 1.0.553: measured first; and only what changed (on #browser, each restyles everything)
+    for (const [k, v] of [["--vos-swipe-ms", ms + "ms"], ["--vos-swipe-ease", ease], ["--vos-swipe-dist", D + "px"]]) if (b.style.getPropertyValue(k) !== v) b.style.setProperty(k, v);
     // full-screen apps slide as they are seen: this desktop's out, the other desktop's in (never its bare wallpaper first)
     const fullOut = (() => {
       const ap = activePage();
       if (ap && !winOf(ap.dataset.id) && !isStart(ap) && (b.hasAttribute("data-ft-maxpage") || isTiled(ap))) return shownEl(ap);
       const up = b.hasAttribute("data-ft-desktop") && underId && !awayWs(underId) ? pageOf(underId) : null;
-      return up?.hasAttribute("data-ft-under") ? up : null;
+      return up?.hasAttribute("data-ft-under") ? shownEl(up) : null;
     })();
     let fullIn = null, frIn = null;
     if (sp.id != null && !(sp.incoming || []).length) {
@@ -9041,7 +9244,7 @@ window.vosBeat = window.vosBeat || (() => {
     const lp = lpOverlay();
     setTimeout(() => {                              // after the Launchpad's (or the veil's) own fade in (the pages still move under it)
       if (gen !== freezeGen || !blurOver()) return;
-      const ss = stackRect(), veilNow = !lpOverlay();
+      const ss = stackRect(), veilNow = !lpOverlay(); const waiting = []; let waitRaf = 0;
       for (const wv of $$("webview", host)) {
         if (frozen.has(wv)) continue;
         const pg = wv.closest(".webpageview[data-id]"), id = pg?.dataset.id, r = wv.getBoundingClientRect();
@@ -9056,15 +9259,22 @@ window.vosBeat = window.vosBeat || (() => {
             void chrome.runtime.lastError;
             const url = typeof d === "string" ? d : d?.image || d?.dataUrl || "";
             if (!url || gen !== freezeGen || !blurOver() || frozen.has(wv) || !wv.isConnected || (!lpOverlay() && !underVeil(pg))) return;
-            const now = wv.getBoundingClientRect();
-            if (Math.abs(now.left - r.left) > 2 || Math.abs(now.top - r.top) > 2 || Math.abs(now.width - r.width) > 2) return;   // it moved meanwhile: left live
+            waiting.push({ wv, pg, r, url }); if (!waitRaf) waitRaf = requestAnimationFrame(layAll);
+          };
+          const layAll = () => {                         // 1.0.553 perf: the photos that are ready go in together - all measured first, then all added
+            waitRaf = 0; const L = waiting.splice(0).filter(q => { if (gen !== freezeGen || !blurOver() || frozen.has(q.wv) || !q.wv.isConnected) return false;
+              const now = q.wv.getBoundingClientRect(), r = q.r;
+              if (Math.abs(now.left - r.left) > 2 || Math.abs(now.top - r.top) > 2 || Math.abs(now.width - r.width) > 2) return false;   // it moved meanwhile: left live
+              const z = getComputedStyle(q.pg.closest("[data-ft-float]") || q.pg).zIndex; q.z = z && z !== "auto" ? z : "1"; q.rad = getComputedStyle(q.pg).borderTopLeftRadius; return true; });
+            originCache = new Map(); try { if (L.length) fixedOrigin(host); for (const q of L) lay(q); } finally { originCache = null; }
+          };
+          const lay = ({ wv, r, url, z, rad }) => {
             const c = document.createElement("div"); c.className = "vos-freeze";
             c.style.setProperty("background-image", `url("${url}")`, "important");
-            c.style.setProperty("border-radius", getComputedStyle(pg).borderTopLeftRadius, "important");
-            const win = pg.closest("[data-ft-float]") || pg, z = getComputedStyle(win).zIndex;
+            c.style.setProperty("border-radius", rad, "important");
             host.appendChild(c);
             place(c, { x: r.left - ss.left, y: r.top - ss.top, w: r.width, h: r.height }, ss);
-            c.style.setProperty("z-index", z && z !== "auto" ? z : "1", "important");
+            c.style.setProperty("z-index", z, "important");
             frozen.set(wv, c);
             requestAnimationFrame(() => { if (frozen.get(wv) === c) wv.setAttribute("data-vos-frozen", ""); });   // the photo is drawn: the page rests
           };
@@ -10296,9 +10506,9 @@ window.vosBeat = window.vosBeat || (() => {
     const w = winOf(dst), full = !w || !floating.has(w);             // a full-screen app: a full-screen split
     if (w && minimized.has(w)) { restore(w); await new Promise(r => setTimeout(r, 60)); }
     if (minimized.delete(src)) { minKind.delete(src); persist(src); }
+    pageOut(dst);                                                  // (in a page: it comes to the desktop alone, the split is made there)
     { const f = (full ? fullFloorOf(dst) : floorOfW(w)) || 0;       // the split is where the app it was dropped on is
-      if (f) floorOf.set(src, f); else floorOf.delete(src); persist(src);
-      if (f !== curFloor()) setFloor(f, { keepActive: true }); }
+      if (f) floorOf.set(src, f); else floorOf.delete(src); persist(src); }
     if (splitId(dst) && !isTiled(pageOf(dst))) { activate(dst, { quiet: true }); await untilOk(() => isTiled(pageOf(dst)), 1500); }   // (a split Vivaldi has not drawn yet)
     const pane = isTiled(pageOf(dst)) ? dst : null;
     let ok = false;
@@ -10858,10 +11068,24 @@ window.vosBeat = window.vosBeat || (() => {
     }
   }
 
+  function stateLoad(all) {                           // the pages and the Organizer, as they were left (all: not handed over by a live update)
+    return Promise.all([all ? vstore.get(FLOOR_KEY) : null, vstore.get(PAGES_KEY), vstore.get(ORG_KEY), vstore.get("vosFloorsPos"), vstore.get("vosFloorsOn"), vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([now, pages, o, pos, on, bOn, bLay]) => {
+      const J = t => { try { const v = JSON.parse(t || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } };
+      const N = J(now), q = J(pages); if (N) Object.assign(floorNow, N); if (q) { Object.assign(pageSlots, q.slots || {}); Object.assign(pageN, q.n || {}); }
+      if (on === "0") floorsOn = false;
+      const B = J(bOn), L = J(bLay); if (B) Object.assign(bentoOn, B); if (L && !L.s && !L.w) Object.assign(bentoLayouts, L);   // 1.0.558: Bento too: its windows open in their slots (they showed elsewhere first, and jumped)
+      orgLoad(J(o), pos); stateLoad.done = true; if (!all || start.go) { orgReady = true; queueRender(); } });
+  }
   function start() {
     const b = browserEl();
     const area = $("#main") || b;
     if (!b || !window.chrome?.tabs) return setTimeout(start, 50);
+    /* 1.0.558: WHAT IS ON THE DESKTOP AND WHAT IS IN A PAGE IS READ FIRST, then the windows. It was the other way round: on a
+       start with windows already open, the ones in a page showed on the desktop for a moment and a new one could go into a page */
+    if (!start.go && !window.__vosLive?.kept?.windows) {
+      const go = () => { if (!start.go) { start.go = true; start(); } };
+      stateLoad(true).then(go); return void setTimeout(go, 4000);
+    }
     const handed = takeOver();                                        // 1.0.429: a live update: the windows as they are
 
     // Home opens the Launchpad (js/launchpad.js); without it, Home shows the
@@ -10953,8 +11177,8 @@ window.vosBeat = window.vosBeat || (() => {
       if (w && offFloor(w) && lateSent?.id === id && Date.now() - lateSent.at < 400) { lateSent = null; setTimeout(() => { if (activePage()?.dataset.id === id && offFloor(w)) floorShow(floorLast.get(floorKey())); }, 60); return; }   // (asked for just before you left its floor)
       const came = Date.now() - deskGo < 1500 && !tabPress; deskGo = 0;   // you went to its desktop: Vivaldi shows the tab it had last, you did not choose it - its page stays a page
       if (came && (w ? floating.has(w) && !awayWs(w) && offFloor(w) : !awayWs(id) && offFloorFull(id))) { setTimeout(() => { if (activePage()?.dataset.id === id) floorShow(floorLast.get(floorKey())); queueRender(); }, 60); return; }
-      if (w && floating.has(w) && !awayWs(w) && offFloor(w)) { if (tabPress) tabPress.w = w; else setFloor(floorOfW(w), { keepActive: true }); }   // (beta) a window on another floor chosen: you go to its floor (a tab pressed: when it is let go - a click, not a drag)
-      if (!w && !awayWs(id) && offFloorFull(id)) setFloor(fullFloorOf(id), { keepActive: true });   // (beta) a full-screen app on another floor chosen: you go to its floor
+      if (w && floating.has(w) && !awayWs(w) && offFloor(w)) { if (tabPress) tabPress.w = w; else pageOut(w); }   // 1.0.559: a window in a page chosen: it comes out alone (a tab pressed: when it is let go - a click, not a drag)
+      if (!w && !awayWs(id) && offFloorFull(id)) pageOut(id);   // (a full-screen app in a page: the same)
       if (w && minimized.has(w)) return restore(w);                 // its tab was clicked
       const stale = wantActive && wantActive.id !== id && Date.now() - wantActive.at < 1500;   // an earlier switch reported late:
       if (wantActive?.id === id) wantActive = null;                  // it never puts that window back on top
@@ -11010,6 +11234,7 @@ window.vosBeat = window.vosBeat || (() => {
       // this document, so it can't be floated here by mistake.
       const id = String(tab.id);
       floatOnLoad.add(id); floatOnLoadAt.set(id, Date.now());
+      { const f = performance.now() < 20000 && extOf(tab)?.[EXT_KEY]; if (f) { if (!floorOf.has(id)) floorOf.set(id, f.fl | 0); if (f.r && !frac[id]) frac[id] = f.r; } }   // 1.0.558: brought back as Vivaldi starts: where it was
       if (tab.pendingUrl || tab.url) tabUrl.set(id, tab.pendingUrl || tab.url);   // (1.0.413: its app)
       const fromPage = tab.openerTabId != null && !/^chrome:\/\/vivaldi-webui\/startpage/.test(tab.pendingUrl || tab.url || "");   // a link opened from an app
       const u0 = tab.pendingUrl || tab.url || "";                       // 1.0.344: Vivaldi's own pages too (Settings...) - a window from its first frame
@@ -11043,15 +11268,17 @@ window.vosBeat = window.vosBeat || (() => {
       vsSince.delete(id); vsFixAt.delete(id); wsPending.delete(id);                // (1.0.403 perf: and its small bookkeeping)
       startBorn.delete(id); raisedAt.delete(id); handStart.delete(id); parked.delete(id);   // (1.0.405 perf: these were kept for every tab ever closed)
       bareWins.delete(id); keepAwake.delete(id); floorOf.delete(id);
-      forget(id); floorFull.delete(id);
+      const wasFull = fullPast.includes(id) && !awayWs(id);
+      forget(id); floorFull.delete(id); fullPast = fullPast.filter(x => x !== id);
       queueRender();
       // a window closed (a held-small one too): Vivaldi shows the tab beside it - when that is the Launchpad page
       // while windows are still here, the desktop stays as it was (its front window), nothing shrinks away or re-tiles
-      if (wasWin) for (const ms of [120, 450]) setTimeout(() => {
+      if (wasWin || wasFull) for (const ms of [120, 450]) setTimeout(() => {
         const a = activePage();
         if (!a || !isStart(a) || swiping || sw) return;
         const w = topWindow(null);
-        if (w) { activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w); render(); }
+        if (w) { activate(groupFloat.has(w) ? (splitFocus.get(w) || w) : w); render(); return; }
+        const f = fullBack(); if (f) { activate(f); render(); }       // 1.0.560: else the full-screen app behind it
       }, ms);
     };
     chrome.tabs.onMoved.addListener(tid => { if (Date.now() - floorGatherAt > 900 && (tabPress || Date.now() - tabPressEnd < 1500)) tabMoved = { id: String(tid), at: Date.now() };   // (beta) only a tab you dragged (not one Vivaldi or Bento moved - a split made, the bar tidied)
@@ -11067,7 +11294,7 @@ window.vosBeat = window.vosBeat || (() => {
     /* 1.0.405 fix: a tab REPLACED by Vivaldi under a new id (a prerendered page swapped in, a discarded tab brought back):
        the window goes on as the new id - its place, size, order and pin - instead of being lost (a ghost window left
        behind, and the page opening full size) */
-    try { chrome.tabs.onReplaced.addListener((added, removed) => {
+    try { chrome.tabs.onReplaced.addListener((added, removed) => { fullPast = fullPast.map(x => x === String(removed) ? String(added) : x);
       const a = String(added), r = String(removed);
       if (!floating.has(r) || floating.has(a)) return;
       floating.add(a); if (minimized.has(r)) minimized.add(a);
@@ -11083,6 +11310,7 @@ window.vosBeat = window.vosBeat || (() => {
     chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
       const id = String(tabId);
       const u = info.url || "";
+      if (info.status === "complete") for (const ms of [500, 1800]) setTimeout(() => { for (const t of orgTiles.values()) for (const pn of t.querySelectorAll(`.vos-org-pane[data-tab="${id}"]`)) { picAt.delete(tabId); pagePics.has(tabId) && Date.now() - (pn.__pic || 0) < 1200 || (pn.__pic = Date.now(), pagePics.delete(tabId), pagePicture(pn, tabId, { w: pn.offsetWidth || 400, h: pn.offsetHeight || 300 })); } }, ms);   // 1.0.558: loaded in its page: its picture
       if (u || tab?.url) tabUrl.set(id, u || tab.url);                // (1.0.413: its app)
       if (floatOnLoad.has(id) && !siteReady.has(id) && u && !/^chrome:\/\/vivaldi-webui\/startpage|^about:blank|^chrome:\/\/newtab/i.test(u)) { siteReady.add(id); render(); }   // (at once - not a frame later)
       if (info.title != null && titles.has(id)) { titles.set(id, info.title); queueRender(); }
@@ -11104,17 +11332,8 @@ window.vosBeat = window.vosBeat || (() => {
     vstore.get("vivaldiOsAppPlaces").then(j => { try { for (const [k, v] of JSON.parse(j || "[]")) if (k && v && !appPlaces.has(k)) appPlaces.set(k, v); } catch (e) {} });   // 1.0.413
     tabsQuery({}).then(ts => { for (const t of ts) if (t.url && !tabUrl.has(String(t.id))) tabUrl.set(String(t.id), t.url); });
     tabPressWatch();
-    vstore.get("vosFloorsOn").then(v => { if (v === "0") { floorsOn = false; queueRender(); } });
     for (const e of document.querySelectorAll("#browser > :is(.vos-floors, .vos-floors-edge, .vos-fm, .vos-org, .vos-org-edge, .vos-org-ghost), #webpage-stack > :is(.vos-floor-wall, .vos-floor-dim, .vos-floor-blur)")) e.remove();   // (an older version's)
-    Promise.all([handed ? null : vstore.get(FLOOR_KEY), vstore.get(PAGES_KEY), vstore.get(ORG_KEY), vstore.get("vosFloorsPos")]).then(([now, pages, o, pos]) => {
-      const J = t => { try { const v = JSON.parse(t || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } };
-      const N = J(now), q = J(pages); if (N) Object.assign(floorNow, N); if (q) { Object.assign(pageSlots, q.slots || {}); Object.assign(pageN, q.n || {}); }
-      orgLoad(J(o), pos); orgReady = true; queueRender(); });
-    Promise.all([vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([on, layout]) => {
-      try { const o = JSON.parse(on || "{}"); if (o && typeof o === "object") Object.assign(bentoOn, o); } catch (e) {}
-      try { const l = JSON.parse(layout || "{}"); if (l && typeof l === "object" && !l.s && !l.w) Object.assign(bentoLayouts, l); } catch (e) {}
-      if (!handed) setTimeout(() => { bento.ws = null; bentoWs.clear(); queueRender(); }, 1500);   // this desktop's own Bento
-    });
+    if (handed) stateLoad(false); else if (stateLoad.done) { orgReady = true; queueRender(); }
     document.addEventListener("pointermove", bentoHover, { capture: true, passive: true });
     document.addEventListener("keydown", ev => {                     // Bento undo / redo
       if (lpOn() || !bento.on || !(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== "z" || bento.gesture) return;
@@ -11524,15 +11743,16 @@ function vosChatPopup(K) {
   /* 1.0.548: OUT OF THE WIDGET IT WAS OPENED FROM (Claude / ChatGPT in the Organizer or on the desktop), not only the tab bar's icon:
      beside it, the arrow on it. Above it from a bottom bar, or where there is no room at its sides */
   let from = null, fromAt = null;
-  const CARD = ".lp-wk-ai-" + (K.key === "vosgpt" ? "gpt" : "claude");
+  const CARD = `:is(.lp-wk-ai-${K.key === "vosgpt" ? "gpt" : "claude"}, .lp-ai-h[data-ai="${K.key}"])`;   // (1.0.560: or its half of the widget with both)
   const inOrg = () => document.querySelector(`#browser[data-vos-org-ai~="${K.key}"] > .vos-org ${CARD}`);   // 1.0.549: its widget, where the tab bar has no icon of it
   const atRest = e => { const q = e.closest(".vos-org") && window.vosFloors?.at?.(e); return q ? new DOMRect(q.x, q.y, e.offsetWidth, e.offsetHeight) : e.getBoundingClientRect(); };   // (not mid-slide)
   function anchor(W) {                                                 // what it comes out of: { b: its box, side }
     const shown = !!from?.isConnected;
-    if (shown) { const r = atRest(from); if (r.width) fromAt = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; }
+    if (shown) { const r = atRest(from); if (r.width) { fromAt = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; const c = from.closest(".lp-wk-ai"); if (c) { const q = atRest(c); fromAt.card = { left: q.left, top: q.top, right: q.right, bottom: q.bottom }; fromAt.row = r.width < q.width * .6; } } }   // (1.0.560: one half of the widget with both: beside the whole widget, its arrow at that half)
     if (!from || !fromAt) return { b: widget()?.getBoundingClientRect(), side: below() ? "below" : "above" };
-    const b = fromAt, R = innerWidth - b.right, Lf = b.left, need = (W || 0) + GAP + 14, bar = from.closest(".vos-org")?.dataset.pos;
-    const side = bar === "c-b" ? "above" : bar === "c-t" ? "below" : Math.max(R, Lf) >= need ? (R >= Lf ? "right" : "left") : innerHeight - b.bottom > b.top ? "below" : "above";
+    const c = fromAt.card || fromAt, R = innerWidth - c.right, Lf = c.left, need = (W || 0) + GAP + 14, bar = from.closest(".vos-org")?.dataset.pos, up = c.top, dn = innerHeight - c.bottom;
+    const side = bar === "c-b" ? "above" : bar === "c-t" ? "below" : fromAt.row && !bar && Math.max(up, dn) > 460 ? (dn >= up || dn > 620 ? "below" : "above") : Math.max(R, Lf) >= need ? (R >= Lf ? "right" : "left") : dn > up ? "below" : "above", flat = side === "right" || side === "left";
+    const b = c === fromAt ? c : flat ? { ...fromAt, left: c.left, right: c.right, width: c.right - c.left } : { ...fromAt, top: c.top, bottom: c.bottom, height: c.bottom - c.top };
     return { b, side };
   }
   function putBy(W, h, gap) {                                          // put there at this width and height; returns the side and the arrow's place along it
@@ -11659,7 +11879,7 @@ function vosChatPopup(K) {
       win.appendChild(g); }   // 1.0.516: the bubble's one glow (bubGlow)
     // 1.0.453: its handle (the bar on top) moves it anywhere; double-click: back by the widget. 1.0.454: a click (no drag)
     // shows the window buttons: red closes the chat, yellow puts it away in the widget, green makes it bigger (and back)
-    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move - click for the window buttons - double-click to put it back by the " + K.name + " widget";
+    const hd = document.createElement("div"); hd.className = "vos-chat-handle"; hd.title = "Drag to move";
     hd.addEventListener("pointerdown", ev => {
       if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
       const r = win.getBoundingClientRect(), pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
@@ -11725,7 +11945,7 @@ function vosChatPopup(K) {
     lights.addEventListener("pointerleave", e => { if (win?.hasAttribute("data-ctl")) ctlLater(e.pointerType === "mouse" ? 900 : 4000); });
     // 1.0.453: the Chrome Web Store Claude (not Claude for Vivaldi) can't open or use tabs in Vivaldi: say so, and how
     const note = document.createElement("div"); note.className = "vos-chat-note";
-    note.innerHTML = '<span>Claude can chat, but can\'t open or use your tabs yet: Vivaldi has the Chrome Web Store Claude. Add Claude for Vivaldi once.</span><button type="button">Set Up</button>';
+    note.innerHTML = '<span>Claude can\'t use your tabs yet.</span><button type="button">Set Up</button>';
     note.querySelector("button").addEventListener("click", ev => { ev.stopPropagation(); minimize(); if (window.vosClaudeSetup) window.vosClaudeSetup(); else setTimeout(() => window.vosSettings?.(), 200); });   // 1.0.454: in one go
     if (K.storeNote) box.prepend(note);
     // 1.0.454: every edge and corner sizes it, as a window's
@@ -11744,7 +11964,13 @@ function vosChatPopup(K) {
   // 1.0.514: BUBBLE - a click outside it (anywhere in Vivaldi, a page too) puts it back into its icon; its icon does that itself
   const outside = t => win && bub() && !win.hasAttribute("data-min") && !dragEnd && !win.contains(t) && !t?.closest?.(".vos-chain-" + K.key + ", " + CARD + ", #vos-ai-say, .vos-setwin, .lp-set");
   addEventListener("pointerdown", e => { if (outside(e.target)) minimize(); }, true);
-  addEventListener("focusin", e => { const t = e.target; if (t?.tagName === "WEBVIEW" && outside(t)) minimize(); }, true);
+  /* 1.0.560: in a page, only a real click (the page's click file tells) - the keyboard focus goes to pages by itself too (a window
+     pointed at, another tab, a page that takes it): that closed the chat. Vivaldi's own pages run no click file: there the focus counts,
+     when the pointer is on them and nothing else moved it */
+  chrome.runtime?.onMessage?.addListener((m, s) => { if (!m || m.vosClick !== 1 || s?.id !== chrome.runtime.id || !s.tab) return;
+    const pg = document.querySelector(`#webpage-stack .webpageview[data-id="${s.tab.id}"]`); if (pg && outside(pg)) minimize(); });
+  addEventListener("focusin", e => { const t = e.target; if (t?.tagName !== "WEBVIEW" || /^(https?|file|about|data):/i.test(t.getAttribute("src") || "about:") || !t.matches(":hover") || Date.now() - (window.__vosHoverFocusAt || 0) < 900 || Date.now() - tabAt < 900) return; if (outside(t)) minimize(); }, true);
+  let tabAt = 0; try { chrome.tabs.onActivated.addListener(() => { tabAt = Date.now(); }); } catch (e) {}
   const motion = (show) => {
     const sd = win.dataset.side || "below", o = sd === "right" ? "0 var(--vos-caret)" : sd === "left" ? "100% var(--vos-caret)" : `var(--vos-caret) ${sd === "below" ? "0" : "100%"}`;
     // 1.0.489: out of its tab bar icon and back into it (the icon's centre, shrunk to the icon's size)
@@ -11764,7 +11990,7 @@ function vosChatPopup(K) {
       { duration: show ? 260 : 260, easing: show ? "cubic-bezier(0.2, 0.9, 0.3, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)", fill: show ? "none" : "forwards" });
   };
   async function open(el) {
-    const was = from; from = el?.closest?.(".lp-wcard") || inOrg(); if (from !== was) fromAt = null; if (from && !el) from.scrollIntoView({ block: "nearest", inline: "nearest" });   // (from a widget, or its tab bar icon)
+    const was = from; from = el?.closest?.(".lp-ai-h, .lp-wcard") || inOrg(); if (from !== was) fromAt = null; if (from && !el) from.scrollIntoView({ block: "nearest", inline: "nearest" });   // (from a widget, or its tab bar icon)
     if (!(await installed())) { window.vosSettings?.(); return; }       // (not there yet: Settings > Claude says how)
     for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
     if (!win) build();
@@ -11798,8 +12024,9 @@ function vosChatPopup(K) {
   const glide = r0 => { if (!win || !r0?.width) return; const r1 = win.getBoundingClientRect(); if (!r1.width) return;
     win.animate([{ transformOrigin: "0 0", transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${r0.width / r1.width}, ${r0.height / r1.height})` }, { transformOrigin: "0 0", transform: "none" }],
       { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" }); };
+  addEventListener("vos-pins", () => { if (!dock || window.vosPins?.get("on") !== false) return; if (win) pinOut(); else { dock = null; store.set(K.pre + "Dock", null); } });   // 1.0.560: no pinning: a pinned chat is a popup again
   async function pinOut() {
-    if (!win) return false;
+    if (!win || !dock && window.vosPins?.get("on") === false) return false;
     const r0 = win.getBoundingClientRect();
     if (bub()) { setLoose(true); dock = null; }                         // 1.0.516: a bubble, pinned: as the popup is
     if (dock) { dock = null; store.set(K.pre + "Dock", null); }
@@ -11833,12 +12060,12 @@ function vosChatPopup(K) {
     let auto = false, was = false, t = 0;
     const full = () => b.hasAttribute("data-ft-maxpage") || b.hasAttribute("data-vos-fullsplit");
     const check = () => {
-      const now = full() && !b.hasAttribute("data-launchpad");
+      const now = full();                                               // (1.0.560: the Launchpad opened and closed over it changes nothing)
       if (now === was) return; was = now;
       if (now) { if (win && !win.hasAttribute("data-min") && !dock) { auto = true; minimize(); } }   // 1.0.513: pinned, it stays beside it
       else if (auto) { auto = false; if (win && win.hasAttribute("data-min")) open(from); }
     };
-    new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 250); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit", "data-launchpad"] });
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 250); }).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit"] });
     was = full();
   })();
   chrome.tabs.onActivated.addListener(() => { if (win) setActive(); });

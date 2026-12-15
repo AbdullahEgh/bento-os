@@ -4,6 +4,70 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.561 — Claude & ChatGPT widget, Pin Apps settings, and a new entrance
+
+- **Claude & ChatGPT:** one widget with both. Each opens its own chat. Add it from Widgets in the Launchpad, or in the Organizer: Add Widget > AI.
+- **Icons and widgets:** they spring into place, the middle ones first, when the desktop or the Launchpad shows.
+- **Pin Apps:** new in Settings. Turn pinning, Drag to Corner and Shake to Clean on or off.
+- **Notes:** click a bullet to mark it done, click again to undo. Click outside a note to stop typing.
+- **Full screen:** a full-screen app always comes back when the windows over it close or minimize, split view too.
+- **Minimize:** its menu lists your pages. Pick one, or New Page.
+- **Window buttons:** their menus open only when you move the pointer onto them.
+- **Claude and ChatGPT popups:** they close only when you click outside.
+- **vivaldi:// addresses:** type one in the address bar or the Launchpad and that page opens, never a search.
+- **Mission Control:** a sticky Organizer stays in view, unless it is at the top.
+
+## 1.0.559 — New wide clock, and apps come out of a page alone (beta)
+
+- **Pages:** click an app in the tab bar and only its window comes to the desktop. The rest stays in the page. To bring a whole page, click the page.
+- **Pages:** holding a window over a page does nothing. Let go to put it in.
+- **Pages:** if your only window is in a page, its tab bar icon brings it back.
+- **Clock:** a new wide square face, with longer lines and the numbers closer in. In the Launchpad, add the Wide clock from Widgets.
+- **Clock:** right-click a clock > Appearance: Light, Dark or Follow System. Each clock has its own.
+
+## 1.0.558 — Pages at start and Notes Sync (beta)
+
+- **Pages:** when Vivaldi starts with windows open, each one is in its page from the first moment, with its picture. A new app opens on the desktop, not hidden in a page.
+- **Bento:** windows open in their own places at start, with no jump.
+- **Notes Sync:** a note is deleted on your other computers only when you delete it. Bento no longer makes refused notes again, which slowed all of Vivaldi Sync.
+- **Notes Sync:** if Vivaldi Sync is stuck, Settings offers Repair.
+- **Claude & ChatGPT in the Organizer:** only "Ask" when the name does not fit.
+
+## 1.0.557 — Settings pictures match your setup (beta)
+
+- **Settings:** the pictures show your tab bar on its real side and the Organizer at its real place, and change when you move them.
+
+## 1.0.556 — Settings titles and note text size (beta)
+
+- **Clock & Calendar:** the second hand moves again.
+- **Organizer:** when your last window goes into a page, the Launchpad comes back and the floating Organizer hides.
+- **Settings:** big titles inside the containers, an icon for Minimize Windows Into, and the tab bar widgets look as they do in Widgets.
+- **Notes:** change the text size with Cmd (Ctrl) and + or -, 0 for the default. Also in the right-click menu.
+- **Notes Sync:** clearing away a double note can no longer delete the real one on another computer.
+
+## 1.0.555 — Notes sync with Vivaldi only (beta)
+
+- **Notes Sync:** your notes now sync with Vivaldi's own sync, with no cloud folder. Each note also travels as a bookmark, in "Bento Notes" under Other Bookmarks, so one refused note no longer stays behind. Every computer needs this version.
+- **Notes:** a note Vivaldi keeps refusing is made again by itself.
+- **Clock & Calendar:** the day and the number under the clock are the same size.
+
+## 1.0.554 — Settings in groups (beta)
+
+- **Settings:** sorted into Desktop, Windows, Desktops, Organizer, Notes, Tab Bar, Claude & ChatGPT and Updates. Organizer size and location, and the tab bar's widgets, are there too.
+- **Features:** a small picture shows how each one works.
+- **Claude & ChatGPT:** much less text. One switch for Bubble and one for Glow.
+
+## 1.0.553 — Notes sync, better dragging (beta)
+
+- **Notes sync:** Settings > Notes Sync > Choose Folder. Pick a folder in Google Drive, OneDrive or iCloud, and the same one on your other computers. The newest edit wins, the older text goes to the notes trash.
+- **Pages:** drag an app out and you hold it by its title bar. It no longer stops on the way. Snap, split or pin it in the same move.
+- **Desktop right-click > Organizer:** the Organizer's whole menu: widgets, location, size, pages, minimize. Turn it on or off there. Every item has its icon.
+- **Faster:** Launchpad, Mission Control, pages and desktops do about a third less work.
+
+## 1.0.552 — Sticky is glass (beta)
+
+- **Sticky Organizer:** windows and Bento Settings go under it and show through, blurred.
+
 ## 1.0.551 — Organizer and Pages
 
 - **Organizer:** a glass bar for your pages and widgets, in place of Floors. Put it on any side, floating or sticky. Everything is in its right-click menu.

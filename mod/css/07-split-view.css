@@ -171,10 +171,10 @@
 }
 #browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]),
 #browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]) .webpageview,
-#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-float]:not([data-ft-min]) {
-  visibility: visible !important;
-  opacity: 1 !important;
-}
+#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-float]:not([data-ft-min]) { visibility: visible !important; }
+/* 1.0.553: not on its way to or from a page: an !important opacity kept the window from fading, and its move off the graphics chip */
+#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min], [data-vos-fly]),
+#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]) .webpageview:not([data-vos-fly]) { opacity: 1 !important; }
 /* outside the desktop (New Tab, a maximized page or a split) floating windows
    are hidden. They fade + shrink away and come back the same way: plain CSS
    transitions, so nothing can get stuck half-way. */
@@ -1032,9 +1032,9 @@
 }
 /* the Launchpad is open: nothing under it can be clicked or hovered */
 #browser[data-launchpad] #webpage-stack,
-#browser[data-launchpad] #webpage-stack *,
+#browser[data-launchpad] #webpage-stack :is(webview, .webpageview, [data-ft-float], .ft-titlebar, .ft-lights, .ft-right, .ft-light, .ft-inner, .mosaic-tile, .vos-pin-badge, .vos-pin-ctl, .vos-pip-hdiv, .lp-layer),
 #browser[data-launchpad] .ft-frame,
-#browser[data-launchpad] .ft-frame * { pointer-events: none !important; }
+#browser[data-launchpad] .ft-frame > .ft-resize { pointer-events: none !important; }
 
 
 /* ==========================================================================
@@ -1342,12 +1342,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* Mission Control: the window you hold follows the pointer exactly (no easing that would fling it away first) */
 #browser #webpage-stack [data-ft-float][data-ft-mc-held], #browser .ft-frame[data-ft-mc-held] { transition: none !important; }
-/* the Workspaces button: the desktop indicator (Ubuntu: this desktop a line, the others dots) instead of Vivaldi's stacked layers */
-#browser #tabs-tabbar-container .workspace-popup .button-icon:has(> .vos-desks-ic) > :not(.vos-desks-ic),
-#browser .tabbar-workspace-button .button-icon:has(> .vos-desks-ic) > :not(.vos-desks-ic) { display: none !important; }
-#browser .button-icon > .vos-desks-ic { display: flex !important; align-items: center !important; justify-content: center !important; height: 100% !important; }
-#browser .button-icon > .vos-desks-ic svg { display: block !important; }
-#browser .workspace-popup .ToolbarButton-Button:has(.vos-desks-ic), #browser .tabbar-workspace-button:has(.vos-desks-ic) { width: auto !important; min-width: 30px !important; padding: 0 6px !important; }
+/* 1.0.553 perf: NO RULE MAY END IN "EVERYTHING INSIDE" (*) AND DEPEND ON A SWITCH OF #browser - and no :has() may end in a bare
+   :not(): each made Vivaldi restyle its whole interface (900 elements) at every flip, or whenever anything was added. The mark
+   on the window itself is enough, and what is inside it follows it (inherit) */
 
 /* the desktops pill: the same language as the indicator - this desktop a short line, the others dots */
 #browser .vos-ws-dots-row > i { transition: width 0.15s ease, opacity 0.15s ease !important; border-radius: 3px !important; }
@@ -1370,12 +1367,12 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser.theme-light:not(.color-behind-tabs-on) .vos-bento-chain[data-vos-on] > .ToolbarButton-Button { background: rgba(0, 0, 0, 0.1) !important; }
 /* a full-screen page swiped: it slides as it is, over the black (no wallpaper over it), and stays in sight until the other desktop is there */
 #browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax] { translate: calc(var(--vos-dx, 0) * -1px) 0 !important; z-index: 2 !important; visibility: visible !important; opacity: 1 !important; pointer-events: none !important; will-change: translate; }
-#browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax] * { visibility: visible !important; }
+#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax] * { visibility: inherit !important; }
 /* ... and the next desktop's windows slide in beside it (they are not hidden by the full-screen page) */
 #browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) #webpage-stack [data-ft-float][data-vos-incoming]:not([data-ft-min]),
-#browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) #webpage-stack [data-ft-float][data-vos-incoming]:not([data-ft-min]) *,
-#browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) .ft-frame[data-vos-incoming],
-#browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) .ft-frame[data-vos-incoming] * { visibility: visible !important; }
+#browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) .ft-frame[data-vos-incoming] { visibility: visible !important; }
+#browser#browser#browser #webpage-stack [data-ft-float][data-vos-incoming]:not([data-ft-min]) *,
+#browser#browser#browser .ft-frame[data-vos-incoming] * { visibility: inherit !important; }
 #browser#browser#browser[data-vos-dragdesk]:not([data-ft-desktop]) :is(#webpage-stack [data-ft-float][data-vos-incoming], .ft-frame[data-vos-incoming]) { filter: none !important; transform: none !important; transition: none !important; }
 /* Mission Control over a full-screen page: it gets smaller like a window, on the wallpaper */
 #browser[data-vos-mc-maxpage] #webpage-stack {
@@ -1391,7 +1388,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* 1.0.120 */
 /* swiping: the next desktop's full-screen app comes in as it is */
 #browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax-in] { visibility: visible !important; opacity: 1 !important; z-index: 2 !important; pointer-events: none !important; filter: none !important; transform: none !important; will-change: translate; }
-#browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax-in] * { visibility: visible !important; }
+#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax-in] * { visibility: inherit !important; }
 #browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax="under"] { z-index: auto !important; }
 /* Mission Control: the full-screen page is a window like the others (its corners, no square edge) */
 #browser[data-vos-mission] #webpage-stack .webpageview[data-vos-mc-max] { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35) !important; }
@@ -1441,8 +1438,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser :is(#webpage-stack .tiled[data-vos-swmax], #webpage-stack .tiled[data-vos-swmax-in], #webpage-stack .tiled[data-vos-swo], #webpage-stack .tiled[data-vos-swi]) .webpageview { visibility: visible !important; opacity: 1 !important; }
 /* choosing a desktop from a full-screen split: that desktop's windows slide in before the switch - shown already */
 #browser#browser#browser[data-vos-swipe] #webpage-stack [data-ft-float][data-vos-incoming]:not([data-ft-min]),
-#browser#browser#browser[data-vos-swipe] #webpage-stack [data-ft-float][data-vos-incoming]:not([data-ft-min]) *,
-#browser#browser#browser[data-vos-swipe] .ft-frame[data-vos-incoming], #browser#browser#browser[data-vos-swipe] .ft-frame[data-vos-incoming] * { visibility: visible !important; }
+#browser#browser#browser[data-vos-swipe] .ft-frame[data-vos-incoming] { visibility: visible !important; }
 #browser#browser#browser[data-vos-swipe]:not([data-ft-desktop]) #webpage-stack [data-ft-float][data-vos-incoming] { filter: none !important; transform: none !important; }
 /* 1.0.135: a window dragged in from another Vivaldi window: a full app icon (its tile, like the Launchpad and Mission Control), not a bare site icon */
 #browser .vos-drag-ghost.vos-drag-icon { width: 64px !important; height: 64px !important; border-radius: 15px !important; overflow: hidden !important;
@@ -1471,7 +1467,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* 1.0.153: a pane held (dragged by its strip): no page takes the pointer, so it moves over every pane and window */
 #browser[data-vos-tiledrag] #webpage-stack webview, #browser[data-vos-tiledrag] #webpage-stack .webpageview { pointer-events: none !important; }
-#browser[data-vos-tiledrag], #browser[data-vos-tiledrag] * { cursor: grabbing !important; }
+#browser[data-vos-tiledrag], #browser[data-vos-tiledrag] :is(#webpage-stack, .webpageview, .tiled, .tile, .mosaic-tile, .SlideBar, .ft-titlebar, .ft-light, .vos-wctl, button, .tab) { cursor: grabbing !important; }
 
 /* 1.0.153: the Desktops widget is its own (OS · Desktops): the dots, this desktop a short line - Vivaldi's Workspaces button keeps its own icon */
 #browser .vos-chain-vosmission button > .vos-desks-ic { display: flex !important; align-items: center !important; justify-content: center !important; height: 100% !important; }
@@ -1486,7 +1482,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser:is([data-vos-dragdesk], [data-vos-swipe]) :is(.ft-frame[data-vos-out], .ft-frame[data-ft-swipe-out]) {
   opacity: 1 !important; visibility: visible !important; filter: none !important; transform: none !important; transition: none !important;
 }
-#browser#browser#browser:is([data-vos-dragdesk], [data-vos-swipe]) #webpage-stack :is([data-ft-float][data-vos-out], [data-ft-float][data-ft-swipe-out]) * { visibility: visible !important; }
+#browser#browser#browser #webpage-stack :is([data-ft-float][data-vos-out], [data-ft-float][data-ft-swipe-out]) * { visibility: inherit !important; }
 
 /* 1.0.155: a split shown full screen: each of its panes with the windows' rounded corners (a single page full screen
    meets the edge of the Vivaldi window, which rounds it; a split's panes stand apart, so they round themselves) */
@@ -2825,15 +2821,8 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
   outline: 2px solid var(--colorHighlightBg, #0a84ff) !important; outline-offset: 2px !important;
 }
 
-#browser#browser:not([data-vos-mission]) .ft-frame[data-vos-floor-off],
-#browser#browser:not([data-vos-mission]) .ft-frame[data-vos-floor-off] * { visibility: hidden !important; pointer-events: none !important; }
-
-   
-
-   
-
-   
-
+#browser#browser:not([data-vos-mission]) .ft-frame[data-vos-floor-off] { visibility: hidden !important; pointer-events: none !important; }
+#browser#browser .ft-frame[data-vos-floor-off] * { visibility: inherit !important; pointer-events: none !important; }
 
 /* a full-screen app on its way to or from its floor (js: fullMove) */
 #browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] { visibility: visible !important; pointer-events: none !important; z-index: var(--vos-ffz, 2) !important; transition: none !important; will-change: scale, opacity; }
@@ -2909,11 +2898,10 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* ===== 1.0.545: PAGES AND THE ORGANIZER (in place of Floors) =====
    a page's windows are out of sight; on their way in or out (data-vos-fly) js moves them: translate, scale and opacity only */
 #browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack :is([data-ft-float], .vos-vsplit-shell) { transition: transform .18s cubic-bezier(.2,.8,.2,1); }
-#browser#browser#browser#browser#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-above],
-#browser#browser#browser#browser#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-above] * { visibility: hidden !important; }
+#browser#browser#browser#browser#browser[data-vos-dragdesk] #webpage-stack [data-vos-incoming][data-vos-floor-above] { visibility: hidden !important; }
 /* 1.0.547 perf: not only with the desktop on show - going full screen turned every window in the pages on */
 #browser#browser#browser[id]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above]:not([data-vos-mc-out], [data-vos-fly]) { visibility: hidden !important; pointer-events: none !important; transition: none !important; }
-#browser#browser#browser[id]:not([data-vos-mission]) #webpage-stack [data-vos-floor-above]:not([data-vos-mc-out], [data-vos-fly]) * { visibility: inherit !important; pointer-events: none !important; transition-property: none !important; }   /* (its page goes with it, not before it) */
+#browser#browser#browser#browser #webpage-stack [data-vos-floor-above]:not([data-vos-mc-out], [data-vos-fly]) * { visibility: inherit !important; pointer-events: none !important; transition-property: none !important; }   /* (its page goes with it, not before it) */
 #browser#browser #webpage-stack [data-vos-fly] { transition: none !important; pointer-events: none !important; will-change: translate, scale, opacity; }
 #browser#browser #webpage-stack [data-vos-fly][data-vos-floor-above], #browser#browser #webpage-stack [data-vos-fly][data-vos-floor-above] * { visibility: visible; }
 /* STICKY: its strip beside the desktop, the wallpaper going on behind it */
@@ -2941,7 +2929,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-pos^="r"][data-hide] { translate: calc(100% + 20px) 0; }
 #browser > .vos-org[data-moving] { transition: none; z-index: 90400; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24), 0 26px 70px rgba(0,0,0,.5); }
 #browser > .vos-org[data-moving] * { pointer-events: none; }
-#browser[data-vos-mission] > .vos-org, #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0 !important; pointer-events: none !important; }
+#browser[data-vos-mission] > .vos-org:not([data-mode="sticky"]:not([data-pos="c-t"])), #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0; pointer-events: none !important; }
 #browser > .vos-org[data-full] { z-index: 90300; }
 #browser.fullscreen-webview > .vos-org { display: none; }
 /* pages */
@@ -2986,6 +2974,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-wg[data-k="cal"] { height: calc((var(--bw) - 20px) * 1.03); }
 .vos-org-wg[data-k="clockcal"] { height: calc((var(--bw) - 20px) * .58); }
 .vos-org-wg[data-k^="ai-"] { height: 42px; }
+.vos-org-wg[data-k="ai"]:not(#_) { height: 100px; }   /* 1.0.560: Claude and ChatGPT, one above the other */
+[data-size="wide"] .vos-org-wg[data-k="ai"]:not(#_) { height: 58px; grid-column: 1 / -1; }
+#browser > [data-pos^="c-"] .vos-org-wg[data-k="ai"]:not(#_) { height: var(--th); width: calc(var(--th) * 1.25); }
 .vos-org-wg[data-k="clock-dig"] { height: 104px; }
 .vos-org-wg[data-k="note"], .vos-org-wg[data-k="notes"] { height: 140px; }
 .vos-org-wg[data-hole] { opacity: 0; }
@@ -3009,7 +3000,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clock-dig .lp-ddate, #browser [data-size="row"] .vos-org-wg > .lp-wk-clock-dig .lp-ddate { display: none !important; }
 #browser .vos-org-wg > .lp-wk-clock-dig :is(.lp-dday, .lp-ddate) { margin-top: 3px !important; font-size: 12px !important; }
 #browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg > :is(.lp-wk-clock-num, .lp-wk-clock-pill) { padding: 4px !important; }
-#browser [data-size="thin"] .vos-org-wg .lp-nt { font-size: 11.5px !important; padding: 8px 9px !important; }
+#browser [data-size="thin"] .vos-org-wg .lp-nt { font-size: calc(11.5px * var(--nt-k, 1)) !important; padding: 8px 9px !important; }
 #browser [data-size="thin"] .vos-org-wg .lp-nt-row { font-size: 11.5px !important; padding: 3px 4px 3px 12px !important; }
 #browser [data-size="thin"] .vos-org-wg .lp-nt-row::before { left: 4px !important; }
 /* bottom center: it lies down - widgets, pages in the middle of the screen, widgets */
@@ -3031,8 +3022,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org-edge[data-pos^="r"] { left: auto; right: 0; }
 #browser > .vos-org-edge[data-pos^="c-"] { left: 25%; top: auto; bottom: 0; width: 50%; height: 5px; }
 #browser > .vos-org-edge[data-full] { z-index: 90299; }
+#browser[data-vos-mission] > .vos-org, #browser[data-vos-mission] > .vos-org * { pointer-events: none !important; }   /* 1.0.560: there, but only to look at */
 #browser[data-vos-mission] > .vos-org-edge, #browser[data-launchpad]:not([data-ft-home]) > .vos-org-edge { display: none; }
-@layer vosStill { #browser[data-vos-still] :is(.ft-titlebar, .ft-titlebar *, .ft-lights, .ft-lights *, .ft-right, .ft-right *, .vos-org-pg, .vos-ws-mini) { transition: none !important; } }
+@layer vosStill { #browser[data-vos-still] :is(.ft-titlebar, .ft-lights, .ft-right, .ft-light, .vos-st-app, .ft-title, .vos-org-pg, .vos-ws-mini) { transition: none !important; } }
 /* Mission Control's lanes: the desktop, then its pages */
 @media (prefers-reduced-motion: reduce) { #browser > .vos-org, #browser > .vos-org * { transition-duration: .01s; } }
 /* 1.0.547: full screen: the green button's triangles point back in (as the AI popup's) */
@@ -3051,7 +3043,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-low] .vos-org-wg[data-k="clock-dig"] { width: 104px; }
 #browser > .vos-org[data-low] .vos-org-wg:is([data-k="note"], [data-k="notes"]) { width: 150px; }
 #browser .vos-org[data-low] .lp-ai > :is(.vos-claude-ic, .vos-gpt-ic) { width: 22px !important; height: 22px !important; }
-#browser .vos-org[data-low] .lp-nt { font-size: 12px !important; padding: 6px 10px !important; }
+#browser .vos-org[data-low] .lp-nt { font-size: calc(12px * var(--nt-k, 1)) !important; padding: 6px 10px !important; }
 #browser .vos-org[data-low] .lp-nt-back { --z: 28px; }
 #browser .vos-org[data-low] .lp-nt-list { padding: 5px 4px !important; }
 #browser .vos-org[data-low] .lp-nt-row { padding: 1px 6px 1px 19px !important; font-size: 11.5px !important; line-height: 16px !important; }
@@ -3079,3 +3071,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-org-where > [data-at$="-b"] { grid-row: 3; align-items: flex-end !important; }
 #browser .vos-org-where > button:is(:hover, :focus-visible)::before { opacity: .7; }
 #browser .vos-org-where > button[aria-pressed="true"]::before { background: var(--colorHighlightBg, #0a84ff); opacity: 1; }
+
+/* 1.0.552: STICKY is glass over the windows: the page area lets them go on under the strip (it still keeps its own layers), and
+   Bento's Settings goes under it too */
+#browser[data-vos-strip]:not([data-ft-cover]) #webpage-stack { contain: size layout style !important; overflow: visible !important; }
+#browser[data-vos-strip]:not([data-ft-cover]) .vos-setwin:not([data-back]) { z-index: 1899 !important; }
+#browser > .vos-org[data-mode="sticky"][data-under] { background: rgba(22,28,26,.54); }
