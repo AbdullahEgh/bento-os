@@ -2302,3 +2302,5 @@
 @keyframes lp-art-fill { from { transform: scaleX(0.04); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { #browser .lp-art-stage > i { animation: none !important; } }
 #browser .lp-settings .lp-ios-body[data-new] .lp-switch, #browser .lp-settings .lp-ios-body[data-new] .lp-switch::after { transition: none !important; }
+#browser .lp-settings .lp-set-chips button:disabled { opacity: 0.4 !important; pointer-events: none !important; }   /* 1.0.562 */
+#browser .lp-layer[data-lp-leave], #browser .lp-layer[data-lp-leave] * { pointer-events: none !important; }   /* 1.0.562: on its way out */

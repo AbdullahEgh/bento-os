@@ -1102,18 +1102,31 @@
      does it alone, no frame of the page is drawn for it. Nothing stays on them after */
   const SPRING = (() => { const z = .74, w = 9.2, d = w * Math.sqrt(1 - z * z), n = 28; return "linear(" + Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return i === n ? "1" : (1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4); }).join(", ") + ")"; })();
   const ENTER = 680, SPREAD = 150;
-  function enterFx(layer, grid) {
-    if (!layer?.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  function fxParts(layer, grid) {                     // what is seen of them, each from the middle: how far (0-1), and the way there
+    if (!layer?.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
     const a = layer.getBoundingClientRect(), all = [...grid.children].filter(e => e.matches(".lp-app, .lp-widget") && !e.hasAttribute("data-drag-src")).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.bottom > a.top && r.top < a.bottom);
-    if (!all.length || all.length > 160) return false;
+    if (!all.length || all.length > 160) return null;
     const x0 = Math.min(...all.map(q => q[1].left)), x1 = Math.max(...all.map(q => q[1].right)), y0 = Math.max(a.top, Math.min(...all.map(q => q[1].top))), y1 = Math.min(a.bottom, Math.max(...all.map(q => q[1].bottom)));
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, far = Math.max(1, Math.hypot(x1 - x0, y1 - y0) / 2);
-    for (const [e, r] of all) {
-      const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy, o = Math.min(1, Math.hypot(dx, dy) / far) * SPREAD / ENTER, from = { scale: e.matches(".lp-widget") ? "0.86" : "0.7", translate: `${(-dx * .14).toFixed(1)}px ${(-dy * .14).toFixed(1)}px` };
+    return all.map(([e, r]) => { const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy; return { e, q: Math.min(1, Math.hypot(dx, dy) / far), in: { scale: e.matches(".lp-widget") ? "0.86" : "0.7", translate: `${(-dx * .14).toFixed(1)}px ${(-dy * .14).toFixed(1)}px` } }; });
+  }
+  function enterFx(layer, grid) {
+    const all = fxParts(layer, grid); if (!all) return false;
+    for (const { e, q, in: from } of all) {
+      const o = q * SPREAD / ENTER;
       e.animate([{ ...from, opacity: 0, offset: 0 }, { ...from, opacity: 0, offset: o, easing: SPRING }, { opacity: 1, offset: o + .3 }, { scale: "1", translate: "0px 0px", offset: 1 - SPREAD / ENTER + o }, { scale: "1", translate: "0px 0px", opacity: 1, offset: 1 }], { duration: ENTER, id: "lp-enter" });
     }
     return true;
   }
+  /* 1.0.562: THE WAY OUT: the entrance backwards, shorter - the outer ones first, drawn in to the middle. (No first keyframe:
+     from where each one is, also in the middle of its entrance.) It stays at its end until whoever asked hides them and lets go */
+  const LEAVE = 240, LSPREAD = 70;
+  function leaveFx(layer, grid) {
+    const all = fxParts(layer, grid); if (!all) return null;
+    return all.map(({ e, q, in: to }) => { const o = (1 - q) * LSPREAD / LEAVE, z = 1 - LSPREAD / LEAVE + o;
+      return e.animate([{ offset: o, opacity: 1, scale: "1", translate: "0px 0px", easing: "cubic-bezier(0.4, 0, 0.9, 0.6)" }, { offset: z, ...to, opacity: 0 }, { offset: 1, ...to, opacity: 0 }], { duration: LEAVE, id: "lp-leave", fill: "forwards" }); });
+  }
+  const fxOff = grid => { for (const e of grid.children) for (const x of e.getAnimations()) if (x.id === "lp-enter" || x.id === "lp-leave") x.cancel(); };
   let deskGone = 0, swipeEnd = 0;
   function deskIn() {                                // the desktop's icons, when they are shown again (not slid in by a swipe, not back from a blink)
     const b = document.getElementById("browser"), now = performance.now();
@@ -1143,9 +1156,10 @@
     if (wasDesk || instant) { if (keep && !layer.scrollTop) stash(was); else cardsOut(layer); layer.remove(); if (!wasDesk) { document.getElementById("browser")?.removeAttribute("data-launchpad"); setTimeout(syncDesk); } return; }   // 1.0.405: closed at once (Home, Settings, Wallpaper): the windows under it take clicks again and are not left frozen
     setTimeout(syncDesk, 180);                       // the desktop Launchpad comes back after the overlay (1.0.401 perf: 240 -> 180, after the 160 fade)
     document.getElementById("browser")?.removeAttribute("data-launchpad");
-    const ga = grid.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.06)", opacity: 0 }],
+    const out = leaveFx(layer, grid);                // 1.0.562: its icons go out one by one, the veil with them
+    const ga = out ? { cancel: () => out.forEach(a => a.cancel()) } : grid.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.06)", opacity: 0 }],
                  { duration: 150, easing: "ease-in", fill: "forwards" });
-    const la = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in", fill: "forwards" }), cid = layer.__cid = (layer.__cid || 0) + 1;
+    const la = layer.animate(out ? [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: out ? LEAVE : 160, easing: "ease-in", fill: "forwards" }), cid = layer.__cid = (layer.__cid || 0) + 1;
     la.finished.catch(() => {}).then(() => {
       if (keep && gen === asideGen && layer.isConnected && !layer.scrollTop) { layer.remove(); ga.cancel(); la.cancel(); stash(was); }   // 1.0.403 perf: put aside, as it is (nothing changed while it faded)
       else cardsOut(layer);                          // (1.0.403: its clocks no longer watched)
@@ -1439,7 +1453,8 @@
     [/^size$/i, MI('<path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>')],
     [/^floating$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><rect x="6" y="8" width="4" height="8" rx="1.500"/>')],
     [/^hide on launchpad$/i, MI('<path d="M4 5v14M20 12H9M13 8l-4 4 4 4"/>')],
-    [/^sticky$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M9 5v14"/>')],
+    [/^auto-hide$/i, MI('<path d="M4 5v14M20 12H9M13 8l-4 4 4 4"/>')],
+    [/^bar$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M9 5v14"/>')],
     [/^pages( across desktops)?$/i, MI('<rect x="5.500" y="3.500" width="13" height="7" rx="2"/><rect x="5.500" y="13.500" width="13" height="7" rx="2"/>')],
     [/^minimize into$/i, MI('<path d="M12 4v9M8.500 9.500L12 13l3.500-3.500M5 18.500h14"/>')],
     [/^swap with desktop$/i, MI('<path d="M7 7h12l-3-3M17 17H5l3 3"/>')],
@@ -3081,7 +3096,7 @@
     const want = !!b && !!stack && (b.hasAttribute("data-ft-home") ||
                  (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins")));   // windows open, or an empty desktop: only the wallpaper
     if (want && !lp && parked?.layer.parentElement === stack) {   // back at once: nothing to build, no icon to load
-      lp = parked; parked = null;
+      lp = parked; parked = null; deskBack(lp);
       secSync(lp.layer); lp.layer.removeAttribute("data-lp-park");  // 1.0.403 perf: its second hands go again, from the right second
       lp.layer.style.removeProperty("visibility");
       if (lp.stale) { lp.stale = false; render(); }
@@ -3092,13 +3107,19 @@
     else if (!want && lp?.desktop && !drag && !b.hasAttribute("data-vos-swipe")) parkDesk();   // windows open: put aside, as it is (after a swipe has slid it out)
     else if (want && lp?.desktop && lp.layer.parentElement !== stack) { close(true, true); open({ desktop: true }); }   // the page area was rebuilt
   }
+  function deskBack(p) {                             // shown again: in the middle of going out, they turn back
+    const L = p.layer, v = L.__leave; if (!v) return; clearTimeout(L.__leaveT); L.__leave = null; L.removeAttribute("data-lp-leave");
+    for (const a of v.go) { a.onfinish = () => a.cancel(); a.reverse(); }
+  }
   function parkDesk() {                              // the desktop Launchpad put aside, hidden, as it is
     close();                                                       // (its plain state: no menu, folder or search)
     const p = lp; lp = null;
-    p.layer.style.setProperty("visibility", "hidden", "important");
-    p.layer.setAttribute("data-lp-park", "");       // 1.0.403 perf: hidden, its second hands stop (09-launchpad.css) - no frames drawn for nothing under the windows
+    const b = document.getElementById("browser"), L = p.layer, off = () => { clearTimeout(L.__leaveT); L.__leave = null; L.removeAttribute("data-lp-leave"); L.style.setProperty("visibility", "hidden", "important"); fxOff(p.grid); };
+    // 1.0.562: windows over the desktop: the icons go out under them (a full-screen app covers it, a swipe slid it out: hidden at once)
+    const go = b?.hasAttribute("data-ft-desktop") && !document.hidden && performance.now() - swipeEnd > 600 ? leaveFx(L, p.grid) : null;
+    if (go) { L.__leave = { go, off }; L.setAttribute("data-lp-leave", ""); L.__leaveT = setTimeout(off, LEAVE + 10); } else off();
+    L.setAttribute("data-lp-park", "");       // 1.0.403 perf: hidden, its second hands stop (09-launchpad.css) - no frames drawn for nothing under the windows
     ringsOff(p.layer);                               // (and a running timer's ring: drawn again on the first tick when it comes back)
-    for (const e of p.grid.children) for (const x of e.getAnimations()) if (x.id === "lp-enter") x.cancel();
     parked = p; deskGone = performance.now(); ensureTick();
   }
   /* 1.0.403 perf: the + (or the toggle) over the empty desktop puts its Launchpad aside instead of throwing it away - it
@@ -3107,7 +3128,7 @@
   (function watchDesk() {
     const b = document.getElementById("browser");
     if (!b) return setTimeout(watchDesk, 50);
-    new MutationObserver(() => { const on = b.hasAttribute("data-vos-swipe"); if (watchDesk.sw && !on) swipeEnd = performance.now(); watchDesk.sw = on; }).observe(b, { attributes: true, attributeFilter: ["data-vos-swipe"] });   // (first: syncDesk reads it)
+    new MutationObserver(() => { const on = b.hasAttribute("data-vos-swipe"); if (watchDesk.sw && !on) swipeEnd = performance.now(); watchDesk.sw = on; if (on) parked?.layer.__leave?.off(); }).observe(b, { attributes: true, attributeFilter: ["data-vos-swipe"] });   // (first: syncDesk reads it)
     new MutationObserver(syncDesk).observe(b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins", "data-vos-swipe", "data-vos-empty"] });
     (window.vosBeat || (f => setInterval(() => { if (!document.hidden) f(); }, 2500)))(syncDesk);
     syncDesk();
@@ -3746,10 +3767,12 @@
     if (window.vosPins) group(0, "Pin Apps", "A pinned app stays small at the side. Hold a window's yellow button to pin it.",   // 1.0.560
       [["desk", 60, 12, 200, 96], ["win", 112, 26, 96, 60], ["win2", 66, 78, 38, 24, 58, -26, 1.7, 100], ["win2", 216, 78, 38, 24, -58, -26, 1.7, 220]], () => {
       const P = window.vosPins, c = card(0), more = el("div", "lp-set-more"); more.hidden = !P.get("on");
-      row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; });
+      const how = el("div", "lp-set-more"), pinOff = () => { for (const b of how.querySelectorAll("button")) if (b.__v === "pin") b.disabled = !P.get("on"); }; how.hidden = !P.get("shake");
+      row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; pinOff(); });
       row(more, "Drag to Corner", () => P.get("drag"), v => P.set("drag", v), "Drag a window to a corner to pin it");
-      row(more, "Shake to Clean", () => P.get("shake"), v => P.set("shake", v), "Shake a window to pin the others. Shake again to bring them back");
       c.append(more);
+      row(c, "Shake to Clear", () => P.get("shake"), v => { P.set("shake", v); how.hidden = !v; }, "Shake a window to clear the others. Shake again to bring them back");   // 1.0.562
+      choice(how, "lp-set-chips", [["pin", "Pin"], ["min", "Minimize"]], P.get("how"), v => P.set("how", v)); pinOff(); c.append(how);
     });
     group(0, "Desktops", "A set of apps for each thing you do. Hold a window at the top to move it to another.",
       [["desk", 26, 26, 82, 56, 30, 0, .9], ["desk2", 119, 18, 82, 56, 0, 0, .96], ["desk", 212, 26, 82, 56, -30, 0, .9], ["win", 36, 38, 34, 26, 30, 0, .9], ["win", 130, 29, 38, 30, 0, 0, .96], ["win2", 160, 39, 32, 26, 0, 8, .9, 110], ["win", 236, 38, 40, 32, -30, 0, .9], ["pill", 142, 92, 18, 6], ["dot", 164, 92, 6, 6], ["dot", 174, 92, 6, 6]], () => {
@@ -3761,7 +3784,9 @@
       orgArt, () => {
       const F = window.vosFloors, c = card(1), more = el("div", "lp-set-more"); more.hidden = !F.enabled;
       row(c, "Organizer", () => F.enabled, v => { F.enable(v); more.hidden = !v; });
-      row(more, "Sticky", () => F.sticky, v => { F.setSticky(v); where(); }, "Always there, with its own space");
+      choice(more, "lp-set-chips", [["float", "Floating"], ["sticky", "Bar"]], F.org.mode, v => { F.setOrg({ mode: v }); where(); });   // 1.0.562
+      more.append(el("p", "lp-set-note", "A Bar has its own space. In a full-screen app, Floating becomes a Bar."));
+      row(more, "Auto-Hide", () => F.auto, v => F.setOrg({ auto: v }), "Hidden while an app is over it, back when you point at its edge");
       row(more, "Shared Pages", () => F.shared, v => F.setShared(v), "The same pages on every desktop");
       more.append(el("p", "lp-set-sub lp-set-sub2", "Size"));
       const W = [[104, "Small"], [188, "Medium"], [300, "Large"]]; choice(more, "lp-set-chips", W, W.reduce((a, b) => Math.abs(b[0] - F.org.w) < Math.abs(a[0] - F.org.w) ? b : a)[0], v => F.setOrg({ w: v }));
@@ -4228,7 +4253,7 @@
      and saves ONE file, "Claude for Vivaldi.zip", in Downloads. You unzip it and add the folder (Load Unpacked) - as allowed or not
      by your company's Vivaldi rules. Nothing of Anthropic's is in Bento OS: it is made on your PC, as the installers do. */
   const CLAUDE_ID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", CLAUDE_ZIP = "Claude for Vivaldi.zip";
-  const CLAUDE_SHIM = "1.0.518";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
+  const CLAUDE_SHIM = "1.0.563";   // 1.0.479: the Bento fix (mod/claude/vos-tabgroups.js) a current Claude for Vivaldi has (it says so when asked)
   // 1.0.501: Claude for Vivaldi tells Bento OS when Claude reads or uses a tab that is not in front (vos-tabgroups.js): a small
   // "Claude is reading: …" shows at the top of the window you are in, for 3.5 s. (window.vosClaudeReading.last: for QA)
   // 1.0.504: the AI popups' glow, as Settings > Claude / ChatGPT > Glow says (on unless turned off), in every window at once
@@ -4388,7 +4413,9 @@
     // 1.0.493: Claude lets a chat use only its group's tabs, and only the chat that MADE the group (another chat - another desktop -
     // gets its own tab alone). With "all tabs" on (the fix's ALL), its tab list is every open tab, new ones too, for every chat
     for (const n of [...files.keys()].filter(n => /\.js$/i.test(n))) {
-      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(") && !t.includes("isInClaudesGroup(") && !t.includes("get_sidepanel_host_info")) continue;
+      let t = txt(n); if (!t.includes("async getValidTabIds(") && !t.includes("async isTabInSameGroup(") && !t.includes("TabContext(") && !t.includes("isInClaudesGroup(") && !t.includes("get_sidepanel_host_info") && !t.includes('.title??"",')) continue;
+      // 1.0.562: a chat that opens is told of one tab; its title now says how many are open, and where (vos-tabgroups.js __vosHow)
+      t = t.replace(/return\{tabId:([\w$]+),title:([\w$]+\(([\w$]+)\.title\?\?"",\3\.url\?\?""\)),url:/, (m, a, b) => "return{tabId:" + a + ",title:(globalThis.__vosHow||String)(" + b + "," + a + "),url:");
       t = t.replace(/async getValidTabIds\((\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)try{return(await chrome.tabs.query({})).filter(x=>x.id!=null&&x.id>=0).map(x=>x.id)}catch(_){}")
            .replace(/async isTabInSameGroup\((\w+),(\w+)\)\{(?!if\(globalThis)/, m => m + "if(globalThis.__vosAll)return!0;")
            // 1.0.497: Work mode's tab group (session / MCP) = every open tab too (vos-tabgroups.js __vosAllCtx)

@@ -2929,7 +2929,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-pos^="r"][data-hide] { translate: calc(100% + 20px) 0; }
 #browser > .vos-org[data-moving] { transition: none; z-index: 90400; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24), 0 26px 70px rgba(0,0,0,.5); }
 #browser > .vos-org[data-moving] * { pointer-events: none; }
-#browser[data-vos-mission] > .vos-org:not([data-mode="sticky"]:not([data-pos="c-t"])), #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0; pointer-events: none !important; }
+#browser[data-vos-mission] > .vos-org:not([data-room]:not([data-pos="c-t"])), #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0; pointer-events: none !important; }
 #browser > .vos-org[data-full] { z-index: 90300; }
 #browser.fullscreen-webview > .vos-org { display: none; }
 /* pages */
@@ -3076,4 +3076,29 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
    Bento's Settings goes under it too */
 #browser[data-vos-strip]:not([data-ft-cover]) #webpage-stack { contain: size layout style !important; overflow: visible !important; }
 #browser[data-vos-strip]:not([data-ft-cover]) .vos-setwin:not([data-back]) { z-index: 1899 !important; }
-#browser > .vos-org[data-mode="sticky"][data-under] { background: rgba(22,28,26,.54); }
+#browser > .vos-org[data-under] { background: rgba(22,28,26,.54); }
+
+/* 1.0.562: the window in your hand is over the Organizer and the desktops panel: the page area lets its windows out (and stays where it is) */
+#browser#browser[data-vos-lift] #webpage-stack { contain: size style !important; position: relative !important; }
+#browser#browser#browser #webpage-stack [data-vos-lifted]:not([data-ft-float]) { z-index: 2147483300 !important; }
+#browser#browser #webpage-stack [data-vos-lifted], #browser#browser #webpage-stack [data-vos-lifted] * { pointer-events: none !important; }
+#browser[data-vos-lift] .vos-wctl { visibility: hidden !important; }
+/* 1.0.562: a full-screen app beside the Organizer (Floating is a Bar there): the app alone makes the room */
+#browser[data-vos-fullbar] #webview-container { background-color: var(--browserBackgroundColor) !important; background-image: var(--browserBackgroundImage) !important; background-position: var(--browserBackgroundPosition) !important; background-repeat: var(--browserBackgroundRepeat) !important; background-size: var(--browserBackgroundSize) !important; background-attachment: fixed !important; }
+#browser#browser[data-vos-fullbar="l"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { left: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="r"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { right: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="t"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { top: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="b"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { bottom: var(--vos-fullbar) !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="l"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { left: var(--vos-fullbar) !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="r"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { right: var(--vos-fullbar) !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="t"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { top: var(--vos-fullbar) !important; }
+/* 1.0.562: Floating as a Bar: what is in it stays where Floating has it, the glass alone reaches the edges */
+#browser > .vos-org[data-as] { width: calc(var(--bw) + 20px); border: 0 !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24); padding: 10px; justify-content: center; }
+#browser > .vos-org[data-as][data-pos$="-t"] { justify-content: flex-start; }
+#browser > .vos-org[data-as]:is([data-pos="l-b"], [data-pos="r-b"]) { justify-content: flex-end; padding: 2px 10px 18px; }
+#browser > .vos-org[data-mode="sticky"][data-as][data-pos^="c-"] { width: auto; height: calc(var(--bh) + 24px); padding: 12px; }
+#browser > .vos-org-glass { position: fixed; z-index: 1899; pointer-events: none; background: rgba(0,0,0,.05); backdrop-filter: blur(46px) saturate(1.45); }
+#browser.theme-dark > .vos-org-glass { background: rgba(0,0,0,.2); }
+/* while it is out, the edge is the whole desktop under it: the pointer beside it is seen */
+#browser > .vos-org-edge[data-wide] { left: 0; right: 0; top: var(--at, 0); bottom: 0; width: auto; height: auto; }
+#browser > .vos-org-edge[data-pass] { pointer-events: none; }

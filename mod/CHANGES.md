@@ -4,6 +4,26 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.563 — Claude sees every tab, Organizer, and Tab Bar
+
+- **Organizer:** Floating always stays above the windows.
+- **Auto-Hide:** the Organizer is shown, and hides only while an app is over it. Point at its edge to bring it back.
+- **Organizer size:** the app beside it resizes along with it, with no delay.
+- **Pages:** drag a full-screen app out of a page, or into another one. It moves the app, not the Pages widget.
+- **Tab Bar:** minimized apps have a line too, also when they are in a page.
+- **Tab Bar:** click a minimized app to swap the desktop's apps for it. Click again to swap back.
+- **Bento:** over a full-screen app, its windows sit beside the Organizer, not under it.
+- **Claude for Vivaldi:** a new chat knows how many tabs are open, and on which sites, from its first message.
+
+## 1.0.562 — Shake to Clear, and the Organizer as a Bar (beta)
+
+- **Shake to Clear:** shake a window to pin or minimize the others. Shake again to bring them back. Choose which, or turn it off, in Settings > Pin Apps.
+- **Organizer:** Sticky is now called Bar. Auto-Hide works with both Floating and Bar.
+- **Organizer:** in a full-screen app, Floating becomes a Bar. Everything in it stays in place. Leave full screen and it floats again.
+- **Dragging:** a window you drag stays on top of the desktops and the Organizer, and gets small over a page or a desktop. Move off and it is full size again.
+- **Icons and widgets:** they now animate out too, when a window opens or the Launchpad closes.
+- **Claude for Vivaldi:** a new chat is told how many tabs are open, so Claude knows to look at all of them.
+
 ## 1.0.561 — Claude & ChatGPT widget, Pin Apps settings, and a new entrance
 
 - **Claude & ChatGPT:** one widget with both. Each opens its own chat. Add it from Widgets in the Launchpad, or in the Organizer: Add Widget > AI.

@@ -282,7 +282,24 @@
   T.onRemoved?.addListener(id => stillOnce.delete(id));
   // 1.0.504: a message from inside Claude's own chat page pinned as an app (Bento OS opens it in a tab, ?vosApp=1): its side panel
   globalThis.__vosAppTab = snd => { const u = snd?.tab?.url || ""; try { return u.startsWith(C.runtime.getURL("sidepanel.html")) && new URL(u).searchParams.get("vosApp") === "1"; } catch (e) { return false; } };
-  const SHIM_V = "1.0.518";
+  const SHIM_V = "1.0.563";
+  /* 1.0.563: A CHAT THAT OPENS KNOWS ALL THE TABS - claude.ai writes a list of open tabs for Claude with only the tab in front in it
+     (title and address, the title cut at 512 letters), so Claude took it for all there is until asked to look again. The title now says
+     how many are open and on which sites: "Inbox [tab 1 of 23 open tabs. The others, all open to you (tabs_context_mcp lists them):
+     github.com x3, youtube.com, ...]" (the builders: __vosHow) */
+  if (typeof window !== "undefined" && typeof location !== "undefined" && location.protocol === "chrome-extension:") {
+    let all = [], t = 0; const read = () => orig.query({}).then(l => { all = l.filter(usable); }, () => {});
+    const later = () => { clearTimeout(t); t = setTimeout(read, 150); };
+    const siteOf = x => { try { const u = new URL(x.url || x.pendingUrl || ""); return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, "").slice(0, 60) : ""; } catch (e) { return ""; } };
+    read(); raw.onCreated?.addListener?.(later); T.onRemoved?.addListener?.(later); raw.onUpdated?.addListener?.((id, ch) => { if (ch && "url" in ch) later(); });
+    globalThis.__vosHow = (s, me) => {
+      const n = all.length; if (!ALL || n < 2) return s;
+      const by = new Map(); for (const x of all) if (x.id !== me) { const h = siteOf(x); if (h) by.set(h, (by.get(h) || 0) + 1); }
+      const t0 = String(s); let out = `${t0.length > 180 ? t0.slice(0, 179) + "\u2026" : t0} [tab 1 of ${n} open tabs. The others, all open to you (tabs_context_mcp lists them): `, k = 0;
+      for (const [h, c] of [...by].sort((a, b) => b[1] - a[1])) { const p = (k ? ", " : "") + h + (c > 1 ? " x" + c : ""); if (out.length + p.length > 490) { out += ", \u2026"; break; } out += p; k++; }
+      return k ? out + "]" : `${t0.slice(0, 400)} [tab 1 of ${n} open tabs]`;
+    };
+  }
   // (in Claude's pages too: Claude's own page answers outside messages with "Untrusted origin", and the first answer wins)
   if (typeof window !== "undefined") C.runtime?.onMessageExternal?.addListener((msg, sender, reply) => { if (sender?.id === VIV && msg?.__vosPing) try { reply({ v: SHIM_V }); } catch (e) {} });
   if (typeof window === "undefined") {                                // (in the service worker only: one place does it)
