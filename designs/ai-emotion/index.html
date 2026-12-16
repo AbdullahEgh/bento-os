@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember — AI Emotion</title>
+<style>
+  :root{
+    --bg:#F4F0E8; --ink:#1F1A15; --muted:#7A6F64;
+    --skin:#FFA64D; --clay:#CC6B49; --clay-deep:#B4583A; --cream:#F6EFE4;
+    --card:#FBF8F3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font:100%/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background:var(--bg); color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+  main{width:min(560px,100vw);padding:32px 20px;display:flex;flex-direction:column;align-items:center}
+  .eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0}
+  h1{font-size:2rem;line-height:1.1;letter-spacing:-.02em;margin:.25rem 0 1.25rem;font-weight:700}
+
+  .stage{
+    width:100%; aspect-ratio:400/430; border-radius:32px;
+    background:radial-gradient(120% 90% at 50% 30%, #FFFDF9 0%, var(--card) 55%, #EFE8DC 100%);
+    box-shadow:0 1px 0 rgba(255,255,255,.8) inset, 0 20px 50px -30px rgba(80,50,20,.35);
+    overflow:hidden; position:relative;
+  }
+  svg{width:100%;height:100%;display:block}
+  #handL,#handR{filter:drop-shadow(0 2.5px 0 rgba(170,80,20,.28))}
+
+  .readout{margin-top:22px;text-align:center;min-height:4.5rem}
+  .readout h2{font-size:1.5rem;letter-spacing:-.015em;line-height:1.15;margin:0;font-weight:700}
+  .readout p{margin:.3rem 0 0;color:var(--muted);font-size:1rem}
+  .swap{transition:opacity 150ms ease-out, translate 150ms ease-out}
+  .swap.out{opacity:0;translate:0 4px}
+
+  .controls{
+    margin-top:18px; display:flex; flex-wrap:wrap; justify-content:center; gap:6px;
+    padding:6px; border-radius:999px; background:rgba(255,255,255,.6);
+    backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%);
+    box-shadow:0 0 0 1px rgba(60,40,20,.06);
+  }
+  .controls button{
+    font:inherit; font-size:.875rem; font-weight:600; letter-spacing:.005em;
+    border:0; border-radius:999px; padding:8px 14px; cursor:pointer;
+    background:transparent; color:var(--ink);
+    transition:background-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out;
+  }
+  .controls button:hover{background:rgba(31,26,21,.06)}
+  .controls button:not(:disabled):active{scale:.96}
+  .controls button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .controls button:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+  .controls .auto{color:var(--clay)}
+  .hint{margin-top:12px;font-size:.75rem;color:var(--muted)}
+  @media (prefers-reduced-motion: reduce){ .swap{transition:opacity 150ms ease-out} .swap.out{translate:none} }
+  @media (prefers-reduced-transparency: reduce){ .controls{background:#fff;backdrop-filter:none} }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AI Emotion System</p>
+  <h1>Meet Ember</h1>
+
+  <div class="stage" id="stage">
+    <svg viewBox="0 0 400 430" role="img" aria-labelledby="emoLabel">
+      <!-- floor shadow -->
+      <ellipse id="shadow" cx="200" cy="412" rx="92" ry="10" fill="#3A2A1A" opacity=".10"/>
+
+      <!-- body: the sweater -->
+      <g id="body">
+        <path d="M128 392 C126 330 148 278 200 278 C252 278 274 330 272 392 Q272 404 260 404 L140 404 Q128 404 128 392 Z" fill="var(--clay)"/>
+        <path d="M128.6 384 L271.4 384 L272 392 Q272 404 260 404 L140 404 Q128 404 128 392 Z" fill="var(--clay-deep)"/>
+        <ellipse cx="200" cy="276" rx="40" ry="13" fill="var(--cream)"/>
+        <!-- chest spark -->
+        <g id="spark" transform="translate(200 334)" stroke="var(--cream)" stroke-linecap="round" stroke-width="6">
+          <line x1="0" y1="-17" x2="0" y2="17"/>
+          <line x1="-17" y1="0" x2="17" y2="0"/>
+          <line x1="-11" y1="-11" x2="11" y2="11"/>
+          <line x1="11" y1="-11" x2="-11" y2="11"/>
+        </g>
+      </g>
+
+      <!-- head -->
+      <g id="head">
+        <circle cx="200" cy="172" r="96" fill="var(--skin)"/>
+        <g id="face">
+          <ellipse id="cheekL" cx="138" cy="200" rx="15" ry="9" fill="#FF6F5E"/>
+          <ellipse id="cheekR" cx="262" cy="200" rx="15" ry="9" fill="#FF6F5E"/>
+          <g fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round">
+            <path id="browL"/><path id="browR"/>
+          </g>
+          <g fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+            <path id="eyeL"/><path id="eyeR"/>
+            <path id="mouth"/>
+          </g>
+          <circle id="glintL" r="2.6" fill="#fff"/><circle id="glintR" r="2.6" fill="#fff"/>
+        </g>
+      </g>
+
+      <!-- floating hands -->
+      <g id="handL"></g>
+      <g id="handR"></g>
+    </svg>
+  </div>
+
+  <div class="readout" aria-live="polite">
+    <h2 id="emoLabel" class="swap">Calm</h2>
+    <p id="emoLine" class="swap">Here whenever you need me.</p>
+  </div>
+
+  <div class="controls" id="controls"></div>
+  <div class="hint">Keys 1–7 · move the pointer and Ember looks at you</div>
+</main>
+
+<script>
+(() => {
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Spring: response (s) + damping ratio, interruptible, keeps velocity ---------- */
+class Spring {
+  constructor(x, response = .4, zeta = 1){ this.x = x; this.t = x; this.v = 0; this.w = 2*Math.PI/response; this.z = zeta; }
+  step(dt){ const a = -this.w*this.w*(this.x - this.t) - 2*this.z*this.w*this.v; this.v += a*dt; this.x += this.v*dt; }
+}
+
+/* spring families: face is crisp (no overshoot), body has a little life, hands float and follow through */
+const FAMILY = {
+  face:  [.28, 1],
+  body:  [.5, .75],
+  wobble:[.42, .42],
+  hand:  [.55, .68],
+  finger:[.3, .8],
+  gaze:  [.35, 1],
+};
+
+const BASE = {
+  // face
+  eyeW:[9,'face'], eyeUp:[16,'face'], eyeDown:[16,'face'], eyeY:[0,'face'],
+  mouthW:[17,'face'], mouthU:[7,'face'], mouthL:[7,'face'], mouthX:[0,'face'], mouthY:[0,'face'],
+  faceX:[0,'face'], faceY:[0,'face'],
+  browY:[0,'face'], browA:[0,'face'], browLY:[0,'face'], browRY:[0,'face'], browO:[0,'face'],
+  cheek:[.35,'face'],
+  // body
+  tilt:[0,'body'], headY:[0,'body'], bodyY:[0,'body'], bodyS:[1,'body'],
+  headSY:[1,'wobble'], bodySY:[1,'wobble'],
+  // hands  (x, y, rotation, scale) — viewer's left = L
+  lx:[112,'hand'], ly:[330,'hand'], lr:[-12,'hand'], ls:[1,'hand'],
+  rx:[288,'hand'], ry:[330,'hand'], rr:[12,'hand'], rs:[1,'hand'],
+  // fingers: thumb, index, middle, ring, pinky (length poking out of the round palm)
+  lt:[6,'finger'], l1:[7,'finger'], l2:[8,'finger'], l3:[8,'finger'], l4:[6,'finger'],
+  rt:[6,'finger'], r1:[7,'finger'], r2:[8,'finger'], r3:[8,'finger'], r4:[6,'finger'],
+  gx:[0,'gaze'], gy:[0,'gaze'],
+};
+
+const POSE = {
+  relaxed:[6,7,8,8,6], open:[14,18,21,20,15], fist:[3,0,0,0,0],
+  point:[4,22,0,0,0], thumb:[20,0,0,0,0], cup:[11,13,14,14,11], peace:[3,20,20,0,0],
+};
+const hand = (side, pose) => Object.fromEntries(POSE[pose].map((v,i) => [side + (i ? i : 't'), v]));
+
+const EMOTIONS = [
+  { key:'calm', label:'Calm', line:'Here whenever you need me.',
+    set:{ ...hand('l','relaxed'), ...hand('r','relaxed') } },
+
+  { key:'happy', label:'Happy', line:'That worked. Nice one!',
+    set:{ eyeW:12, eyeUp:11, eyeDown:-4, mouthW:26, mouthU:3, mouthL:26, mouthY:-2, cheek:.85, tilt:4, bodyY:-6,
+          lx:98, ly:300, lr:-28, rx:302, ry:300, rr:28, ...hand('l','open'), ...hand('r','open') }, kick:2.4 },
+
+  { key:'thinking', label:'Thinking', line:'Hmm, let me work through this…',
+    set:{ eyeW:8, eyeUp:13, eyeDown:13, faceX:10, faceY:-7, mouthW:10, mouthU:-1, mouthL:-1, mouthX:12, mouthY:2,
+          browO:1, browLY:2, browRY:-9, cheek:.2, tilt:-6,
+          lx:118, ly:352, lr:-6, ...hand('l','fist'),
+          rx:250, ry:290, rr:-4, rs:.92, ...hand('r','point') }, kick:1.2 },
+
+  { key:'surprised', label:'Surprised', line:'Oh! I didn’t see that coming.',
+    set:{ eyeW:12, eyeUp:20, eyeDown:20, eyeY:-2, mouthW:9, mouthU:-12, mouthL:12, mouthY:4, browO:1, browY:-12,
+          cheek:.25, headY:-4, bodyS:1.03,
+          lx:84, ly:236, lr:-32, rx:316, ry:236, rr:32, ...hand('l','open'), ...hand('r','open') }, kick:5 },
+
+  { key:'sad', label:'Sad', line:'I’m sorry. That one’s on me.',
+    set:{ eyeW:10, eyeUp:2, eyeDown:11, eyeY:3, faceY:7, mouthW:15, mouthU:-8, mouthL:-8, mouthY:6, browO:1, browA:7, browY:4,
+          cheek:.12, tilt:5, headY:6, bodyY:4, bodyS:.98,
+          lx:176, ly:372, lr:8, rx:224, ry:372, rr:-8, ...hand('l','fist'), ...hand('r','fist') }, kick:-1 },
+
+  { key:'excited', label:'Excited', line:'Yes! Let’s build it together!',
+    set:{ eyeW:12, eyeUp:12, eyeDown:-6, mouthW:30, mouthU:2, mouthL:32, mouthY:-2, cheek:1, browO:.9, browY:-6,
+          headY:-8, lx:92, ly:206, lr:-18, rx:308, ry:206, rr:18, ...hand('l','open'), ...hand('r','open') }, kick:3.5 },
+
+  { key:'listening', label:'Listening', line:'Go on, I’m all ears.',
+    set:{ eyeW:9, eyeUp:15, eyeDown:15, faceX:-6, mouthW:14, mouthU:5, mouthL:5, cheek:.5, tilt:-10,
+          ...hand('l','relaxed'),
+          rx:310, ry:168, rr:-18, rs:.95, ...hand('r','cup') }, kick:.8 },
+];
+
+/* ---------- build springs ---------- */
+const P = {};
+for (const [k,[v,f]] of Object.entries(BASE)) P[k] = new Spring(v, ...FAMILY[f]);
+
+/* ---------- hands: a round palm with capsule fingers that slide out ---------- */
+const R = 24;
+const ANG = [-100, -44, -16, 12, 40]; // thumb, index, middle, ring, pinky (deg from up)
+function buildHand(g){
+  const fingers = ANG.map(a => {
+    const r = document.createElementNS(NS,'rect');
+    r.setAttribute('x', -6.5); r.setAttribute('width', 13); r.setAttribute('rx', 6.5);
+    r.setAttribute('fill', 'var(--skin)'); r.setAttribute('transform', `rotate(${a})`);
+    g.appendChild(r); return r;
+  });
+  const palm = document.createElementNS(NS,'circle');
+  palm.setAttribute('r', R); palm.setAttribute('fill', 'var(--skin)');
+  g.appendChild(palm);
+  return fingers;
+}
+const fingersL = buildHand($('handL')), fingersR = buildHand($('handR'));
+
+/* ---------- path helpers ---------- */
+const f1 = n => n.toFixed(1);
+function blob(cx, cy, w, up, down){ // closed shape between two cubic curves
+  return `M${f1(cx-w)} ${f1(cy)} C${f1(cx-w)} ${f1(cy-up)} ${f1(cx+w)} ${f1(cy-up)} ${f1(cx+w)} ${f1(cy)} C${f1(cx+w)} ${f1(cy+down)} ${f1(cx-w)} ${f1(cy+down)} ${f1(cx-w)} ${f1(cy)}Z`;
+}
+function mouthPath(cx, cy, w, u, l){
+  return `M${f1(cx-w)} ${f1(cy)} C${f1(cx-w*.5)} ${f1(cy+u)} ${f1(cx+w*.5)} ${f1(cy+u)} ${f1(cx+w)} ${f1(cy)} C${f1(cx+w*.5)} ${f1(cy+l)} ${f1(cx-w*.5)} ${f1(cy+l)} ${f1(cx-w)} ${f1(cy)}Z`;
+}
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+/* ---------- state ---------- */
+let current = EMOTIONS[0];
+let blink = 0, nextBlink = 3, blinkT = -1;
+
+function setEmotion(e, {announce = true} = {}){
+  current = e;
+  for (const [k,[v]] of Object.entries(BASE)) P[k].t = v;
+  for (const [k,v] of Object.entries(e.set)) P[k].t = v;
+  // anticipation: a quick squash that springs into stretch (volume kept in render)
+  if (!reduce && e.kick){ P.headSY.v -= e.kick; P.bodySY.v -= e.kick*.6; }
+  document.querySelectorAll('.controls [data-key]').forEach(b => b.setAttribute('aria-pressed', b.dataset.key === e.key));
+  if (announce) swapText(e);
+}
+
+const labelEl = $('emoLabel'), lineEl = $('emoLine');
+let swapTimer;
+function swapText(e){
+  clearTimeout(swapTimer);
+  labelEl.classList.add('out'); lineEl.classList.add('out');
+  swapTimer = setTimeout(() => {
+    labelEl.textContent = e.label; lineEl.textContent = e.line;
+    labelEl.classList.remove('out'); lineEl.classList.remove('out');
+  }, 150);
+}
+
+/* ---------- controls ---------- */
+const controls = $('controls');
+EMOTIONS.forEach((e,i) => {
+  const b = document.createElement('button');
+  b.textContent = e.label; b.dataset.key = e.key; b.setAttribute('aria-pressed', i === 0);
+  b.title = `${e.label} (${i+1})`;
+  b.addEventListener('pointerdown', () => { stopAuto(); setEmotion(e); }); // respond on press, not release
+  b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); stopAuto(); setEmotion(e); } });
+  controls.appendChild(b);
+});
+const autoBtn = document.createElement('button');
+autoBtn.textContent = 'Auto'; autoBtn.className = 'auto'; autoBtn.setAttribute('aria-pressed', false);
+autoBtn.addEventListener('click', () => auto ? stopAuto() : startAuto());
+controls.appendChild(autoBtn);
+
+let auto = null;
+function startAuto(){
+  autoBtn.setAttribute('aria-pressed', true);
+  let i = EMOTIONS.indexOf(current);
+  auto = setInterval(() => { i = (i + 1) % EMOTIONS.length; setEmotion(EMOTIONS[i]); }, 2600);
+}
+function stopAuto(){ clearInterval(auto); auto = null; autoBtn.setAttribute('aria-pressed', false); }
+
+addEventListener('keydown', ev => {
+  const n = parseInt(ev.key, 10);
+  if (n >= 1 && n <= EMOTIONS.length){ stopAuto(); setEmotion(EMOTIONS[n-1]); }
+});
+
+/* eyes follow the pointer */
+const stage = $('stage');
+addEventListener('pointermove', ev => {
+  const r = stage.getBoundingClientRect();
+  const dx = (ev.clientX - (r.left + r.width/2)) / r.width;
+  const dy = (ev.clientY - (r.top + r.height*.4)) / r.height;
+  P.gx.t = clamp(dx*14, -7, 7); P.gy.t = clamp(dy*12, -5, 5);
+});
+stage.addEventListener('pointerleave', () => { P.gx.t = 0; P.gy.t = 0; });
+
+/* ---------- render loop ---------- */
+const el = {
+  head:$('head'), body:$('body'), shadow:$('shadow'),
+  eyeL:$('eyeL'), eyeR:$('eyeR'), mouth:$('mouth'), browL:$('browL'), browR:$('browR'),
+  cheekL:$('cheekL'), cheekR:$('cheekR'), glintL:$('glintL'), glintR:$('glintR'),
+  handL:$('handL'), handR:$('handR'),
+};
+
+let last = performance.now(), t = 0;
+function frame(now){
+  let dt = Math.min(.05, (now - last)/1000); last = now; t += dt;
+  // fixed substeps keep springs stable
+  const steps = Math.ceil(dt / (1/240));
+  for (let s = 0; s < steps; s++) for (const k in P) P[k].step(dt/steps);
+  const v = k => P[k].x;
+  const amp = reduce ? 0 : 1;
+  const k = current.key;
+
+  /* blink: quick close, slower open */
+  nextBlink -= dt;
+  if (nextBlink <= 0 && blinkT < 0 && k !== 'happy' && k !== 'excited'){ blinkT = 0; }
+  if (blinkT >= 0){
+    blinkT += dt;
+    blink = blinkT < .07 ? blinkT/.07 : Math.max(0, 1 - (blinkT - .07)/.12);
+    if (blinkT > .2){ blinkT = -1; blink = 0; nextBlink = 2.2 + Math.random()*3; }
+  }
+
+  /* idle life + per-emotion secondary action */
+  const breathe = Math.sin(t * 2*Math.PI/3.6) * amp;
+  let bodyY = v('bodyY') + breathe*1.2, headY = v('headY') + breathe*1.6, tilt = v('tilt');
+  let hop = 0, waveL = 0, waveR = 0, tapR = 0, nod = 0;
+  if (k === 'excited'){ hop = Math.abs(Math.sin(t*5.2))*9*amp; waveL = Math.sin(t*9)*16*amp; waveR = Math.sin(t*9 + 1)*16*amp; }
+  if (k === 'happy'){ hop = Math.abs(Math.sin(t*3))*3*amp; waveL = Math.sin(t*3)*5*amp; waveR = -waveL; }
+  if (k === 'thinking'){ tapR = Math.max(0, Math.sin(t*5))*4*amp; tilt += Math.sin(t*1.1)*1.5*amp; }
+  if (k === 'listening'){ nod = Math.sin(t*2.2)*2.2*amp; tilt += Math.sin(t*1.3)*2*amp; }
+  if (k === 'sad'){ tilt += Math.sin(t*.9)*1.5*amp; }
+  bodyY -= hop; headY += nod;
+
+  /* body (squash keeps volume: wider as it gets shorter) */
+  const bsy = v('bodySY') * v('bodyS'), bsx = (1 + (1 - v('bodySY'))*.7) * (2 - v('bodyS'));
+  el.body.setAttribute('transform', `translate(0 ${f1(bodyY)}) translate(200 404) scale(${bsx.toFixed(3)} ${bsy.toFixed(3)}) translate(-200 -404)`);
+  el.shadow.setAttribute('rx', f1(92 - hop*1.8)); el.shadow.setAttribute('opacity', (.10 - hop*.004).toFixed(3));
+
+  /* head rides on the body, tilts around the neck */
+  const hsy = v('headSY'), hsx = 1 + (1 - hsy)*.8;
+  el.head.setAttribute('transform',
+    `translate(0 ${f1(bodyY + headY + (1-bsy)*126)}) rotate(${f1(tilt)} 200 268) translate(200 268) scale(${hsx.toFixed(3)} ${hsy.toFixed(3)}) translate(-200 -268)`);
+
+  /* face: features shift together to suggest a 3D turn */
+  const fx = 200 + v('faceX') + v('gx'), fy = v('faceY') + v('gy');
+  const ey = 172 + fy + v('eyeY'), ew = v('eyeW');
+  const open = 1 - blink*.92;
+  const up = v('eyeUp')*open + (1-open)*1, down = v('eyeDown')*open + (1-open)*1;
+  el.eyeL.setAttribute('d', blob(fx - 34, ey, ew, up, down));
+  el.eyeR.setAttribute('d', blob(fx + 34, ey, ew, up, down));
+  const g = clamp((Math.min(up, down) - 9)/6, 0, 1);
+  el.glintL.setAttribute('cx', f1(fx - 30)); el.glintL.setAttribute('cy', f1(ey - 4)); el.glintL.setAttribute('opacity', g.toFixed(2));
+  el.glintR.setAttribute('cx', f1(fx + 38)); el.glintR.setAttribute('cy', f1(ey - 4)); el.glintR.setAttribute('opacity', g.toFixed(2));
+
+  el.mouth.setAttribute('d', mouthPath(fx + v('mouthX'), 212 + fy + v('mouthY'), v('mouthW'), v('mouthU'), v('mouthL')));
+
+  const by = 140 + fy + v('browY'), ba = v('browA');
+  el.browL.setAttribute('d', `M${f1(fx-52)} ${f1(by + v('browLY') + ba*.2)} Q${f1(fx-38)} ${f1(by + v('browLY') - 5)} ${f1(fx-22)} ${f1(by + v('browLY') - ba)}`);
+  el.browR.setAttribute('d', `M${f1(fx+52)} ${f1(by + v('browRY') + ba*.2)} Q${f1(fx+38)} ${f1(by + v('browRY') - 5)} ${f1(fx+22)} ${f1(by + v('browRY') - ba)}`);
+  el.browL.setAttribute('opacity', clamp(v('browO'),0,1).toFixed(2)); el.browR.setAttribute('opacity', clamp(v('browO'),0,1).toFixed(2));
+
+  const c = clamp(v('cheek'), 0, 1).toFixed(2);
+  el.cheekL.setAttribute('opacity', c); el.cheekR.setAttribute('opacity', c);
+  el.cheekL.setAttribute('cx', f1(fx - 62)); el.cheekR.setAttribute('cx', f1(fx + 62));
+  el.cheekL.setAttribute('cy', f1(202 + fy)); el.cheekR.setAttribute('cy', f1(202 + fy));
+
+  /* hands float (offset phases), lagging the body = overlapping action */
+  const floatL = Math.sin(t*1.7) * 4 * amp, floatR = Math.sin(t*1.7 + 1.3) * 4 * amp;
+  el.handL.setAttribute('transform', `translate(${f1(v('lx'))} ${f1(v('ly') + floatL - hop*.6)}) rotate(${f1(v('lr') + waveL)}) scale(${(-v('ls')).toFixed(3)} ${v('ls').toFixed(3)})`);
+  el.handR.setAttribute('transform', `translate(${f1(v('rx'))} ${f1(v('ry') + floatR - hop*.6 - tapR)}) rotate(${f1(v('rr') + waveR)}) scale(${v('rs').toFixed(3)} ${v('rs').toFixed(3)})`);
+  ['t',1,2,3,4].forEach((n,i) => {
+    const ll = Math.max(0, v('l'+n)), rl = Math.max(0, v('r'+n));
+    fingersL[i].setAttribute('y', f1(-(R - 5 + ll))); fingersL[i].setAttribute('height', f1(R - 5 + ll));
+    fingersR[i].setAttribute('y', f1(-(R - 5 + rl))); fingersR[i].setAttribute('height', f1(R - 5 + rl));
+  });
+
+  requestAnimationFrame(frame);
+}
+setEmotion(EMOTIONS[0], {announce:false});
+requestAnimationFrame(frame);
+
+// for screenshots / embedding: ?mood=happy
+const q = new URLSearchParams(location.search).get('mood');
+const m = EMOTIONS.find(e => e.key === q); if (m) setEmotion(m);
+})();
+</script>
+</body>
+</html>
