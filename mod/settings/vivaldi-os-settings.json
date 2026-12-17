@@ -161,7 +161,6 @@
     "vivaldi.toolbars.tabbar_after": [
       "NewTab",
       "FlexibleSpacer",
-      "COMMAND_vostimer",
       "COMMAND_vosdate",
       "Clock",
       "PanelToggle"

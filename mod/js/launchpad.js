@@ -1443,6 +1443,8 @@
     [/^wide$/i, MI('<rect x="2.500" y="6" width="19" height="12" rx="4"/><path d="M12 8.800V12l2.600 1.600"/>')],
     [/^pills$/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 5.800v2M12 16.200v2M5.800 12h2M16.200 12h2"/>')],
     [/^(clock|numbers$)/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')],
+    [/^bold \(/i, MI('<path d="M8 5.500h5a3.200 3.200 0 0 1 0 6.400H8zM8 11.900h6a3.300 3.300 0 0 1 0 6.600H8z"/>').replace('"1.6"', '"2.300"')],   // 1.0.566
+    [/^highlight \(/i, MI('<path d="M8 13.500l7.500-8.500 4 3.500L12 17H8zM8 14l-2.500 3H11M4 20.500h16"/>')],
     [/^bullet points$/i, MI('<path d="M9.500 7H20M9.500 12H20M9.500 17H20"/><g fill="currentColor" stroke="none"><circle cx="5" cy="7" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="17" r="1.5"/></g>')],   // 1.0.547: the Organizer's menu
     [/^(claude|chatgpt)$/i, MI('<path d="M5 6h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 17h-6l-4 3.500V17H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 6z"/>')],
     [/^location$/i, MI('<path d="M12 20.500s6.500-5.700 6.500-10.500a6.500 6.500 0 0 0-13 0c0 4.800 6.500 10.500 6.500 10.500z"/><circle cx="12" cy="10" r="2.300"/>')],
@@ -2757,7 +2759,7 @@
      them all; a click opens one in its place. The text is Vivaldi's (js/floating-tile.js: vosNotebook). A click writes, a drag moves
      the widget; colours, another note and Delete are in the right-click menu ---- */
   const NOTE_COLS = ["Yellow", "Pink", "Blue", "Green", "Plain"];
-  const noteTitle = v => (v.trim().replace(/^[•✓] */, "").split("\n")[0] || "New Note").slice(0, 80);
+  const noteTitle = v => (v.split("\n").map(l => noteLine(l)[0]).join("\n").trim().replace(/^[•✓] */, "").split("\n")[0] || "New Note").slice(0, 80);
   /* 1.0.547: BULLET POINTS: "- " or "* " at the start of a line makes one, Enter goes on with the next, Enter on an empty one ends
      the list. In the right-click menu: the chosen lines (or the whole note) as a list, and back */
   const typeIn = (ta, a, b, v) => { ta.setSelectionRange(a, b); if (!document.execCommand(v ? "insertText" : "delete", false, v)) { ta.setRangeText(v, a, b, "end"); ta.dispatchEvent(new Event("input")); } };   // (undo still works)
@@ -2789,12 +2791,62 @@
   /* 1.0.560: DONE: a bullet clicked is a check mark, its line dimmed and struck through; again: back. In the note's text it is "✓ ".
      The text you see is a layer over the textarea (the same font and breaks), which draws those lines; the textarea keeps all the rest */
   const noteView = card => card.querySelector(".lp-nt-view");
+  /* 1.0.566: BOLD (Cmd B) AND HIGHLIGHT (Cmd U, where others underline). The textarea has the words alone; card.__f has each letter's
+     style ("1" bold, "2" highlighted, "3" both, "0" none). Saved in the note's text as **bold** and ==highlight==, so it syncs as ever
+     (inside a word: U+2060 beside the marks; a**b**c or x==y==z written by hand stay as they are) */
+  const NT_MARK = /\u2060?(?:(?<![\p{L}\p{N}*])\*\*([^\s*](?:.*?[^\s*])??)\*\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}=])==([^\s=](?:.*?[^\s=])??)==(?![\p{L}\p{N}=]))\u2060?/gu;
+  function noteLine(l, bits = 0) {                    // a saved line -> [its words, their styles]
+    let t = "", f = "", at = 0; const add = x => { t += x; f += String(bits).repeat(x.length); };
+    for (const m of l.matchAll(NT_MARK)) { add(l.slice(at, m.index)); const [a, b] = noteLine(m[1] ?? m[2], bits | (m[1] != null ? 1 : 2)); t += a; f += b; at = m.index + m[0].length; }
+    add(l.slice(at)); return [t, f];
+  }
+  function noteMark(t, f, bit = 1) {                  // and back
+    if (bit > 2 || !/[1-3]/.test(f)) return t; const out = [], W = /[\p{L}\p{N}]/u, q = bit === 1 ? "**" : "=="; let i = 0;
+    while (i < t.length) { const on = f[i] & bit; let j = i; while (j < t.length && (f[j] & bit) === on) j++; let a = i, b = j;
+      if (on) { while (a < b && (/\s/.test(t[a]) || t[a] === q[0])) a++; while (b > a && (/\s/.test(t[b - 1]) || t[b - 1] === q[0])) b--; }
+      if (!on || a === b) out.push(noteMark(t.slice(i, j), f.slice(i, j), bit + 1));
+      else out.push(noteMark(t.slice(i, a), f.slice(i, a), bit + 1), W.test(t[a - 1] || "") ? "\u2060" : "", q, noteMark(t.slice(a, b), f.slice(a, b), bit + 1), q, W.test(t[b] || "") ? "\u2060" : "", noteMark(t.slice(b, j), f.slice(b, j), bit + 1));
+      i = j; }
+    return out.join("");
+  }
+  function noteIn(card, raw) {                        // a saved note into the widget
+    const L = raw.split("\n").map(l => noteLine(l)), ta = card.querySelector("textarea"), v = L.map(l => l[0]).join("\n"); card.__raw = raw; card.__f = L.map(l => l[1]).join("0"); card.__v = v; card.__pen = null; if (ta.value !== v) ta.value = v; paintNote(card);
+  }
+  function noteOut(card) {                            // the widget's note, as it is saved
+    const F = card.__f || ""; let at = 0; return card.querySelector("textarea").value.split("\n").map(l => { const f = F.slice(at, at + l.length).padEnd(l.length, "0"), n = /^\s*(?:[•✓] ?)?/.exec(l)[0].length; at += l.length + 1; return l.slice(0, n) + noteMark(l.slice(n), f.slice(n)); }).join("\n");
+  }
+  function noteTyped(card) {                          // after a change: every letter keeps its style; new ones go on as the letter before them
+    const ta = card.querySelector("textarea"), v = ta.value, was = card.__v ?? "", F = (card.__f || "").padEnd(was.length, "0"), pen = card.__pen; card.__pen = null; if (v === was) return;
+    const part = (a, f, b, end) => { let i = 0, j = 0; const m = Math.min(a.length, b.length), top = Math.min(m, Math.max(0, end)); while (i < top && a[i] === b[i]) i++; while (j < m - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+      const c = pen ?? (i && b[i - 1] !== "\n" ? f[i - 1] : "0"); return f.slice(0, i) + [...b.slice(i, b.length - j).split("")].map(x => x === "\n" ? "0" : c).join("") + (j ? f.slice(a.length - j) : ""); };
+    const A = was.split("\n"), B = v.split("\n");
+    if (A.length === B.length) { let a = 0, b = 0; card.__f = B.map((l, i) => { const f = F.slice(a, a + A[i].length), o = l === A[i] ? f : part(A[i], f, l, ta.selectionEnd - b); a += A[i].length + 1; b += l.length + 1; return o; }).join("0"); }   // (a line at a time: bullets on many lines at once)
+    else card.__f = part(was, F, v, ta.selectionEnd);
+    card.__v = v; card.__raw = null;
+  }
+  const noteHas = (card, a, b, bit) => { let any = false; for (let i = a; i < b; i++) if (/\S/.test(card.__v?.[i] || " ")) { any = true; if (!(card.__f[i] & bit)) return false; } return any; };
+  function noteRange(card, at) {                      // what a style goes on: the words chosen, else the line there (at: null - the pen only)
+    const ta = card.querySelector("textarea"), v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd; if (a !== b || at == null) return [a, b];
+    a = v.lastIndexOf("\n", at - 1) + 1; b = v.indexOf("\n", at); if (b < 0) b = v.length; return [a + /^\s*(?:[•✓] ?)?/.exec(v.slice(a, b))[0].length, b];
+  }
+  function noteStyle(card, bit, at) {
+    const ta = card.querySelector("textarea"), [a, b] = noteRange(card, at); card.__f = (card.__f || "").padEnd(ta.value.length, "0");
+    if (a === b) { if (at == null) { const now = card.__pen ?? (a && ta.value[a - 1] !== "\n" ? card.__f[a - 1] : "0"); card.__pen = String(now ^ bit); } return; }   // (nothing chosen: what you write next)
+    const on = !noteHas(card, a, b, bit); card.__f = card.__f.slice(0, a) + [...card.__f.slice(a, b)].map(c => on ? c | bit : c & ~bit).join("") + card.__f.slice(b); card.__raw = null; ta.dispatchEvent(new Event("input"));
+  }
+  function styleKey(card, ev) {
+    if (!(isMac ? ev.metaKey && !ev.ctrlKey : ev.ctrlKey && !ev.metaKey) || ev.altKey || ev.shiftKey) return false;
+    const bit = ev.code === "KeyB" ? 1 : ev.code === "KeyU" ? 2 : 0; if (!bit) return false; ev.preventDefault(); if (!ev.repeat) noteStyle(card, bit, null); return true;
+  }
+  function noteRuns(box, t, f) {                      // letters of one style together (drawn no wider than plain: the textarea under it breaks its lines at the same places)
+    for (let i = 0; i < t.length;) { let j = i; while (j < t.length && f[j] === f[i]) j++; if (f[i] === "0") box.append(t.slice(i, j)); else { const e = document.createElement("span"); if (f[i] & 1) e.setAttribute("data-b", ""); if (f[i] & 2) e.setAttribute("data-h", ""); e.textContent = t.slice(i, j); box.append(e); } i = j; }
+  }
   function paintNote(card) {
-    const ta = card.querySelector("textarea"), z = noteView(card); if (!ta || !z) return; const L = ta.value.split("\n");
+    const ta = card.querySelector("textarea"), z = noteView(card); if (!ta || !z) return; const L = ta.value.split("\n"), F = card.__f || ""; let pos = 0;
     while (z.childElementCount > L.length) z.lastElementChild.remove();
-    L.forEach((t, i) => { let e = z.children[i]; if (e?.__t === t) return; if (!e) { e = document.createElement("div"); z.appendChild(e); } e.__t = t; e.textContent = "";
-      const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); if (!m) { e.textContent = t || "\u200b"; return; }
-      const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; const g = /^ */.exec(m[3])[0]; s.textContent = m[3].slice(g.length); e.append(m[1], b, g, s); });
+    L.forEach((t, i) => { const f = F.slice(pos, pos + t.length).padEnd(t.length, "0"), key = t + "\n" + f; pos += t.length + 1; let e = z.children[i]; if (e?.__t === key) return; if (!e) { e = document.createElement("div"); z.appendChild(e); } e.__t = key; e.textContent = "";
+      const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); if (!m) { if (t) noteRuns(e, t, f); else e.textContent = "\u200b"; return; }
+      const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; const g = /^ */.exec(m[3])[0]; const n = t.length - m[3].length + g.length; noteRuns(s, t.slice(n), f.slice(n)); e.append(m[1], b, g, s); });
     if (z.scrollTop !== ta.scrollTop) z.scrollTop = ta.scrollTop;
   }
   function bulletAt(card, x, y) {                     // the line whose bullet is there (a little around it too)
@@ -2811,21 +2863,22 @@
       '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
-    const save = () => { clearTimeout(t); t = 0; const r = ref(), v = ta.value; if (!r) return Promise.resolve();   // (one after the other: a new note is made once)
+    const save = () => { clearTimeout(t); t = 0; const r = ref(), v = noteOut(card); if (!r) return Promise.resolve();   // (one after the other: a new note is made once)
       card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v); card.toggleAttribute("data-err", !id); if (id && id !== r.id) r.id = id; }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
       return card.__q; };
     card.__flush = () => t ? save() : (card.__q || Promise.resolve());
-    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; ta.value = ""; paintNote(card); drawNote(card, card.__get());
+    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; noteIn(card, ""); drawNote(card, card.__get());
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) (many && !card.__open ? card.querySelector(".lp-nt-list") : ta).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" }); };
     const away = ev => { if (!card.contains(ev.target) && !ev.target?.closest?.(".lp-menu")) ta.blur(); };   // 1.0.560: a click anywhere else: done writing
     ta.addEventListener("focus", () => addEventListener("pointerdown", away, true)); ta.addEventListener("blur", () => removeEventListener("pointerdown", away, true));
     ta.addEventListener("scroll", () => { const z = noteView(card); if (z) z.scrollTop = ta.scrollTop; }, { passive: true });
     ta.addEventListener("pointermove", ev => { if (!ev.buttons) ta.toggleAttribute("data-tick", /[•✓]/.test(ta.value) && bulletAt(card, ev.clientX, ev.clientY) >= 0); }, { passive: true });
-    ta.addEventListener("input", () => { paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
+    ta.addEventListener("input", () => { noteTyped(card); paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
     ta.addEventListener("blur", () => { if (t) save(); });
-    for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev)) bulletKey(ta, ev); } });
+    for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev) && !styleKey(card, ev)) { if (/^(Arrow|Home|End|Page)/.test(ev.key)) card.__pen = null; bulletKey(ta, ev); } } });
+    card.addEventListener("contextmenu", ev => { const c = ev.target === ta ? document.caretPositionFromPoint?.(ev.clientX, ev.clientY) : null; card.__at = c?.offsetNode === ta ? c.offset : ta.value.length; }, true);
     ta.addEventListener("wheel", ev => { if (ta.scrollHeight > ta.clientHeight + 1) ev.stopPropagation(); }, { passive: true });
-    card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
+    card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; card.__pen = null; });
     ta.addEventListener("mousedown", ev => { if (document.activeElement !== ta || bulletAt(card, ev.clientX, ev.clientY) >= 0) ev.preventDefault(); });   // (not being written in: a press may be the start of a drag)
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
@@ -2848,7 +2901,7 @@
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;
-    if (!card.__dirty && document.activeElement !== ta && (N?.ok || !id) && ta.value !== (n?.content ?? "")) { ta.value = n?.content ?? ""; paintNote(card); }
+    if (!card.__dirty && document.activeElement !== ta && (N?.ok || !id) && card.__raw !== (n?.content ?? "")) noteIn(card, n?.content ?? "");
   }
   /* the widgets, for the Organizer (js/floating-tile.js) and for their right-click menu on the desktop */
   const menuItem = (m, label, fn, done, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-menu-item" + (cls ? " " + cls : ""); menuLabel(b, label); b.addEventListener("click", ev => { ev.stopPropagation(); done(); fn(); }); m.appendChild(b); return b; };
@@ -2868,6 +2921,7 @@
         const id = w.k === "note" ? w.n : card.__open?.id, one = w.k === "note" || !!card.__open;
         if (one) { const row = document.createElement("div"); row.className = "lp-menu-cols"; const now = (id && N?.color(id)) ?? (w.k === "note" ? w.c ?? 0 : 4);
           NOTE_COLS.forEach((name, c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(c === +now)); b.addEventListener("click", ev => { ev.stopPropagation(); done(); if (w.k === "note") { w.c = c; card.__saved?.(); } if (id) N?.color(id, c); drawNote(card, w); }); row.appendChild(b); }); m.appendChild(row); }
+        if (one) { const at = card.__at ?? 0, q = isMac ? "\u2318" : "Ctrl+", [a, b] = noteRange(card, at); for (const [l, k, bit] of [["Bold", "B", 1], ["Highlight", "U", 2]]) menuItem(m, `${l} (${q}${k})`, () => { noteStyle(card, bit, at); card.querySelector("textarea").focus({ preventScroll: true }); }, done, noteHas(card, a, b, bit) ? "lp-menu-on" : ""); }
         if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); }
         { const q = isMac ? "\u2318" : "Ctrl "; nestedItem(m, "Text Size", [[`Bigger (${q}+)`, () => noteSize(1)], [`Smaller (${q}\u2212)`, () => noteSize(-1)], [`Default (${q}0)`, () => noteSize(0), noteK === 1]], done); }
         if (w.k === "note" && card.__more) menuItem(m, "New Note", card.__more, done);   // 1.0.548: one more beside it, this one stays
@@ -3093,7 +3147,8 @@
   /* ---------------- the desktop: the Launchpad on the wallpaper ---------------- */
   function syncDesk() {
     const b = document.getElementById("browser"), stack = document.getElementById("webpage-stack");
-    const want = !!b && !!stack && (b.hasAttribute("data-ft-home") ||
+    const want = !!b && !!stack && !b.hasAttribute("data-vos-fullin") && (b.hasAttribute("data-ft-home") ||   // (1.0.565: not while a full-screen app comes in over it)
+                
                  (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins")));   // windows open, or an empty desktop: only the wallpaper
     if (want && !lp && parked?.layer.parentElement === stack) {   // back at once: nothing to build, no icon to load
       lp = parked; parked = null; deskBack(lp);
@@ -3116,7 +3171,7 @@
     const p = lp; lp = null;
     const b = document.getElementById("browser"), L = p.layer, off = () => { clearTimeout(L.__leaveT); L.__leave = null; L.removeAttribute("data-lp-leave"); L.style.setProperty("visibility", "hidden", "important"); fxOff(p.grid); };
     // 1.0.562: windows over the desktop: the icons go out under them (a full-screen app covers it, a swipe slid it out: hidden at once)
-    const go = b?.hasAttribute("data-ft-desktop") && !document.hidden && performance.now() - swipeEnd > 600 ? leaveFx(L, p.grid) : null;
+    const go = (b?.hasAttribute("data-ft-desktop") || b?.hasAttribute("data-vos-fullin")) && !document.hidden && performance.now() - swipeEnd > 600 ? leaveFx(L, p.grid) : null;
     if (go) { L.__leave = { go, off }; L.setAttribute("data-lp-leave", ""); L.__leaveT = setTimeout(off, LEAVE + 10); } else off();
     L.setAttribute("data-lp-park", "");       // 1.0.403 perf: hidden, its second hands stop (09-launchpad.css) - no frames drawn for nothing under the windows
     ringsOff(p.layer);                               // (and a running timer's ring: drawn again on the first tick when it comes back)
@@ -3129,7 +3184,7 @@
     const b = document.getElementById("browser");
     if (!b) return setTimeout(watchDesk, 50);
     new MutationObserver(() => { const on = b.hasAttribute("data-vos-swipe"); if (watchDesk.sw && !on) swipeEnd = performance.now(); watchDesk.sw = on; if (on) parked?.layer.__leave?.off(); }).observe(b, { attributes: true, attributeFilter: ["data-vos-swipe"] });   // (first: syncDesk reads it)
-    new MutationObserver(syncDesk).observe(b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins", "data-vos-swipe", "data-vos-empty"] });
+    new MutationObserver(syncDesk).observe(b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins", "data-vos-swipe", "data-vos-empty", "data-vos-fullin"] });
     (window.vosBeat || (f => setInterval(() => { if (!document.hidden) f(); }, 2500)))(syncDesk);
     syncDesk();
   })();
@@ -3911,7 +3966,7 @@
         const oldFix = !rv || newer(CLAUDE_SHIM, rv.v), newClaude = latest && x.version && newer(latest, x.version);
         if (oldFix) { p1.removeAttribute("data-ok"); line.textContent = "Out of date. It may see only one tab."; }
         else if (newClaude) line.textContent += ` Claude ${latest} is out.`;
-        else line.textContent += " Up to date.";
+        else line.textContent += ` Bento fix ${rv.v}. Up to date.`;
         btns.textContent = ""; btn("Update Claude for Vivaldi", () => update(rv), !!(oldFix || newClaude)); p1.append(btns);
       }
       async function update(rv) {
@@ -4548,13 +4603,15 @@
     const r = await claudeMake(say, { write: true });
     // a live reload where Vivaldi allows it; where it doesn't (it can keep the old files), the next start loads the new ones
     const get = () => new Promise(res => chrome.management.get(CLAUDE_ID, e => { void chrome.runtime.lastError; res(e || null); }));
-    const x0 = await get(); if (x0?.version === r.ver && !opt.reload) return { ok: true, ver: r.ver, dir: r.dir, at: "now" };
+    const runs = async () => { const p = await claudePing(); return !!p && !newer(CLAUDE_SHIM, p.v); };
+    // 1.0.564: done only when Bento's fix in the LOADED one is current too (the same Claude with a newer fix was called updated, and the old one kept running)
+    const x0 = await get(); if (x0?.version === r.ver && !opt.reload && await runs()) return { ok: true, ver: r.ver, dir: r.dir, at: "now" };
     if (opt.quiet) return { ok: true, ver: r.ver, dir: r.dir, at: "start" };
     say("Reloading Claude…"); claudeReload();
     for (let i = 0; i < 8; i++) {
       await new Promise(w => setTimeout(w, 1000));
       const x = await get();
-      if (x && x.enabled && x.version === r.ver) { const p = await claudePing(); if (p && !newer(CLAUDE_SHIM, p.v)) return { ok: true, ver: r.ver, dir: r.dir, at: "now" }; }
+      if (x && x.enabled && x.version === r.ver && await runs()) return { ok: true, ver: r.ver, dir: r.dir, at: "now" };
     }
     await new Promise(res => chrome.management.setEnabled(CLAUDE_ID, true, () => { void chrome.runtime.lastError; res(); }));   // (never left off)
     return { ok: true, ver: r.ver, dir: r.dir, at: "start" };
@@ -4903,6 +4960,22 @@
   window.vosBentoRestart = () => chrome.tabs.query({ active: true, lastFocusedWindow: true }, tabs => {   // (as Update Now's link: the page stays)
     const t = tabs?.[0], go = () => void chrome.runtime.lastError;
     if (t) chrome.tabs.update(t.id, { url: "bentoos://restart" }, go); else chrome.tabs.create({ url: "bentoos://restart", active: true }, go); });
+  /* 1.0.568: VIVALDI'S OWN UPDATE BUTTON ("Restart Required" > Restart; About too) brings Bento OS along, in ONE restart. Mac:
+     through the Bento OS app - Vivaldi quits, its update goes in, Bento OS is put into it, then Vivaldi opens (its own way
+     opened a Vivaldi without Bento OS, which then restarted again). Windows: Bento OS goes into the waiting update first, then
+     Vivaldi's own restart. Pressed again while Vivaldi is still here (the link was not allowed, a page kept it): its own way */
+  { let at = 0;
+    const press = async ev => {                                    // (the click itself: Vivaldi's button keeps its own copy of the command)
+      const b = ev.target?.closest?.(".UpdatePopup .danger, .about-page .danger"); if (!b) return;
+      const n = Date.now(), again = !!at; if (again && n - at > 8000) { at = n; return; }      // (its own way)
+      ev.preventDefault(); ev.stopImmediatePropagation(); if (again) return; at = n;
+      if (b.tagName === "INPUT") b.value = "Restarting…"; else if (!b.firstElementChild) b.textContent = "Restarting…";
+      if (isMac && window.vosLauncher) return window.vosBentoRestart();
+      if (!isMac) await Promise.race([Promise.resolve(window.vosKeepBento?.()).catch(() => {}), new Promise(r => setTimeout(r, 15000))]);
+      vivaldi.autoUpdate.installUpdateAndRestart();
+    };
+    window.removeEventListener("click", window.__vosVivRestart, true); window.__vosVivRestart = press;   // (a live update: the old one goes)
+    window.addEventListener("click", press, true); }
   window.vosClaudeSetup = async () => {
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = window.vosClaudeDir || "";
     const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
@@ -5246,7 +5319,7 @@
       claudeLatestP = null; const latest = await claudeLatest(); if (!latest) return;
       const rv = await claudePing();
       if (!newer(latest, x.version) && rv && !newer(CLAUDE_SHIM, rv.v)) return;
-      const key = latest + "+" + CLAUDE_SHIM; if (await vstore.get("vosClaudeAutoTried") === key) return;
+      const key = latest + "+" + CLAUDE_SHIM + "+2"; if (await vstore.get("vosClaudeAutoTried") === key) return;
       if (window.vosClaudeChat?.isOpen?.() || window.vosGptChat?.isOpen?.()) return;          // (next time)
       await vstore.set("vosClaudeAutoTried", key);
       // 1.0.523: and loaded now (a reload, as Extensions' reload button does - no restart); where Vivaldi keeps the old one, at the next start

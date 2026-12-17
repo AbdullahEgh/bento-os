@@ -2976,6 +2976,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-wg[data-k^="ai-"] { height: 42px; }
 .vos-org-wg[data-k="ai"]:not(#_) { height: 100px; }   /* 1.0.560: Claude and ChatGPT, one above the other */
 [data-size="wide"] .vos-org-wg[data-k="ai"]:not(#_) { height: 58px; grid-column: 1 / -1; }
+[data-size="thin"] .vos-org-wg[data-k="ai"]:not(#_) { height: 58px; }   /* 1.0.568: only their logos: left and right */
 #browser > [data-pos^="c-"] .vos-org-wg[data-k="ai"]:not(#_) { height: var(--th); width: calc(var(--th) * 1.25); }
 .vos-org-wg[data-k="clock-dig"] { height: 104px; }
 .vos-org-wg[data-k="note"], .vos-org-wg[data-k="notes"] { height: 140px; }
@@ -3083,6 +3084,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser #webpage-stack [data-vos-lifted]:not([data-ft-float]) { z-index: 2147483300 !important; }
 #browser#browser #webpage-stack [data-vos-lifted], #browser#browser #webpage-stack [data-vos-lifted] * { pointer-events: none !important; }
 #browser[data-vos-lift] .vos-wctl { visibility: hidden !important; }
+#browser[data-vos-lift] > .vos-org:not([data-full], [data-moving]) { z-index: 1960; }   /* 1.0.566: (a pinned app in front is 1950: out of the page area too, meanwhile) */
 /* 1.0.562: a full-screen app beside the Organizer (Floating is a Bar there): the app alone makes the room */
 #browser[data-vos-fullbar] #webview-container { background-color: var(--browserBackgroundColor) !important; background-image: var(--browserBackgroundImage) !important; background-position: var(--browserBackgroundPosition) !important; background-repeat: var(--browserBackgroundRepeat) !important; background-size: var(--browserBackgroundSize) !important; background-attachment: fixed !important; }
 #browser#browser[data-vos-fullbar="l"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { left: var(--vos-fullbar) !important; }

@@ -2092,6 +2092,10 @@
 #browser textarea.lp-nt[data-tick] { cursor: pointer !important; }
 #browser .lp-nt.lp-nt-view { position: absolute !important; inset: 0 !important; overflow: hidden !important; pointer-events: none !important; user-select: none !important; -webkit-user-select: none !important; white-space: pre-wrap !important; overflow-wrap: break-word !important; text-align: left !important; }
 #browser .lp-nt-view > div[data-done] { opacity: .5; } #browser .lp-nt-view > div[data-done] > .lp-nt-bl + span { text-decoration: line-through; }
+/* 1.0.566: bold and highlight, drawn without making a letter wider */
+#browser .lp-nt-view [data-b] { -webkit-text-stroke: .055em currentColor; }
+#browser .lp-nt-view [data-h] { --hl: rgba(255, 214, 10, .55); background: var(--hl); border-radius: 3px; box-shadow: 0 0 0 1px var(--hl); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+#browser [data-c="0"] .lp-nt-view [data-h] { --hl: rgba(255, 159, 10, .46); } #browser.theme-dark [data-c="4"] .lp-nt-view [data-h] { --hl: rgba(255, 204, 0, .42); }
 #browser .lp-nt::-webkit-scrollbar, #browser .lp-nt-list::-webkit-scrollbar { display: none !important; width: 0 !important; }
 #browser .lp-nt::placeholder { color: inherit !important; opacity: .62 !important; }
 #browser .lp-wcard[data-err]::after { content: "Not saved"; position: absolute; right: 10px; bottom: 6px; font-size: 10px; color: var(--lp-red); }
@@ -2225,7 +2229,7 @@
 #browser .vos-org-wg > .lp-wcard.lp-wk-ai { padding: 6px !important; gap: 5px !important; }
 #browser .vos-org-wg .lp-ai.lp-ai-h { font-size: 13.5px; gap: 10px; padding: 0 12px; border-radius: max(6px, calc(var(--ri, 18px) - 6px)); }
 #browser .vos-org-wg .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 22px !important; height: 22px !important; }
-#browser :is([data-size="wide"], [data-size="row"]) .vos-org-wg > .lp-wcard.lp-wk-ai { flex-direction: row !important; }
+#browser :is([data-size="thin"], [data-size="wide"], [data-size="row"]) .vos-org-wg > .lp-wcard.lp-wk-ai { flex-direction: row !important; }
 #browser [data-size="wide"] .vos-org-wg .lp-ai-h { justify-content: center; } #browser [data-size="wide"] .vos-org-wg .lp-ai-h > .lp-ai-t { flex: none; }
 #browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg .lp-ai.lp-ai-h { padding: 0; justify-content: center; }
 #browser .lp-settings .lp-set-sub2 { margin-top: 12px !important; }

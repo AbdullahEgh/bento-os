@@ -4,6 +4,41 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.568 — Vivaldi updates in one restart, better pages, and Bold in Notes
+
+- **Vivaldi updates:** press Vivaldi's Restart Required once. Vivaldi updates, Bento OS goes back in, and your tabs open again.
+- **Pages:** Remove Page now always works, down to 1 page. Its apps come back to the desktop.
+- **Pages:** fixed ghost windows. A window dragged out of a page stays where you drop it, and closed ones no longer come back.
+- **Full screen:** changing pages is smooth, and windows stay over a full-screen app.
+- **Tab Bar:** drag an app's icon onto the desktop to open its window there, or onto a page to send it there.
+- **Notes:** Bold (Cmd/Ctrl B) and Highlight (Cmd/Ctrl U), also in the right-click menu.
+- **Organizer:** in the small size, Claude and ChatGPT sit side by side. Windows stay under it, and resizing the Bar moves only the edge you drag.
+- **Mission Control:** windows in pages come out of their page, and go back into it.
+- **Claude for Vivaldi:** an update loads right away.
+
+## 1.0.567 — Notes sync fix (beta)
+
+- **Fixed:** Bold or Highlight on part of a word in a note's first line could make the sync take it for a new note.
+
+## 1.0.566 — Bold and Highlight in Notes, smoother pages (beta)
+
+- **Notes:** Bold (Cmd/Ctrl B) and Highlight (Cmd/Ctrl U, in place of underline), also in the right-click menu.
+- **Pages:** a window dropped on a page goes into its place in one smooth move.
+- **Organizer:** windows stay under it. Only a window you hold over it comes on top.
+- **Mission Control:** windows in pages come out of their page, and go back into it.
+
+## 1.0.565 — Full screen in pages, and drag an app out of the Tab Bar (beta)
+
+- **Full screen:** changing pages is smooth. Windows stay over a full-screen app, icons no longer flash, and the Organizer is a Bar from the start.
+- **Tab Bar:** drag an app's icon onto the desktop and its window opens there, also over a full-screen app. Drop it on a page to send it there.
+- **Fixed:** an app dragged out of the Tab Bar could end up hidden or half off the screen.
+- **Organizer:** resizing the Bar moves only the edge you drag.
+
+## 1.0.564 — Claude for Vivaldi updates (beta)
+
+- **Claude for Vivaldi:** an update now loads right away, also when only Bento's fix in it changed. Before, the old one kept running.
+- **Settings > AI:** shows which Bento fix Claude for Vivaldi has.
+
 ## 1.0.563 — Claude sees every tab, Organizer, and Tab Bar
 
 - **Organizer:** Floating always stays above the windows.
