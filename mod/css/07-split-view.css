@@ -3045,7 +3045,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-low] .vos-org-wg:is([data-k="note"], [data-k="notes"]) { width: 150px; }
 #browser .vos-org[data-low] .lp-ai > :is(.vos-claude-ic, .vos-gpt-ic) { width: 22px !important; height: 22px !important; }
 #browser .vos-org[data-low] .lp-nt { font-size: calc(12px * var(--nt-k, 1)) !important; padding: 6px 10px !important; }
-#browser .vos-org[data-low] .lp-nt-back { --z: 28px; }
+#browser .vos-org[data-low] :is(.lp-nt-back, .lp-nt-clr) { --z: 28px; }
 #browser .vos-org[data-low] .lp-nt-list { padding: 5px 4px !important; }
 #browser .vos-org[data-low] .lp-nt-row { padding: 1px 6px 1px 19px !important; font-size: 11.5px !important; line-height: 16px !important; }
 #browser .vos-org[data-low] .lp-nt-none { padding: 1px 11px !important; font-size: 11.5px !important; }

@@ -4,6 +4,42 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.575 — The Floating Organizer gets its own space
+
+- **Floating Organizer:** the desktop's icons and Bento mode's windows make room for it. With Auto-Hide, they don't: it hides while it would touch an icon or a window.
+- **Notes:** point at the top right corner of a note to clear its completed points. Undo brings them back.
+- **Claude & ChatGPT widget:** while one chat is open, the other icon dims. No gray behind them.
+- **Settings > Organizer:** the picture shows the shape you pick, Floating or Bar.
+- **Save password popup:** opens under the address field, not in the corner.
+- **Fixed:** a window minimized with a quick click could come straight back.
+
+## 1.0.574 — Bento mode beside Floating (beta)
+
+- **Bento mode:** the Floating Organizer keeps its own space. No window goes behind it (with Auto-Hide, no space is kept).
+- **Notes:** point at the top right corner of a note to clear its completed points. Undo brings them back.
+- **Fixed:** a window minimized with a quick click could come straight back.
+
+## 1.0.573 — Floating and Bar pictures (beta)
+
+- **Settings > Organizer:** the picture shows the shape you pick. Floating is a card over the windows, a Bar has its own space.
+
+## 1.0.572 — Password popup in its place (beta)
+
+- **Save password popup:** opens under the address field, not in the corner.
+
+## 1.0.571 — Floating Organizer on the desktop (beta)
+
+- **Floating:** stays on the desktop. The icons make room for it, like for the Bar.
+- **Auto-Hide:** the icons don't move. The Organizer hides while it would touch one; point at its edge to bring it back.
+
+## 1.0.570 — AI widget shows the open chat (beta)
+
+- **Claude & ChatGPT widget:** while one chat is open, the other icon dims. No chat open: both look normal. No gray behind them.
+
+## 1.0.569 — Cleaner AI widget (beta)
+
+- **Claude & ChatGPT widget:** no gray behind the icons. It shows only when you point at one, or while its chat is open.
+
 ## 1.0.568 — Vivaldi updates in one restart, better pages, and Bold in Notes
 
 - **Vivaldi updates:** press Vivaldi's Restart Required once. Vivaldi updates, Bento OS goes back in, and your tabs open again.

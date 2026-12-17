@@ -5011,7 +5011,7 @@ window.vosBeat = window.vosBeat || (() => {
     const els = []; if (!mission && !calm.matches) for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !offFloor(id)) els.push(...splitEls(id, targetOf(pageOf(id))), frames.get(id));
     flip(els.filter(Boolean), () => { fn(); orgStrip(); stackMoved(); render(); });
   }
-  function orgSet(o) { const go = () => { Object.assign(org, o); orgSave(); if (orgUi) orgUi.__key = ""; orgWidgets(); orgFit(); }; if (o.mode || o.auto != null || (o.pos && orgSticky()) || (o.w && orgSticky())) ((o.mode || o.auto != null) && !o.pos ? orgGlide(() => orgShift(go)) : orgShift(go)); else go(); orgPeek(1500); queueRender(); }
+  function orgSet(o) { const go = () => { Object.assign(org, o); orgSave(); if (orgUi) orgUi.__key = ""; orgWidgets(); orgFit(); }; if (o.mode || o.auto != null || ((o.pos || o.w) && (orgSticky() || bento.on))) ((o.mode || o.auto != null) && !o.pos ? orgGlide(() => orgShift(go)) : orgShift(go)); else go(); orgPeek(1500); queueRender(); }
   function orgAt(el) { let x = 0, y = 0, e = el; while (e && e !== orgUi) { x += e.offsetLeft - (e === el ? 0 : e.scrollLeft); y += e.offsetTop - (e === el ? 0 : e.scrollTop); e = e.offsetParent; } return { x: x + orgUi.offsetLeft, y: y + orgUi.offsetTop }; }   // (its place at rest: not mid-slide)
 
   /* ---- THE SWAP: the windows themselves fly between the desktop and the page; near the page its small picture takes over
@@ -5134,7 +5134,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function orgResize(ev) {
     ev.preventDefault(); const u = orgUi, w0 = orgGeo?.w || org.w, k = org.pos[0] === "r" ? -1 : 1; closeWsMenu();
-    let raf = 0; const go = () => { raf = 0; orgFit(); orgStrip(true); };   // 1.0.563: once a frame, and the desktop (or the full-screen app) beside it in the same one
+    let raf = 0; const go = () => { raf = 0; orgFit(); orgStrip(true); if (bento.on) queueRender(); };   // 1.0.563: once a frame, and the desktop (or the full-screen app) beside it in the same one
     orgTrack(ev, () => { orgHold = orgArea(); u.setAttribute("data-sizing", ""); }, (e, dx, dy) => { org.w = Math.round(Math.max(84, Math.min(360, orgRow() ? w0 - dy * 2 * (orgTop() ? -1 : 1) : w0 + dx * k))); if (!raf) raf = requestAnimationFrame(go); },
       () => { cancelAnimationFrame(raf); orgHold = null; go(); const r = document.documentElement.style, z = document.getElementById("webpage-stack")?.style; if (orgStrip.w) r.setProperty("--vos-fullbar", orgStrip.w + "px"); r.setProperty("--vos-strip", orgRoom.d + "px"); z?.removeProperty("--vos-fullbar"); z?.removeProperty("--vos-strip");
         u.removeAttribute("data-sizing"); orgSet({ w: org.w }); });
@@ -5216,6 +5216,7 @@ window.vosBeat = window.vosBeat || (() => {
       const r = e.__orgA ? orgRest(id) : e.getBoundingClientRect();   // (still flying: where it lands)
       if (r.width && r.left < R.r && r.right > R.l && r.top < R.b && r.bottom > R.t) { over = true; break; }
     }
+    if (!over && org.auto && home && !b.hasAttribute("data-launchpad")) over = orgOnIcons(R);   // 1.0.571: on the Launchpad desktop: away while it would touch an icon or widget
     if (full !== u.hasAttribute("data-full")) u.toggleAttribute("data-full", full);
     // 1.0.552: STICKY is glass over the windows too: one that reaches under it shows through, blurred, and the glass is darker (light letters)
     let under = false;
@@ -5225,7 +5226,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     if (!under) { const e = document.querySelector("#browser .vos-setwin"); under = !!e && orgUnder(e.getBoundingClientRect(), R); }
     if (under !== u.hasAttribute("data-under")) u.toggleAttribute("data-under", under);
-    const away = over || (!st && home && org.hide !== false), hide = away && !floorPeek && !orgBusy();   // (on the Launchpad desktop it stays away, the edge brings it. On the others it shows, over the windows)
+    const away = over, hide = away && !floorPeek && !orgBusy();   // (1.0.571: on the Launchpad desktop too it stays: the icons make room for it - css data-vos-fullbar)
     if (hide !== u.hasAttribute("data-hide")) u.toggleAttribute("data-hide", hide);
     if ((over && !st) !== u.hasAttribute("data-over")) u.toggleAttribute("data-over", over && !st);   // (over a window: the glass is darker, its letters stay readable)
     if (away && !floorEdge) {
@@ -5248,6 +5249,18 @@ window.vosBeat = window.vosBeat || (() => {
     if (floorEdge) { floorEdge.toggleAttribute("data-full", full); floorEdge.toggleAttribute("data-wide", floorPeek); if (!floorPeek) floorEdge.removeAttribute("data-pass"); }
     orgTick();
   }
+  /* 1.0.571: does it touch an icon or a widget of the desktop? Their places at rest (not mid-animation), as far as they are scrolled.
+     Asked again when they change, or scroll */
+  const deskEye = { g: null, go() { floorHideLive(); clearTimeout(deskEye.t); deskEye.t = setTimeout(floorHide, 110); } };
+  deskEye.mo = new MutationObserver(deskEye.go); deskEye.ro = new ResizeObserver(deskEye.go);
+  document.addEventListener("scroll", e => { if (org.auto && e.target === deskEye.g?.parentElement) deskEye.go(); }, { capture: true, passive: true });
+  function orgOnIcons(R) {
+    const L = [...document.querySelectorAll("#webpage-stack > .lp-layer.lp-desktop:not(.vos-lp-ghost)")].find(x => !x.hasAttribute("data-lp-park")), g = L?.querySelector(":scope > .lp-grid"); if (!g) return false;
+    if (deskEye.g !== g) { deskEye.mo.disconnect(); deskEye.ro.disconnect(); deskEye.g = g; deskEye.mo.observe(g, { childList: true }); deskEye.ro.observe(g); }
+    const s = stackRect(), x0 = s.left + L.offsetLeft + L.clientLeft - L.scrollLeft, y0 = s.top + L.offsetTop + L.clientTop - L.scrollTop;
+    for (const e of g.children) { const w = e.offsetWidth, h = e.offsetHeight; if (!w || e.offsetParent !== L) continue; const x = x0 + e.offsetLeft, y = y0 + e.offsetTop; if (x < R.r && x + w > R.l && y < R.b && y + h > R.t) return true; }
+    return false;
+  }
   const orgUnder = (r, R) => r.width > 0 && r.left < R.r - 14 && r.right > R.l + 14 && r.top < R.b - 14 && r.bottom > R.t + 14;   // (R is 6px bigger: 8px under it, not a touch)
   function orgRest(id) { const s = stackRect(), r = pxRect(id, s); return new DOMRect(s.left + r.x, s.top + r.y, r.w, r.h); }
   /* A WINDOW DRAGGED ONTO A PAGE: let go, it shrinks into it - you stay here. Held there, nothing happens (1.0.559).
@@ -5265,11 +5278,12 @@ window.vosBeat = window.vosBeat || (() => {
     floorDrag?.bt?.removeAttribute("data-drop");
     floorDrag = hit ? { bt: hit } : null; hit?.setAttribute("data-drop", "");
   }
+  var pageSent = null;                                // 1.0.574: a window sent to a page while Vivaldi had yet to say that it is the active one
   function pageSend(id, i) {                          // a window of the desktop to page i (or, 0, one in a page to the desktop)
     const k = deskKey(), from = slotOf(floorOf.get(id) || 0); if (i > pageCount(k)) i = pageAdd(k); if (from === i) return;
     if (from && i) return toFloor(id, slotsFor(k)[i]);
     orgPeek(1300); render();
-    if (i) { const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }
+    if (i) { pageSent = pendingActive && winOf(pendingActive) === id ? { w: id, at: Date.now() } : null; const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }
     else { const f = orgFrom([id], from); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[0]); raise(id); render(); orgFlyIn([id], f); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id, { late: FLOOR_MS + 40 }); }
   }
   /* 1.0.559: AN APP IN A PAGE CHOSEN (its icon in the tab bar, a keyboard switch): it alone comes to the desktop, its page keeps
@@ -5768,7 +5782,7 @@ window.vosBeat = window.vosBeat || (() => {
     bentoSettle();
     slideAll(els.map((e, i) => [e, first[i]]).filter(([e]) => !landing?.els.includes(e)));   // (one on its way into a page goes there)
   }
-  const bArea = (s = stackRect(), keep = false) => {       // the corner stack's side stays free (Bento never under it)
+  const bArea = (s = stackRect(), keep = false, on = bento.on) => {       // the corner stack's side stays free (Bento never under it)
     let l = MARGIN, r = MARGIN;
     for (const v of pipReserve.values()) { const w = MARGIN + (v.w || PIP_START_W) + BGAP; if (v.c[1] === "r") r = Math.max(r, w); else l = Math.max(l, w); }   // 1.0.513: a pinned AI chat, as a pinned app
     for (const p of pip) {
@@ -5778,7 +5792,8 @@ window.vosBeat = window.vosBeat || (() => {
     }
     if (!keep && s.width - l - r < 2 * MIN_W) l = r = MARGIN;        // no room left beside it: as before
     // 1.0.563: Floating is a Bar over a full-screen app, and stays above the windows: Bento begins beside it
-    const ob = orgFull && org.mode !== "sticky" && !org.auto ? browserEl()?.getAttribute("data-vos-fullbar") : "", ow = ob ? orgStrip.w || 0 : 0, ot = ob === "t" ? ow : 0, oh = ob === "t" || ob === "b" ? ow : 0;
+    // 1.0.574: and in Bento always: no window goes behind it (Auto-Hide: no place kept)
+    const ob = (orgFull || on) && org.mode !== "sticky" && !org.auto ? browserEl()?.getAttribute("data-vos-fullbar") : "", ow = ob ? (orgStrip.w || 0) - (orgFull ? 0 : 10) : 0, ot = ob === "t" ? ow : 0, oh = ob === "t" || ob === "b" ? ow : 0;
     if (ob === "l") l += ow; else if (ob === "r") r += ow;
     // 1.0.350 (keep: full screen, or one app filling the room): beside the pinned apps however narrow - never under them
     return { x: l, y: MARGIN + ot, w: Math.max(Math.round(s.width - l - r), Math.min(120, Math.round(s.width - 2 * MARGIN))), h: Math.round(s.height - 2 * MARGIN - oh) };
@@ -7989,7 +8004,7 @@ window.vosBeat = window.vosBeat || (() => {
     const memo = tilesOf.get(key);
     if (memo && memo.root === st.root && memo.w === ss.width && memo.h === ss.height) return memo.map;
     const map = new Map();
-    try { for (const { leaf, r } of bCalc(st.root, bArea(ss)).regions) map.set(leaf.win, r); } catch (e) {}
+    try { for (const { leaf, r } of bCalc(st.root, bArea(ss, false, true)).regions) map.set(leaf.win, r); } catch (e) {}
     tilesOf.set(key, { root: st.root, w: ss.width, h: ss.height, map });
     return map;
   }
@@ -11457,6 +11472,7 @@ window.vosBeat = window.vosBeat || (() => {
     chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
       if (!mine(windowId)) return;
       const id = String(tabId);
+      if (pageSent && !tabPress && Date.now() - pageSent.at < 500 && winOf(id) === pageSent.w && offFloor(pageSent.w)) { pageSent = null; return; }   // 1.0.574: the press on its minimize button made it active, told only now: it stays in its page
       if (restoreGuard && Date.now() < restoreGuard.until && id !== restoreGuard.id && winOf(restoreGuard.id) === restoreGuard.w) {   // a window just brought back by its tab: it stays in front
         const g = restoreGuard; restoreGuard = null;
         setTimeout(() => { activate(g.id); raise(g.w); render(); }, 0);
@@ -11909,7 +11925,8 @@ function vosChatPopup(K) {
   const setChatZoom = z => { zoom = z; store.set(K.pre + "Zoom", z); for (const f of frames.values()) zoomFrame(f); grayMark(); };   // (1.0.482: no size shown)
   store.get(K.pre + "At").then(v => { if (v && typeof v.y === "number") at = typeof v.x === "number" ? v : typeof v.cx === "number" ? { x: v.cx - size.w / 2, y: v.y } : null; });
   const widget = () => document.querySelector("#browser .vos-chain-" + K.key);
-  const mark = () => { const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
+  const mark = () => { document.getElementById("browser")?.toggleAttribute(`data-${K.key}-on`, !!win && !win.hasAttribute("data-min") && !win.hasAttribute("data-going"));   // 1.0.569: its half of the AI widget is lit while its popup is open (css 09)
+    const b = widget(); if (!b) return; b.toggleAttribute("data-on", !!win && !win.hasAttribute("data-min")); b.toggleAttribute("data-vos-min", !!win?.hasAttribute("data-min")); };
   const installed = () => new Promise(res => { try { chrome.management.get(CID, x => res(!chrome.runtime.lastError && !!x?.enabled)); } catch (e) { res(false); } });
   // 1.0.466: Claude for Vivaldi's group takes every tab of its desktop (mod/claude/vos-tabgroups.js). Vivaldi tells only
   // its own window which desktop a tab is on, so this window tells Claude (tab -> desktop) whenever that changes.
@@ -12291,7 +12308,7 @@ function vosChatPopup(K) {
     for (const k of ["vosClaudeChat", "vosGptChat"]) if (k !== K.api && window[k]?.isOpen?.()) window[k].minimize();   // 1.0.476: one chat popup at a time (they open in the same place)
     if (!win) build();
     { const p = document.getElementById("vos-ai-say"); if (p?.dataset.ai === K.key) p.removeAttribute("data-on"); }   // 1.0.514: the full bubble now
-    win.removeAttribute("data-min"); win.toggleAttribute("data-from", !!from?.closest(".vos-org")); if (from?.closest(".vos-org[data-hide]")) window.vosFloors?.peek?.(900); place();
+    win.removeAttribute("data-min"); win.removeAttribute("data-going"); win.toggleAttribute("data-from", !!from?.closest(".vos-org")); if (from?.closest(".vos-org[data-hide]")) window.vosFloors?.peek?.(900); place();
     setActive(); mark(); checkKind();
     // 1.0.525: the arrow appears WITH the popup: no colour fade of its own while it opens (its colour, read from the chat page, is
     // put on at once, not dissolved in after the popup is already there)

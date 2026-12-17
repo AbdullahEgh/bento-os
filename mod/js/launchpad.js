@@ -2810,13 +2810,14 @@
     return out.join("");
   }
   function noteIn(card, raw) {                        // a saved note into the widget
-    const L = raw.split("\n").map(l => noteLine(l)), ta = card.querySelector("textarea"), v = L.map(l => l[0]).join("\n"); card.__raw = raw; card.__f = L.map(l => l[1]).join("0"); card.__v = v; card.__pen = null; if (ta.value !== v) ta.value = v; paintNote(card);
+    const L = raw.split("\n").map(l => noteLine(l)), ta = card.querySelector("textarea"), v = L.map(l => l[0]).join("\n"); card.__raw = raw; card.__f = L.map(l => l[1]).join("0"); card.__v = v; card.__pen = null; card.__kept = null; if (ta.value !== v) ta.value = v; paintNote(card);
   }
   function noteOut(card) {                            // the widget's note, as it is saved
     const F = card.__f || ""; let at = 0; return card.querySelector("textarea").value.split("\n").map(l => { const f = F.slice(at, at + l.length).padEnd(l.length, "0"), n = /^\s*(?:[•✓] ?)?/.exec(l)[0].length; at += l.length + 1; return l.slice(0, n) + noteMark(l.slice(n), f.slice(n)); }).join("\n");
   }
   function noteTyped(card) {                          // after a change: every letter keeps its style; new ones go on as the letter before them
     const ta = card.querySelector("textarea"), v = ta.value, was = card.__v ?? "", F = (card.__f || "").padEnd(was.length, "0"), pen = card.__pen; card.__pen = null; if (v === was) return;
+    const kept = card.__kept?.find(s => s[0] === v); if (kept) { card.__v = v; card.__f = kept[1]; card.__raw = null; return; } card.__kept = null;   // 1.0.574: (cleared, or that undone: each letter's style as it was)
     const part = (a, f, b, end) => { let i = 0, j = 0; const m = Math.min(a.length, b.length), top = Math.min(m, Math.max(0, end)); while (i < top && a[i] === b[i]) i++; while (j < m - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
       const c = pen ?? (i && b[i - 1] !== "\n" ? f[i - 1] : "0"); return f.slice(0, i) + [...b.slice(i, b.length - j).split("")].map(x => x === "\n" ? "0" : c).join("") + (j ? f.slice(a.length - j) : ""); };
     const A = was.split("\n"), B = v.split("\n");
@@ -2830,7 +2831,7 @@
     a = v.lastIndexOf("\n", at - 1) + 1; b = v.indexOf("\n", at); if (b < 0) b = v.length; return [a + /^\s*(?:[•✓] ?)?/.exec(v.slice(a, b))[0].length, b];
   }
   function noteStyle(card, bit, at) {
-    const ta = card.querySelector("textarea"), [a, b] = noteRange(card, at); card.__f = (card.__f || "").padEnd(ta.value.length, "0");
+    const ta = card.querySelector("textarea"), [a, b] = noteRange(card, at); card.__kept = null; card.__f = (card.__f || "").padEnd(ta.value.length, "0");
     if (a === b) { if (at == null) { const now = card.__pen ?? (a && ta.value[a - 1] !== "\n" ? card.__f[a - 1] : "0"); card.__pen = String(now ^ bit); } return; }   // (nothing chosen: what you write next)
     const on = !noteHas(card, a, b, bit); card.__f = card.__f.slice(0, a) + [...card.__f.slice(a, b)].map(c => on ? c | bit : c & ~bit).join("") + card.__f.slice(b); card.__raw = null; ta.dispatchEvent(new Event("input"));
   }
@@ -2847,6 +2848,7 @@
     L.forEach((t, i) => { const f = F.slice(pos, pos + t.length).padEnd(t.length, "0"), key = t + "\n" + f; pos += t.length + 1; let e = z.children[i]; if (e?.__t === key) return; if (!e) { e = document.createElement("div"); z.appendChild(e); } e.__t = key; e.textContent = "";
       const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); if (!m) { if (t) noteRuns(e, t, f); else e.textContent = "\u200b"; return; }
       const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; const g = /^ */.exec(m[3])[0]; const n = t.length - m[3].length + g.length; noteRuns(s, t.slice(n), f.slice(n)); e.append(m[1], b, g, s); });
+    card.toggleAttribute("data-dn", noteDone(ta));
     if (z.scrollTop !== ta.scrollTop) z.scrollTop = ta.scrollTop;
   }
   function bulletAt(card, x, y) {                     // the line whose bullet is there (a little around it too)
@@ -2858,8 +2860,20 @@
     const at = L.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + m[1].length, c = m[2] === "•" ? "✓" : "•", a = ta.selectionStart, b = ta.selectionEnd;
     if (document.activeElement === ta) { typeIn(ta, at, at + 1, c); ta.setSelectionRange(a, b); } else { ta.setRangeText(c, at, at + 1, "preserve"); ta.dispatchEvent(new Event("input")); }
   }
+  /* 1.0.574: CLEAR COMPLETED: point at the right top corner of a note with checked points (or right-click). One undo brings them back */
+  const noteDone = ta => /^\s*✓/m.test(ta.value);
+  function clearDone(card) {
+    const ta = card.querySelector("textarea"), old = ta.value, F = (card.__f || "").padEnd(old.length, "0"), keep = []; let at = 0, cut = false;
+    for (const l of old.split("\n")) { const f = F.slice(at, at + l.length); at += l.length + 1;
+      if (/^\s*✓/.test(l)) { cut = true; continue; }
+      if (cut && !l.trim() && !(keep.at(-1)?.[0].trim())) continue;   // (one empty line where they were, not two)
+      cut = false; keep.push([l, f]); }
+    if (keep.length === old.split("\n").length) return; if (cut) while (keep.length && !keep.at(-1)[0].trim()) keep.pop();
+    const v = keep.map(k => k[0]).join("\n"); card.__kept = [[old, F], [v, keep.map(k => k[1]).join("0")]]; card.__pen = null;
+    ta.focus({ preventScroll: true }); typeIn(ta, 0, old.length, v);
+  }
   function buildNote(card, many) {
-    card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") +
+    card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button>' +
       '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
@@ -2884,7 +2898,7 @@
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
       if (row) return card.__show(row.dataset.n);
-      if (b) { if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
+      if (b) { if (b.classList.contains("lp-nt-clr")) return clearDone(card); if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
       if (ev.target === ta) { const i = bulletAt(card, ev.clientX, ev.clientY); if (i >= 0) { ev.stopPropagation(); return bulletDone(card, i); } }
       if (ev.target === ta && document.activeElement !== ta) { ta.focus({ preventScroll: true }); const c = document.caretPositionFromPoint?.(ev.clientX, ev.clientY); const at = c?.offsetNode === ta ? c.offset : ta.value.length; ta.setSelectionRange(at, at); }
     });
@@ -2922,7 +2936,7 @@
         if (one) { const row = document.createElement("div"); row.className = "lp-menu-cols"; const now = (id && N?.color(id)) ?? (w.k === "note" ? w.c ?? 0 : 4);
           NOTE_COLS.forEach((name, c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(c === +now)); b.addEventListener("click", ev => { ev.stopPropagation(); done(); if (w.k === "note") { w.c = c; card.__saved?.(); } if (id) N?.color(id, c); drawNote(card, w); }); row.appendChild(b); }); m.appendChild(row); }
         if (one) { const at = card.__at ?? 0, q = isMac ? "\u2318" : "Ctrl+", [a, b] = noteRange(card, at); for (const [l, k, bit] of [["Bold", "B", 1], ["Highlight", "U", 2]]) menuItem(m, `${l} (${q}${k})`, () => { noteStyle(card, bit, at); card.querySelector("textarea").focus({ preventScroll: true }); }, done, noteHas(card, a, b, bit) ? "lp-menu-on" : ""); }
-        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); }
+        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); if (noteDone(ta)) menuItem(m, "Clear Completed", () => clearDone(card), done); }
         { const q = isMac ? "\u2318" : "Ctrl "; nestedItem(m, "Text Size", [[`Bigger (${q}+)`, () => noteSize(1)], [`Smaller (${q}\u2212)`, () => noteSize(-1)], [`Default (${q}0)`, () => noteSize(0), noteK === 1]], done); }
         if (w.k === "note" && card.__more) menuItem(m, "New Note", card.__more, done);   // 1.0.548: one more beside it, this one stays
         else menuItem(m, "New Note", () => card.__show("").then(() => card.querySelector("textarea").focus({ preventScroll: true })), done);
@@ -3683,7 +3697,7 @@
       st.append(i); } return st; };
     /* 1.0.557: the pictures show your own arrangement: the tab bar on its side, the Organizer at its place. Drawn again when that changes */
     const live = [], place = () => { const b = document.getElementById("browser")?.classList, o = window.vosFloors;
-      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", min: o?.enabled && o.org.min !== "tab" ? "page" : "tab" }; };
+      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", bar: !!o?.sticky, min: o?.enabled && o.org.min !== "tab" ? "page" : "tab" }; };
     let placeKey = JSON.stringify(place());
     const replace = () => { const p = place(), k = JSON.stringify(p); if (k === placeKey) return; placeKey = k; for (const f of live) f(p); };
     { const mo = new MutationObserver(() => body.isConnected ? replace() : off()), on = () => setTimeout(() => body.isConnected ? replace() : off(), 350), off = () => { mo.disconnect(); removeEventListener("click", on, true); };
@@ -3693,11 +3707,13 @@
       return [kind, s === "right" ? x + w - t : x, s === "bottom" ? y + h - t : y, up ? t : w, up ? h : t]; };
     const onBar = (p, x, y, w, h, t, end, len, d) => { const s = p.tab, up = s === "left" || s === "right", o = (t - d) / 2;
       return up ? [s === "left" ? x + o : x + w - t + o, y + h - end - len, d, len] : [x + w - end - len, s === "top" ? y + o : y + h - t + o, len, d]; };
-    const orgArt = p => { const row = p.org[0] === "c", end = p.org[0] === "r", v = p.org[2];
-      if (row) { const y = v === "t" ? 18 : 80, dy = v === "t" ? -20 : 20, w = [106, v === "t" ? 48 : 20, 108, 52];
-        return [["desk", 60, 12, 200, 96], ["glass", 112, y, 96, 22, 0, dy], ["page", 116, y + 4, 22, 14, 0, dy], ["page", 142, y + 4, 22, 14, 0, dy], ["note", 168, y + 4, 36, 14, 0, dy], ["win", ...w, 153 - 160, y + 11 - w[1] - 26, .14, 180]]; }
-      const x = end ? 222 : 68, y = v === "t" ? 18 : v === "b" ? 30 : 24, dx = end ? 20 : -20, wx = end ? 88 : 124;
-      return [["desk", 60, 12, 200, 96], ["glass", x, y, 30, 72, dx, 0], ["page", x + 4, y + 4, 22, 14, dx, 0], ["page", x + 4, y + 22, 22, 14, dx, 0], ["note", x + 4, y + 40, 22, 28, dx, 0], ["win", wx, 30, 108, 60, x + 15 - wx - 54, y + 29 - 60, .14, 180]]; };
+    // 1.0.573: Floating is a card over the windows; a Bar is a strip along the whole side, the window beside it
+    const orgArt = p => { const v = p.org[2], bar = p.bar, from = (w, cx, cy) => [Math.round(cx - w[0] - w[2] / 2), Math.round(cy - w[1] - w[3] / 2), .14, 180];   // (the window comes out of the first page)
+      if (p.org[0] === "c") { const top = v === "t", y = top ? (bar ? 18 : 20) : (bar ? 88 : 78), dy = top ? -20 : 20, w = bar ? [84, top ? 48 : 22, 152, 50] : [88, top ? 30 : 24, 144, 66];
+        const win = ["win", ...w, ...from(w, 127, y + 7)], o = [bar ? ["strip" + v, 60, top ? 12 : 82, 200, 26, 0, dy] : ["glass", 112, y - 4, 96, 22, 0, dy], ["page", 116, y, 22, 14, 0, dy], ["page", 142, y, 22, 14, 0, dy], ["note", 168, y, 36, 14, 0, dy]];
+        return [["desk", 60, 12, 200, 96], win, ...o]; }
+      const end = p.org[0] === "r", dx = end ? 20 : -20, x = bar ? (end ? 232 : 66) : (end ? 226 : 72), y = (v === "t" ? 22 : v === "b" ? 34 : 28) + (bar ? (v === "t" ? -4 : v === "b" ? 4 : 0) : 0), w = bar ? [end ? 72 : 106, 24, 142, 72] : [end ? 84 : 76, 30, end ? 150 : 160, 60];
+      return [["desk", 60, 12, 200, 96], ["win", ...w, ...from(w, x + 11, y + 7)], bar ? ["strip" + p.org[0], end ? 226 : 60, 12, 34, 96, dx, 0] : ["glass", x - 4, y - 4, 30, 72, dx, 0], ["page", x, y, 22, 14, dx, 0], ["page", x, y + 18, 22, 14, dx, 0], ["note", x, y + 36, 22, 28, dx, 0]]; };
     const tabArt = p => { const B = [40, 22, 240, 76, 18], s = p.tab, dx = s === "left" ? -16 : s === "right" ? 16 : 0, dy = s === "top" ? -16 : s === "bottom" ? 16 : 0, up = !!dx;
       return [["desk", 40, 22, 240, 76], barArt(p, ...B), ["pill", ...(up ? onBar(p, ...B, 44, 24, 8) : onBar(p, ...B, 90, 60, 8))], ...[[28, "dot", 60], [14, "dot2", 120], [0, "dot", 180]].map(([o, k, dl]) => [k, ...onBar(p, ...B, 8 + o * (up ? .85 : 1), 8, 8), dx, dy, 1, dl]),
         ["win", s === "left" ? 109 : s === "right" ? 91 : 100, s === "top" ? 52 : s === "bottom" ? 30 : 41, 120, 38]]; };
@@ -3841,7 +3857,7 @@
       row(c, "Organizer", () => F.enabled, v => { F.enable(v); more.hidden = !v; });
       choice(more, "lp-set-chips", [["float", "Floating"], ["sticky", "Bar"]], F.org.mode, v => { F.setOrg({ mode: v }); where(); });   // 1.0.562
       more.append(el("p", "lp-set-note", "A Bar has its own space. In a full-screen app, Floating becomes a Bar."));
-      row(more, "Auto-Hide", () => F.auto, v => F.setOrg({ auto: v }), "Hidden while an app is over it, back when you point at its edge");
+      row(more, "Auto-Hide", () => F.auto, v => F.setOrg({ auto: v }), "Hidden while an app is over it or it touches the desktop's icons, back when you point at its edge");
       row(more, "Shared Pages", () => F.shared, v => F.setShared(v), "The same pages on every desktop");
       more.append(el("p", "lp-set-sub lp-set-sub2", "Size"));
       const W = [[104, "Small"], [188, "Medium"], [300, "Large"]]; choice(more, "lp-set-chips", W, W.reduce((a, b) => Math.abs(b[0] - F.org.w) < Math.abs(a[0] - F.org.w) ? b : a)[0], v => F.setOrg({ w: v }));
