@@ -1740,7 +1740,7 @@ window.vosBeat = window.vosBeat || (() => {
   async function zoomMove(el, change) {
     if (zooming) return;
     zooming = true;
-    const b = browserEl(), anims = [];
+    const b = browserEl(), anims = [], barAnims = [];
     let im = null, frame = null;
     const drawn = async () => {                       // two frames, then the first that comes on time (0.1 s at most)
       const t0 = performance.now();
@@ -1755,10 +1755,19 @@ window.vosBeat = window.vosBeat || (() => {
       if (!im || !el.isConnected) { flip([el], change); await new Promise(r => setTimeout(r, SPR_GROW.duration)); return; }
       stopAnims(el);
       const f = el.getBoundingClientRect();
+      const bar = fsBarOf(el), br = bar?.getBoundingClientRect();     // 1.0.580: full screen back to a window: its title bar too
       b.setAttribute("data-vos-zoom", "");
       change();
       const l = el.getBoundingClientRect();
       if (!el.isConnected || !l.width || !l.height) return;
+      if (bar && br.width) {                                        // it goes with the window's top, into the window's own title bar
+        const m = bar.animate([{ transformOrigin: "0 0", translate: "0 0", scale: "1" },
+                               { transformOrigin: "0 0", translate: `${Math.round(l.left - br.left)}px ${Math.round(l.top - br.top)}px`, scale: `${l.width / br.width} ${l.height / f.height}` }], { ...SPR_GROW, fill: "forwards" });
+        const fd = bar.animate([{ filter: "opacity(1)" }, { filter: "opacity(1)", offset: 0.08 }, { filter: "opacity(0)", offset: 0.42 }, { filter: "opacity(0)" }], { duration: SPR_GROW.duration, easing: "linear", fill: "forwards" });
+        for (const x of [m, fd]) { x.pause(); x.currentTime = 0; barAnims.push(x); }   // (it starts with the window, below)
+        fsBarGo?.(); const go = fsBarGo = () => { m.cancel(); fd.cancel(); };
+        setTimeout(() => { if (fsBarGo !== go) return; fsBarGo = null; fsctl?.removeAttribute("data-reveal"); setTimeout(go, 250); }, SPR_GROW.duration + 400);   // (the bar not hidden by then: hidden first, then undone)
+      }
       im.className = "vos-zoom-photo"; im.alt = ""; el.appendChild(im);
       el.setAttribute("data-vos-zooming", "");
       const o = { ...SPR_GROW, fill: "both" };
@@ -1766,7 +1775,7 @@ window.vosBeat = window.vosBeat || (() => {
                  im.animate([{ opacity: 1 }, { opacity: 1, offset: 0.08 }, { opacity: 0, offset: 0.42 }, { opacity: 0 }], { duration: SPR_GROW.duration, easing: "linear", fill: "both" }));
       for (const a of anims) { a.pause(); a.currentTime = 0; }
       await drawn();
-      for (const a of anims) a.play();
+      for (const a of [...anims, ...barAnims]) a.play();
       await Promise.race([Promise.allSettled(anims.map(a => a.finished)), new Promise(r => setTimeout(r, SPR_GROW.duration + 300))]);
     } finally {
       zooming = false;
@@ -10010,11 +10019,15 @@ window.vosBeat = window.vosBeat || (() => {
      while the page went). The same move as the page's (animateOut), around the page's own point - in px, the bar is only 28px
      tall. translate / scale: the bar's own transform is held by its CSS. Undone when the bar goes or shows another app */
   let fsBarGo = null;
-  function fsBarAlong(el) {
+  function fsBarOf(el) {                                           // the full-screen title bar shown for (an app in) el
     const b = fsctl;
     if (!el || !b?.isConnected || !b.hasAttribute("data-on") || !b.hasAttribute("data-reveal")) return null;
     const pg = b.dataset.ftPage && pageOf(b.dataset.ftPage);
-    if (!pg || !el.contains(pg) || isTiled(pg)) return null;       // (one app of a split closed: the bar stays for the others)
+    return pg && el.contains(pg) ? b : null;
+  }
+  function fsBarAlong(el) {
+    const b = fsBarOf(el);
+    if (!b || isTiled(pageOf(b.dataset.ftPage))) return null;      // (one app of a split closed: the bar stays for the others)
     const pr = el.getBoundingClientRect(), br = b.getBoundingClientRect();
     if (!pr.width || !br.width) return null;
     fsBarGo?.();

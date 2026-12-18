@@ -4,6 +4,14 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.581 — Full screen back to a window
+
+- **Full screen:** the yellow button (back to a window): the title bar goes with the window. It stayed at the top.
+
+## 1.0.580 — Full screen back to a window (beta)
+
+- **Full screen:** the yellow button (back to a window): the title bar goes with the window. It stayed at the top.
+
 ## 1.0.579 — Bento OS comes back after a Vivaldi update
 
 - **Vivaldi updates (Mac):** Bento OS comes back even if you open Vivaldi from the Dock while it updates. That Vivaldi restarts once, by itself.
