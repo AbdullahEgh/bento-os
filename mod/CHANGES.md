@@ -4,6 +4,24 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.579 — Bento OS comes back after a Vivaldi update
+
+- **Vivaldi updates (Mac):** Bento OS comes back even if you open Vivaldi from the Dock while it updates. That Vivaldi restarts once, by itself.
+- **Notes:** Back and Clear Completed show only when you point at their own corner, also on PCs with a touch screen. By finger: tap Clear once to show it, again to clear.
+- **Full screen:** closing an app, its title bar shrinks and fades with the page. It stayed at the top.
+
+## 1.0.578 — Full-screen close (beta)
+
+- **Full screen:** closing an app, its title bar shrinks and fades with the page. It stayed at the top.
+
+## 1.0.577 — Note buttons on hover only (beta)
+
+- **Notes:** Back and Clear Completed show only when you point at their own corner, also on PCs with a touch screen. By finger: tap Clear once to show it, again to clear.
+
+## 1.0.576 — Bento OS comes back after a Vivaldi update (beta)
+
+- **Vivaldi updates (Mac):** Bento OS comes back even if you open Vivaldi from the Dock while it updates. That Vivaldi restarts once, by itself.
+
 ## 1.0.575 — The Floating Organizer gets its own space
 
 - **Floating Organizer:** the desktop's icons and Bento mode's windows make room for it. With Auto-Hide, they don't: it hides while it would touch an icon or a window.

@@ -2113,7 +2113,7 @@
 #browser .lp-nt-clr { left: auto; right: 0; } #browser .lp-wcard:not([data-dn]) > .lp-nt-clr, #browser .lp-wk-notes:not([data-open]) > .lp-nt-clr { display: none !important; }   /* 1.0.574 */
 #browser .vos-org[data-size="thin"] .lp-nt-clr { --z: 28px; }
 #browser .lp-nt-b.lp-nt-clr svg { width: 14px !important; height: 14px !important; stroke-width: 1.5 !important; }
-@media (hover: none) { #browser :is(.lp-nt-back, .lp-nt-clr) { opacity: .8; } }
+/* 1.0.577: always on hover, each on its own corner - a Windows PC with a touch screen says (hover: none) with a mouse too, and showed both all the time */
 #browser .lp-nt-b svg { width: 12px !important; height: 12px !important; fill: none !important; stroke: currentColor !important; stroke-width: 1.7 !important; stroke-linecap: round !important; stroke-linejoin: round !important; }
 #browser .lp-wk-notes:not([data-open]) :is(.lp-nt-back, .lp-nt), #browser .lp-wk-notes[data-open] .lp-nt-list { display: none !important; }
 #browser .lp-nt-list { flex: 1 1 0 !important; min-height: 0 !important; overflow: hidden auto !important; overscroll-behavior: contain !important; scrollbar-width: none !important; padding: 9px 8px !important; }

@@ -2898,7 +2898,8 @@
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
       if (row) return card.__show(row.dataset.n);
-      if (b) { if (b.classList.contains("lp-nt-clr")) return clearDone(card); if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
+      if (b) { if (b.classList.contains("lp-nt-clr")) return ev.pointerType === "touch" && +getComputedStyle(b).opacity < .5 ? void 0 : clearDone(card);   /* (1.0.577: by finger the first tap shows it, the second clears) */
+        if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
       if (ev.target === ta) { const i = bulletAt(card, ev.clientX, ev.clientY); if (i >= 0) { ev.stopPropagation(); return bulletDone(card, i); } }
       if (ev.target === ta && document.activeElement !== ta) { ta.focus({ preventScroll: true }); const c = document.caretPositionFromPoint?.(ev.clientX, ev.clientY); const at = c?.offsetNode === ta ? c.offset : ta.value.length; ta.setSelectionRange(at, at); }
     });

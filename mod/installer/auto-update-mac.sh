@@ -40,15 +40,21 @@ vup() { local p; p="$(pgrep -x Vivaldi | head -1)"; [[ -n "$p" ]] || return 1
   [[ "$e" == *-* ]] && { d="${e%%-*}"; e="${e#*-}"; }
   IFS=: read -r a b c <<< "$e"; if [[ -n "$c" ]]; then h=$a; m=$b; s=$c; else m=$a; s=$b; fi
   echo $(( 10#$d*86400 + 10#$h*3600 + 10#$m*60 + 10#$s )); }
+# 1.0.576: is the open Vivaldi one that started before Bento OS's files came? (one opened after them has Bento OS: nothing to
+# ask) And: launch-mac.sh restarting Vivaldi just now does the rest itself
+vearly() { local u; u="$(vup)" || return 1; (( $(date +%s) - u <= $(stat -f %m "$RES/custom-version.js" 2>/dev/null || echo 0) )); }
+launching() { pgrep -f "VivaldiOS/launch-mac.sh restart" >/dev/null; }
 if [[ ! -f "$RES/custom-version.js" ]]; then
-  S="$VO/auto-update.tried"; (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < 1800 )) && exit 0
-  mkdir -p "$VO"; echo "repair $(date +%s)" > "$S"; pgrep -x Vivaldi >/dev/null && : > "$VO/repaired-while-open"
+  S="$VO/auto-update.tried"; (( $(date +%s) - $(cut -d' ' -f2 "$S" 2>/dev/null || echo 0) < $(grep -q "NO ACCESS" "$VO/auto-update.log" 2>/dev/null && echo 1800 || echo 300) )) && exit 0      # (1.0.576: again after 5 minutes, not 30)
+  mkdir -p "$VO"; echo "repair $(date +%s)" > "$S"
   : > "$VO/auto-update.go"; open -g -j "$UPD"
   for i in $(seq 90); do sleep 1; [[ -f "$RES/custom-version.js" ]] && break; done
   [[ -f "$RES/custom-version.js" ]] || exit 0
+  launching || : > "$VO/repaired-while-open"
 fi
 if [[ -f "$VO/repaired-while-open" ]]; then
   rm -f "$VO/repaired-while-open"
+  { launching || ! vearly; } && exit 0
   up="$(vup || echo -1)"
   if (( up >= 0 && up < 180 )) && [[ -x "$VO/launch-mac.sh" ]]; then "$VO/launch-mac.sh" restart >/dev/null 2>&1 & exit 0; fi
   if pgrep -x Vivaldi >/dev/null; then

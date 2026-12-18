@@ -19,13 +19,20 @@ ver() { /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$1/Contents/Info.pli
 putting() { pgrep -f "$APP/Contents/Frameworks/Sparkle.framework/Autoupdate" >/dev/null; }
 waiting() { local a v h; h="$(ver "$APP")"; putting || return 0
   for a in "$SPK"/*/*/Vivaldi.app; do v="$(ver "$a")"; [[ -n "$v" && "$v" != "$h" ]] && echo "$v"; done | sort -V | tail -1; }
+# 1.0.576: a Vivaldi opened (from the Dock) while its update and Bento OS were going in: it started before Bento OS's files
+# came, so it shows none. Bento OS goes in all the same, and that Vivaldi starts once more (it is seconds old)
+has_bento() { [[ -f "$RES/custom-version.js" ]] && grep -q 'custom-floating-tile.js' "$RES/window.html" 2>/dev/null; }
+early() { local p e a b c d=0 s; p="$(pgrep -f "$APP/Contents/MacOS/Vivaldi" | head -1)"; [[ -n "$p" ]] || return 1
+  e="$(ps -o etime= -p "$p" | tr -d ' ')"; [[ -n "$e" ]] || return 1; [[ "$e" == *-* ]] && { d="${e%%-*}"; e="${e#*-}"; }
+  IFS=: read -r a b c <<< "$e"; if [[ -n "$c" ]]; then s=$(( 10#$a*3600 + 10#$b*60 + 10#$c )); else s=$(( 10#$a*60 + 10#$b )); fi
+  (( $(date +%s) - 10#$d*86400 - s <= $(stat -f %m "$RES/custom-version.js" 2>/dev/null || echo 0) )); }
+leave() { local p i; p="$(pgrep -f "$APP/Contents/MacOS/Vivaldi" | head -1)"; [[ -n "$p" ]] || return 0                   # (that very one: another may open at once)
+  osascript -e 'tell application "Vivaldi" to quit' || true; for i in $(seq 120); do kill -0 "$p" 2>/dev/null || return 0; sleep 0.25; done; return 1; }
 mkdir -p "$VO"; exec >>"$LOG" 2>&1; echo "$(date '+%F %T') launch ${1:-}"
 new=""
 if [[ "${1:-}" == restart ]] && up; then
   new="$(waiting)"
-  osascript -e 'tell application "Vivaldi" to quit' || true
-  for i in $(seq 60); do up || break; sleep 0.5; done
-  up && { echo "Vivaldi stayed open"; open -a "$APP"; exit 0; }
+  leave || { echo "Vivaldi stayed open"; open -a "$APP"; exit 0; }
   if [[ -n "$new" ]]; then
     echo "Vivaldi $new goes in"
     osascript -e 'display notification "Vivaldi opens by itself in a moment." with title "Updating Vivaldi and Bento OS"' || true
@@ -41,8 +48,7 @@ if [[ "${1:-}" == restart ]] && up; then
   sleep 1
   EXTRA=(--restore-last-session ${EXTRA[@]+"${EXTRA[@]}"})
 fi
-if up; then open -a "$APP"; exit 0; fi
-has_bento() { [[ -f "$RES/custom-version.js" ]] && grep -q 'custom-floating-tile.js' "$RES/window.html" 2>/dev/null; }
+if up && { [[ "${1:-}" != restart ]] || { has_bento && ! early; }; }; then open -a "$APP"; exit 0; fi
 if ! has_bento && [[ -d "$UPD" ]]; then
   echo "no Bento OS in Vivaldi (a Vivaldi update): the updater puts it back"
   # 1.0.568: the updater may be busy with Vivaldi's icon just now (opening it again does nothing then): asked again once it
@@ -57,6 +63,13 @@ if ! has_bento && [[ -d "$UPD" ]]; then
   done
   for i in $(seq 60); do busy || break; sleep 0.5; done; rm -f "$VO/auto-update.go"; sleep 1
   has_bento && echo "Bento OS back" || echo "Bento OS not back (see auto-update.log)"
+fi
+if up; then                                                                       # (opened meanwhile)
+  if has_bento && early; then
+    echo "Vivaldi was opened before Bento OS was back: once more"
+    leave || { echo "Vivaldi stayed open"; open -a "$APP"; exit 0; }
+    sleep 1; EXTRA=(--restore-last-session ${EXTRA[@]+"${EXTRA[@]}"})
+  else open -a "$APP"; exit 0; fi
 fi
 # 1.0.462: Vivaldi as it is (no --load-extension: Claude for Vivaldi is added once with Load Unpacked - a flag would make it
 # one that goes at the next start from Vivaldi's own icon). BENTO_CLAUDE_FLAG=1: the old way (tests)

@@ -78,10 +78,15 @@ can_live() {
 }
 LIVE=0; if can_live; then LIVE=1; echo "Vivaldi stays open."; fi
 AUTO="${BENTO_AUTO:-0}"; WAS_OPEN=0; pgrep -x Vivaldi >/dev/null && WAS_OPEN=1
-if [[ "$AUTO" == 1 ]] && (( ! LIVE && WAS_OPEN )); then echo "This update needs Vivaldi to restart: left for Update Now."; exit 5; fi
+# 1.0.576: REPAIR - a Vivaldi that updated itself and is open again WITHOUT Bento OS (opened from the Dock before Bento OS was
+# back): its files go in while it is open, nothing is closed or set. Whoever started this restarts it (launch-mac.sh at once,
+# auto-update-mac.sh: at once or asked). Before, this was "left for Update Now" - which that Vivaldi does not have
+REPAIR=0
+if [[ "$AUTO" == 1 && "$MODE" == install ]] && (( ! LIVE && WAS_OPEN )) && { [[ ! -f "$RES/custom-version.js" ]] || ! grep -q 'src="custom-version.js"' "$WIN"; }; then REPAIR=1; echo "Vivaldi is open without Bento OS: put back, for its next start."; fi
+if [[ "$AUTO" == 1 ]] && (( ! LIVE && ! REPAIR && WAS_OPEN )); then echo "This update needs Vivaldi to restart: left for Update Now."; exit 5; fi
 
 # 1. quit Vivaldi (it saves the open tabs and brings them back)
-if (( ! LIVE )) && pgrep -x Vivaldi >/dev/null; then
+if (( ! LIVE && ! REPAIR )) && pgrep -x Vivaldi >/dev/null; then
   echo "Closing Vivaldi…"
   osascript -e 'quit app "Vivaldi"' || true
   for _ in $(seq 1 60); do pgrep -x Vivaldi >/dev/null || break; sleep 0.5; done
@@ -188,6 +193,9 @@ done
 
 # 3. settings: themes + wallpaper, tab bar, CSS folder, CSS experiment
 if (( LIVE )); then echo "settings applied (by the open Vivaldi)"
+elif (( REPAIR )) || { [[ "$AUTO" == 1 ]] && pgrep -x Vivaldi >/dev/null; }; then      # (an open Vivaldi would write its own over them; yours are still there)
+  mkdir -p "$USERDATA/VivaldiOS/css"; rsync -a --delete "$PKG/css/" "$USERDATA/VivaldiOS/css/"; live_settings >/dev/null
+  echo "settings: as they were"
 else
   osascript -l JavaScript "$PKG/installer/apply-settings-mac.js" "$PKG" "$USERDATA" "$PERS"
   settings_sum > "$USERDATA/VivaldiOS/settings.sum"
@@ -361,6 +369,6 @@ fi
 
 # 4. start Vivaldi again
 CLX=()   # 1.0.462: no --load-extension any more (Claude for Vivaldi is added once with Load Unpacked and stays; started by flag it would be one that goes at the next plain start)
-if (( ! LIVE )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session ${CLX[@]+"${CLX[@]}"}; fi      # your windows and tabs, as they were
+if (( ! LIVE && ! REPAIR )) && [[ "$AUTO" != 1 || $WAS_OPEN == 1 ]]; then open -a Vivaldi --args --restore-last-session ${CLX[@]+"${CLX[@]}"}; fi      # your windows and tabs, as they were
 ust 100 "Done"
 echo "Done. Vivaldi is now an OS."

@@ -3443,7 +3443,9 @@ window.vosBeat = window.vosBeat || (() => {
       if (action === "close") {
         const wasFloating = floating.has(id);
         const grow = tiled && !winOf(id) ? paneGrow(id, page) : tiled ? paneHold(membersOf(page).filter(m => m !== id)) : null;   // 1.0.518: a split window's pane: the others held (no blink); 1.0.438: a full-screen split's pane: the others grow into its place
+        const barGo = fsBarAlong(el);                               // 1.0.578: a full-screen app's title bar goes with it
         fade = await animateOut(el, "close");                       // stays invisible (fill) until removed
+        if (barGo) setTimeout(() => { if (pageOf(id) && fsBarGo === barGo) { fsBarGo = null; barGo(); } }, 1500);   // not closed after all: the bar back too
         if (closingPip) { const w = closingPip; closingPip = null; const ps = pip.filter(p => p !== w).map(p => targetOf(pageOf(p))); if (pipOff(w)) flip(ps, () => render()); }   // gone: the others close up
         if (wasFloating) {
           // stay on the desktop: focus the next window before the tab goes away.
@@ -10004,6 +10006,25 @@ window.vosBeat = window.vosBeat || (() => {
     const r = document.getElementById("webpage-stack")?.getBoundingClientRect(), b = browserEl(), s = b?.getAttribute("data-vos-fullbar"), w = s ? orgStrip.w || 0 : 0; if (!r) return null;
     return { left: r.left + (s === "l" ? w : 0), top: r.top + (s === "t" ? w : 0), width: r.width - (s === "l" || s === "r" ? w : 0) };
   }
+  /* 1.0.578: A FULL-SCREEN APP CLOSED: its title bar shrinks and fades with the page, as one window (it stayed at the top, whole,
+     while the page went). The same move as the page's (animateOut), around the page's own point - in px, the bar is only 28px
+     tall. translate / scale: the bar's own transform is held by its CSS. Undone when the bar goes or shows another app */
+  let fsBarGo = null;
+  function fsBarAlong(el) {
+    const b = fsctl;
+    if (!el || !b?.isConnected || !b.hasAttribute("data-on") || !b.hasAttribute("data-reveal")) return null;
+    const pg = b.dataset.ftPage && pageOf(b.dataset.ftPage);
+    if (!pg || !el.contains(pg) || isTiled(pg)) return null;       // (one app of a split closed: the bar stays for the others)
+    const pr = el.getBoundingClientRect(), br = b.getBoundingClientRect();
+    if (!pr.width || !br.width) return null;
+    fsBarGo?.();
+    const o = `${Math.round(pr.left + pr.width * 0.5 - br.left)}px ${Math.round(pr.top + pr.height * 0.6 - br.top)}px`;
+    const move = b.animate([{ transformOrigin: o, translate: "0 0", scale: "1" },
+                            { transformOrigin: o, translate: `0 ${Math.round(pr.height * 0.03)}px`, scale: "0.82" }], { ...SPR_SHUT, fill: "forwards" });
+    const fade = fadeTo(b, 1, 0, 130);
+    const go = () => { move.cancel(); fade.cancel(); };
+    return fsBarGo = go;
+  }
   function fsBarPlace(id) {
     const r = fsArea(); if (!r || !r.width) return;
     const px = v => Math.round(v) + "px";
@@ -10083,6 +10104,7 @@ window.vosBeat = window.vosBeat || (() => {
       (mem.length ? mem.every(m => !floating.has(m) && !winOf(m)) : (!floating.has(id) && !isTiled(pg) && !winOf(id)));
     const desk = document.querySelector("#browser .vos-chain-vosmission") || browserEl()?.classList.contains("fullscreen");   // 1.0.404: FULLY full screen (Vivaldi's own, its toolbars gone - no Desktops button): the bar and its top edge too, to drag the app out
     if (!full || !desk) {                                            // 1.0.321: going as the hover ones go - its entrance backwards
+      if (fsBarGo) { fsctl?.removeAttribute("data-reveal"); const g = fsBarGo; fsBarGo = null; requestAnimationFrame(g); }   // 1.0.578: (after its close: hidden first, then undone)
       fsHot?.remove(); if (fsctl?.hasAttribute("data-reveal")) fsctl.removeAttribute("data-reveal");
       if (fsctl?.hasAttribute("data-on")) { const f = fsctl; f.removeAttribute("data-on"); f.setAttribute("data-out", ""); clearTimeout(f.__outT); f.__outT = setTimeout(() => f.removeAttribute("data-out"), 290); }   // 1.0.401 perf: x0.75 rounded up (was 380) - .vos-fsctl[data-out]
       return; }
@@ -10106,7 +10128,7 @@ window.vosBeat = window.vosBeat || (() => {
     { const lk = mem.length > 1 ? (mem.some(m => barLook(m) === "dark") ? "dark" : "light") : barLook(id); if (fsctl.getAttribute("data-vos-look") !== lk) fsctl.setAttribute("data-vos-look", lk); }   // 1.0.398: the site's look, always (a split: dark if any app is)
     const key = mem.length > 1 ? "split:" + [...mem].sort().join(",") : id;   // (another app of the same split in front: the same buttons, not again)
     fsctl.dataset.ftPage = id;
-    if (fsctl.dataset.ftKey !== key) { fsctl.dataset.ftKey = key; fsctl.removeAttribute("data-on"); }
+    if (fsctl.dataset.ftKey !== key) { fsctl.dataset.ftKey = key; fsctl.removeAttribute("data-on"); if (fsBarGo) { fsctl.removeAttribute("data-reveal"); fsBarGo(); fsBarGo = null; } }
     const ic = fsctl.querySelector(".vos-wctl-ic"), multi = mem.length > 1;
     { const imgs = () => [...ic.querySelectorAll(":scope > img")], want = multi ? mem.length : 1;   // (a split: its apps' icons side by side in one pill)
       while (imgs().length < want) { const x = document.createElement("img"); x.alt = ""; ic.appendChild(x); }
