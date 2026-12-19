@@ -2,8 +2,9 @@
    SPLIT VIEW (tiling) tweaks
    ========================================================================== */
 
-/* 1. No highlight border around the selected tile */
-#browser #webpage-stack .webpageview.tiled.visible.active::before {
+/* 1. No highlight border around the selected tile (1.0.586: nor round the others - a light ring round their round corners) */
+#browser #webpage-stack .webpageview.tiled.visible.active::before,
+#browser #webpage-stack .webpageview.tiled.visible::before {
   border-color: transparent !important;
   outline: none !important;
 }
@@ -173,8 +174,8 @@
 #browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]) .webpageview,
 #browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-float]:not([data-ft-min]) { visibility: visible !important; }
 /* 1.0.553: not on its way to or from a page: an !important opacity kept the window from fading, and its move off the graphics chip */
-#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min], [data-vos-fly]),
-#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]) .webpageview:not([data-vos-fly]) { opacity: 1 !important; }
+#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]),
+#browser[data-ft-desktop] #webpage-stack [data-ft-float]:not([data-ft-min]) .webpageview { opacity: 1 !important; }   /* 1.0.586: on its way into or out of a page too - it fades with filter: opacity since 1.0.582; with Vivaldi's own opacity: 0 on every tab but the active one, all but one window flew unseen */
 /* outside the desktop (New Tab, a maximized page or a split) floating windows
    are hidden. They fade + shrink away and come back the same way: plain CSS
    transitions, so nothing can get stuck half-way. */
@@ -1554,6 +1555,13 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* 1.0.204: a full-screen app under the windows (another app chosen) keeps its square corners */
 #browser#browser #webpage-stack .webpageview[data-ft-under] { border-radius: 0 !important; clip-path: none !important; }
+/* 1.0.586: A FULL-SCREEN SPLIT fills its area as one app does - no ring of wallpaper round it (Vivaldi's 2px margin), no light
+   ring round its pages (Vivaldi's 1px padding) - and looks the same under the windows (1.0.584: Vivaldi drops its gaps and
+   round pages once another tab is chosen; the square rule above is for one app alone) */
+#browser#browser #webpage-stack > .tiled:not([data-ft-float]):not(.webpageview) { margin: 0 !important; }
+#browser#browser #webpage-stack > .tiled:not([data-ft-float]):not(.webpageview) .webpageview.tiled { padding: 0 !important; }
+#browser#browser #webpage-stack > .tiled:not([data-ft-float]):not(.webpageview):has(.webpageview.tiled[data-ft-under]) { visibility: visible !important; opacity: 1 !important; z-index: -1 !important; padding: var(--tileGap) calc(var(--edgeRight, 1) * var(--tileGap)) var(--tileGap) calc(var(--edgeLeft, 1) * var(--tileGap)) !important; }
+#browser#browser #webpage-stack > .tiled:not([data-ft-float]) .webpageview.tiled[data-ft-under] { margin: 2px !important; border-radius: var(--radius) !important; clip-path: inset(0 round var(--radius)) !important; }
 
 /* 1.0.204: Mission Control moves every window smoothly - also one just dragged toward a corner and away */
 #browser#browser[data-vos-mission-anim] #webpage-stack [data-ft-float][data-vos-pinlook], #browser#browser[data-vos-mission-anim] .ft-frame[data-vos-pinlook] {
@@ -2295,6 +2303,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-wctl[data-bar] > .vos-pin-ctl::before { display: none !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-wctl[data-bar] .vos-pc { width: 20px !important; height: 34px !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-wctl[data-bar] .vos-pc::before { top: 11px !important; left: 4px !important; animation: none !important; opacity: 1 !important; transform: none !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-wctl[data-bar] > .vos-pc-gray { margin-left: auto !important; flex: 0 0 auto !important; visibility: visible !important; pointer-events: auto !important; }   /* 1.0.590: at the right end */
 /* the middle: its icon (the tab bar's, smaller) and its title */
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-wctl[data-bar] > .vos-tb-mid {
   position: absolute !important; left: 50% !important; top: 0 !important; bottom: 0 !important; transform: translateX(-50%) !important;
@@ -2825,7 +2834,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser .ft-frame[data-vos-floor-off] * { visibility: inherit !important; pointer-events: none !important; }
 
 /* a full-screen app on its way to or from its floor (js: fullMove) */
-#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] { visibility: visible !important; pointer-events: none !important; z-index: var(--vos-ffz, 2) !important; transition: none !important; will-change: scale, opacity; }
+#browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] { visibility: visible !important; opacity: 1 !important; pointer-events: none !important; z-index: var(--vos-ffz, 2) !important; transition: none !important; will-change: scale, opacity; }   /* (1.0.582: it fades with filter:opacity - opacity stays 1) */
 #browser#browser#browser #webpage-stack :is(.webpageview, .tiled)[data-vos-ff] * { visibility: inherit !important; }
 /* 1.0.542 perf: STILL WHILE IT MOVES. Chrome asks a web page to draw itself again at each new size Vivaldi's main thread sees
    it at, and holds the whole screen until it has; its answer wakes the main thread, which sees the next size, which asks
@@ -2942,8 +2951,23 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-pg[data-drop]::after { opacity: 1; }
 .vos-org-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; border-radius: calc(var(--ri, 18px) / var(--k)); overflow: hidden; }
 .vos-org-sheet[data-fly] { overflow: visible; }
-.vos-org-new { display: none; place-items: center; border: 1.5px dashed rgba(255,255,255,.5); background: rgba(255,255,255,.07); }
-.vos-org[data-drag]:not([data-full3]) .vos-org-new { display: grid; }
+/* 1.0.589: a page hovered a moment - its windows as a list to pick from (floating-tile.js orgPickOpen) */
+.vos-org-pg[data-pick] { height: var(--pkh); z-index: 2; background: rgba(255,255,255,.15); }
+.vos-org-pg > .vos-org-sheet { transition: opacity .18s; }
+.vos-org-pg[data-pick] > .vos-org-sheet { opacity: 0; }
+.vos-org-pick { position: absolute; inset: 0; }
+.vos-org-pk { all: unset; box-sizing: border-box; position: absolute; left: 6px; right: 6px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 5px; border-radius: 9px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.16); color: #fff; font: 500 12px/1 system-ui, sans-serif; cursor: default; transform-origin: 0 0; transition: background-color .15s; }
+.vos-org-pk:hover { background: rgba(255,255,255,.32); }
+.vos-org-pki { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #111; display: grid; place-items: center; overflow: hidden; }
+.vos-org-pki img { width: 62%; height: 62%; object-fit: contain; }
+.vos-org-pkt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-size="thin"] .vos-org-pk { justify-content: center; padding: 0; } [data-size="thin"] .vos-org-pkt { display: none; }
+.vos-org-new { display: none; place-items: center; height: 30px; border: 1.5px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.04); color: rgba(255,255,255,.7); cursor: default; transition: height .25s cubic-bezier(.2,.8,.2,1), background-color .15s, border-color .15s; }   /* 1.0.585: a click adds a page */
+.vos-org-new::before { content: "+"; font: 300 20px/1 system-ui; pointer-events: none; }
+.vos-org-new:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.6); color: #fff; }
+.vos-org[data-drag] .vos-org-new { display: grid; height: var(--th); }   /* 1.0.586: only while a window is dragged (the menus have New Page) */
+.vos-org[data-full3] .vos-org-new { display: none; }
+.vos-org[data-pos^="c-"] .vos-org-new { height: var(--th); }
 .vos-org-new[data-drop] { background: rgba(255,255,255,.28); border-color: #fff; }
 /* a window in a page (drawn at its real size, the sheet is scaled: --k) */
 .vos-org-win { position: absolute; display: flex; flex-direction: column; pointer-events: auto; border-radius: calc(5px / var(--k)); background: #d9dbdd; box-shadow: 0 0 0 calc(.5px / var(--k)) rgba(0,0,0,.25), 0 calc(2px / var(--k)) calc(6px / var(--k)) rgba(0,0,0,.24); }

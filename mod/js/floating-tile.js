@@ -121,7 +121,7 @@ window.vosBeat = window.vosBeat || (() => {
   const noTitle = new Set();        // floating windows with the title bar hidden
   let cover = null;                 // the window held to full view (over the tab bar and Vivaldi's buttons)
   const pip = [];                   // windows held small in the bottom-left corner, oldest first
-  const pinP = { on: true, drag: true, shake: true, how: "pin" };   // (1.0.562: how: a shake pins the others, or ("min") minimizes them)
+  const pinP = { on: true, drag: true, shake: true, how: "min" };   // (1.0.583: a shake minimizes by default)   // (1.0.562: how: a shake pins the others, or ("min") minimizes them)
   //   // 1.0.560: Settings > Pin Apps: pinning at all; by a drag to a corner; the others by a shake
   const bareWins = new Set();       // 1.0.405: windows shown with no title bar (a pinned app: no app icon beside it) - from its Mission Control menu
   const keepAwake = new Set();      // 1.0.405: windows that never sleep (App Sleep) - from its Mission Control menu
@@ -167,6 +167,7 @@ window.vosBeat = window.vosBeat || (() => {
      page of the Organizer (js: THE ORGANIZER). A window belongs to one set; only the desktop's shows */
   const floorOf = new Map();        // window id -> its set, 0 .. 3
   const floorNow = {};              // desktop -> the set on the desktop now
+  const PAGES_MAX = 99;                               // 1.0.585: no limit (a sane cap)
   const pageSlots = {}, pageN = {}; // desktop -> [the desktop's set, page 1's, page 2's, page 3's]; how many pages it has
   const pageLook = new Map();       // window -> its place on the desktop when it went into a page (parts of the desktop)
   const org = { mode: "float", pos: "l-c", w: 188, W: [] };   // the Organizer: Floating or Sticky, where, how wide, its widgets
@@ -785,7 +786,9 @@ window.vosBeat = window.vosBeat || (() => {
   var lateAct = 0, lateSent = null, lateGone = false, stillT = 0;
   function lateDrop() { const was = !!lateAct || lateGone; lateGone = false; if (lateAct) { clearTimeout(lateAct); lateAct = 0; pendingActive = null; clearTimeout(pendingTimer); } return was; }   // the window that was to get the keys does not
   const FLOOR_MS = 430;                              // (css: the floors' move)
-  function stillFor(ms) { const b = browserEl(); if (!b) return; b.setAttribute("data-vos-still", ""); clearTimeout(stillT); stillT = setTimeout(() => b.removeAttribute("data-vos-still"), ms); }   // (css: STILL WHILE IT MOVES)
+  const filterOp = e => { const m = /opacity\(([\d.]+)\)/.exec(getComputedStyle(e).filter); return m ? +m[1] : 1; };   // 1.0.582 perf: a page fades with filter:opacity - an opacity animation on a page makes Vivaldi redraw the page every frame of its move
+  let stillEnd = 0;
+  function stillFor(ms) { const b = browserEl(); if (!b) return; const end = performance.now() + ms; if (b.hasAttribute("data-vos-still") && end <= stillEnd) return; stillEnd = end; b.setAttribute("data-vos-still", ""); clearTimeout(stillT); stillT = setTimeout(() => b.removeAttribute("data-vos-still"), ms); }   // (1.0.582: a shorter one does not cut a longer one short)   // (css: STILL WHILE IT MOVES)
 
   /* focus mode: hold a window's red button (1.0.430). The windows in focus stay sharp and
      where they are; everything else (wallpaper, other windows, the panel) is
@@ -920,7 +923,7 @@ window.vosBeat = window.vosBeat || (() => {
         let f;
         try { f = JSON.parse(tab.vivExtData || "{}")?.[EXT_KEY]; } catch { continue; }
         if (!f) continue;
-        if (f.fs && ext(tab).panelId == null) { const id = String(tab.id); if (!START_TAB.test(tab.url || tab.pendingUrl || "")) { floorOf.set(id, f.fl >= 1 && f.fl <= 3 ? f.fl : 0); if (f.r) frac[id] = f.r; } continue; }   // 1.0.568: it was full screen: a window below, in its page
+        if (f.fs && ext(tab).panelId == null) { const id = String(tab.id); if (!START_TAB.test(tab.url || tab.pendingUrl || "")) { floorOf.set(id, f.fl >= 1 && f.fl <= PAGES_MAX ? f.fl : 0); if (f.r) frac[id] = f.r; } continue; }   // 1.0.568: it was full screen: a window below, in its page
         if (ext(tab).panelId != null) { persist(String(tab.id)); continue; }   // a side panel's page: not a window (its old window mark goes)
         const id = String(tab.id);
         if (START_TAB.test(tab.url || tab.pendingUrl || "") && !f.g) { persist(id); continue; }   // 1.0.568: a Start Page now: its old window mark goes
@@ -929,7 +932,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (f.r) frac[id] = f.r;
         if (f.bare) bareWins.add(id);                                 // 1.0.405: no title bar / never sleeps - as it was
         if (f.wa) keepAwake.add(id);
-        if (f.fl >= 1 && f.fl <= 3) floorOf.set(id, f.fl);
+        if (f.fl >= 1 && f.fl <= PAGES_MAX) floorOf.set(id, f.fl);
         if (f.h && !pip.includes(id)) {                               // held small before the restart: so again
           const c = /^[tb][lr]$/.test(f.h.c) ? f.h.c : "bl";
           pipCorner.set(id, c); if (f.h.h) pipH.set(id, f.h.h); if (f.h.w) pipW.set(id, f.h.w);
@@ -1537,7 +1540,7 @@ window.vosBeat = window.vosBeat || (() => {
                { duration: ms, delay, easing: "linear", fill: "both" });
   function flip(elements, mutate) { const t = performance.now(); try { return flipNow(elements, mutate); } finally { perf.flip[0]++; perf.flip[1] += performance.now() - t; } }   // (Q.perf: how long each takes, its redraw included)
   function flipNow(elements, mutate) {
-    const els = [...new Set(elements.filter(Boolean))];
+    const els = [...new Set(elements.filter(Boolean))]; if (els.length) stillFor(SPR_GROW.duration + 60);   // 1.0.582 perf: the title bars' colour fades wait (they made each frame of the move redraw)
     { const olds = els.map(e => e.getAnimations()); for (const l of olds) for (const a of l) a.cancel(); }   // 1.0.405 perf: all read, then all cancelled (one style pass - read, cancel, read... was one per window: a shake with 9 windows ~40ms)
     const first = els.map(e => e.getBoundingClientRect());
     mutate();
@@ -1739,7 +1742,7 @@ window.vosBeat = window.vosBeat || (() => {
   });
   async function zoomMove(el, change) {
     if (zooming) return;
-    zooming = true;
+    zooming = true; stillFor(SPR_GROW.duration + 300);
     const b = browserEl(), anims = [], barAnims = [];
     let im = null, frame = null;
     const drawn = async () => {                       // two frames, then the first that comes on time (0.1 s at most)
@@ -1798,6 +1801,7 @@ window.vosBeat = window.vosBeat || (() => {
   function animateOut(el, kind, id, stopped) {      // (stopped: the caller already cancelled its animations - see wsAnimate)
     if (!el) return Promise.resolve();
     if (!stopped) stopAnims(el);
+    stillFor(SPR_SHUT.duration + 60);                // 1.0.582 perf
     const end = kind === "minimize" ? toTabFrame(el, id)
       : { transformOrigin: "50% 60%", transform: "translateY(3%) scale(0.82)" };
     /* 1.0.425: minimize gathers speed into its tab (as macOS) and is quicker - it started fast and then crept the last part
@@ -1830,7 +1834,7 @@ window.vosBeat = window.vosBeat || (() => {
      is fully there after the first third (iPadOS) */
   function animateIn(el, id) {
     if (!el) return;
-    stopAnims(el);
+    stopAnims(el); stillFor(SPR_OPEN.duration + 60);   // 1.0.582 perf
     const from = id != null && document.getElementById("tab-" + id) ? toTabFrame(el, id)
       : { transformOrigin: "50% 50%", transform: "scale(0.86)" };
     offWhenDone(el.animate([{ transformOrigin: from.transformOrigin, transform: from.transform },
@@ -1841,7 +1845,7 @@ window.vosBeat = window.vosBeat || (() => {
      into place as it fades in, on a spring (iPadOS) */
   function popIn(el, stopped) {
     if (!el) return;
-    if (!stopped) stopAnims(el);
+    if (!stopped) stopAnims(el); stillFor(SPR_OPEN.duration + 60);   // 1.0.582 perf
     offWhenDone(el.animate([{ transformOrigin: "50% 60%", transform: "translateY(3%) scale(0.82)" },
                 { transformOrigin: "50% 60%", transform: "none" }], SPR_OPEN));
     fadeTo(el, 0, 1, 130).finished.then(a => a.cancel()).catch(() => {});
@@ -2247,10 +2251,20 @@ window.vosBeat = window.vosBeat || (() => {
     const pane = lookPane(win), pg = pageOf(win);                       // 1.0.353: a split - every app in it changes together (by the one in front)
     const all = pg && isTiled(pg) ? membersOf(pg) : [], panes = all.length > 1 ? all : [pane];
     const viv = browserEl()?.classList.contains("theme-dark") ? "dark" : "light", now = panes.length > 1 ? splitTone(panes) : appTone(pane), next = now === "dark" ? "light" : "dark";   // (1.0.363: what it shows - a split: as a whole)
+    const was = new Map(panes.map(p => [p, lookWins.get(p)]));   // 1.0.590: (put back if the site has no such design of its own)
     for (const p of panes) lookWins.set(p, next);   // 1.0.367: always told its look - "no look of its own" left a script-themed app (Claude, Calendar) as it was: switched, yet still light   // 1.0.317: always the other look than the one it shows (a saved look equal to Vivaldi's no longer makes a hold do nothing)
-    for (const p of panes) { const pg = pageOf(p); if (pg) { pg.dataset.vosTone = next; pg.__vosToneHold = { t: next, until: Date.now() + 3000 }; const wv = pg.querySelector("webview"); if (wv) { toneRead.delete(wv); wv.__vosToneN = 0; setTimeout(() => readTone(pg), 700); } } }   // 1.0.361: its page will show that look (read again to confirm)
+    for (const p of panes) { const pg = pageOf(p); if (pg) { pg.dataset.vosTone = next; pg.__vosToneHold = { t: next, until: Date.now() + 1600 }; const wv = pg.querySelector("webview"); if (wv) { toneRead.delete(wv); wv.__vosToneN = 0; setTimeout(() => readTone(pg), 700); } } }   // 1.0.361: its page will show that look (read again to confirm)
     lookSync(win); for (const p of panes) { if (p !== win) lookSync(p); persist(p); } if (!panes.includes(win) && floating.has(win)) persist(win); render();
     circlesSync(); requestAnimationFrame(circlesSync); setTimeout(circlesSync, 300);   // (1.0.358: every icon's circle in the same moment - the buttons' too)
+    /* 1.0.590: ONLY THE SITE'S OWN DESIGNS - Bento no longer writes a dark one, so a site with a single design keeps it: read
+       again once it has had time to switch, and a page still not in that look takes its old look back (title bar and all) */
+    setTimeout(() => { for (const p of panes) { const pg = pageOf(p), wv = pg?.querySelector("webview"); if (wv) { toneRead.delete(wv); wv.__vosToneN = 0; readTone(pg); } } }, 1700);
+    setTimeout(() => {
+      const kept = panes.filter(p => lookWins.get(p) === next && pageOf(p)?.dataset.vosTone && pageOf(p).dataset.vosTone !== next);
+      if (!kept.length) return;
+      for (const p of kept) { const v = was.get(p); if (v) lookWins.set(p, v); else lookWins.delete(p); lookSync(p); persist(p); }
+      if (floating.has(win)) persist(win); render(); circlesSync();
+    }, 2400);
   }
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (!lookWins.size) return; for (const w of floating) lookSync(w); for (const k of lookWins.keys()) { const pg = pageOf(k); if (fullPage(k) || (pg && isTiled(pg) && !winOf(k))) lookSync(k); } });   // (1.0.347: a split full screen too)   // (a pane added to it, a restart)
   { let themeWas = null;                                              // 1.0.275: Vivaldi changed light <-> dark: every window follows it again
@@ -2532,7 +2546,7 @@ window.vosBeat = window.vosBeat || (() => {
   function paneMove(root, mutate, o = {}) {
     const turn = ++paneTurn, pages = $$(".webpageview[data-id]", root), was = new Map(), tops = new Map(pages.map(p => [p, parseFloat(getComputedStyle(p).borderTopLeftRadius) || 0]));
     for (const p of pages) if (!paneMin.has(p.dataset.id) || paneMoving.has(p)) was.set(p.dataset.id, paneSeen(p));
-    const fade0 = new Map(pages.filter(p => paneMoving.has(p)).map(p => [p.dataset.id, Number(getComputedStyle(p).opacity)]));
+    const fade0 = new Map(pages.filter(p => paneMoving.has(p)).map(p => [p.dataset.id, filterOp(p)]));
     for (const p of pages) paneMoving.get(p)?.();
     mutate();
     paneSync(); stripSync(root);
@@ -2578,11 +2592,11 @@ window.vosBeat = window.vosBeat || (() => {
         const home = { transform: "translate(0px, 0px) scale(1)", ...clip(0, 0, 0, 0, q, qt) };
         if (kind === "out") {
           go([full || home, small], { duration: 270, easing: "cubic-bezier(0.45, 0, 0.6, 0.6)" });
-          go([{ opacity: fade0.get(id) ?? 1 }, { opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: 270, easing: "linear" });
+          go([{ filter: `opacity(${fade0.get(id) ?? 1})` }, { filter: "opacity(1)", offset: 0.72 }, { filter: "opacity(0)" }], { duration: 270, easing: "linear" });
           if (ic?.e) ic.e.animate([{ scale: "1" }, { scale: "0.82", offset: 0.3 }, { scale: "1.12", offset: 0.65 }, { scale: "1" }], { duration: 300, delay: 225, easing: "ease-out" });
         } else {
           go([full || small, home], SPR_GROW);
-          go([{ opacity: fade0.get(id) ?? 0 }, { opacity: 1 }], { duration: 70, easing: "linear" });
+          go([{ filter: `opacity(${fade0.get(id) ?? 0})` }, { filter: "opacity(1)" }], { duration: 70, easing: "linear" });
         }
       }
       p.style.setProperty("clip-path", "inset(var(--vos-pct) var(--vos-pcr) var(--vos-pcb) var(--vos-pcl) round var(--vos-pcqt) var(--vos-pcqt) var(--vos-pcq) var(--vos-pcq))", "important");
@@ -3168,7 +3182,9 @@ window.vosBeat = window.vosBeat || (() => {
       for (const w of floating) { const look = lookOfWin(w); if (!look) continue; const el = targetOf(pageOf(w)); if (el) parts.set(el, look); const pb = pinBadges.get(w); if (pb) parts.set(pb, look); const sh = vsShells.get(w); if (sh) parts.set(sh, look); }   // (1.0.368: a split's stand-in frame too)
       /* 1.0.371: A SPLIT IN THE PAGE (not a window - Vivaldi's own, full size): its borders in its apps' look too (most of them;
          a tie: its first), fading with them - no longer Vivaldi's colour whatever its apps show */
-      { const ap = activePage(), mem = ap && isTiled(ap) && !winOf(ap.dataset.id) ? membersOf(ap) : [];
+      { const pick = p => p && isTiled(p) && !winOf(p.dataset.id) ? membersOf(p) : [];
+        let ap = activePage(), mem = pick(ap);
+        if (mem.length < 2 && underId) { ap = pageOf(underId); mem = pick(ap); }   // 1.0.586: a full-screen split under the windows: the same look
         const box = mem.length > 1 ? ap.parentElement?.closest(".tiled:not(.webpageview)") : null;
         if (box && !box.hasAttribute("data-ft-float")) parts.set(box, splitTone(mem)); }
       for (const o of $$("#main [data-ft-float][data-vos-look], #webpage-stack > .vos-pin-badge[data-vos-look], #webpage-stack > .vos-vsplit-shell[data-vos-look], #webpage-stack .tiled:not([data-ft-float]):not(.webpageview)[data-vos-look]")) if (!parts.has(o)) o.removeAttribute("data-vos-look");
@@ -3833,7 +3849,7 @@ window.vosBeat = window.vosBeat || (() => {
     glideMark(SPR_GROW.duration + 150);
     flip(seen.map(p => targetOf(pageOf(p))).filter(Boolean), () => zoomsAfter(() => { for (const p of l) { pipOff(p); persist(p); } render(); }));
   }
-  const pinsRead = (v, told) => { try { const o = JSON.parse(v || "{}"), was = JSON.stringify(pinP); for (const k in pinP) pinP[k] = k === "how" ? (o.how === "min" ? "min" : "pin") : o[k] !== false; if (told && was !== JSON.stringify(pinP)) pinsTold(); } catch (e) {} };
+  const pinsRead = (v, told) => { try { const o = JSON.parse(v || "{}"), was = JSON.stringify(pinP); for (const k in pinP) pinP[k] = k === "how" ? (o.how === "pin" ? "pin" : "min") : o[k] !== false; if (told && was !== JSON.stringify(pinP)) pinsTold(); } catch (e) {} };
   setTimeout(() => vstore.get("vosPins").then(v => { pinsRead(v); dispatchEvent(new Event("vos-pins")); if (!pinP.on) setTimeout(pinsTold, 4500); }), 0);
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosPins" in ch) pinsRead(ch.vosPins.newValue, true); }); } catch (e) {}   // (the other windows)
   window.vosPins = { get: k => pinP[k], set(k, v) { if (k === "how") v = v === "min" ? "min" : "pin"; else v = !!v; if (pinP[k] === v) return; pinP[k] = v; vstore.set("vosPins", JSON.stringify(pinP)); pinsTold(); } };
@@ -3862,6 +3878,7 @@ window.vosBeat = window.vosBeat || (() => {
        leaves it */
     wctl.setAttribute("data-bar", "");
     wctl.innerHTML = ctlHtml("win") + `<div class="vos-tb-mid"><span class="vos-wctl-ic"><img alt=""></span><span class="vos-tb-title"></span></div>`;
+    { const g = wctl.querySelector(".vos-pc-gray"); if (g) wctl.appendChild(g); }   // 1.0.590: the grey one at the right end, as on every other title bar
     host.appendChild(wctl);
     return wctl;
   };
@@ -4193,7 +4210,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (what === "close") return [["Close", click], ...(own && !pinned ? [[focusSet.has(win) ? "Exit Focus Mode" : "Focus Mode", () => holdAct("close", win)]] : [])];
     if (what === "unpin") return [["Back to the Desktop", click]];
     if (what === "minimize") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Minimize", click],
-      ...(own && !pinned && !big && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < 3 ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
+      ...(own && !pinned && !big && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < PAGES_MAX ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
       ...(!pinP.on ? [] : own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
     if (what === "zoom") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Full Screen", click],
       ...(own && !pinned ? [["Full Screen on a New Desktop", () => holdAct("zoom", win)]] : [])];
@@ -4734,20 +4751,21 @@ window.vosBeat = window.vosBeat || (() => {
     for (const e of g.els) { e.removeAttribute("data-vos-ff"); e.style.removeProperty("--vos-ffz"); }
   }
   function fullNow() {                                 // 1.0.565: where the ones under way are now - a quick second click turns them round from there
-    const m = new Map(); for (const e of fullGo?.els || []) { const c = getComputedStyle(e); m.set(e, { translate: c.translate === "none" ? "0px 0px" : c.translate, scale: c.scale === "none" ? "1" : c.scale, opacity: c.opacity }); } return m;
+    const m = new Map(); for (const e of fullGo?.els || []) { const c = getComputedStyle(e); m.set(e, { translate: c.translate === "none" ? "0px 0px" : c.translate, scale: c.scale === "none" ? "1" : c.scale, filter: `opacity(${filterOp(e)})` }); } return m;
   }
   function fullMove(out, st, i, show, now) {                // i: the page it goes into (and the other one comes out of); show: this desktop's front page
-    const p = orgTo(i), at = { translate: "0px 0px", scale: "1", opacity: "1" }, away = e => { const r = e.getBoundingClientRect(), c = orgBox(r.width ? r : stackRect()); return p ? { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: String(p.k), opacity: "0" } : { translate: "0px 0px", scale: ".88", opacity: "0" }; };
+    const p = orgTo(i), at = { translate: "0px 0px", scale: "1", filter: "opacity(1)" }, away = e => { const r = e.getBoundingClientRect(), c = orgBox(r.width ? r : stackRect()); return p ? { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: String(p.k), filter: "opacity(0)" } : { translate: "0px 0px", scale: ".88", filter: "opacity(0)" }; };
     const fid = st?.full && isFullPage(st.full) && !awayWs(st.full) && !offFloorFull(st.full) ? st.full : null, pg = fid && pageOf(fid), inn = pg && !isTiled(pg) ? shownEl(pg) : null;
     const up = !fid && underId && !awayWs(underId) && topWindow(null) ? pageOf(underId) : null, und = up && !isTiled(up) ? shownEl(up) : null;   // 1.0.565: one with windows over it: it comes in too, under them (it was just there)
     if (!out && !inn && !und) return show();
+    stillFor(FLOOR_MS + 60);                           // 1.0.582 perf
     const g = fullGo = { els: [], anims: [], st: inn ? st : null, inn, key: floorKey() }, low = out?.__low; if (out) delete out.__low; if (inn) browserEl()?.setAttribute("data-vos-fullin", "");   // (the Launchpad's icons do not flash up behind it)
     const run = (e, z, k) => {
       e.setAttribute("data-vos-ff", ""); e.style.setProperty("--vos-ffz", String(z)); g.els.push(e);
       g.anims.push(e.animate(k, { duration: FLOOR_MS, easing: ORG_GO, fill: "both" })); };
-    const come = e => now?.has(e) ? [now.get(e), at] : [away(e), { opacity: "1", offset: .5 }, at];
+    const come = e => now?.has(e) ? [now.get(e), at] : [away(e), { filter: "opacity(1)", offset: .5 }, at];
     if (inn) run(inn, 900, come(inn)); if (und) run(und, 3, come(und));
-    if (out && out !== inn && out !== und) run(out, low ? 2 : 901, now?.has(out) ? [now.get(out), away(out)] : [at, { opacity: "1", offset: .5 }, away(out)]);   // (low: windows were over it - it leaves under them)
+    if (out && out !== inn && out !== und) run(out, low ? 2 : 901, now?.has(out) ? [now.get(out), away(out)] : [at, { filter: "opacity(1)", offset: .5 }, away(out)]);   // (low: windows were over it - it leaves under them)
     const wait = inn || (out && !out.classList.contains("webpageview"));   // the one coming is shown once it is in place; a split is undrawn the moment it is left
     if (!wait) show();
     Promise.race([Promise.all(g.anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, FLOOR_MS + 120))]).then(() => {
@@ -4758,7 +4776,7 @@ window.vosBeat = window.vosBeat || (() => {
     });
   }
   function setFloor(n, opts) {                        // set n comes to the desktop; the one that was there goes into its page 
-    n = Math.max(0, Math.min(3, n | 0));
+    n = Math.max(0, Math.min(PAGES_MAX, n | 0));
     if (floorsOn === false || n === curFloor()) return;
     pageBring(slotOf(n));
     const k = deskKey(), s = slotsFor(k), i = s.indexOf(n), hurry = fullGo?.st && fullGo.key === floorKey() ? fullGo.st : null, fullOut = opts?.keepActive ? null : (hurry && fullGo.inn) || fullSeen(), now = fullNow();
@@ -4783,7 +4801,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (fly) { if (!orgUi.matches(":hover")) orgPeek(1300); render(); orgFlyIn(inW, from); orgFlyOut(outW, was, i); } else queueRender();
   }
   function toFloor(id, n) {                           // a window to floor n
-    id = String(id); n = Math.max(0, Math.min(3, n | 0));
+    id = String(id); n = Math.max(0, Math.min(PAGES_MAX, n | 0));
     if (n) floorOf.set(id, n); else floorOf.delete(id);
     persist(id); queueRender(); setTimeout(markPills, 80);
   }
@@ -4838,7 +4856,7 @@ window.vosBeat = window.vosBeat || (() => {
   var orgFull = false;
   const orgRoomy = () => org.mode === "sticky" && !org.auto;
   const orgSave = () => orgReady && vstore.set(ORG_KEY, JSON.stringify({ ...org, hide: undefined }));
-  const pagesSave = () => orgReady && vstore.set(PAGES_KEY, JSON.stringify({ slots: pageSlots, n: pageN }));
+  const pagesSave = () => orgReady && vstore.set(PAGES_KEY, JSON.stringify({ slots: pageSlots, n: pageN, three: true }));
   function orgLoad(o, pos) {
     if (o && typeof o === "object") for (const k of ["mode", "pos", "w", "W", "min", "share", "auto"]) if (o[k] != null) org[k] = o[k];
     if (!o && ORG_POS.test(pos || "")) org.pos = pos;   // (where the floors panel was)
@@ -4848,14 +4866,15 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function slotsFor(k) {
     const f = floorNow[k] || 0; let s = pageSlots[k];
-    if (!Array.isArray(s) || s.length !== 4 || [0, 1, 2, 3].some(n => !s.includes(n))) s = pageSlots[k] = [0, 1, 2, 3];
+    if (!Array.isArray(s) || s.length < 4 || s.some((n, i) => !s.includes(i))) s = pageSlots[k] = [0, 1, 2, 3];
+    const want = Math.min(PAGES_MAX, Math.max(pageN[k] || 0, pageN["*"] || 0)) + 1; while (s.length < want) s.push(s.length);   // 1.0.585: as many sets as pages
     if (s[0] !== f) { const i = s.indexOf(f); s[i] = s[0]; s[0] = f; }
     return s;
   }
   const slotOf = (set, k = deskKey()) => slotsFor(k).indexOf(set);          // 0: the desktop, 1..3: that page
   const deskOfW = id => wsOfTab.get(String(id)) == null ? "default" : String(wsOfTab.get(String(id)));
   function pageCount(k = deskKey()) {                 // how many pages this desktop has (never fewer than its windows need)
-    const all = orgShared(), nk = all ? "*" : k, had = Math.max(1, Math.min(3, pageN[nk] || 1)); let n = had;
+    const all = orgShared(), nk = all ? "*" : k, had = Math.max(1, Math.min(PAGES_MAX, pageN[nk] || 3)); let n = had;   // (1.0.583: 3 pages to start)
     if (!orgReady) return n;
     for (const id of floating) if (!pip.includes(id) && wsOfTab.has(String(id)) && (all || deskOfW(id) === k)) n = Math.max(n, slotsFor(deskOfW(id)).indexOf(floorOf.get(id) || 0));
     for (const [id, f] of floorFull) if (wsOfTab.has(id) && (all || deskOfW(id) === k) && isFullPage(id)) n = Math.max(n, slotsFor(deskOfW(id)).indexOf(f));
@@ -4883,7 +4902,7 @@ window.vosBeat = window.vosBeat || (() => {
     for (const id of fulls) { const f = floorFull.get(id), k = deskKey() + (f ? "|f" + f : ""), st = floorLast.get(k); if (!st?.full && !orgWins(f).length) floorLast.set(k, { ...st, full: id }); }
     pageBring.done = tpMove(ids, ws).then(() => { readTiling(); for (const id of ids) chrome.tabs.get(Number(id), t => { void chrome.runtime.lastError; if (t?.discarded) chrome.tabs.reload(t.id, () => void chrome.runtime.lastError); }); });
   }
-  function pageAdd(k = deskKey()) { const n = pageCount(k); if (n > 2) return 0; pageN[orgShared() ? "*" : k] = n + 1; pagesSave(); queueRender(); return n + 1; }
+  function pageAdd(k = deskKey()) { const n = pageCount(k); if (n >= PAGES_MAX) return 0; pageN[orgShared() ? "*" : k] = n + 1; slotsFor(k); pagesSave(); queueRender(); return n + 1; }
   function pageRemove(i) {                            // its windows come back to the desktop
     const k = deskKey(), n = pageCount(k), all = orgShared(); if (n < 2 || i < 1 || i > n) return; pageBring(i);
     const s = slotsFor(k), set = s[i], to = s[0], key = k + (set ? "|f" + set : ""), ids = orgWins(set), from = orgFrom(ids, i);
@@ -4951,7 +4970,7 @@ window.vosBeat = window.vosBeat || (() => {
       e.innerHTML = `<div class="vos-org-sheet"></div>`;
       box.insertBefore(e, add); if (orgUi.__seen) e.animate([{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
     }
-    orgUi.toggleAttribute("data-full3", n > 2); orgFit(); };
+    orgUi.toggleAttribute("data-full3", n >= PAGES_MAX); orgFit(); };
     if (orgUi.__seen && box.querySelectorAll(".vos-org-pg").length !== n) orgGlide(pages); else pages();   // (a page more or less: the rest glides)
     const put = [];                                  // 1.0.547 perf: all read, then all put in (it was a layout per window)
     for (let i = 1; i <= n; i++) {
@@ -4972,6 +4991,47 @@ window.vosBeat = window.vosBeat || (() => {
     if (!floorPanel.q) floorPanel.q = requestAnimationFrame(() => { floorPanel.q = 0; floorHide(); });
     clearTimeout(floorPanel.t); floorPanel.t = setTimeout(floorHide, 420);   // (and once the windows have landed)
   }
+  /* 1.0.589: A PAGE HOVERED A MOMENT (PICK_MS): its windows fly out of its picture into a list, front first - pick one and it
+     alone comes to the desktop (pageOut, as a keyboard switch). A click on the page itself still swaps it whole. Gone: the
+     pointer leaves the page, a drag starts. Not lying down (a row of pages) */
+  const PICK_MS = 800, PK_ROW = 30, PK_GAP = 3, PK_PAD = 6; let pickT = 0, pickOver = null, pickPg = null;
+  function orgPickName(id) { const n = orgApps(id).map(m => { fetchTitle(m); return (titles.get(m) || "").trim(); }).filter(Boolean); return n.join(" + ") || "Window"; }
+  function orgPickOpen(p) {
+    if (!p?.isConnected || pickPg === p || orgRow() || liveMove || mission || orgUi?.hasAttribute("data-drag") || orgUi?.hasAttribute("data-hide") || !p.matches(":hover")) return;
+    orgPickClose(true); const sheet = p.querySelector(":scope > .vos-org-sheet"), tiles = sheet ? [...sheet.children].filter(t => t.dataset.id).reverse() : [];
+    if (!tiles.length) return;
+    const pr = p.getBoundingClientRect(), h0 = pr.height, H = Math.max(h0, PK_PAD * 2 + tiles.length * PK_ROW + (tiles.length - 1) * PK_GAP), box = document.createElement("div"); box.className = "vos-org-pick";
+    tiles.forEach((t, n) => {
+      const id = t.dataset.id, r = t.getBoundingClientRect(), row = document.createElement("button"), u = appPic(orgApps(id)[0]) || appPic(id);
+      row.className = "vos-org-pk"; row.dataset.id = id; row.tabIndex = -1;
+      row.innerHTML = `<span class="vos-org-pki">${u ? '<img alt="">' : ""}</span><span class="vos-org-pkt"></span>`; if (u) row.querySelector("img").src = u;
+      row.querySelector(".vos-org-pkt").textContent = orgPickName(id); row.style.top = PK_PAD + n * (PK_ROW + PK_GAP) + "px";
+      row.__from = { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }; box.appendChild(row);
+    });
+    p.__title = p.title; p.removeAttribute("title"); p.appendChild(box); pickPg = p; p.style.setProperty("--pkh", H + "px"); p.setAttribute("data-pick", "");
+    if (calm.matches) return;
+    p.animate([{ height: h0 + "px" }, { height: H + "px" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+    [...box.children].forEach((row, n) => { const f = row.__from, w = row.offsetWidth || 1, o = { duration: 340, delay: n * 40, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" };
+      row.animate([{ transform: `translate(${f.x - row.offsetLeft}px, ${f.y - row.offsetTop}px) scale(${f.w / w}, ${f.h / PK_ROW})`, borderRadius: "4px" }, { transform: "none" }], o);
+      for (const c of row.children) c.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }], o); });
+  }
+  function orgPickClose(now) {
+    const p = pickPg; pickPg = null; if (!p) return;
+    const box = p.querySelector(":scope > .vos-org-pick"), h1 = p.getBoundingClientRect().height; p.removeAttribute("data-pick"); if (p.__title) p.title = p.__title;
+    if (!box) return; if (now || calm.matches || !p.isConnected) return box.remove();
+    box.style.pointerEvents = "none"; const h0 = p.getBoundingClientRect().height;
+    p.animate([{ height: h1 + "px" }, { height: h0 + "px" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    [...box.children].forEach(row => { const f = row.__from, w = row.offsetWidth || 1, o = { duration: 220, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" };
+      row.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${f.x - row.offsetLeft}px, ${f.y - row.offsetTop}px) scale(${f.w / w}, ${f.h / PK_ROW})`, opacity: 0 }], o);
+      for (const c of row.children) c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: "forwards" }); });
+    setTimeout(() => box.remove(), 240);
+  }
+  function orgPickHover(ev) {                         // (the bar's pointerover)
+    const p = ev.target.closest?.(".vos-org-pg") || null; if (p === pickOver) return; pickOver = p; clearTimeout(pickT);
+    if (pickPg && pickPg !== p) orgPickClose();
+    if (p && p !== pickPg && ev.pointerType !== "touch") pickT = setTimeout(() => orgPickOpen(p), PICK_MS);
+  }
+  function orgPickOff() { clearTimeout(pickT); pickOver = null; orgPickClose(); }
   function orgPics(t) { for (const pn of t.querySelectorAll(".vos-org-pane")) { const id = Number(pn.dataset.tab); if (Date.now() - (picAt.get(id) || 0) > 3000) { picAt.delete(id); try { pagePicture(pn, id, { w: pn.offsetWidth || 400, h: pn.offsetHeight || 300 }); } catch (e) {} } } }   // (just put in a page: as it is now)
 
   /* ---- where it is, how big: everything in pixels, from the desktop's own area ---- */
@@ -4979,7 +5039,7 @@ window.vosBeat = window.vosBeat || (() => {
   function orgArea() { if (orgHold) return orgHold; const s = stackRect(), d = orgRoom.d, q = orgRoom.s; const l = s.left - (q === "l" ? d : 0), r = s.right + (q === "r" ? d : 0), t = s.top - (q === "t" ? d : 0), b = s.bottom + (q === "b" ? d : 0); return { l, t, r, b, w: r - l, h: b - t }; }
   function orgDims() {                                // a page's size and the bar's
     const a = orgArea(), st = orgRoomy(), row = orgRow(), w = Math.round(Math.max(84, Math.min(org.w, a.w * .5))), n = pageCount(), was = orgHold && orgUi?.dataset.size, size = row ? "row" : w < (was === "thin" ? 140 : 132) ? "thin" : w < (was === "wide" ? 242 : 250) ? "normal" : "wide", pad = w < 132 ? 7 : 10;   // (1.0.549: lying down it can be as thin: --pd)
-    const cols = size === "wide" ? n : 1, tw = row ? Math.round(w * .8) : (w - 2 * pad - 8 * (cols - 1)) / cols;
+    const cols = size === "wide" ? Math.min(n, 3) : 1, tw = row ? Math.round(w * .8) : (w - 2 * pad - 8 * (cols - 1)) / cols;
     let W = a.w, H = a.h; if (st) { if (row) H -= Math.round(tw / Math.max(1.3, Math.min(2, a.w / a.h))) + 2 * pad; else W -= w; }
     const ar = Math.max(1.2, Math.min(2, row ? a.w / a.h : W / H)), th = Math.round(tw / ar), K = Math.min(tw / W, th / H);
     const bh = th + 2 * pad, ro = Math.round(Math.min(28, 10 + (row ? bh : w) * .1));   // 1.0.549: its corner: less round when it is small. What is in it: the same centre, so the gap is even all the way round
@@ -5045,7 +5105,7 @@ window.vosBeat = window.vosBeat || (() => {
     const go = [];                                   // 1.0.547 perf: every place read first, then all of them start
     for (const id of ids) {
       for (const e of orgParts(id)) { if (!orgSeen(e)) continue; const r = e.getBoundingClientRect(), c = orgBox(r), p = from.at;
-        go.push(() => orgFly(e, [{ translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1, offset: .55 }, { translate: "0px 0px", scale: 1, opacity: 1 }])); }
+        go.push(() => orgFly(e, [{ translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, filter: "opacity(0)" }, { filter: "opacity(0)", offset: .2 }, { filter: "opacity(1)", offset: .55 }, { translate: "0px 0px", scale: 1, filter: "opacity(1)" }])); }   // (1.0.582 perf: filter:opacity - see filterOp)
       const f = frames.get(id); if (f) go.push(() => { f.style.setProperty("opacity", "0"); clearTimeout(f.__flyT); f.__flyT = setTimeout(() => f.style.removeProperty("opacity"), FLOOR_MS); });   // 1.0.553: (an animation of nothing kept the main thread awake)
       const t = from.tiles.get(id); if (t?.isConnected) go.push(orgTileFly(t, true));
     }
@@ -5060,7 +5120,7 @@ window.vosBeat = window.vosBeat || (() => {
     const p = orgTo(i); if (!p || calm.matches || mission) return; const go = [];
     for (const id of ids) {
       for (const e of orgParts(id)) { const q = was.get(e); if (!q) continue; const r = e.getBoundingClientRect(); if (!r.width) continue; const c = orgBox(r), a = orgBox(q);
-        go.push(() => orgFly(e, [{ translate: `${a.cx - c.cx}px ${a.cy - c.cy}px`, scale: q.width / r.width, opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0, offset: .8 }, { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, opacity: 0 }])); }
+        go.push(() => orgFly(e, [{ translate: `${a.cx - c.cx}px ${a.cy - c.cy}px`, scale: q.width / r.width, filter: "opacity(1)" }, { filter: "opacity(1)", offset: .45 }, { filter: "opacity(0)", offset: .8 }, { translate: `${p.x(c.cx) - c.cx}px ${p.y(c.cy) - c.cy}px`, scale: p.k, filter: "opacity(0)" }])); }
       const t = orgTiles.get(id); if (t) go.push(orgTileFly(t, false));
     }
     for (const f of go) f?.();
@@ -5077,7 +5137,7 @@ window.vosBeat = window.vosBeat || (() => {
         e.__orgA = e.animate([{ translate: `${a.cx - c.cx}px ${a.cy - c.cy}px`, scale: q.width / r.width }, { translate: `${tx + (a.cx - X) * z - c.cx}px ${ty + (a.cy - Y) * z - c.cy}px`, scale: q.width * z / r.width }], { duration: FLOOR_MS, easing: ORG_GO, fill: "both" }); }); }
     go.push(() => orgFly(t, [{ translate: `${(X - tx) / g.K}px ${(Y - ty) / g.K}px`, scale: 1 / z }, { translate: "0px 0px", scale: 1 }]));
     for (const f of go) f();
-    const L = landing = { id, els }, t0 = performance.now(), fade = () => { for (const e of els) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards", id: "land" }); L.t = setTimeout(landEnd, 125); };   // (it stays on top until the page has its picture: never a blank one)
+    const L = landing = { id, els }, t0 = performance.now(), fade = () => { for (const e of els) e.animate([{ filter: "opacity(1)" }, { filter: "opacity(0)" }], { duration: 120, fill: "forwards", id: "land" }); L.t = setTimeout(landEnd, 125); };   // (it stays on top until the page has its picture: never a blank one)
     const wait = () => { if ([...t.querySelectorAll(".vos-org-pane")].every(p => p.style.backgroundImage || pagePics.has(Number(p.dataset.tab))) || performance.now() - t0 > FLOOR_MS + 300) fade(); else L.t = setTimeout(wait, 40); };
     L.t = setTimeout(wait, FLOOR_MS);
   }
@@ -5095,15 +5155,20 @@ window.vosBeat = window.vosBeat || (() => {
   /* ---- the bar itself ---- */
   function orgMake(b) {
     const u = orgUi = document.createElement("div"); u.className = "vos-org vos-vars"; u.setAttribute("data-hide", "");
-    u.innerHTML = `<div class="vos-org-list"><div class="vos-org-pgs"><div class="vos-org-new"></div></div></div><div class="vos-org-rz"></div>`;
+    u.innerHTML = `<div class="vos-org-list"><div class="vos-org-pgs"><div class="vos-org-new" role="button" tabindex="0" aria-label="New Page" title="New Page"></div></div></div><div class="vos-org-rz"></div>`;
     b.appendChild(u); u.__key = ""; u.__pgs = u.querySelector(".vos-org-pgs"); u.__pgs.remove();
     u.addEventListener("click", ev => {
       const p = ev.target.closest(".vos-org-pg"); if (Date.now() - floorDropAt < 350) return;
-      if (p) { ev.stopPropagation(); orgSwap(+p.dataset.p); }
+      const pk = ev.target.closest(".vos-org-pk"); if (pk) { ev.stopPropagation(); const id = pk.dataset.id; orgPickClose(true); clearTimeout(pickT); pageOut(id); return; }   // (pickOver kept: not again until the pointer leaves the page)   // 1.0.589: one window of the page
+      if (p) { ev.stopPropagation(); clearTimeout(pickT); pickOver = p; orgSwap(+p.dataset.p); }   // (1.0.589: clicked: no window list on it until the pointer leaves - the next click swaps again)
+      else if (ev.target.closest(".vos-org-new")) { ev.stopPropagation(); if (pageAdd()) { render(); orgPeek(1500); } }   // 1.0.585: New Page, for everyone
     });
-    u.addEventListener("keydown", ev => { const p = ev.target.closest?.(".vos-org-pg"); if (p && ev.target === p && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); orgSwap(+p.dataset.p); } });
+    u.addEventListener("keydown", ev => { const p = ev.target.closest?.(".vos-org-pg"); if (p && ev.target === p && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); orgSwap(+p.dataset.p); }
+      else if (ev.target.classList?.contains("vos-org-new") && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (pageAdd()) { render(); orgPeek(1500); } } });
     u.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); orgMenu(ev.clientX, ev.clientY, ev.target.closest(".vos-org-wg"), ev.target.closest(".vos-org-pg")); });
-    u.addEventListener("pointerleave", () => floorPeekEnd(500));
+    u.addEventListener("pointerleave", () => { orgPickOff(); floorPeekEnd(500); });
+    u.addEventListener("pointerover", orgPickHover);   // 1.0.589
+    u.addEventListener("pointerout", ev => { const q = ev.target.closest?.(".vos-org-pg"); if (q && q === pickOver && !q.contains(ev.relatedTarget)) { orgPickOff(); } });   // (out of the page - also into a window, where the bar hears no more)
     u.addEventListener("pointerenter", () => { if (floorPeek) clearTimeout(peekT); });
     u.addEventListener("wheel", ev => { const z = ev.target.closest(".vos-org-list"); if (z && orgRow() && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { z.scrollLeft += ev.deltaY; ev.preventDefault(); } ev.stopPropagation(); }, { passive: false });
     u.addEventListener("focusout", () => setTimeout(floorHide, 200));
@@ -5111,6 +5176,13 @@ window.vosBeat = window.vosBeat || (() => {
       ev.stopPropagation(); const t = ev.target;
       if (ev.button !== 0 || (t.tagName === "TEXTAREA" && t === document.activeElement)) return;
       if (t.closest(".vos-org-rz")) return orgResize(ev);
+      if (!t.closest(".vos-org-pk")) clearTimeout(pickT);   // (1.0.589: a press is no hover)
+      const pk = t.closest(".vos-org-pk"); if (pk) {   // 1.0.589: a window of the hover list dragged: the list goes, the row is its window's picture again - in your hand, as a window of a page is
+        const x0 = ev.clientX, y0 = ev.clientY, off = () => { removeEventListener("pointermove", mv, true); removeEventListener("pointerup", off, true); removeEventListener("pointercancel", off, true); };
+        const mv = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; off(); const id = pk.dataset.id, tl = orgTiles.get(id); orgPickClose(true);
+          if (tl?.isConnected && (floating.has(id) || (isFullPage(id) && !awayWs(id)))) orgTileGrab(ev, tl); };
+        addEventListener("pointermove", mv, true); addEventListener("pointerup", off, true); addEventListener("pointercancel", off, true); return;
+      }
       const w = t.closest(".vos-org-win"); if (w && (floating.has(w.dataset.id) || (isFullPage(w.dataset.id) && !awayWs(w.dataset.id)))) return orgTileGrab(ev, w);   // 1.0.563: a full-screen app too (it moved the bar)
       const g = t.closest(".vos-org-wg"); if (g && orgList().childElementCount > 1) return orgWgGrab(ev, g);   // (alone, the pages move the whole bar)
       orgMove(ev);
@@ -5194,7 +5266,7 @@ window.vosBeat = window.vosBeat || (() => {
       raise(id); persist(id); render(); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id); setTimeout(markPills, 80); off(90); floorPeekEnd(700);
     });
   }
-  const orgDragOn = () => orgGlide(() => { orgUi.setAttribute("data-drag", ""); orgFit(); });   // (room for a new page)
+  const orgDragOn = () => { orgPickOff(); orgGlide(() => { orgUi.setAttribute("data-drag", ""); orgFit(); }); };   // (room for a new page)
   const orgDragOff = () => { if (orgUi?.hasAttribute("data-drag")) orgGlide(() => { orgUi.removeAttribute("data-drag"); orgFit(); }); };
   function orgHit(x, y) {                             // the page (or the new page's place) under a point
     if (!orgUi || orgUi.hasAttribute("data-hide")) return null; const z = orgList().getBoundingClientRect(); if (orgUi.hasAttribute("data-scroll") && (x < z.left || x > z.right || y < z.top || y > z.bottom)) return null;   // (scrolled out of sight)
@@ -5628,7 +5700,7 @@ window.vosBeat = window.vosBeat || (() => {
   function orgItems() {                               // 1.0.553: one list, in the Organizer's menu and in the desktop's
     const kit = orgKit(), n = pageCount(), add = k => () => { orgAddWg(k); orgPeek(1500); }, set = o => () => orgSet(o), size = orgGeo?.size === "row" ? null : orgGeo?.size;
     return [
-      ...(n < 3 ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
+      ...(n < PAGES_MAX ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
       ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")],
         ["AI", [...(window.vosClaudeChat && window.vosGptChat ? [["Claude & ChatGPT", add("ai")]] : []), ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
       ["Location", [orgWhere]],
@@ -7941,7 +8013,7 @@ window.vosBeat = window.vosBeat || (() => {
         () => { bare ? bareWins.delete(id) : bareWins.add(id); persist(id); render(); });
     if (!pinned && floorsOn !== false) {                              // its page
       const k = deskKey(), at = slotOf(floorOf.get(id) || 0), n = pageCount(k), go = i => { if (i === at || !i && !at) return; if (mission) { missionGlide(); toFloor(id, slotsFor(k)[i]); } else pageSend(id, i); };
-      window.vosNested?.(m, "Move to Page", [["Desktop", () => go(0), !at], ...Array.from({ length: n }, (_, x) => ["Page " + (x + 1), () => go(x + 1), at === x + 1]), ...(n < 3 ? ["-", ["New Page", () => { const i = pageAdd(k); if (i) go(i); }]] : [])], closeWsMenu);
+      window.vosNested?.(m, "Move to Page", [["Desktop", () => go(0), !at], ...Array.from({ length: n }, (_, x) => ["Page " + (x + 1), () => go(x + 1), at === x + 1]), ...(n < PAGES_MAX ? ["-", ["New Page", () => { const i = pageAdd(k); if (i) go(i); }]] : [])], closeWsMenu);
     }
     if (desks.length) {                                              // 1.0.544: its desktop (you stay where you are)
       const cur = curWs(), moved = () => { if (wsStrip) openWsStripNow({ refresh: true }); };
@@ -8947,7 +9019,7 @@ window.vosBeat = window.vosBeat || (() => {
         const list = wsStrip?.__list || [];
         const box = (card.querySelector(".vos-ws-mini") || card).getBoundingClientRect(), pr = page.getBoundingClientRect();
         const tx = last[0] + box.left + box.width / 2 - (pr.left + pr.width / 2), ty = last[1] + box.top + box.height / 2 - (pr.top + pr.height / 2);
-        page.animate([{ translate: `${last[0]}px ${last[1]}px`, opacity: 1, scale: s1 }, { translate: `${tx}px ${ty}px`, opacity: 0, scale: String(Math.min(.25, +s1)) }],
+        page.animate([{ translate: `${last[0]}px ${last[1]}px`, filter: "opacity(1)", scale: s1 }, { translate: `${tx}px ${ty}px`, filter: "opacity(0)", scale: String(Math.min(.25, +s1)) }],
                      { duration: 180, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" });   // 1.0.401 perf: x0.75 (was 240)
         const isNew = card.classList.contains("vos-ws-more");
         const ws = isNew ? null : (list.find(w => String(w.id) === card.dataset.ws)?.id ?? null);
@@ -11415,9 +11487,12 @@ window.vosBeat = window.vosBeat || (() => {
     return Promise.all([all ? vstore.get(FLOOR_KEY) : null, vstore.get(PAGES_KEY), vstore.get(ORG_KEY), vstore.get("vosFloorsPos"), vstore.get("vosFloorsOn"), vstore.get(BENTO_KEY), vstore.get(BENTO_LAYOUT)]).then(([now, pages, o, pos, on, bOn, bLay]) => {
       const J = t => { try { const v = JSON.parse(t || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } };
       const N = J(now), q = J(pages); if (N) Object.assign(floorNow, N); if (q) { Object.assign(pageSlots, q.slots || {}); Object.assign(pageN, q.n || {}); }
+      if (!q?.three) { for (const k in pageN) pageN[k] = Math.max(3, +pageN[k] || 0); setTimeout(() => pagesSave(), 4000); }   // 1.0.583: everyone starts with 3 pages (once: one taken away later stays away)
+      const fresh = !N && !q && !o;                    // 1.0.583: a new install: the Organizer starts with the Clock & Calendar
       if (on === "0") floorsOn = false;
       const B = J(bOn), L = J(bLay); if (B) Object.assign(bentoOn, B); if (L && !L.s && !L.w) Object.assign(bentoLayouts, L);   // 1.0.558: Bento too: its windows open in their slots (they showed elsewhere first, and jumped)
-      orgLoad(J(o), pos); stateLoad.done = true; if (!all || start.go) { orgReady = true; queueRender(); } });
+      orgLoad(J(o), pos); if (fresh && !org.W.some(w => w.k === "clockcal")) { org.W.unshift({ u: "clockcal1", k: "clockcal" }); orgNorm();   /* (at the top) */ } if (fresh) setTimeout(() => window.vosOnboarding?.first?.(), 1800);   // 1.0.583: the onboarding, once
+      stateLoad.done = true; if (!all || start.go) { orgReady = true; queueRender(); } });
   }
   function start() {
     const b = browserEl();

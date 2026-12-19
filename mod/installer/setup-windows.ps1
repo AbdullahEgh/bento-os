@@ -104,6 +104,10 @@ $close = Add-Button 'Close' 344 532 144 $false
 $remove = New-Object Windows.Forms.LinkLabel
 $remove.Text = 'Remove Bento OS'; $remove.Location = New-Object Drawing.Point(32, 506); $remove.Size = New-Object Drawing.Size(200, 20)
 $remove.LinkColor = $soft; $remove.Font = & $font 9; $form.Controls.Add($remove)
+# 1.0.583: no Vivaldi yet: the other choice, its download page (the big button installs it)
+$own = New-Object Windows.Forms.LinkLabel
+$own.Text = "I'll install Vivaldi myself"; $own.Location = New-Object Drawing.Point(32, 506); $own.Size = New-Object Drawing.Size(240, 20)
+$own.LinkColor = $soft; $own.Font = & $font 9; $own.Visible = $false; $form.Controls.Add($own)
 $close.Add_Click({ $form.Close() })
 
 # ---------- Vivaldi there? ----------
@@ -112,10 +116,10 @@ $mode = 'ready'                                   # ready / novivaldi / running 
 function Show-Ready {
   $script:app = Find-Vivaldi
   if ($script:app) {
-    $script:mode = 'ready'; $main.Text = 'Install Bento OS'; $main.Enabled = $true; $remove.Visible = $true
+    $script:mode = 'ready'; $main.Text = 'Install Bento OS'; $main.Enabled = $true; $remove.Visible = $true; $own.Visible = $false
     $status.Text = ''
   } else {
-    $script:mode = 'novivaldi'; $main.Text = 'Install Vivaldi first'; $main.Enabled = $true; $remove.Visible = $false
+    $script:mode = 'novivaldi'; $main.Text = 'Install Vivaldi for me'; $main.Enabled = $true; $remove.Visible = $false; $own.Visible = $true
     $status.ForeColor = $ink
     $status.Text = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't on this PC yet. Install it first (free), then come back to this window."
   }
@@ -162,7 +166,7 @@ $timer.Add_Tick({
 })
 function Start-Job2($kind) {
   $script:job = $kind
-  $whatTitle.Visible = $false; $what.Visible = $false; $details.Visible = $false; $remove.Visible = $false
+  $whatTitle.Visible = $false; $what.Visible = $false; $details.Visible = $false; $remove.Visible = $false; $own.Visible = $false
   for ($i = 0; $i -lt 5; $i++) { $steps[$i].Visible = $true; Set-Step $i 'wait' }
   $stepNames[2] = if ($kind -eq 'install') { 'Add Bento OS' } else { 'Take Bento OS out' }
   $stepNames[3] = if ($kind -eq 'install') { 'Set the look and settings' } else { 'Turn its look off' }
@@ -183,6 +187,7 @@ $main.Add_Click({
   switch ($script:mode) {
     'done' { $form.Close() }
     'novivaldi' {
+      $own.Visible = $false
       if (Get-Command winget -ErrorAction SilentlyContinue) {
         $main.Enabled = $false; $main.Text = 'Installing Vivaldi…'
         $status.ForeColor = $ink; $status.Text = "Installing Vivaldi from the Microsoft Store catalogue (winget). This takes a minute or two."
@@ -200,6 +205,11 @@ $main.Add_Click({
     }
     default { Start-Job2 'install' }
   }
+})
+$own.Add_LinkClicked({
+  Start-Process 'https://vivaldi.com/download/'
+  $status.ForeColor = $ink; $status.Text = "Vivaldi's download page is open in your browser. Install Vivaldi, then press I installed Vivaldi."
+  $main.Text = 'I installed Vivaldi'; $own.Visible = $false
 })
 $remove.Add_LinkClicked({
   $r = [Windows.Forms.MessageBox]::Show("Remove Bento OS from Vivaldi?`n`nVivaldi closes for a moment and opens again as plain Vivaldi. Your tabs, bookmarks and passwords stay.", 'Remove Bento OS', 'OKCancel', 'Question')

@@ -4,6 +4,54 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.590 — Pages list, the site's own looks
+
+- **Pages:** the window list waits a little longer before it opens.
+- **Light / Dark:** the gray button switches only between a site's own light and dark designs. Bento no longer writes a dark version for a site, so a site with one design keeps it.
+- **AI chat:** its buttons sit as every window's: lights at the top left, gray at the top right.
+
+## 1.0.589 (beta)
+
+- **Pages:** rest the pointer on a page and its windows fly out into a list. Click one to bring it alone to the desktop, or drag it out or onto another page. A click on the page still swaps it whole.
+
+## 1.0.588 (beta)
+
+- **Windows:** after Vivaldi updates itself, Bento OS goes straight back into it, even with Vivaldi open or Automatic Updates off. No download needed.
+
+## 1.0.587 (beta)
+
+- **Onboarding:** the Launchpad picture shows only the blurred wallpaper behind it, as the real one does.
+
+## 1.0.586 (beta)
+
+- **Pages:** swapping a page animates every window, not just the front one.
+- **Pages:** the "+" for a new page shows only while you drag a window.
+- **Split view:** a full-screen split fills its area like one app: no wallpaper ring, no light ring round its pages.
+- **Onboarding:** the pictures now look like the real Bento OS.
+
+## 1.0.585 (beta)
+
+- **Pages:** no limit. A "+" under the pages in the Organizer adds one; New Page is always in the menus.
+- **Organizer, Large:** pages sit 3 to a row.
+
+## 1.0.584 (beta)
+
+- **Split view:** a full-screen split keeps its round pages and gaps when another app is in front.
+
+## 1.0.583 — Welcome (beta)
+
+- **Onboarding:** a short welcome on a new install: apps, the tab bar, the Launchpad, Bento, pages and desktops. Again from Settings > Updates > Show Onboarding.
+- **First install:** 3 pages, the Clock & Calendar at the top of the Organizer, a clean side panel and Vivaldi's menu as lines.
+- **Pages:** everyone starts with 3 pages.
+- **Shake:** minimizes the other windows by default (Pin stays a choice in Settings).
+- **Right-click:** Appearance > Light / Dark on the desktop.
+- **Installer:** "Install Vivaldi for me" or "I'll install Vivaldi myself".
+
+## 1.0.582 — Lighter window moves (beta)
+
+- **Animations:** window moves are lighter. Title bar colours change once a window lands, and pages fade without redrawing on every frame.
+
+
 ## 1.0.581 — Full screen back to a window
 
 - **Full screen:** the yellow button (back to a window): the title bar goes with the window. It stayed at the top.

@@ -928,6 +928,7 @@
     sep();
     if (lp.desktop) orgMenuItem(m, add, closeMenu);
     nestedItem(m, "Background", backItems(), closeMenu);   // 1.0.540
+    if (window.vosAppearance) { const dk = !!document.getElementById("browser")?.classList.contains("theme-dark"); nestedItem(m, "Appearance", [["Light", () => window.vosAppearance.set(false), !dk], ["Dark", () => window.vosAppearance.set(true), dk]], closeMenu); }   // 1.0.583
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);
@@ -3154,6 +3155,162 @@
     paintMini(); ensureTick();
     setTimeout(() => (tmPop ? closeTmPop() : openTmPop()), 0);
   } };
+
+  /* 1.0.583: ONBOARDING - six steps (websites are apps, the tab bar, the Launchpad, Bento, pages, desktops), each picture a short
+     loop (transform and opacity only; none with Reduce Motion). Once on a new install (floating-tile.js calls first()), and again
+     from Bento OS Settings. Get Started: the desktop, with the Launchpad open */
+  {
+
+const F = 'font-family="-apple-system,system-ui,Segoe UI,sans-serif"';
+// 1.0.586: drawn from the real UI - the glass bar, the Organizer with its clock, windows with dark title bars, the Launchpad's tiles
+const C = { mail:'#3478f6', maps:'#34a853', music:'#fa5c3c', notes:'#f5b400', photos:'#af52de', news:'#ff375f', docs:'#4f6ef7', chat:'#30b0c7' };
+const WIN = (x,y,w,h,c,name,o={}) => { const t = o.tb ?? 8, r = o.r ?? 4.5, on = o.on !== false;
+  return `<g${o.cls?` class="${o.cls}"`:''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`+
+  `<path d="M${x} ${y+t} v${-(t-r)} a${r} ${r} 0 0 1 ${r} ${-r} h${w-2*r} a${r} ${r} 0 0 1 ${r} ${r} v${t-r} z" fill="#2c2c2e"/>`+
+  [0,1,2].map(k=>`<circle cx="${x+5+k*4.2}" cy="${y+t/2}" r="1.55" fill="${on?['#ff5f57','#febc2e','#28c840'][k]:'#5b5b60'}"/>`).join('')+
+  `<text x="${x+w/2}" y="${y+t/2+1.7}" text-anchor="middle" font-size="4.6" font-weight="600" fill="${on?'#f2f2f7':'#8e8e93'}" ${F}>${name}</text><circle cx="${x+w-5}" cy="${y+t/2}" r="1.55" fill="#8e8e93"/>`+
+  (h > 40 ? `<text x="${x+6}" y="${y+t+Math.min(14,h*.16)}" font-size="${Math.min(10,Math.max(5,w*.05))}" font-weight="500" fill="#fff" ${F}>${name}</text><rect x="${x+6}" y="${y+t+Math.min(19,h*.16+5)}" width="${w*.18}" height="2.2" fill="#fff" fill-opacity=".9"/>`+
+    `<rect x="${x+6}" y="${y+t+Math.min(27,h*.16+13)}" width="${w*.5}" height="2" rx="1" fill="#fff" fill-opacity=".28"/><rect x="${x+6}" y="${y+t+Math.min(32,h*.16+18)}" width="${w*.38}" height="2" rx="1" fill="#fff" fill-opacity=".28"/>` : '')+`</g>`; };
+const DOT = (x,c,white) => `<circle cx="${x}" cy="7" r="4.8" fill="${white?'#fff':'#0b0b0c'}"/><rect x="${x-1.9}" y="5.1" width="3.8" height="3.8" rx="1" fill="${c}"/>`;
+const BX = [252,263.5,275,286.5];
+const BAR = (o={}) => { const apps = o.apps ?? [C.mail,C.maps,C.music], act = o.act ?? 0;
+  return `<rect width="480" height="14" fill="rgba(238,238,242,.9)"/><rect y="14" width="480" height=".5" fill="rgba(0,0,0,.12)"/>`+
+  `<rect x="27" y="4.2" width="2.6" height="5.6" rx=".8" fill="#1d1d1f"/><rect x="30.6" y="4.2" width="2.6" height="2.6" rx=".8" fill="#1d1d1f"/><rect x="30.6" y="7.6" width="2.6" height="2.2" rx=".8" fill="#1d1d1f"/>`+
+  `<rect x="39" y="5.9" width="5" height="2.2" rx="1.1" fill="#1d1d1f"/><circle cx="46.2" cy="7" r=".9" fill="#1d1d1f" fill-opacity=".5"/>`+
+  `<path d="M184.5 7 h-6 m2.4 -2.4 l-2.4 2.4 l2.4 2.4" stroke="#1d1d1f" stroke-width=".9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`+
+  `<rect x="188" y="2.6" width="45" height="8.8" rx="4.4" fill="rgba(0,0,0,.08)"/><circle cx="193" cy="7" r="1.9" fill="none" stroke="#1d1d1f" stroke-width=".55"/>`+
+  (o.pill ?? `<text x="211" y="8.7" text-anchor="middle" font-size="4.7" font-weight="600" fill="#1d1d1f" ${F}>${o.name ?? 'Mail'}</text>`)+
+  `<circle cx="240.5" cy="7" r="4.8" fill="#0b0b0c"/>${[0,1].map(i=>[0,1].map(j=>`<rect x="${238.4+i*2.4}" y="${4.9+j*2.4}" width="1.7" height="1.7" rx=".4" fill="#fff"/>`).join('')).join('')}`+
+  (o.icons ?? apps.map((c,i)=>DOT(BX[i],c,i===act)).join(''))+
+  `<path d="M${BX[apps.length-1]+12} 4.6 v4.8 M${BX[apps.length-1]+9.6} 7 h4.8" stroke="#1d1d1f" stroke-width=".8" stroke-linecap="round"/>`+
+  `<text x="462" y="8.7" text-anchor="end" font-size="4.6" font-weight="500" fill="#1d1d1f" ${F}>Sat 19  9:41</text><rect x="467" y="4.4" width="6" height="5.2" rx="1.2" fill="none" stroke="#1d1d1f" stroke-width=".8"/><rect x="470.4" y="4.4" width="2.6" height="5.2" rx=".6" fill="#1d1d1f"/>`; };
+const CLOCK = (x,y) => `<rect x="${x}" y="${y}" width="53" height="31" rx="5" fill="#1c1c1e"/><circle cx="${x+13}" cy="${y+15.5}" r="9.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.1" stroke-dasharray=".6 4.37"/>`+
+  `<path d="M${x+13} ${y+15.5} l-3 -5.4 M${x+13} ${y+15.5} l7.2 .6" stroke="#fff" stroke-width="1" stroke-linecap="round"/><path d="M${x+13} ${y+15.5} l3.4 6" stroke="#ff9f0a" stroke-width=".5"/>`+
+  `<text x="${x+41}" y="${y+10.5}" text-anchor="middle" font-size="4" font-weight="700" fill="#ff453a" ${F}>SAT</text><text x="${x+41}" y="${y+24}" text-anchor="middle" font-size="12" fill="#fff" ${F}>19</text>`;
+const PG = (y,inner='',cls='') => `<rect${cls?` class="${cls}"`:''} x="6.5" y="${y}" width="53" height="32" rx="5" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.16)" stroke-width=".6"/>${inner}`;
+const MINI = (x,y,w,h,c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.4" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="1.8" rx=".8" fill="#2c2c2e"/>`;
+const ORG = (pages=['','','']) => `<rect x="3" y="86" width="60" height="144" rx="7" fill="rgba(30,70,38,.55)" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>${CLOCK(6.5,90)}`+pages.map((p,i)=>PG(125+i*35,p)).join('');
+const PTR = cls => `<g class="${cls}"><path d="M0 0 L0 13 L3.4 9.6 L6 15.2 L8.3 14.2 L5.8 8.6 L10.4 8.6 Z" fill="#fff" stroke="#1d1d1f" stroke-width="1" stroke-linejoin="round"/></g>`;
+const BG = `<rect width="480" height="250" rx="14" fill="url(#vos-onb-bg)"/><g stroke="#a7d98f" stroke-opacity=".13" stroke-width="3" fill="none" stroke-linecap="round"><path d="M-10 210 C 120 150, 260 120, 470 40"/><path d="M40 260 C 160 170, 300 150, 500 120"/><path d="M200 260 C 260 200, 360 170, 490 170"/><path d="M-10 120 C 80 90, 160 60, 260 -10"/></g><g stroke="#0c2414" stroke-opacity=".25" stroke-width="5" fill="none" stroke-linecap="round"><path d="M-10 170 C 140 120, 300 70, 480 -5"/><path d="M120 260 C 220 180, 360 140, 490 90"/></g>`;
+const TILE = (x,y,c,g,name,cls='',d=0) => `<g${cls?` class="${cls}" style="animation-delay:${d}s"`:''}><rect x="${x}" y="${y}" width="26" height="26" rx="6.5" fill="#1c1c1e"/><rect x="${x+5}" y="${y+5}" width="16" height="16" rx="4" fill="${c}"/><text x="${x+13}" y="${y+16.4}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff" ${F}>${g}</text><text x="${x+13}" y="${y+33}" text-anchor="middle" font-size="4.6" font-weight="600" fill="#fff" ${F}>${name}</text></g>`;
+const S = [
+ { t:"Websites are now Apps", d:"Every website opens as its own app, in its own window. No more tabs to hunt through.",
+   svg: BG + BAR({ icons:`<g class="vos-oa1-ic">${[C.mail,C.maps,C.music].map((c,i)=>DOT(BX[i],c,i===2)).join('')}</g>`, pill:`<text class="vos-oa1-ic" x="211" y="8.7" text-anchor="middle" font-size="4.7" font-weight="600" fill="#1d1d1f" ${F}>Music</text>` }) +
+   `<g class="vos-oa1-br"><rect x="120" y="44" width="240" height="160" rx="6" fill="#fff"/><path d="M120 66 v-16 a6 6 0 0 1 6 -6 h228 a6 6 0 0 1 6 6 v16 z" fill="#e8e8ed"/>${[0,1,2].map(k=>`<circle cx="${129+k*5}" cy="${50}" r="1.6" fill="${['#ff5f57','#febc2e','#28c840'][k]}"/>`).join('')}`+
+   [['Mail',C.mail],['Maps',C.maps],['Music',C.music]].map(([n,c],i)=>`<rect x="${148+i*52}" y="45" width="49" height="10" rx="3" fill="${i===2?'#fff':'#dcdce2'}"/><rect x="${152+i*52}" y="48" width="4" height="4" rx="1" fill="${c}"/><text x="${159+i*52}" y="52" font-size="4.6" fill="#333" ${F}>${n}</text>`).join('')+
+   `<rect x="128" y="58" width="224" height="6" rx="3" fill="#fff"/><text x="133" y="62.5" font-size="4" fill="#888" ${F}>music.com</text><rect x="120" y="66" width="240" height="138" fill="${C.music}" fill-opacity=".9"/><text x="128" y="82" font-size="9" font-weight="500" fill="#fff" ${F}>Music</text><rect x="128" y="87" width="40" height="2.2" fill="#fff"/></g>
+   <g class="vos-oa1-win">${WIN(96,36,200,138,C.mail,'Mail',{on:false})}${WIN(150,58,200,140,C.maps,'Maps',{on:false})}${WIN(204,80,220,150,C.music,'Music')}</g>` },
+ { t:"The Tab Bar", d:"Your open apps sit in the bar at the top. Click one and its window comes forward.",
+   svg: BG + BAR({ pill:`<text class="vos-oa2-n1" x="211" y="8.7" text-anchor="middle" font-size="4.7" font-weight="600" fill="#1d1d1f" ${F}>Mail</text><text class="vos-oa2-n2" x="211" y="8.7" text-anchor="middle" font-size="4.7" font-weight="600" fill="#1d1d1f" ${F}>Maps</text>`,
+     icons: [C.mail,C.maps,C.music].map((c,i)=>DOT(BX[i],c,false)).join('')+`<g class="vos-oa2-a1">${DOT(BX[0],C.mail,true)}</g><g class="vos-oa2-a2">${DOT(BX[1],C.maps,true)}</g>` }) +
+   ORG() + WIN(150,74,230,150,C.maps,'Maps',{on:false}) + WIN(96,34,230,150,C.mail,'Mail',{cls:'vos-oa2-w1'}) + `<g class="vos-oa2-w2">${WIN(150,74,230,150,C.maps,'Maps')}</g>` + PTR('vos-oa2-p') },
+ { t:"Launchpad is your Bookmarks", d:"Every bookmark is an app. Open the Launchpad to find and open them all.",
+   svg: `<g filter="url(#vos-onb-blur)">${BG}</g><rect width="480" height="250" rx="14" fill="rgba(0,0,0,.18)"/><g class="vos-oa3-sharp">${BG}${BAR({act:2,name:'Music'})}${ORG()}${WIN(140,40,250,170,C.music,'Music')}</g>
+   <rect class="vos-oa3-dim" width="480" height="250" rx="14" fill="rgba(0,0,0,.28)"/>
+   <g class="vos-oa3-in"><rect x="180" y="16" width="120" height="12" rx="6" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" stroke-width=".6"/><circle cx="187" cy="21.6" r="2" fill="none" stroke="#ddd" stroke-width=".6"/><path d="M188.4 23 l1.4 1.4" stroke="#ddd" stroke-width=".6"/><text x="192" y="23.6" font-size="5" fill="rgba(255,255,255,.7)" ${F}>Search or enter address</text>
+   ${[['M',C.mail,'Mail'],['M',C.maps,'Maps'],['♪',C.music,'Music'],['N',C.news,'News'],['P',C.photos,'Photos'],['N',C.notes,'Notes'],['D',C.docs,'Docs'],
+      ['C',C.chat,'Chat'],['W','#0a84ff','Weather'],['S','#ff9500','Shop'],['T','#5856d6','Travel'],['B','#ff2d55','Books'],['F','#32ade6','Files'],['V','#ef3939','Vivaldi']]
+      .map(([g,c,n],i)=>TILE(108+(i%7)*40,48+Math.floor(i/7)*52,c,g,n,'vos-oa3-i',(i%7)*0.04+Math.floor(i/7)*0.1)).join('')}</g>` },
+ { t:"Bento", d:"One click lays all your open apps side by side, neatly. Click again to put them back.",
+   svg: BG + BAR() + ORG() + WIN(68,18,212,228,C.mail,'Mail',{cls:'vos-oa4-a'}) + WIN(284,18,193,111,C.maps,'Maps',{cls:'vos-oa4-b',on:false}) + WIN(284,133,193,113,C.music,'Music',{cls:'vos-oa4-c',on:false}) },
+ { t:"Pages", d:"Keep sets of apps on pages in the Organizer. Click a page and it swaps places with your desktop.",
+   svg: BG + BAR() + ORG() + `<rect class="vos-oa5-sel" x="6.5" y="125" width="53" height="32" rx="5" fill="none" stroke="#fff" stroke-width="1.4"/>
+   <g class="vos-oa5-t1">${MINI(16,131,30,18,C.photos)}${MINI(22,135,28,18,C.notes)}</g><g class="vos-oa5-t2">${MINI(15,130,28,18,C.mail)}${MINI(21,134,30,19,C.maps)}</g>
+   <g class="vos-oa5-p1">${WIN(110,34,220,150,C.mail,'Mail',{on:false})}${WIN(180,74,240,160,C.maps,'Maps')}</g>
+   <g class="vos-oa5-p2">${WIN(120,30,240,160,C.photos,'Photos',{on:false})}${WIN(200,70,240,165,C.notes,'Notes')}</g>
+   ${PTR('vos-oa5-ptr')}` },
+ { t:"Desktops", d:"Separate desktops for work and life. Swipe with two fingers to move between them.",
+   svg: BG + `<clipPath id="vos-onb-scr"><rect x="70" y="24" width="340" height="190" rx="12"/></clipPath>
+   <g clip-path="url(#vos-onb-scr)"><g class="vos-oa6-strip">
+     <rect x="70" y="24" width="340" height="190" fill="#2a5a35"/><rect x="70" y="24" width="340" height="9" fill="rgba(238,238,242,.9)"/>${[0,1,2].map(i=>`<circle cx="${232+i*6.5}" cy="28.5" r="2.5" fill="#0b0b0c"/>`).join('')}<rect x="76" y="86" width="40" height="100" rx="5" fill="rgba(30,70,38,.55)" stroke="rgba(255,255,255,.12)" stroke-width=".5"/><rect x="79" y="89" width="34" height="20" rx="3.5" fill="#1c1c1e"/>${[0,1,2].map(i=>`<rect x="79" y="${113+i*24}" width="34" height="21" rx="3.5" fill="rgba(255,255,255,.08)"/>`).join('')}
+     ${WIN(126,46,150,110,C.mail,'Mail',{on:false,tb:7})}${WIN(212,84,180,118,C.docs,'Docs',{tb:7})}
+     <rect x="410" y="24" width="340" height="190" fill="#2d4e7a"/><rect x="410" y="24" width="340" height="9" fill="rgba(238,238,242,.9)"/>${[0,1].map(i=>`<circle cx="${575+i*6.5}" cy="28.5" r="2.5" fill="#0b0b0c"/>`).join('')}<rect x="416" y="86" width="40" height="100" rx="5" fill="rgba(20,40,70,.55)" stroke="rgba(255,255,255,.12)" stroke-width=".5"/><rect x="419" y="89" width="34" height="20" rx="3.5" fill="#1c1c1e"/>${[0,1,2].map(i=>`<rect x="419" y="${113+i*24}" width="34" height="21" rx="3.5" fill="rgba(255,255,255,.08)"/>`).join('')}
+     ${WIN(476,46,236,150,C.music,'Music',{tb:7})}
+   </g></g><rect x="70" y="24" width="340" height="190" rx="12" fill="none" stroke="rgba(255,255,255,.4)"/>
+   <g class="vos-oa6-l1"><rect x="218" y="221" width="44" height="12" rx="6" fill="rgba(0,0,0,.35)"/><text x="240" y="229.3" text-anchor="middle" font-size="6" font-weight="600" fill="#fff" ${F}>Work</text></g>
+   <g class="vos-oa6-l2"><rect x="218" y="221" width="44" height="12" rx="6" fill="rgba(0,0,0,.35)"/><text x="240" y="229.3" text-anchor="middle" font-size="6" font-weight="600" fill="#fff" ${F}>Home</text></g>
+   <g class="vos-oa6-f"><circle cx="300" cy="150" r="6" fill="rgba(255,255,255,.9)"/><circle cx="318" cy="150" r="6" fill="rgba(255,255,255,.9)"/></g>` },
+];
+const css = `
+.vos-onb,.vos-onb *{box-sizing:border-box}
+.vos-onb{outline:none;position:fixed;z-index:6000!important;pointer-events:auto;left:50%;top:50%;translate:-50% -50%;width:min(900px,94vw);border-radius:22px;background:rgba(40,40,44,.82);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);box-shadow:0 0 0 .5px rgba(255,255,255,.18) inset,0 30px 90px rgba(0,0,0,.5);color:#fff;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;padding:24px 24px 20px;overflow:hidden}
+.vos-onb-stage{position:relative;aspect-ratio:480/250}
+.vos-onb-slide{position:absolute;inset:0;transition:transform .42s cubic-bezier(.2,.9,.3,1),opacity .3s ease}
+.vos-onb-slide.out-l{transform:translateX(-6%);opacity:0}.vos-onb-slide.out-r{transform:translateX(6%);opacity:0}
+.vos-onb svg{display:block;width:100%;height:100%;border-radius:16px}
+.vos-onb-txt{position:relative;height:96px;margin-top:20px}.vos-onb-txt>div{position:absolute;inset:0;transition:opacity .3s ease,transform .42s cubic-bezier(.2,.9,.3,1)}
+.vos-onb-txt>div.out-l{opacity:0;transform:translateX(-24px)}.vos-onb-txt>div.out-r{opacity:0;transform:translateX(24px)}
+.vos-onb h2{margin:0 4px 6px;font-size:28px;font-weight:700;letter-spacing:-.4px}.vos-onb p{margin:0 4px;font-size:16px;line-height:1.45;color:rgba(255,255,255,.74);max-width:640px}
+.vos-onb .ft{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.vos-onb .dots{display:flex;gap:7px}
+.vos-onb .dots i{width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.3);cursor:pointer;transition:width .3s cubic-bezier(.2,.9,.3,1),background .3s}.vos-onb .dots i.on{background:#fff;width:20px}
+.vos-onb .b{display:flex;gap:10px}.vos-onb button{font:600 14px -apple-system,system-ui,"Segoe UI",sans-serif;border:0;border-radius:9px;padding:9px 18px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}.vos-onb button.p{background:#0a84ff;min-width:96px}
+.vos-onb svg g,.vos-onb svg rect{transform-box:fill-box}
+.vos-onb [class^="vos-oa"]{animation-duration:4.8s;animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.45,0,.2,1);animation-fill-mode:both}
+/* 1 apps */
+.vos-oa1-br{transform-origin:center;animation-name:vos-oa1br}.vos-oa1-ic{transform-origin:center;animation-name:vos-oa1ic}.vos-oa1-win{transform-origin:center;animation-name:vos-oa1win}
+@keyframes vos-oa1br{0%,20%{transform:none;opacity:1}40%,100%{transform:translateY(-30px) scale(.4);opacity:0}}
+@keyframes vos-oa1ic{0%,32%{transform:scale(.3);opacity:0}42%{transform:scale(1.15);opacity:1}50%,92%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes vos-oa1win{0%,44%{transform:translateY(-40px) scale(.4);opacity:0}62%,92%{transform:none;opacity:1}100%{opacity:0}}
+/* 2 tab bar */
+.vos-oa2-p{animation-name:vos-oa2p}.vos-oa2-a1,.vos-oa2-n1{animation-name:vos-oa2a1}.vos-oa2-a2,.vos-oa2-n2{animation-name:vos-oa2a2}.vos-oa2-w2{transform-origin:center;animation-name:vos-oa2w2}
+@keyframes vos-oa2p{0%{transform:translate(380px,200px)}30%,40%{transform:translate(263px,6px)}34%{transform:translate(263px,6px) scale(.85)}70%{transform:translate(263px,6px)}100%{transform:translate(380px,200px)}}
+@keyframes vos-oa2a1{0%,34%{opacity:1}40%,88%{opacity:0}96%,100%{opacity:1}}
+@keyframes vos-oa2a2{0%,34%{opacity:0}40%,88%{opacity:1}96%,100%{opacity:0}}
+@keyframes vos-oa2w2{0%,34%{transform:scale(.98);opacity:0}46%,88%{transform:none;opacity:1}96%,100%{transform:scale(.98);opacity:0}}
+/* 3 launchpad */
+.vos-oa3-dim{animation-name:vos-oa3dim}.vos-oa3-sharp{animation-name:vos-oa3sh}.vos-oa3-i{transform-origin:center;animation-name:vos-oa3i}
+@keyframes vos-oa3dim{0%{opacity:0}12%,90%{opacity:1}100%{opacity:0}}
+@keyframes vos-oa3sh{0%{opacity:1}12%,90%{opacity:0}100%{opacity:1}}
+@keyframes vos-oa3i{0%,6%{transform:scale(.5);opacity:0}18%{transform:scale(1.06);opacity:1}24%,88%{transform:none;opacity:1}96%,100%{transform:scale(.9);opacity:0}}
+/* 4 bento */
+.vos-oa4-a,.vos-oa4-b,.vos-oa4-c{transform-origin:center}.vos-oa4-a{animation-name:vos-oa4a}.vos-oa4-b{animation-name:vos-oa4b}.vos-oa4-c{animation-name:vos-oa4c}
+@keyframes vos-oa4a{0%,14%{transform:translate(50px,20px) scale(.72)}42%,80%{transform:none}100%{transform:translate(50px,20px) scale(.72)}}
+@keyframes vos-oa4b{0%,18%{transform:translate(-60px,50px) scale(.95)}46%,80%{transform:none}100%{transform:translate(-60px,50px) scale(.95)}}
+@keyframes vos-oa4c{0%,22%{transform:translate(-110px,-40px) scale(.9)}50%,80%{transform:none}100%{transform:translate(-110px,-40px) scale(.9)}}
+/* 5 pages */
+.vos-oa5-ptr{animation-name:vos-oa5ptr}.vos-oa5-sel{animation-name:vos-oa5sel}.vos-oa5-p1,.vos-oa5-p2{transform-origin:center}.vos-oa5-p1{animation-name:vos-oa5p1}.vos-oa5-p2{animation-name:vos-oa5p2}.vos-oa5-t1{animation-name:vos-oa5t1}.vos-oa5-t2{animation-name:vos-oa5t2}
+@keyframes vos-oa5t1{0%,36%{opacity:1}46%,88%{opacity:0}98%,100%{opacity:1}}
+@keyframes vos-oa5t2{0%,36%{opacity:0}46%,88%{opacity:1}98%,100%{opacity:0}}
+@keyframes vos-oa5ptr{0%{transform:translate(300px,215px)}26%,36%{transform:translate(36px,143px)}30%{transform:translate(36px,143px) scale(.85)}62%{transform:translate(36px,143px)}100%{transform:translate(300px,215px)}}
+@keyframes vos-oa5sel{0%,22%{opacity:0}28%,40%{opacity:1}48%,100%{opacity:0}}
+@keyframes vos-oa5p1{0%,31%{transform:none;opacity:1}48%,86%{transform:translate(-232px,7px) scale(.14);opacity:0}100%{transform:none;opacity:1}}
+@keyframes vos-oa5p2{0%,31%{transform:translate(-246px,8px) scale(.13);opacity:0}48%,86%{transform:none;opacity:1}100%{transform:translate(-246px,8px) scale(.13);opacity:0}}
+/* 6 desktops */
+.vos-oa6-strip{animation-name:vos-oa6s}.vos-oa6-f{animation-name:vos-oa6f}.vos-oa6-l1{animation-name:vos-oa6l1}.vos-oa6-l2{animation-name:vos-oa6l2}
+@keyframes vos-oa6s{0%,22%{transform:none}46%,72%{transform:translateX(-340px)}96%,100%{transform:none}}
+@keyframes vos-oa6f{0%,14%{transform:translateX(30px);opacity:0}22%{transform:translateX(30px);opacity:1}46%{transform:translateX(-50px);opacity:1}52%,64%{transform:translateX(-50px);opacity:0}72%{transform:translateX(-50px);opacity:1}96%{transform:translateX(30px);opacity:1}100%{opacity:0}}
+@keyframes vos-oa6l1{0%,30%{opacity:1}38%,84%{opacity:0}92%,100%{opacity:1}}
+@keyframes vos-oa6l2{0%,30%{opacity:0}38%,84%{opacity:1}92%,100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.vos-onb [class^="vos-oa"]{animation:none!important}.vos-onb-slide,.vos-onb-txt>div{transition:opacity .2s!important;transform:none!important}}
+`;
+const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7a45"/><stop offset=".55" stop-color="#245a30"/><stop offset="1" stop-color="#143820"/></linearGradient><filter id="vos-onb-blur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter></defs>${S[i].svg}</svg>`;
+
+  let onbEl = null;
+  const onbOpen = () => {
+    onbEl?.remove();
+    let st = document.getElementById("vos-onb-css"); if (!st) { st = document.createElement("style"); st.id = "vos-onb-css"; st.textContent = css; document.head.append(st); }
+    const d = onbEl = document.createElement("div"); d.className = "vos-onb"; d.tabIndex = -1;
+    d.innerHTML = `<div class="vos-onb-stage"></div><div class="vos-onb-txt"></div><div class="ft"><div class="dots">${S.map((_, k) => `<i data-k="${k}"></i>`).join("")}</div><div class="b"><button type="button" class="s"></button><button type="button" class="p"></button></div></div>`;
+    const stage = d.querySelector(".vos-onb-stage"), txt = d.querySelector(".vos-onb-txt"), back = d.querySelector(".s"), next = d.querySelector(".p");
+    let at = -1;
+    const end = start => { if (onbEl !== d) return; onbEl = null; vstore.set("vosOnboarded", true);
+      d.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }], { duration: 200, easing: "ease-in" }).finished.then(() => d.remove(), () => d.remove());
+      if (start) setTimeout(() => { try { if (!window.vosLaunchpad?.isOpen) window.vosLaunchpad?.toggle(); } catch (e) {} }, 220); };
+    const go = i => { if (i === at || i < 0) return; if (i >= S.length) return end(true); const dir = i > at ? "l" : "r";
+      for (const [box, html] of [[stage, `<div class="vos-onb-slide">${svgOf(i)}</div>`], [txt, `<div><h2>${S[i].t}</h2><p>${S[i].d}</p></div>`]]) {
+        const old = box.lastElementChild; box.insertAdjacentHTML("beforeend", html); const nw = box.lastElementChild;
+        if (old && at >= 0) { nw.classList.add(dir === "l" ? "out-r" : "out-l"); nw.getBoundingClientRect(); nw.classList.remove("out-r", "out-l"); old.classList.add("out-" + dir); setTimeout(() => old.remove(), 450); } }
+      at = i; d.querySelectorAll(".dots i").forEach((e, k) => e.classList.toggle("on", k === i)); back.textContent = i ? "Back" : "Skip"; next.textContent = i === S.length - 1 ? "Get Started" : "Next"; };
+    next.onclick = () => go(at + 1); back.onclick = () => (at ? go(at - 1) : end(false));
+    d.querySelectorAll(".dots i").forEach(e => (e.onclick = () => go(+e.dataset.k)));
+    d.addEventListener("keydown", ev => { if (ev.key === "Escape") end(false); else if (ev.key === "ArrowRight" || ev.key === "Enter") go(at + 1); else if (ev.key === "ArrowLeft") go(at - 1); else return; ev.preventDefault(); ev.stopPropagation(); });
+    (document.getElementById("browser") || document.body).appendChild(d); go(0);
+    d.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
+    d.focus({ preventScroll: true });
+  };
+  window.vosOnboarding = { open: onbOpen, get isOpen() { return !!onbEl; },
+    async first() { if (await vstore.get("vosOnboarded")) return; onbOpen(); } };
+  }
   window.vosBridgeLP = { load, nameOf, openUrl, notify: (title, text) => updateNotice(null, title, text) };   // 1.0.454: for the Bento OS connector (bridge, at the end)
   window.vosLaunchpad = { open, close, toggle: () => (lp && !lp.desktop ? close() : (lp && !deskAside() && close(true, true), open())), bookmarks: () => folderPicker(),
                           icons: { set: setIcon, get: ownIcon, picker: (url, name) => iconPicker(url, name) },
@@ -4081,6 +4238,7 @@
         else say(t ? `Version ${window.vosVersion} is the newest.` : "Couldn't reach GitHub. Try again later.");
       });
       c.append(line, b);
+      { const ob = el("button", "lp-set-btn"); ob.textContent = "Show Onboarding"; tap(ob, () => { closeSettings(); window.vosOnboarding?.open(); }); c.append(ob); }   // 1.0.583
       // 1.0.471: UPDATE BY HAND - the small button at the top right (as on the update notice): the one line to copy. On Windows the
       // PowerShell line is the full installer (it also makes Claude for Vivaldi, which the one-line Command Prompt way can't)
       manualButton(c, isMac ? "Paste this in Terminal and press Enter:" : "PowerShell runs the full installer. Use Command Prompt if PowerShell is blocked:",
@@ -5068,7 +5226,7 @@
     const darkItemAt = m.children.length;             // (the desktops come in here once known)
     orgMenuItem(m, add, closeDesk);
     nestedItem(m, "Background", backItems(), closeDesk);   // 1.0.540: the same switches as in Settings > Wallpaper
-    if (window.vosAppearance) add(dark ? "Light Mode" : "Dark Mode", () => window.vosAppearance.set(!dark));   // (beta) the appearance, from the desktop
+    if (window.vosAppearance) nestedItem(m, "Appearance", [["Light", () => window.vosAppearance.set(false), !dark], ["Dark", () => window.vosAppearance.set(true), dark]], closeDesk);   // 1.0.583: Light and Dark, from the desktop
     sep();   // 1.0.431: Wallpaper, App Sleep, Dark Mode and Update live in Bento OS Settings
     add("Bento OS Settings…", () => { closeMenu(); settingsWindow(); });
     add("Vivaldi Settings…", openSettings);

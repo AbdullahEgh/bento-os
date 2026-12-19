@@ -456,6 +456,7 @@
   var lT = 0;
   function later() { if (lT) return; lT = setTimeout(function () { lT = 0; idle(function () { if (gen) { build(); inline(); sweep("input,textarea,select,button"); frames(); leftLight(); mailRedo(); } }); }, 400); }
   function genOn() {
+    return;                                                      // 1.0.590: never a written dark - a site shows only its own light and dark designs
     if (gen) return;
     gen = new CSSStyleSheet(); sig = "";
     document.adoptedStyleSheets = document.adoptedStyleSheets.concat([gen]);

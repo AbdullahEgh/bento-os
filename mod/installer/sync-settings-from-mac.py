@@ -160,6 +160,12 @@ out.pop("vivaldi.system.desktop_theme_color", None)
 out.pop("vivaldi.actions", None)                   # the keyboard shortcuts: each computer's own (a Mac's Cmd keys are not Windows' Ctrl)
 if "vivaldi.themes.current" in out:
     cfg["setOnce"] = {**(cfg.get("setOnce") or {}), "vivaldi.themes.current": out.pop("vivaldi.themes.current")}
+# 1.0.583: a FIRST INSTALL also gets this Mac's side panel buttons without the personal ones (web panels, extension panels) -
+# Mail, Calendar... Extensions, Downloads at the bottom - and Vivaldi's menu as three lines. Once: never over a choice made since
+_pan = mine.get("vivaldi.toolbars.panel", generic.get("vivaldi.toolbars.panel"))
+if isinstance(_pan, list):
+    cfg["setOnce"]["vivaldi.toolbars.panel"] = [x for x in _pan if not has_mine(x)]
+cfg["setOnce"]["vivaldi.menu.icon_type"] = 1
 if isinstance(out.get("vivaldi.theme"), dict):                      # its parts, without the schedule (whose turn is Dark Mode's)
     for k, v in out.pop("vivaldi.theme").items():
         if k != "schedule": out["vivaldi.theme." + k] = v

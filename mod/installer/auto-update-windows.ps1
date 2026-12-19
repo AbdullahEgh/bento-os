@@ -47,7 +47,6 @@ try {
     }
   } catch { Say "icon: $($_.Exception.Message)" }
   if ($Icon -or $Look) { exit 0 }
-  if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)
   $app = Join-Path (Split-Path $userData -Parent) 'Application'
@@ -56,6 +55,58 @@ try {
     Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
   if (-not $ver) { exit 0 }
   $vjs = Join-Path $ver.FullName 'resources\vivaldi\custom-version.js'
+  # 1.0.588: VIVALDI UPDATED ITSELF - Bento OS goes straight into its new version, even with Vivaldi open (as on the Mac), and
+  # even with Automatic Updates off: the files of the version before it (Vivaldi keeps that folder until it restarts), or
+  # this PC's own copy of them (VivaldiOS\kept, made below after each install) - no download. Then: a Vivaldi that started
+  # BEFORE the new version came still runs the old one, with Bento OS (nothing to ask: its next start has it); one that
+  # started without Bento OS restarts at once if its update just started it (under 3 minutes), else you are asked
+  $resN = Join-Path $ver.FullName 'resources\vivaldi'; $kept = Join-Path $vo 'kept'
+  $mine = { param($d) Get-ChildItem $d -File -Filter 'custom-*' | Where-Object { $_.Name -ne 'custom-settings.json' } }
+  $tags = { param($f) [regex]::Matches([IO.File]::ReadAllText($f), '<script src="(custom-[^"]+)"></script>') | ForEach-Object { $_.Groups[1].Value } }
+  if (Test-Path $vjs) {
+    try {
+      $kv = Join-Path $kept 'custom-version.js'
+      if (-not (Test-Path $kv) -or (Get-FileHash -LiteralPath $kv).Hash -ne (Get-FileHash -LiteralPath $vjs).Hash) {
+        New-Item -ItemType Directory -Force $kept | Out-Null
+        Get-ChildItem $kept -File | Remove-Item -Force -ErrorAction SilentlyContinue
+        $order = @(& $tags (Join-Path $resN 'window.html'))
+        if ($order.Count) {
+          foreach ($f in & $mine $resN) { if ($f.Name -ne 'custom-version.js') { Copy-Item -LiteralPath $f.FullName (Join-Path $kept $f.Name) -Force } }
+          Set-Content -Path (Join-Path $kept 'scripts.txt') -Value $order
+          Copy-Item -LiteralPath $vjs $kv -Force   # (last: a whole copy)
+        }
+      }
+    } catch { Say "kept copy: $($_.Exception.Message)" }
+  } else {
+    try {
+      $prev = Get-ChildItem $app -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and $_.FullName -ne $ver.FullName -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\custom-version.js')) } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+      $src = $null; $order = @()
+      if ($prev) { $src = Join-Path $prev.FullName 'resources\vivaldi'; $order = @(& $tags (Join-Path $src 'window.html')) }
+      if (-not $order.Count -and (Test-Path (Join-Path $kept 'custom-version.js')) -and (Test-Path (Join-Path $kept 'scripts.txt'))) { $src = $kept; $order = @(Get-Content (Join-Path $kept 'scripts.txt') | Where-Object { $_ }) }
+      if ($order.Count) {
+        $win = Join-Path $resN 'window.html'
+        if (-not (Test-Path "$win.orig")) { Copy-Item -LiteralPath $win "$win.orig" }
+        foreach ($f in & $mine $src) { if ($f.Name -ne 'custom-version.js') { Copy-Item -LiteralPath $f.FullName (Join-Path $resN $f.Name) -Force } }
+        $html = [IO.File]::ReadAllText($win) -replace '[ \t]*<script src="custom-[^"]*"></script>\r?\n?', ''
+        $i = $html.LastIndexOf('</body>')
+        $html = $html.Substring(0, $i) + (($order | ForEach-Object { "  <script src=`"$_`"></script>`n" }) -join '') + $html.Substring($i)
+        [IO.File]::WriteAllText($win, $html, (New-Object System.Text.UTF8Encoding $false))
+        Copy-Item -LiteralPath (Join-Path $src 'custom-version.js') $vjs -Force   # (last: what Vivaldi's windows look for)
+        Say "Vivaldi $($ver.Name) came without Bento OS: put back (from $src)"
+        $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+        $lw = Join-Path $vo 'launch-windows.ps1'
+        if ($first -and $first.StartTime -gt $ver.CreationTime -and (Test-Path $lw)) {
+          if (((Get-Date) - $first.StartTime).TotalSeconds -lt 180) { Say 'restarted it now (its update just started it)'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart; exit 0 }
+          Add-Type -AssemblyName System.Windows.Forms
+          $a = [System.Windows.Forms.MessageBox]::Show('Vivaldi updated itself. Bento OS is back in it - restart Vivaldi now to see it? Your windows and tabs come back.', 'Bento OS', 'YesNo', 'Information')
+          if ($a -eq 'Yes') { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart }
+        }
+        exit 0
+      }
+    } catch { Say "put back: $($_.Exception.Message)" }
+  }
+  if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
   # 1.0.459: no Bento OS in this Vivaldi (Vivaldi updated itself): with Vivaldi closed, the newest Bento OS goes back in now
   $missing = -not (Test-Path $vjs)
   # 1.0.469: Vivaldi open without Bento OS: asked (at most every 12 hours) - Restart closes Vivaldi, puts Bento OS back and opens

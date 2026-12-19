@@ -45,7 +45,7 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
   var whatTitle: NSTextField!, what: NSTextField!, status: NSTextField!
   var steps: [NSTextField] = []
   var stepNames = ["Find Vivaldi", "Close Vivaldi (your tabs come back)", "Add Bento OS", "Set the look and settings", "Open Bento OS"]
-  var main: NSButton!, close: NSButton!, remove: NSButton!, settings: NSButton!
+  var main: NSButton!, close: NSButton!, remove: NSButton!, settings: NSButton!, own: NSButton!
   var details: NSScrollView!, detailsText: NSTextView!
   var proc: Process?
   var out = "", seen = 0, job = "install", mode = "ready"   // ready / novivaldi / running / done / failed
@@ -89,7 +89,10 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
     remove.frame = NSRect(x: 30, y: 72, width: 130, height: 20); remove.alignment = .left
     settings = NSButton(title: "Open App Management settings", target: self, action: #selector(settingsClick))
     settings.bezelStyle = .rounded; settings.frame = NSRect(x: 28, y: 600 - 404 - 30, width: 260, height: 28); settings.isHidden = true
-    for b in [main!, close!, remove!, settings!] { win.contentView!.addSubview(b) }
+    own = NSButton(title: "I'll install Vivaldi myself", target: self, action: #selector(ownClick))   // 1.0.583: the other choice: its download page
+    own.isBordered = false; own.contentTintColor = .secondaryLabelColor; own.font = .systemFont(ofSize: 12)
+    own.frame = NSRect(x: 30, y: 72, width: 220, height: 20); own.alignment = .left; own.isHidden = true
+    for b in [main!, close!, remove!, settings!, own!] { win.contentView!.addSubview(b) }
 
     showReady()
     NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -100,10 +103,10 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   func showReady() {
     if FileManager.default.fileExists(atPath: vivaldiWindow) {
-      mode = "ready"; main.title = "Install Bento OS"; main.isEnabled = true; remove.isHidden = false
+      mode = "ready"; main.title = "Install Bento OS"; main.isEnabled = true; remove.isHidden = false; own.isHidden = true
       status.stringValue = ""
     } else {
-      mode = "novivaldi"; main.title = "Install Vivaldi first"; main.isEnabled = true; remove.isHidden = true
+      mode = "novivaldi"; main.title = "Install Vivaldi for me"; main.isEnabled = true; remove.isHidden = true; own.isHidden = false
       status.textColor = .labelColor
       status.stringValue = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't in your Applications folder yet. This window can install it for you (free, from vivaldi.com)."
     }
@@ -121,7 +124,7 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   func start(_ kind: String) {
     job = kind; mode = "running"
-    whatTitle.isHidden = true; what.isHidden = true; details.isHidden = true; remove.isHidden = true; settings.isHidden = true
+    whatTitle.isHidden = true; what.isHidden = true; details.isHidden = true; remove.isHidden = true; settings.isHidden = true; own.isHidden = true
     stepNames[2] = kind == "install" ? "Add Bento OS" : "Take Bento OS out"
     stepNames[3] = kind == "install" ? "Set the look and settings" : "Turn its look off"
     stepNames[4] = kind == "install" ? "Open Bento OS" : "Open Vivaldi"
@@ -209,7 +212,7 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
   // Apple signature) into /Applications - the Mac twin of winget on Windows. If that fails: Vivaldi's download page.
   func getVivaldi() {
     mode = "gettingvivaldi"
-    main.isEnabled = false; main.title = "Installing Vivaldi…"; close.isEnabled = false
+    main.isEnabled = false; main.title = "Installing Vivaldi…"; close.isEnabled = false; own.isHidden = true
     status.textColor = .labelColor; status.stringValue = "Downloading Vivaldi from vivaldi.com. This takes a minute or two."
     let p = Process(), pipe = Pipe()
     p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -247,6 +250,11 @@ final class Setup: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   @objc func closeClick() { win.performClose(nil) }
+  @objc func ownClick() {
+    NSWorkspace.shared.open(URL(string: "https://vivaldi.com/download/")!)
+    status.textColor = .labelColor; status.stringValue = "Vivaldi's download page is open in your browser. Install Vivaldi (drag it into Applications), then press I installed Vivaldi."
+    main.title = "I installed Vivaldi"; own.isHidden = true
+  }
   @objc func settingsClick() {
     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
   }
