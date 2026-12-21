@@ -1663,7 +1663,7 @@
 @keyframes vos-upd-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 
 /* 1.0.435: Vivaldi's tab preview (hovering a tab in the tab bar) over every window and its title bar */
-#browser #vivaldi-tooltip .tooltip { z-index: 2147483200 !important; }
+#browser #vivaldi-tooltip, #vivaldi-tooltip { display: none !important; }   /* 1.0.591: no hover hints anywhere (tabs, buttons, Bento) */
 
 /* 1.0.437: Bento OS Settings - a window of its own (moves by its title bar, red button closes it) */
 #browser .vos-setwin { position: fixed !important; z-index: 5000 !important; outline: none !important; }   /* 1.0.491: a window - over the apps (130+, held 1000+, pinned 1950), under Bento's menus, the desktops and the Launchpad */
@@ -1854,15 +1854,6 @@
 #browser#browser.theme-dark > .vos-chatwin > .vos-chat-lights > [data-l="green"][disabled] { background-color: #4a4a4c !important; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1) !important; }
 #browser > .vos-chatwin > .vos-chat-lights > [data-l="gray"] { background-color: #a5a5aa !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.6' fill='none' stroke='%232c2c2e' stroke-width='1.2'/%3E%3C/svg%3E") !important; }   /* 1.0.463: page size (as a split pane's gray) */
 
-/* 1.0.590: ITS BUTTONS AS EVERY WINDOW'S - the lights at its top left, the grey one at the top right (no pill in the middle),
-   shown while the pointer is on it */
-#browser#browser > .vos-chatwin > .vos-chat-lights { top: 7px !important; left: 11px !important; right: 11px !important; translate: none !important; height: 12px !important; padding: 0 !important; gap: 8px !important; align-items: center !important;
-  border-radius: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; pointer-events: none !important; transition: opacity 0.12s ease !important; }
-#browser#browser > .vos-chatwin:is(:hover, [data-ctl]) > .vos-chat-lights { opacity: 1 !important; }
-#browser#browser > .vos-chatwin > .vos-chat-lights::before { display: none !important; }
-#browser#browser > .vos-chatwin > .vos-chat-lights > button { width: 12px !important; height: 12px !important; background-size: 12px 12px !important; pointer-events: auto !important; scale: 1 !important; }
-#browser#browser > .vos-chatwin > .vos-chat-lights > [data-l="gray"] { margin-left: auto !important; }
-#browser#browser > .vos-chatwin > .vos-chat-lights:not(:hover) > button:not([disabled]) { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.05) 100%) !important; background-size: 100% 100% !important; }
 #browser > .vos-chatwin > .vos-chat-lights > button:active { filter: brightness(0.82) !important; scale: 0.9 !important; }
 #browser > .vos-chatwin[data-ctl] > .vos-chat-handle::after { opacity: 1 !important; }
 /* 1.0.453: the store Claude can't use Vivaldi's tabs: a line above the chat says so (Set Up: Settings > Claude) */
@@ -2328,10 +2319,10 @@
 
 /* 1.0.571: the Floating Organizer on the Launchpad desktop: the icons make room for it, as they do for the Bar. A clear border on its side:
    the icons end there (also while they scroll), the wallpaper goes on under it */
-#browser[data-vos-fullbar="l"] #webpage-stack > .lp-layer.lp-desktop { border-left: var(--vos-fullbar) solid transparent !important; }
-#browser[data-vos-fullbar="r"] #webpage-stack > .lp-layer.lp-desktop { border-right: var(--vos-fullbar) solid transparent !important; }
-#browser[data-vos-fullbar="t"] #webpage-stack > .lp-layer.lp-desktop { border-top: var(--vos-fullbar) solid transparent !important; }
-#browser[data-vos-fullbar="b"] #webpage-stack > .lp-layer.lp-desktop { border-bottom: var(--vos-fullbar) solid transparent !important; }
-#browser[data-vos-fullbar="l"] .lp-layer.lp-desktop > .lp-edge-l { left: var(--vos-fullbar) !important; }
-#browser[data-vos-fullbar="r"] .lp-layer.lp-desktop > .lp-edge-r { right: var(--vos-fullbar) !important; }
-#browser[data-vos-fullbar="t"] .lp-layer.lp-desktop > .lp-edge { top: var(--vos-fullbar) !important; }
+#browser[data-vos-homebar="l"] #webpage-stack > .lp-layer.lp-desktop { border-left: var(--vos-homebar) solid transparent !important; }
+#browser[data-vos-homebar="r"] #webpage-stack > .lp-layer.lp-desktop { border-right: var(--vos-homebar) solid transparent !important; }
+#browser[data-vos-homebar="t"] #webpage-stack > .lp-layer.lp-desktop { border-top: var(--vos-homebar) solid transparent !important; }
+#browser[data-vos-homebar="b"] #webpage-stack > .lp-layer.lp-desktop { border-bottom: var(--vos-homebar) solid transparent !important; }
+#browser[data-vos-homebar="l"] .lp-layer.lp-desktop > .lp-edge-l { left: var(--vos-homebar) !important; }
+#browser[data-vos-homebar="r"] .lp-layer.lp-desktop > .lp-edge-r { right: var(--vos-homebar) !important; }
+#browser[data-vos-homebar="t"] .lp-layer.lp-desktop > .lp-edge { top: var(--vos-homebar) !important; }

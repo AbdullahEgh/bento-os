@@ -454,7 +454,7 @@
   flex: 0 0 var(--vos-cut-w) !important; width: var(--vos-cut-w) !important; min-width: 0 !important; justify-content: flex-start !important;
 }
 /* 1.0.549: Claude / ChatGPT in the Organizer: not in the tab bar too (they show while you edit the toolbar) */
-#browser[data-vos-org-ai~="vosclaude"]:not(.toolbar-edit-mode) .vos-chain-vosclaude, #browser[data-vos-org-ai~="vosgpt"]:not(.toolbar-edit-mode) .vos-chain-vosgpt { display: none !important; }
+/* 1.0.592: the tab bar keeps its Claude / ChatGPT icon beside the Organizer's widget (the chat comes out of the tab bar's) */
 
 /* 1.0.572: Vivaldi's own password window ("Save password?") opens at the key button of the address field. Bento shows no such button: switched off
    it had no place (0,0) and the window came up in the corner. So the button is there, unseen, from the field's left end to its middle (the window is centred on the button's right end): it opens in the middle, under the field */

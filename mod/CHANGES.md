@@ -4,6 +4,40 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.597 — Organizer in full screen, apps remember their page
+
+- **Organizer:** Floating in the middle of an edge, it moves to the top beside a full-screen app, and back when you leave full screen.
+- **Organizer:** a floating panel opens over it. A docked one moves it aside.
+- **Pages:** Minimize puts an app back in its own page.
+- **Pages:** rest the pointer on a page to list its windows, with the Organizer on any side. Settings > Organizer > Window List sets how soon, or turns it off.
+- **Bento:** with a full-screen app and a window over it, Bento tiles both.
+
+## 1.0.596 (beta) — Panel and Organizer on one side
+
+- A floating panel opens over the Organizer. A docked one moves it aside.
+
+## 1.0.595 (beta) — Apps remember their page
+
+- Minimize puts an app back in its own page.
+- The window list also opens with the Organizer at the top or bottom.
+
+## 1.0.594 (beta) — Split rows without a line
+
+- In the window list, a split app's parts no longer have a line between them.
+
+## 1.0.593 (beta) — Split apps in the window list
+- **Pages:** a split app shows as one row in the window list, with each pane's icon and name as wide as the pane. When it's narrow, only the icons show.
+
+## 1.0.592 (beta) — Window list setting, AI chat
+- **Pages:** Settings > Organizer > Window List turns the list on or off, and sets how soon it opens: Fast, Normal or Slow (the default).
+- **AI chat:** clicking its grabber shows its buttons in the pill again.
+- **AI chat:** it opens from the icon you see - the tab bar's first, then the Organizer's. The tab bar keeps its icon beside the Organizer's widget.
+
+## 1.0.591 (beta) — Full screen in pages, Bento, no hints
+- **Pages:** a full-screen app goes into a page with the page's rounded corners, and its picture is there at once - no grey box.
+- **Bento:** with a full-screen app and a window over it, Bento takes the app out of full screen and tiles both.
+- **Hover hints:** gone - no tooltips on tabs, buttons or Bento's controls.
+
 ## 1.0.590 — Pages list, the site's own looks
 
 - **Pages:** the window list waits a little longer before it opens.

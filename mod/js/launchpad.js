@@ -4017,6 +4017,13 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       more.append(el("p", "lp-set-note", "A Bar has its own space. In a full-screen app, Floating becomes a Bar."));
       row(more, "Auto-Hide", () => F.auto, v => F.setOrg({ auto: v }), "Hidden while an app is over it or it touches the desktop's icons, back when you point at its edge");
       row(more, "Shared Pages", () => F.shared, v => F.setShared(v), "The same pages on every desktop");
+      if ("pick" in F) {                              // 1.0.592: a page hovered shows its windows as a list
+        const sp = el("div", "lp-set-more"); sp.hidden = F.pick === "off";
+        row(more, "Window List", () => F.pick !== "off", v => { F.setPick(v ? "slow" : "off"); sp.hidden = !v; if (v) sp.__set?.("slow"); }, "Point at a page: its windows open as a list");
+        more.append(sp); sp.append(el("p", "lp-set-sub lp-set-sub2", "Opens"));
+        const S = [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]];
+        const draw = v => { sp.querySelector(".lp-set-chips")?.remove(); choice(sp, "lp-set-chips", S, v, x => F.setPick(x)); }; sp.__set = draw; draw(F.pick === "off" ? "slow" : F.pick);
+      }
       more.append(el("p", "lp-set-sub lp-set-sub2", "Size"));
       const W = [[104, "Small"], [188, "Medium"], [300, "Large"]]; choice(more, "lp-set-chips", W, W.reduce((a, b) => Math.abs(b[0] - F.org.w) < Math.abs(a[0] - F.org.w) ? b : a)[0], v => F.setOrg({ w: v }));
       more.append(el("p", "lp-set-sub lp-set-sub2", "Location")); const at = el("div", "lp-set-where"); more.append(at); c.append(more);
