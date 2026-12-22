@@ -2979,7 +2979,7 @@ window.vosBeat = window.vosBeat || (() => {
       else if (ap) underId = fullBack();                             // (a window in front)
       const up = underId && pageOf(underId), mem = up ? fullMem(underId) : [];
       if (!up || winOf(underId)) underId = null;
-      else if ((!mem.includes(String(a0)) || mission) && !awayWs(underId) && !(mission && isTiled(up))) for (const m of mem) {   // (1.0.560: a full-screen split too)
+      else if ((!mem.includes(String(a0)) || mission || (pendingActive != null && !mem.includes(String(activePage()?.dataset.id)))) && !awayWs(underId) && !(mission && isTiled(up))) for (const m of mem) {   // (1.0.560: a full-screen split too; 1.0.599: and until Vivaldi has it in front: no blink)
         const e = pageOf(m); if (!e) continue; mark(e, "data-ft-under");
         for (let p = e.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
       }
@@ -3517,8 +3517,9 @@ window.vosBeat = window.vosBeat || (() => {
           // floating window: focus the next one; if none, stay on the desktop
           // (wallpaper) with this tab active, like an empty macOS desktop
           minimized.add(id); minKind.set(id, "float"); persist(id);
-          const next = topWindow(id);
+          const next = topWindow(id), full = next ? null : fullBack();
           if (next) { raise(next); activate(next); }
+          else if (full) activate(full);                             // 1.0.599: the full-screen app behind it, as when one is closed
         } else if (tiled) {
           minimized.add(id); minKind.set(id, "tile");
           if (sibPage) activate(sibPage.dataset.id);
@@ -5427,7 +5428,7 @@ window.vosBeat = window.vosBeat || (() => {
     const k = deskKey(), from = slotOf(floorOf.get(id) || 0); if (i > pageCount(k)) i = pageAdd(k); if (from === i) return;
     if (from && i) return toFloor(id, slotsFor(k)[i]);
     orgPeek(1300); render();
-    if (i) { pageSent = pendingActive && winOf(pendingActive) === id ? { w: id, at: Date.now() } : null; const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }
+    if (i) { pageSent = pendingActive && winOf(pendingActive) === id ? { w: id, at: Date.now() } : null; const was = orgLeave([id]); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[i]); render(); orgFlyOut([id], was, i); const top = topWindow(id), full = top ? null : fullBack(); if (full) { activate(full); render(); } else if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: FLOOR_MS + 40 }); else unfocusPage(); }   // 1.0.599: the full-screen app or split behind it gets the keys (Vivaldi draws a split only while one of its apps is active)
     else { homeSet(id, from); const f = orgFrom([id], from); stillFor(FLOOR_MS + 40); toFloor(id, slotsFor(k)[0]); raise(id); render(); orgFlyIn([id], f); activate(groupFloat.has(id) ? (splitFocus.get(id) || id) : id, { late: FLOOR_MS + 40 }); }
   }
   /* 1.0.559: AN APP IN A PAGE CHOSEN (its icon in the tab bar, a keyboard switch): it alone comes to the desktop, its page keeps
@@ -5457,6 +5458,7 @@ window.vosBeat = window.vosBeat || (() => {
     L = L.filter(w => !busy.has(w)); for (const w of L) busy.add(w);
     try { const fades = await Promise.all(L.map(w => animateOut(targetOf(pageOf(w)), "minimize", w)));
       for (const w of L) if (floating.has(w)) { tabImpact(w); minimized.add(w); minKind.set(w, "float"); persist(w); }
+      { const f = topWindow(null) ? null : fullBack(); if (f) activate(f); }   // 1.0.599
       render(); setTimeout(() => fades.forEach(f => f?.cancel()), 450); } finally { for (const w of L) busy.delete(w); }
   }
   function trade(come, go, i, face) {                  // come: to the desktop, from wherever each is. go: into page i (0: their tabs)
@@ -5496,7 +5498,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (home && floating.has(id)) { setPx(id, home); const ss = stackRect(); pageLook.set(id, { x: home.x / ss.width, y: home.y / ss.height, w: home.w / ss.width, h: home.h / ss.height }); }
     if (slot) { const ss = stackRect(); pageLook.set(id, { x: slot.x / ss.width, y: slot.y / ss.height, w: slot.w / ss.width, h: slot.h / ss.height }); }
     stillFor(FLOOR_MS + 40); toFloor(id, n); render(); orgLand(id, was, i);
-    const top = topWindow(id); if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 }); else unfocusPage();
+    const top = topWindow(id), full = top ? null : fullBack(); if (full) { activate(full); render(); } else if (top) activate(groupFloat.has(top) ? (splitFocus.get(top) || top) : top, { late: calm.matches ? 0 : FLOOR_MS + 40 }); else unfocusPage();
     floorDropAt = Date.now(); floorPeek = true; floorPeekEnd(900); setTimeout(floorHide, 400);
     return true;
   }

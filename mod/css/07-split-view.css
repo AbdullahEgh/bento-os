@@ -1214,7 +1214,8 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser[data-vos-mission] .vos-ws-back { cursor: default !important; }
 
 /* a full-screen page stays under the floating windows chosen from the tab bar */
-#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-under]:not([data-vos-ff]) { visibility: visible !important; opacity: 1 !important; }
+#browser[data-ft-desktop] #webpage-stack .webpageview[data-ft-under]:not([data-vos-ff]),
+#browser:not([data-ft-desktop]) #webpage-stack .webpageview[data-ft-under]:not([data-vos-ff]) { visibility: visible !important; opacity: 1 !important; }
 /* DESKTOP SWIPE: choosing a desktop slides it (floating-tile.js swipeTo) - the translate property only, so it adds to
    any scale already on a window (Mission Control) and never fights it */
 #browser[data-vos-mission-anim] :is(#webpage-stack [data-ft-float], .ft-frame):is(:not([data-ft-away]), [data-ft-ws-leave]) { will-change: transform, translate; }   /* never the desktop layer: its wallpaper is fixed to the screen   (1.0.405 perf: this desktop's windows only - the others' hidden ones were made layers and undone on each open and close) */

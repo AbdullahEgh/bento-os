@@ -4,7 +4,15 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
-## 1.0.598 (beta) — Organizer stays on its side
+## 1.0.600 — Full screen stays
+
+- **Full screen:** minimize a floating app, or drag it into a page, and the full-screen app or split behind it stays.
+
+## 1.0.599 (beta) — Full screen stays
+
+- **Full screen:** minimize a floating app, or drag it into a page, and the full-screen app or split behind it stays.
+
+## 1.0.598 — Organizer stays on its side
 
 - **Organizer:** Floating on the left or right, it stays there in full screen. What is in it moves to the top, and back to the middle when you leave.
 - **Typing:** resting the mouse on another window no longer takes the keyboard from your app.
