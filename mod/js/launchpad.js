@@ -448,11 +448,19 @@
   }
 
   /* ---------------- open a site: its window if open, else a new one ---------------- */
+  /* 1.0.598: two apps on one address (Google Docs and Sheets): a window is the app's whose address is closest to it */
+  const segsOf = u => { try { return new URL(u).pathname.split("/").filter(Boolean); } catch (e) { return []; } };
+  const nearTo = (app, at) => { const a = segsOf(app), b = segsOf(at); let i = 0; while (i < a.length && a[i] === b[i]) i++; return i + (i === a.length ? .5 : 0); };
+  const urlsIn = n => !n ? [] : n.url ? [n.url] : (n.children || []).flatMap(urlsIn);
+  function openAs(url, tabs) {
+    const h = host(url), at = t => t.url || t.pendingUrl || "", own = urlsIn(root).filter(u => host(u) === h), first = segsOf(url)[0];
+    return tabs.filter(t => h && host(at(t)) === h && !(first && /^(docs\.)?google\.com$/.test(h) && segsOf(at(t))[0] !== first)).map(t => ({ t, n: nearTo(url, at(t)) }))
+      .filter(x => !own.some(u => nearTo(u, at(x.t)) > x.n)).sort((a, b) => b.n - a.n)[0]?.t;
+  }
   function openUrl(url, fresh) {
-    const h = host(url);
     chrome.windows.getCurrent(w => {
       chrome.tabs.query({ windowId: w.id }, tabs => {
-        const t = !fresh && h && tabs.find(x => host(x.url || x.pendingUrl || "") === h);
+        const t = !fresh && openAs(url, tabs);
         // 1.0.473: always a NEW tab, even from the empty desktop. Taking over its Start Page tab showed no window until the
         // site had loaded (a slow site or a redirecting bookmark: the first click seemed to do nothing); a new tab is a
         // window from its first frame. The Start Page tab stays behind, unseen, as it does while windows are open.
@@ -3825,7 +3833,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
-    const SET_IC = { desks: [ic("^desktops$|^move to desktop"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^dark mode"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
+    const SET_IC = { desks: [ic("^desktops$|^move to desktop"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^appearance$"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
       org: [ic("^organizer$|^move to page|^swap with page|^new page$"), "#16a394"], popup: [ic("^(claude|chatgpt)$"), "#8e5cd9"],
       tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
