@@ -1019,6 +1019,7 @@ window.vosBeat = window.vosBeat || (() => {
   const pinsLive = except => pipReserve.size > 0 || pip.some(p => p !== except && floating.has(p) && !minimized.has(p) && !awayWs(p));   // 1.0.513: a pinned AI chat too
   const roomPrev = new Map();                        // 1.0.258: id -> where it was before it filled the room beside the pinned apps
   const roomOn = new Set();                          // 1.0.259: windows filling that room now - a one-app Bento: they follow the pins,
+  const roomFills = () => bento.on || roomActive() || (!!cover && coverBeside());   // 1.0.601: something here fills the room beside the Organizer
   const roomActive = () => !bento.on && [...roomOn].some(id => floating.has(id) && !minimized.has(id) && !awayWs(id) && pinsLive(id));   // share an edge with them
   const coverBeside = () => pipReserve.size > 0 || pip.some(p => p !== cover && floating.has(p) && !minimized.has(p) && !awayWs(p));   // 1.0.513: a pinned AI chat too
   function pxRect(id, s = stackRect()) {
@@ -5141,7 +5142,7 @@ window.vosBeat = window.vosBeat || (() => {
     const els = []; if (!mission && !calm.matches) for (const id of floating) if (!minimized.has(id) && !awayWs(id) && !offFloor(id)) els.push(...splitEls(id, targetOf(pageOf(id))), frames.get(id));
     flip(els.filter(Boolean), () => { fn(); orgStrip(); stackMoved(); render(); });
   }
-  function orgSet(o) { const go = () => { Object.assign(org, o); orgSave(); if (orgUi) orgUi.__key = ""; orgWidgets(); orgFit(); }; if (o.mode || o.auto != null || ((o.pos || o.w) && (orgSticky() || bento.on))) ((o.mode || o.auto != null) && !o.pos ? orgGlide(() => orgShift(go)) : orgShift(go)); else go(); orgPeek(1500); queueRender(); }
+  function orgSet(o) { const go = () => { Object.assign(org, o); orgSave(); if (orgUi) orgUi.__key = ""; orgWidgets(); orgFit(); }; if (o.mode || o.auto != null || ((o.pos || o.w) && (orgSticky() || roomFills()))) ((o.mode || o.auto != null) && !o.pos ? orgGlide(() => orgShift(go)) : orgShift(go)); else go(); orgPeek(1500); queueRender(); }
   function orgAt(el) { let x = 0, y = 0, e = el; while (e && e !== orgUi) { x += e.offsetLeft - (e === el ? 0 : e.scrollLeft); y += e.offsetTop - (e === el ? 0 : e.scrollTop); e = e.offsetParent; } return { x: x + orgUi.offsetLeft, y: y + orgUi.offsetTop }; }   // (its place at rest: not mid-slide)
 
   /* ---- THE SWAP: the windows themselves fly between the desktop and the page; near the page its small picture takes over
@@ -5276,7 +5277,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function orgResize(ev) {
     ev.preventDefault(); const u = orgUi, w0 = orgGeo?.w || org.w, k = orgPos()[0] === "r" ? -1 : 1; closeWsMenu();
-    let raf = 0; const go = () => { raf = 0; orgFit(); orgStrip(true); if (bento.on) queueRender(); };   // 1.0.563: once a frame, and the desktop (or the full-screen app) beside it in the same one
+    let raf = 0; const go = () => { raf = 0; orgFit(); orgStrip(true); if (roomFills()) queueRender(); };   // 1.0.563: once a frame, and the desktop (or the full-screen app) beside it in the same one
     orgTrack(ev, () => { orgHold = orgArea(); u.setAttribute("data-sizing", ""); }, (e, dx, dy) => { org.w = Math.round(Math.max(84, Math.min(360, orgRow() ? w0 - dy * 2 * (orgTop() ? -1 : 1) : w0 + dx * k))); if (!raf) raf = requestAnimationFrame(go); },
       () => { cancelAnimationFrame(raf); orgHold = null; go(); const r = document.documentElement.style, z = document.getElementById("webpage-stack")?.style; if (orgStrip.w) r.setProperty("--vos-fullbar", orgStrip.w + "px"); if (orgStrip.h) r.setProperty("--vos-homebar", orgStrip.h + "px"); r.setProperty("--vos-strip", orgRoom.d + "px"); z?.removeProperty("--vos-fullbar"); z?.removeProperty("--vos-homebar"); z?.removeProperty("--vos-strip");
         u.removeAttribute("data-sizing"); orgSet({ w: org.w }); });
@@ -5347,7 +5348,7 @@ window.vosBeat = window.vosBeat || (() => {
     const home = !go && (b.hasAttribute("data-ft-home") || (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins") && !liveMove)), cov = !home && !!cover && !coverBeside() && !offFloor(cover), bare = go || !home && !b.hasAttribute("data-ft-desktop"), low = !home && !bare && !!underId && !awayWs(underId) && !!pageOf(underId)?.hasAttribute("data-ft-under"), full = cov || (!!org.auto && (bare || low));   // low: a full-screen app under the windows
     if (!mission && !b.hasAttribute("data-launchpad")) {             // 1.0.562: a full-screen app there (also with windows over it): Floating is a Bar
       const f = org.mode !== "sticky" && !home && !cov && (bare || low);
-      if (f !== orgFull) { const was = u.getBoundingClientRect(), fit = () => { orgFull = f; u.__key = ""; orgFit(); }; orgGlide(fit); if (!f) orgMelt(was); if (bento.on) queueRender(); }
+      if (f !== orgFull) { const was = u.getBoundingClientRect(), fit = () => { orgFull = f; u.__key = ""; orgFit(); }; orgGlide(fit); if (!f) orgMelt(was); if (roomFills()) queueRender(); }
     }
     const st = orgSticky(), room = orgRoomy();
     const R = { l: u.offsetLeft - 6, t: u.offsetTop - 6, r: u.offsetLeft + u.offsetWidth + 6, b: u.offsetTop + u.offsetHeight + 6 };
@@ -5939,8 +5940,10 @@ window.vosBeat = window.vosBeat || (() => {
     if (!keep && s.width - l - r < 2 * MIN_W) l = r = MARGIN;        // no room left beside it: as before
     // 1.0.563: Floating is a Bar over a full-screen app, and stays above the windows: Bento begins beside it
     // 1.0.574: and in Bento always: no window goes behind it (Auto-Hide: no place kept)
-    const ob = (orgFull || on) && org.mode !== "sticky" && !org.auto ? browserEl()?.getAttribute(orgFull ? "data-vos-fullbar" : "data-vos-homebar") : "", ow = ob ? (orgFull ? orgStrip.w || 0 : (orgStrip.h || 0) - 10) : 0, ot = ob === "t" ? ow : 0, oh = ob === "t" || ob === "b" ? ow : 0;
-    if (ob === "l") l += ow; else if (ob === "r") r += ow;
+    // 1.0.601: and a full-screen app beside the pinned apps (keep): the same
+    const ob = (orgFull || on || keep) && org.mode !== "sticky" && !org.auto ? browserEl()?.getAttribute(orgFull ? "data-vos-fullbar" : "data-vos-homebar") : "", ow = ob ? (orgFull ? orgStrip.w || 0 : (orgStrip.h || 0) - 10) : 0, ot = ob === "t" ? ow : 0, oh = ob === "t" || ob === "b" ? ow : 0;
+    const past = v => on || orgFull ? v + ow : Math.max(v, MARGIN + ow);   // (full screen beside pins: on the pins' own side, clear of the wider of the two)
+    if (ob === "l") l = past(l); else if (ob === "r") r = past(r);
     // 1.0.350 (keep: full screen, or one app filling the room): beside the pinned apps however narrow - never under them
     return { x: l, y: MARGIN + ot, w: Math.max(Math.round(s.width - l - r), Math.min(120, Math.round(s.width - 2 * MARGIN))), h: Math.round(s.height - 2 * MARGIN - oh) };
   };

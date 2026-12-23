@@ -4,6 +4,14 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.602 — Full screen beside the Organizer
+
+- **Full screen:** with a pinned app, the full-screen app stops at the Floating Organizer, not under it (Auto-Hide off).
+
+## 1.0.601 (beta) — Full screen beside the Organizer
+
+- **Full screen:** with a pinned app, the full-screen app stops at the Floating Organizer, not under it (Auto-Hide off).
+
 ## 1.0.600 — Full screen stays
 
 - **Full screen:** minimize a floating app, or drag it into a page, and the full-screen app or split behind it stays.
