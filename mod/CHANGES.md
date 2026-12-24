@@ -4,6 +4,16 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.611 — Claude for Vivaldi stays
+
+- **Claude for Vivaldi (Windows):** It no longer disappears after an update or a restart.
+- **Settings > AI (Windows):** If Claude for Vivaldi is gone, Restart Vivaldi brings it back.
+
+## 1.0.610 (beta) — Claude for Vivaldi stays
+
+- **Claude for Vivaldi (Windows):** It no longer disappears after an update or a restart.
+- **Settings > AI (Windows):** If Claude for Vivaldi is gone, Restart Vivaldi brings it back.
+
 ## 1.0.609 — Back from a note folder
 
 - **Notes:** An open folder shows its name on top. Click it to go back to all notes.

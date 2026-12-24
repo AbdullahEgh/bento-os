@@ -542,12 +542,14 @@ if (-not $SettingsOnly -and -not $TestProfile) { Write-LiveSettings }
 Register-AutoUpdate
 
 # 1.0.459: CLAUDE FOR VIVALDI IN BY ITSELF - your Vivaldi shortcuts (taskbar, Start menu, desktop) start Vivaldi with it
-# (--load-extension: no Developer mode, nothing to add by hand); bentoos://restart (Settings > Claude: Set Up) starts Vivaldi
+# (--load-extension) until Vivaldi keeps it by itself (1.0.610, claude-start.ps1: then never again); bentoos://restart (Settings > Claude: Set Up) starts Vivaldi
 # again that way (launch-windows.ps1). After a Vivaldi update, Automatic Updates puts Bento OS back once Vivaldi is closed
 $clDir = Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi'; $clArg = ''
 if (-not $TestProfile -and -not $Uninstall -and (Test-Path (Join-Path $clDir 'manifest.json'))) {
-  $clArg = " --load-extension=`"$clDir`""
-  try {
+  . (Join-Path $pkg 'installer\claude-start.ps1'); $kept = Test-ClaudeKept $userData
+  if (-not $kept) { $clArg = " --load-extension=`"$clDir`"" }
+  if ($kept) { try { $n = Clear-ClaudeSwitch $userData; Write-Host 'Claude for Vivaldi: Vivaldi keeps it' } catch { Write-Host "(shortcuts: not changed - $($_.Exception.Message))" } }
+  else { try {
     $ws = New-Object -ComObject WScript.Shell
     $lnks = @((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Vivaldi.lnk'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Vivaldi.lnk'),
               (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vivaldi.lnk'))
@@ -556,10 +558,11 @@ if (-not $TestProfile -and -not $Uninstall -and (Test-Path (Join-Path $clDir 'ma
       $sc = $ws.CreateShortcut($l)
       if ($sc.TargetPath -like '*vivaldi.exe' -and $sc.Arguments -notmatch 'load-extension') { $sc.Arguments = ($sc.Arguments + $clArg).Trim(); $sc.Save(); Write-Host "Claude for Vivaldi: on $([IO.Path]::GetFileName((Split-Path $l -Parent)))\Vivaldi" }
     }
-  } catch { Write-Host "(shortcuts: not changed - $($_.Exception.Message))" }
+  } catch { Write-Host "(shortcuts: not changed - $($_.Exception.Message))" } }
   try {
     $vo = Join-Path $userData 'VivaldiOS'; New-Item -ItemType Directory -Force $vo | Out-Null
     Copy-Item (Join-Path $pkg 'installer\launch-windows.ps1') (Join-Path $vo 'launch-windows.ps1') -Force
+    Copy-Item (Join-Path $pkg 'installer\claude-start.ps1') (Join-Path $vo 'claude-start.ps1') -Force
     $k = 'HKCU:\Software\Classes\bentoos'
     New-Item -Path "$k\shell\open\command" -Force | Out-Null
     Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Bento OS'; Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''

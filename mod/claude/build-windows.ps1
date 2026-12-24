@@ -125,8 +125,11 @@ try {
       $t = ([regex]'return\{tabId:([\w$]+),title:([\w$]+\(([\w$]+)\.title\?\?"",\3\.url\?\?""\)),url:').Replace($t, 'return{tabId:$1,title:(globalThis.__vosHow||String)($2,$1),url:', 1)
       [IO.File]::WriteAllText($jf.FullName, $t, $utf8)
     }
-    if (Test-Path $out) { Get-ChildItem $out -Force | Remove-Item -Recurse -Force }
+    # 1.0.610: over the old files, and only then the ones this version no longer has go (the folder was emptied first: a
+    # Vivaldi that started just then came up without Claude for Vivaldi)
     New-Item -ItemType Directory -Force $out | Out-Null; Copy-Item (Join-Path $x '*') $out -Recurse -Force
+    $xl = (Get-Item $x).FullName.Length; $new = @{}; Get-ChildItem $x -Recurse -File -Force | ForEach-Object { $new[$_.FullName.Substring($xl)] = 1 }
+    $ol = (Get-Item $out).FullName.Length; Get-ChildItem $out -Recurse -File -Force | Where-Object { -not $new.ContainsKey($_.FullName.Substring($ol)) } | Remove-Item -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force (Split-Path $sf) | Out-Null; Set-Content -Path $sf -Value $stamp
     Write-Host "Claude for Vivaldi $($m.version): ready in $out"
   } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }

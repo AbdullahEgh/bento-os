@@ -25,5 +25,7 @@ if ($ver -and -not (Test-Path (Join-Path $ver.FullName 'resources\vivaldi\custom
   Say 'no Bento OS in Vivaldi (a Vivaldi update): the updater puts it back'
   try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $vo 'auto-update-windows.ps1') -Now } catch { Say $_.Exception.Message }
 }
-$a = '--restore-last-session'; if (Test-Path (Join-Path $cl 'manifest.json')) { $a += " --load-extension=`"$cl`"" }
+# 1.0.610: only until Vivaldi keeps Claude for Vivaldi by itself (claude-start.ps1 says why)
+$kept = $false; try { . (Join-Path $vo 'claude-start.ps1'); $kept = Test-ClaudeKept $userData } catch {}
+$a = '--restore-last-session'; if (-not $kept -and (Test-Path (Join-Path $cl 'manifest.json'))) { $a += " --load-extension=`"$cl`"" }
 if (-not (& $running)) { Start-Process $exe -ArgumentList $a }

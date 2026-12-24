@@ -47,6 +47,8 @@ try {
     }
   } catch { Say "icon: $($_.Exception.Message)" }
   if ($Icon -or $Look) { exit 0 }
+  # 1.0.610: Vivaldi keeps Claude for Vivaldi by itself now: its switch leaves the shortcuts (claude-start.ps1 says why)
+  try { $cs = Join-Path $vo 'claude-start.ps1'; if (Test-Path $cs) { . $cs; $n = Clear-ClaudeSwitch $userData; if ($n) { Say "Claude for Vivaldi: Vivaldi keeps it ($n shortcuts as they were)" } } } catch { Say "claude: $($_.Exception.Message)" }
 
   # the Bento OS in Vivaldi (its newest version folder, as the installer finds it)
   $app = Join-Path (Split-Path $userData -Parent) 'Application'

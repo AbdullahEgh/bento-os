@@ -4142,7 +4142,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const show = x => {
         line.textContent = ""; how.textContent = ""; btns.textContent = ""; p1.removeAttribute("data-ok");
         if (x && x.installType === "development" && x.enabled) { line.textContent = "Claude can use your tabs." + (x.version ? " Version " + x.version + "." : ""); p1.setAttribute("data-ok", ""); checkCurrent(x); return; }
-        if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
+        if (x && x.installType === "development") { line.textContent = "Claude for Vivaldi is turned off. To keep it on, turn on Developer mode in Extensions."; btn("Turn On", () => chrome.management.setEnabled(CID, true, () => { void chrome.runtime.lastError; recheck(); }), true); p1.append(btns); return; }
         // 1.0.474: NOT MADE YET - "Make Claude for Vivaldi": Vivaldi makes it itself (claudeMake: no installer, nothing run - for PCs
         // whose company rules block installer scripts) and saves Claude for Vivaldi.zip in Downloads; you unzip it and add the folder.
         // The full installer's lines (it also makes it, and keeps it up to date) moved to the top-right button, as on the Update card
@@ -4185,13 +4185,15 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
           });
           return;
         }
-        line.textContent = x ? "Claude can't use your tabs yet." : "Ready. Add it to Vivaldi once:";
+        const back = !x && !isMac && window.vosLauncher === "win";     // 1.0.610: one restart brings it in, and Bento OS makes Vivaldi keep it
+        line.textContent = x ? "Claude can't use your tabs yet." : back ? "Claude for Vivaldi is not in Vivaldi. Restart to bring it back, or add it yourself:" : "Ready. Add it to Vivaldi once:";
+        if (back) btn("Restart Vivaldi", () => window.vosBentoRestart(), true);
         const steps = [];                                             // (1.0.454: Set Up shows these as it goes)
         if (x) steps.push("Set Up replaces the Web Store Claude. Sign in again after.");
         steps.push("Developer mode, Load Unpacked, paste the folder.");
         for (const t of steps) how.append(el("li", "", t));
         // 1.0.454: Set Up does it all in one go (Web Store Claude out, folder copied, Extensions opened, the steps shown)
-        if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(); }, true);
+        if (window.vosClaudeSetup) btn("Set Up", () => { closeSettings(); window.vosClaudeSetup(true); }, !back);
         else btn("Open Extensions", () => chrome.tabs.create({ url: "vivaldi://extensions", active: true }, () => void chrome.runtime.lastError), true);
         btn("Show Folder", () => { try { vivaldi.utilities.openFolder(dir); } catch (e) {} });
         btn("Copy Folder", b => { navigator.clipboard.writeText(dir).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Folder"), 1500); }, () => {}); });
@@ -5219,13 +5221,14 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     };
     window.removeEventListener("click", window.__vosVivRestart, true); window.__vosVivRestart = press;   // (a live update: the old one goes)
     window.addEventListener("click", press, true); }
-  window.vosClaudeSetup = async () => {
+  window.vosClaudeSetup = async byHand => {
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", dir = window.vosClaudeDir || "";
     const get = () => new Promise(r => { try { chrome.management.get(CID, x => { void chrome.runtime.lastError; r(x || null); }); } catch (e) { r(null); } });
     let x = await get();
     if (x && x.installType === "development") { if (!x.enabled) chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError); return "ready"; }
     if (!window.vosClaudeBuilt && window.vosAllInOne && !isMac) { settingsSheet.open = "ai"; settingsWindow(); return "later"; }   // 1.0.470 (1.0.494: straight to Settings > Claude, where it is made in Vivaldi - not the blocked PowerShell line)
     if (!window.vosClaudeBuilt || !dir) { updateNotice(null, "Claude for Vivaldi", "It comes with the next update. Then click Set Up again."); return "later"; }
+    if (!x && !byHand && !isMac && window.vosLauncher === "win") { settingsSheet.open = "ai"; settingsWindow(); return "later"; }   // 1.0.610: Settings has the one-click way back
     // (1.0.462: no more restart through the Bento OS app - you keep Vivaldi's own Dock icon; added once, it stays)
     let copied = false; try { await navigator.clipboard.writeText(dir); copied = true; } catch (e) {}   // (first: still inside your click)
     if (x) {                                                          // the Web Store Claude: out first (Vivaldi asks; you sign in again after)
@@ -5538,6 +5541,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       if (g("vosClaudeBuilt")) window.vosClaudeBuilt = g("vosClaudeBuilt"); if (g("vosClaudeStamp")) window.vosClaudeStamp = g("vosClaudeStamp"); } catch (e) {}
     // 1.0.452: also when only Bento OS's fix in it changed (window.vosClaudeStamp: Claude's version + the fix's fingerprint)
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt, sp = window.vosClaudeStamp || "";
+    if (await claudeKeep()) return;                                   // (reloaded just now)
     await claudeAutoWrite();
     if (!v || !chrome.management) return;
     const x = await new Promise(r => chrome.management.get(CID, e => { void chrome.runtime.lastError; r(e || null); }));
@@ -5548,6 +5552,26 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     // 1.0.479: a real reload (its new files, new service worker) when it can do it; an older copy: off and on, as before
     if (await claudePing()) return claudeReload();
     chrome.management.setEnabled(CID, false, () => { void chrome.runtime.lastError; setTimeout(() => chrome.management.setEnabled(CID, true, () => void chrome.runtime.lastError), 500); });
+  }
+  /* 1.0.610: VIVALDI KEEPS IT. Started with --load-extension (Bento OS's Windows shortcuts had it), an extension is Vivaldi's for
+     that run only, even one added with Load Unpacked: the next start without the switch dropped it. A reload while it runs makes
+     Vivaldi keep it, as Load Unpacked does. Once a run, while no Claude chat is open. With Developer mode off Vivaldi turns it
+     off at each start: said once */
+  async function claudeKeep() {
+    try {
+      const ses = chrome.storage?.session, sw = vivaldi.utilities?.hasCommandLineSwitch; if (!ses || !sw || !chrome.management) return false;
+      const flag = await new Promise(r => { const p = sw("load-extension", r); p?.then?.(r, () => r(false)); setTimeout(() => r(false), 3000); });
+      const x = await new Promise(r => chrome.management.get(CLAUDE_ID, e => { void chrome.runtime.lastError; r(e || null); }));
+      if (!x || x.installType !== "development") return false;
+      if (!x.enabled) {
+        if (!flag && await vstore.get("vosClaudeKept") === 1) { await vstore.set("vosClaudeKept", 2); updateNotice(null, "Claude for Vivaldi is off", "Turn on Developer mode in Extensions, and it stays on."); }
+        return false;
+      }
+      if (!flag || (await ses.get("vosClaudeKeep")).vosClaudeKeep || window.vosClaudeChat?.isOpen?.()) return false;
+      if (!await claudePing()) return false;                          // (it can't reload itself: next time)
+      await ses.set({ vosClaudeKeep: 1 }); if (!await vstore.get("vosClaudeKept")) await vstore.set("vosClaudeKept", 1);
+      claudeReload(); return true;
+    } catch (e) { return false; }
   }
   /* 1.0.520: AND ON ITS OWN, Mac and Windows, installer or not: a loaded Claude for Vivaldi older than the Web Store's Claude
      or than this Bento OS's fix is made again in its folder and reloaded - while no Claude chat is open (a reload ends it).
