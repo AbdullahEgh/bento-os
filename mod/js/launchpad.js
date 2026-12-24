@@ -2900,7 +2900,7 @@
   /* 1.0.605: FOLDERS, all from the right-click menu. The Notes widget shows all notes or one folder (kept with the widget: fo); a note
      goes to a folder by its menu, several after Select. The folders are Vivaldi's own (js/floating-tile.js: vosNotebook) */
   const noteFolder = card => { const N = window.vosNotebook, w = card.__get?.(); let f = w?.fo; for (let i = 0; f && i < 9 && !N?.folders.includes(f); i++) f = N?.fwas[f]; return f && N.folders.includes(f) ? f : ""; };
-  const noteShown = card => { const f = noteFolder(card); return (window.vosNotebook?.list || []).filter(n => !f || n.f === f); };
+  const noteShown = card => { const f = noteFolder(card); return (window.vosNotebook?.list || []).filter(n => !f || n.f === f); };   // 1.0.608: the list is only notes; the folders are in the menu
   const noteFolderShow = (card, f) => { const w = card.__get(); if (f) w.fo = f; else delete w.fo; card.__saved?.(); notePick(card, null); };
   function notePick(card, ids) {                      // the chosen notes (null: not choosing)
     card.__sel = ids ? new Set(ids) : null; card.toggleAttribute("data-pick", !!ids); const w = card.__get?.(); if (w) drawNote(card, w);
@@ -2911,11 +2911,13 @@
   const newFolder = then => askName("New Folder", "", "Create", async v => { const f = await window.vosNotebook.mkdir(v); if (f) then(f); });
   const folderMove = (card, ids) => { const N = window.vosNotebook, at = new Set(ids.map(id => N.list.find(n => n.id === id)?.f ?? "")), one = at.size === 1 ? [...at][0] : null, go = async f => { await card.__flush?.(); await N.into(ids, f); notePick(card, null); };
     return [["No Folder", () => go(""), one === ""], ...(N.folders.length ? ["-"] : []), ...N.folders.map(f => folderItem(f, one === f, () => go(f))), "-", ["New Folder", () => newFolder(go)]]; };
+  const folderRename = f => askName("Rename Folder", f, "Rename", v => window.vosNotebook.rename(f, v));
+  const folderDelete = f => { const N = window.vosNotebook, c = N.list.filter(n => n.f === f).length; askFirst(`Delete "${f}"?`, c ? `Its ${c === 1 ? "note stays" : c + " notes stay"}, outside folders.` : "The folder is empty.", "Delete", () => N.rmdir(f)); };
   function folderMenu(card) {                         // Folders: which one it shows; new, rename, delete
     const N = window.vosNotebook, now = noteFolder(card), F = N.folders;
     return [["All Notes", () => noteFolderShow(card, ""), !now], ...(F.length ? ["-"] : []), ...F.map(f => folderItem(f, now === f, () => noteFolderShow(card, f))), "-", ["New Folder", () => newFolder(f => noteFolderShow(card, f))],
-      ...(F.length ? [["Rename Folder", F.map(f => folderItem(f, false, () => askName("Rename Folder", f, "Rename", v => N.rename(f, v))))],
-        ["Delete Folder", F.map(f => folderItem(f, false, () => { const c = N.list.filter(n => n.f === f).length; askFirst(`Delete "${f}"?`, c ? `Its ${c === 1 ? "note stays" : c + " notes stay"}, outside folders.` : "The folder is empty.", "Delete", () => N.rmdir(f)); }))]] : [])];
+      ...(F.length ? [["Rename Folder", F.map(f => folderItem(f, false, () => folderRename(f)))],
+        ["Delete Folder", F.map(f => folderItem(f, false, () => folderDelete(f)))]] : [])];
   }
   function buildNote(card, many) {
     card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button>' +
@@ -2943,6 +2945,7 @@
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
+      if (row?.classList.contains("lp-nt-fo")) return noteFolderShow(card, "");   // (the row on top of an open folder: back to all notes)
       if (row && card.__sel) { const s = card.__sel, n = row.dataset.n; if (!s.delete(n)) s.add(n); return notePick(card, s); }
       if (row) return card.__show(row.dataset.n);
       if (b) { if (b.classList.contains("lp-nt-clr")) return ev.pointerType === "touch" && +getComputedStyle(b).opacity < .5 ? void 0 : clearDone(card);   /* (1.0.577: by finger the first tap shows it, the second clears) */
@@ -2957,9 +2960,10 @@
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
       card.toggleAttribute("data-open", !!card.__open);
-      if (!card.__open) { const fo = noteFolder(card), all = list, show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) return; card.__key = key; box.textContent = "";
+      if (!card.__open) { const fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) return; card.__key = key; box.textContent = "";
+        if (fo) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-fo"; b.setAttribute("aria-label", "Back to all notes"); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6l-6 6 6 6"/></svg>'; const t = document.createElement("span"); t.textContent = fo; b.appendChild(t); box.appendChild(b); }
         for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
-        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = all.length ? "No notes in " + fo : "No notes yet"; box.appendChild(e); } return; } }
+        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = fo ? "No notes" : "No notes yet"; box.appendChild(e); } return; } }
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;

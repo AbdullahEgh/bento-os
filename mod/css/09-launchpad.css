@@ -2126,6 +2126,9 @@
 #browser .lp-nt-row:not([data-c="4"])::before { background: color-mix(in srgb, var(--nt) 62%, var(--dot)); opacity: 1; }
 #browser .lp-nt-row[data-c="0"] { --dot: #e0a100; } #browser .lp-nt-row[data-c="1"] { --dot: #e0406a; } #browser .lp-nt-row[data-c="2"] { --dot: #1d7fe0; } #browser .lp-nt-row[data-c="3"] { --dot: #2f9e33; }
 #browser .lp-nt-row:hover { background: var(--lp-chip) !important; }
+/* 1.0.608: on top of an open folder: its name, the way back */
+#browser .lp-nt-fo::before { display: none !important; } #browser .lp-nt-fo > svg { position: absolute; left: 3px; top: 50%; width: 15px; height: 15px; margin-top: -7.500px; opacity: .8; }
+#browser .lp-nt-fo { font-weight: 600 !important; }
 /* 1.0.605: the note its menu is for; choosing notes: the dot is a ring, a chosen one has a check */
 #browser .lp-nt-row[data-at], #browser .lp-nt-row[aria-pressed="true"] { background: var(--lp-chip) !important; }
 #browser .lp-nt-row[aria-pressed]::before { left: 4px; width: 9px; height: 9px; margin-top: -6px; background: none !important; border: 1.5px solid var(--dot, currentColor); opacity: .75; }

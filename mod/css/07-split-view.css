@@ -3084,6 +3084,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-org[data-low] .lp-nt { font-size: calc(12px * var(--nt-k, 1)) !important; padding: 6px 10px !important; }
 #browser .vos-org[data-low] :is(.lp-nt-back, .lp-nt-clr) { --z: 28px; }
 #browser .vos-org[data-low] .lp-nt-list { padding: 5px 4px !important; }
+#browser [data-size="thin"] .vos-org-wg .lp-nt-fo { padding-left: 16px !important; } #browser [data-size="thin"] .vos-org-wg .lp-nt-fo > svg { left: 0; width: 13px; height: 13px; margin-top: -6.500px; }   /* 1.0.607 */
 #browser .vos-org[data-low] .lp-nt-row { padding: 1px 6px 1px 19px !important; font-size: 11.5px !important; line-height: 16px !important; }
 #browser .vos-org[data-low] .lp-nt-none { padding: 1px 11px !important; font-size: 11.5px !important; }
 #browser .vos-org[data-low] .vos-org-wg .lp-tm-ringbox { width: calc(100cqh - 10px) !important; margin-left: 5px !important; }
