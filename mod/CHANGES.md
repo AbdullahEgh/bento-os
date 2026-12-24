@@ -4,6 +4,14 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.604 — Update notes without repeats
+
+- **Update Log:** What's New and the Update Log no longer show the same point twice.
+
+## 1.0.603 (beta) — Update notes without repeats
+
+- **Update Log:** What's New and the Update Log no longer show the same point twice.
+
 ## 1.0.602 — Full screen beside the Organizer
 
 - **Full screen:** with a pinned app, the full-screen app stops at the Floating Organizer, not under it (Auto-Hide off).
