@@ -5592,7 +5592,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* THE NOTES ARE VIVALDI'S: in a folder "Bento Notes" of its Notes panel - so Vivaldi Sync takes them to your other devices.
      The note widgets (launchpad.js) show them, on the desktop and in the Organizer. cols: each note's colour, kept here */
-  const orgNotes = window.vosNotebook = { list: [], dir: null, trash: null, ok: false, cols: {}, aka: {}, uids: {},
+  const orgNotes = window.vosNotebook = { list: [], dir: null, trash: null, ok: false, cols: {}, aka: {}, uids: {}, folders: [], fids: new Map(), fwas: {}, fold: {},
     call(f, ...a) { return new Promise(r => { try { const p = vivaldi.notes[f](...a, v => { const e = chrome.runtime.lastError; r(e ? null : v ?? null); }); if (p?.then) p.then(v => r(v ?? null), () => r(null)); } catch (e) { r(null); } setTimeout(() => r(null), 4000); }); },
     async load(make) {
       if (!this.got) { this.got = true; try { Object.assign(this.cols, JSON.parse(await vstore.get("vosNoteCols") || "{}")); Object.assign(this.aka, JSON.parse(await vstore.get("vosNoteAka") || "{}")); } catch (e) {} }
@@ -5600,7 +5600,12 @@ window.vosBeat = window.vosBeat || (() => {
       const dirs = []; (function walk(n) { for (const c of n?.children || []) if (c.type === "folder") { if (c.title === "Bento Notes") dirs.push(c); walk(c); } })(main || root);
       this.dir = dirs[0]?.id || null;                  // (two devices may each have made one before they synced: both are shown)
       if (!this.dir && make && main) this.dir = (await this.call("create", { type: "folder", title: "Bento Notes", parentId: main.id }))?.id || null;
-      const L = dirs.flatMap(d => d.children || []).filter(n => n.type === "note"); this.list = L.map(n => ({ id: String(n.id), content: n.content || "" })); for (const n of L) this.uids[n.id] = this.uid(n.title); this.ok = true;
+      /* 1.0.605: FOLDERS: Vivaldi's own, in "Bento Notes" (one level: a folder in a folder counts as the first) */
+      const L = [], at = {}, F = new Map(), was = this.fold; this.fold = {};
+      const deep = (n, f) => { for (const c of n.children || []) if (c.type === "note") { L.push(c); at[c.id] = f; } else if (c.type === "folder" && c.title !== "Bento Notes") { let g = f; if (!f) { g = this.fname(c.title); this.fold[c.id] = g; (F.get(g) || F.set(g, []).get(g)).push(String(c.id)); } deep(c, g); } };
+      for (const d of dirs) deep(d, "");
+      this.fids = F; this.folders = [...F.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })); for (const k in was) if (this.fold[k] && this.fold[k] !== was[k]) this.fwas[was[k]] = this.fold[k];   // (renamed, here or elsewhere: a widget that shows it follows)
+      this.list = L.map(n => ({ id: String(n.id), content: n.content || "", f: at[n.id] })); for (const n of L) this.uids[n.id] = this.uid(n.title); this.ok = true;
       /* 1.0.548: a note's colour goes with it to the other devices of the same Vivaldi account: marks nobody sees at the end of its
          title (Vivaldi Sync carries a note's title and text; the colours were only kept here, under this device's own numbers) */
       let diff = false; for (const n of L) { const id = String(n.id), c = this.tone(n.title); if (c >= 0) { if (this.cols[id] !== c) { this.cols[id] = c; diff = true; } } else if (this.cols[id] != null) this.call("update", id, { title: this.title(n.content || "", this.cols[id], this.uids[id]) }); }
@@ -5612,9 +5617,20 @@ window.vosBeat = window.vosBeat || (() => {
     title(v, c, u) { return (v.trim().split("\n")[0].replace(/[\u2060-\u2064]/g, "") || "Note").slice(0, 60) + [...(u || "")].map(x => { const i = parseInt(x, 36); return this.MK[i >> 4] + this.MK[(i >> 2) & 3] + this.MK[i & 3]; }).join("") + (c == null || c < 0 ? "" : this.CM.repeat(c + 1)); },
     tone(t) { let n = 0; t ||= ""; while (t[t.length - 1 - n] === this.CM) n++; return n - 1; },
     uid(t) { t = (t || "").slice(0, (t || "").length - this.tone(t) - 1); let i = t.length; while (i > 0 && this.MK.includes(t[i - 1])) i--; const m = t.slice(i), o = []; for (let k = 0; k + 2 < m.length; k += 3) o.push(Math.min(35, this.MK.indexOf(m[k]) * 16 + this.MK.indexOf(m[k + 1]) * 4 + this.MK.indexOf(m[k + 2])).toString(36)); return o.join(""); },
-    async add(v = "") { await this.load(true); if (!this.dir) return null; const n = await this.call("create", { type: "note", parentId: this.dir, title: this.title(v, null, "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)), content: v }); if (!n) return null; await this.load(); return String(n.id); },
+    async add(v = "", f = "") { await this.load(true); if (!this.dir) return null; const to = f && await this.room(f) || this.dir, n = await this.call("create", { type: "note", parentId: to, title: this.title(v, null, "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)), content: v }); if (!n) return null; await this.load(); if (to !== this.dir) noteSync.mark([n.id], f); return String(n.id); },
+    fname: t => (t || "").replace(/[\u2060-\u2064]/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "Untitled",
+    named(t) { t = this.fname(t); return this.folders.find(x => x.toLowerCase() === t.toLowerCase()) || t; },   // (one of that name is there: that one)
+    async room(f) { if (!this.fids.has(f)) { if (!this.dir) await this.load(true); if (!this.dir || !await this.call("create", { type: "folder", title: f, parentId: this.dir })) return null; await this.load(); } return this.fids.get(f)?.[0] || null; },
+    async mkdir(f) { if (!this.ok) await this.load(); f = this.named(f); if (!await this.room(f)) return null; noteSync.mark([], f); return f; },
+    async into(ids, f = "") { ids = ids.map(String); if (!this.ok) await this.load(); const to = f ? await this.room(f) : this.dir; if (!to) return false; let ok = true; for (const id of ids) { const n = this.list.find(x => x.id === id); if (n && n.f !== f && !await this.call("move", id, { parentId: to })) ok = false; } await this.load(); noteSync.mark(ids.filter(id => this.list.some(x => x.id === id && x.f === f)), f); return ok; },
+    async rename(f, t) { await this.load(); const ids = this.fids.get(f); t = this.fname(t); if (!ids || t === f) return f; const has = this.folders.find(x => x !== f && x.toLowerCase() === t.toLowerCase()), notes = this.list.filter(n => n.f === f).map(n => n.id);
+      if (has) { if (!await this.into(notes, has) || !await this.rmdir(f)) return null; this.fwas[f] = has; window.vosWidgets?.notes(); return has; }   // (that name is taken: into that folder)
+      for (const id of ids) if (!await this.call("update", id, { title: t })) return null; await this.load(); noteSync.mark(notes, t, f); return t; },
+    /* a folder goes, its notes stay (outside folders) */
+    async rmdir(f) { await this.load(); const ids = this.fids.get(f); if (!ids) return true; const notes = this.list.filter(n => n.f === f).map(n => n.id); if (!this.trash || notes.length && !await this.into(notes, "") || this.list.some(n => n.f === f)) return false;
+      for (const id of ids) { noteSync.byHand.add(id); await this.call("move", id, { parentId: this.trash }); } await this.load(); noteSync.mark([], "", f); return !this.fids.has(f); },
     same(old, id) { for (const k of Object.keys(this.aka)) if (this.aka[k] === old) this.aka[k] = id; this.aka[old] = id; vstore.set("vosNoteAka", JSON.stringify(this.aka)); },   // (a note made again: the widgets that show it follow)
-    async put(id, v) { if (!this.ok) await this.load(); if (id && this.aka[id] && !this.list.some(x => x.id === id)) id = this.aka[id]; if (id && !this.list.some(x => x.id === id)) await this.load(); if (id) noteSync.hand.set(id, Date.now()); const n = id && this.list.find(x => x.id === id); if (!n) return this.add(v); n.content = v; return (await this.call("update", id, { content: v, title: this.title(v, this.cols[id], this.uids[id]) })) ? id : null; },
+    async put(id, v, f) { if (!this.ok) await this.load(); if (id && this.aka[id] && !this.list.some(x => x.id === id)) id = this.aka[id]; if (id && !this.list.some(x => x.id === id)) await this.load(); if (id) noteSync.hand.set(id, Date.now()); const n = id && this.list.find(x => x.id === id); if (!n) return this.add(v, f); n.content = v; return (await this.call("update", id, { content: v, title: this.title(v, this.cols[id], this.uids[id]) })) ? id : null; },
     async bin(id) { if (!this.trash) await this.load(); if (!this.trash) return false; noteSync.byHand.add(String(id)); const ok = await this.call("move", id, { parentId: this.trash }); await this.load(); return !!ok; },
   };
   try { let t = 0; for (const e of ["onCreated", "onChanged", "onRemoved", "onMoved", "onImportEnded"]) vivaldi.notes?.[e]?.addListener(() => { if (window.vosNotebook !== orgNotes || !document.querySelector(".lp-wk-note, .lp-wk-notes")) return; clearTimeout(t); t = setTimeout(() => orgNotes.load(), 300); }); } catch (e) {}
@@ -5627,7 +5643,7 @@ window.vosBeat = window.vosBeat || (() => {
      also in the note's title, in marks nobody sees: so a note that comes both ways, or was made again, is known as one */
   const noteHash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
   const noteSync = window.vosNoteSync = {
-    KEY: "vosNoteSync2", AT: "about:blank#bento-", NAME: "Bento Notes", WAIT: 20000, GONE: 60000, STUCK: 900000, others: [], on: false, why: "", err: "", hand: new Map(), byHand: new Set(), t: 0, due: 0,
+    KEY: "vosNoteSync2", AT: "about:blank#bento-", NAME: "Bento Notes", WAIT: 20000, GONE: 60000, STUCK: 900000, others: [], on: false, why: "", err: "", hand: new Map(), byHand: new Set(), moved: new Set(), t: 0, due: 0,
     async state() { try { return JSON.parse(await vstore.get(this.KEY) || "null"); } catch (e) { return null; } },
     keep(s) { return new Promise(r => { try { chrome.storage.local.set({ [this.KEY]: JSON.stringify(s) }, () => { void chrome.runtime.lastError; r(); }); } catch (e) { r(); } }); },
     bm: (f, ...a) => new Promise(r => { try { chrome.bookmarks[f](...a, v => { const e = chrome.runtime.lastError; r(e ? null : v ?? null); }); } catch (e) { r(null); } setTimeout(() => r(null), 5000); }),
@@ -5650,6 +5666,13 @@ window.vosBeat = window.vosBeat || (() => {
     tell() { try { this.onInfo?.(); } catch (e) {} },
     soon(ms = 1500) { const at = Date.now() + ms; if (this.due > Date.now() && this.due < at && ms > 5000) return; clearTimeout(this.t); this.due = at; this.t = setTimeout(() => { this.due = 0; this.now(); }, ms); },
     now() { return navigator.locks.request("vos-note-sync", () => this.run()).catch(e => { this.err = "failed"; console.warn("Bento OS notes sync", e); this.tell(); }); },
+    /* 1.0.605: THE FOLDERS. pl: uid -> [folder, when, the ones before]; dl: folder -> [gone 0/1, when]. The newest wins, apart from
+       the text (a move never undoes an edit elsewhere). Each computer writes what it knows in a bookmark of its own
+       (#bento-folders): an older Bento OS leaves it alone, and the notes' own bookmarks are as they were */
+    mark(ids, f, gone) { return navigator.locks.request("vos-note-sync", async () => { const s = await this.state() || {}, now = Date.now(); s.pl ||= {}; s.dl ||= {};
+      for (const id of ids) { const u = orgNotes.uids[id] || s.map?.[id]?.u; if (u) this.place(s, u, f, Math.max(now, (s.pl[u]?.[1] || 0) + 1)); }
+      if (f) s.dl[f] = [0, Math.max(now, (s.dl[f]?.[1] || 0) + 1)]; if (gone) s.dl[gone] = [1, Math.max(now, (s.dl[gone]?.[1] || 0) + 1)]; await this.keep(s); this.soon(2500); }).catch(() => {}); },
+    place(s, u, f, m, was) { const c = s.pl[u]; s.pl[u] = [f, m, c?.[0] === f ? c[2] || [] : [...(c?.[2] || []), c ? c[0] : was || ""].slice(-4)]; },
     writing(id) { const e = document.activeElement; return Date.now() - (this.hand.get(id) || 0) < 8000 || (document.hasFocus() && !!e && (e.isContentEditable || /^(TEXTAREA|INPUT)$/.test(e.tagName))); },
     /* two reports of one note: the same answer on every computer, whichever came first */
     join(x, y) { const key = r => [r.m, r.t, r.d || 0, r.c, JSON.stringify(r.h || [])], a = key(x), b = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? x : y; return x; },
@@ -5662,9 +5685,10 @@ window.vosBeat = window.vosBeat || (() => {
       let next = 0; const later = ms => { next = next ? Math.min(next, ms) : ms; };
       /* what the bookmarks say */
       const top = (await this.bm("getTree"))?.[0], rest = (top?.children || []).find(n => n.folderType === "other") || (top?.children || []).find(n => String(n.id) === "2"); if (!rest) throw new Error("bookmarks");
-      const dirs = rest.children.filter(n => !n.url && n.title === this.NAME).sort((a, b) => a.dateAdded - b.dateAdded), marks = new Map(), pcs = new Map(), came = new Map();
+      const dirs = rest.children.filter(n => !n.url && n.title === this.NAME).sort((a, b) => a.dateAdded - b.dateAdded), marks = new Map(), pcs = new Map(), came = new Map(), fb = new Map();
       for (const b of dirs.flatMap(d => d.children || [])) {
-        const m = /^about:blank#bento-(note|computer)\.([0-9a-f]+)$/i.exec(b.url || ""), q = m && this.open(m[2]); if (!q) continue;
+        const m = /^about:blank#bento-(note|computer|folders)\.([0-9a-f]+)$/i.exec(b.url || ""), q = m && this.open(m[2]); if (!q) continue;
+        if (m[1] === "folders") { if (q.dev) (fb.get(q.dev) || fb.set(q.dev, []).get(q.dev)).push({ b, q }); continue; }
         if (m[1] === "computer") { if (q.dev) (pcs.get(q.dev) || pcs.set(q.dev, []).get(q.dev)).push({ b, q }); continue; }
         const t = b.description || ""; if (!q.u || !(+q.m > 0)) continue; (marks.get(q.u) || marks.set(q.u, []).get(q.u)).push(b);
         if (q.x !== noteHash(t)) continue;             // (half arrived: the rest comes)
@@ -5672,8 +5696,8 @@ window.vosBeat = window.vosBeat || (() => {
       }
       this.others = [...pcs].filter(([d]) => d !== s.dev).map(([, L]) => ({ name: L[0].q.name, at: Math.max(...L.map(p => +p.q.at || 0)) })).filter(p => now - p.at < 40 * 864e5);
       /* this Vivaldi's notes: what was edited or deleted since the last time */
-      const tree = await orgNotes.call("getTree"); if (!tree) throw new Error("notes"); const L = new Map(), bin = new Map(); let dirId = null, trash = null;
-      (function walk(n, inB, inT) { for (const c of n?.children || []) { const id = String(c.id); if (c.type === "trash") { trash = c.id; walk(c, false, true); } else if (c.type === "folder") { const b = !inT && c.title === "Bento Notes"; if (b && !dirId) dirId = c.id; walk(c, b || (inB && !inT), inT); } else if (c.type === "note") { if (inT || inB) { const u = orgNotes.uid(c.title), a = us(c.dateAdded); (inT ? bin : L).set(id, { t: c.content || "", c: orgNotes.tone(c.title), u: u || "a" + a.toString(36), x: !u, a, y: c.title === "Bento copy", m: fl(c.dateModified), kids: (c.children || []).length }); } } else walk(c, inB, inT); } })(tree[0], false, false);
+      const tree = await orgNotes.call("getTree"); if (!tree) throw new Error("notes"); const L = new Map(), bin = new Map(), F = new Map(); let dirId = null, trash = null;
+      (function walk(n, inB, inT, fd) { for (const c of n?.children || []) { const id = String(c.id); if (c.type === "trash") { trash = c.id; walk(c, false, true); } else if (c.type === "folder") { const b = !inT && c.title === "Bento Notes"; if (b && !dirId) dirId = c.id; let g = b ? null : fd; if (inB && !inT && !b) { if (g) F.get(g).sub++; else { g = id; F.set(id, { t: orgNotes.fname(c.title), a: fl(c.dateAdded), sub: 0 }); } } walk(c, b || (inB && !inT), inT, g); } else if (c.type === "note") { if (inT || inB) { const u = orgNotes.uid(c.title), a = us(c.dateAdded); (inT ? bin : L).set(id, { t: c.content || "", c: orgNotes.tone(c.title), u: u || "a" + a.toString(36), x: !u, a, y: c.title === "Bento copy", m: fl(c.dateModified), kids: (c.children || []).length, fd: !inT && fd || null, f: !inT && F.get(fd)?.t || "" }); } } else walk(c, inB, inT); } })(tree[0], false, false);
       const old = (r, t) => (r.h || []).includes(noteHash(t)), past = r => [...(r.h || []), noteHash(r.t)].slice(-12), gone = [], spare = [];
       for (const id of Object.keys(map)) {
         const n = L.get(id), q = map[id], r = rec[q.u]; if (!n) { gone.push(id); continue; } if (!r) { delete map[id]; continue; }
@@ -5704,6 +5728,35 @@ window.vosBeat = window.vosBeat || (() => {
         if (!dirId) { await orgNotes.load(true); dirId = orgNotes.dir; if (!dirId) throw new Error("notes"); }
         const n = await orgNotes.call("create", { type: "note", parentId: dirId, title: orgNotes.title(r.t, r.c, u), content: r.t }); if (!n) return null; const id = String(n.id);
         orgNotes.cols[id] = r.c; L.set(id, { t: r.t, c: r.c, u, a: us(n.dateAdded) || now * 1000, m: now, kids: 0 }); return id; };
+      const folders = async () => {
+        s.pl ||= {}; s.dl ||= {}; s.fid ||= {}; s.dw ||= {}; s.pw ||= {}; const newer = (x, y) => !y || x[1] > y[1] || (x[1] === y[1] && String(x[0]) > String(y[0]));
+        const have = new Map(); for (const [id, d] of F) (have.get(d.t) || have.set(d.t, []).get(d.t)).push(id);
+        for (const [id, t] of Object.entries(s.fid)) { const d = F.get(id); if (d?.t === t) continue; const hand = this.byHand.delete(id); if ((d || hand) && !have.has(t) && !s.dl[t]?.[0]) s.dl[t] = [1, Math.max(now, (s.dl[t]?.[1] || 0) + 1)]; }
+        for (const [t, ids] of have) { const d = s.dl[t], a = Math.max(...ids.map(id => F.get(id).a)); if (!d || (d[0] && a > d[1])) s.dl[t] = [0, Math.max(1, a)]; }
+        /* the other computers' (a folder of ours that loses is kept in the ones before, with the time) */
+        const said = new Map(); for (const [d, M] of fb) if (d !== s.dev) for (const { b, q } of M) { if (q.x !== noteHash(b.description || "")) continue; let o; try { o = JSON.parse(b.description); } catch (e) { continue; }
+          for (const [u, p] of Object.entries(o.n || {})) if (Array.isArray(p) && typeof p[0] === "string" && rec[u]) { if (!Array.isArray(p[2])) p[2] = []; (said.get(u) || said.set(u, []).get(u)).push(p); const c = s.pl[u]; if (newer(p, c)) s.pl[u] = [p[0], +p[1] || 1, ...(c && c[0] !== p[0] ? [[...p[2], c[0]].slice(-4), now] : [p[2]])]; }
+          for (const [t, p] of Object.entries(o.d || {})) if (Array.isArray(p) && t && !(p[0] && now - p[1] > 1.04e10) && newer(p, s.dl[t])) s.dl[t] = [p[0] ? 1 : 0, +p[1] || 1]; }
+        /* moved here since the last time: by you in Vivaldi's Notes (now), or by Vivaldi Sync. That one can be an older move that came
+           late: a minute for its computer to say so; if nobody knows it, it counts */
+        for (const [id, q] of Object.entries(map)) { const n = L.get(id); if (!n) continue; const f = n.f || "", c = s.pl[q.u], hand = this.moved.delete(id);
+          if (!hand && (c ? c[0] === f || q.f === undefined || f === q.f : !f && q.f === undefined || f === q.f)) { q.f = f; if (s.pw[q.u]?.[0] === f) delete s.pw[q.u]; continue; }
+          if (hand) this.place(s, q.u, f, Math.max(now, (c?.[1] || 0) + 1), q.f); else if (!c) this.place(s, q.u, f, 1, q.f);
+          else { const old = p => (p[0] === f && p[1] < c[1]) || (p[2].includes(f) && now - Math.max(p[1], p[3] || 0) < 36e5);
+            if (![c, ...(said.get(q.u) || [])].some(old)) { let w = s.pw[q.u]; if (w?.[0] !== f) w = s.pw[q.u] = [f, now]; if (now - w[1] < this.GONE) { later(w[1] + this.GONE - now); n.hold = true; continue; } this.place(s, q.u, f, c[1] + 1); } }
+          q.f = f; delete s.pw[q.u]; }
+        for (const u of Object.keys(s.pw)) if (!rec[u]) delete s.pw[u];
+        for (const [u, p] of Object.entries(s.pl)) { if (!rec[u]) { delete s.pl[u]; continue; } if (!rec[u].d && p[0] && s.dl[p[0]]?.[0]) s.dl[p[0]] = [0, s.dl[p[0]][1] + 1]; }   // (a note was put in it meanwhile: it stays)
+        for (const [t, p] of Object.entries(s.dl)) if (p[0] && now - p[1] > 1.04e10) delete s.dl[t];
+        /* ...and into Vivaldi */
+        const room = async t => { if (!t) return dirId; if (have.has(t)) return have.get(t)[0]; const w = (s.dw[t] ||= now) + this.WAIT - now; if (w > 0) { later(w); return null; }   // (it may be on its way as Vivaldi's own folder)
+          if (!dirId) { await orgNotes.load(true); dirId = orgNotes.dir; } const n = dirId && await orgNotes.call("create", { type: "folder", title: t, parentId: dirId }); if (!n) return null; const id = String(n.id); have.set(t, [id]); F.set(id, { t, a: now, sub: 0 }); did++; return id; };
+        for (const [id, q] of Object.entries(map)) { const n = L.get(id), f = s.pl[q.u]?.[0]; if (!n || n.hold || f === undefined || f === (n.f || "")) continue; const to = await room(f); if (to && await orgNotes.call("move", id, { parentId: to })) { n.f = q.f = f; n.fd = f ? to : null; did++; } }
+        for (const [t, p] of Object.entries(s.dl)) if (!p[0]) await room(t);
+        for (const [t, ids] of have) if (s.dl[t]?.[0] && trash) for (const id of ids) if (!F.get(id).sub && ![...L.values()].some(n => n.fd === id) && await orgNotes.call("move", id, { parentId: trash })) { F.delete(id); did++; }
+        for (const t of Object.keys(s.dw)) if (have.has(t) || s.dl[t]?.[0] !== 0) delete s.dw[t];
+        s.fid = Object.fromEntries([...F].map(([id, d]) => [id, d.t]));
+      };
       /* ...and into Vivaldi */
       const by = {}; for (const [id, q] of Object.entries(map)) (by[q.u] ||= []).push(id); let did = 0;
       for (const [u, r] of Object.entries(rec)) {
@@ -5720,6 +5773,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (ids.length > 1) { ids.sort((p, q) => L.get(q).a - L.get(p).a); for (const id of ids.slice(1)) if (!L.get(id).kids) { orgNotes.same(id, ids[0]); delete map[id]; await orgNotes.call("update", id, { title: "Bento copy" }); await orgNotes.call("remove", id); await orgNotes.call("remove", id); did++; } }   // (the same one on every computer: the last made stays)
       }
       if (trash) for (const t of new Set(spare)) { const n = await orgNotes.call("create", { type: "note", parentId: dirId || trash, title: orgNotes.title(t), content: t }); if (n) await orgNotes.call("move", n.id, { parentId: trash }); }
+      await folders();
       /* the bookmarks: only what is different */
       let home = dirs[dirs.length - 1]?.id, fresh = false; const put = async (b, o) => { if (b) return this.bm("update", b.id, o); home ||= (await this.bm("create", { parentId: rest.id, title: this.NAME }))?.id; if (!home) throw new Error("bookmarks"); return this.bm("create", { parentId: home, ...o }); };
       let bad = 0;
@@ -5734,6 +5788,9 @@ window.vosBeat = window.vosBeat || (() => {
         if (await put(b, o)) { const w = s.sent[u], n = w?.m === r.m ? w.n || 0 : 0; s.sent[u] = { t: now, m: r.m, n: again ? n + 1 : n }; } else bad++;
       }
       { let M = pcs.get(s.dev) || []; if (home) { for (const p of M) if (p.b.parentId !== home) await this.drop(p.b.id); M = M.filter(p => p.b.parentId === home); } if (!M.length || now - Math.max(...M.map(p => +p.q.at || 0)) > 864e5) await put(M[0]?.b, { title: s.name + " (Bento OS)", url: this.AT + "computer." + this.pack({ dev: s.dev, name: s.name, at: now }), description: "Bento OS keeps your notes in this folder, so Vivaldi Sync takes them to your other computers." }); }
+      { const own = o => Object.fromEntries(Object.entries(o).sort((p, q) => p[0] < q[0] ? -1 : 1)), t = JSON.stringify({ n: own(s.pl), d: own(s.dl) }); let M = fb.get(s.dev) || []; if (home) { for (const p of M) if (p.b.parentId !== home) await this.drop(p.b.id); M = M.filter(p => p.b.parentId === home); } for (const p of M.slice(1)) await this.drop(p.b.id);
+        let b = M[0]?.b; const w = s.fs, same = b?.description === t, again = same && this.stuck && w && w.n < 10 && now - w.t > this.STUCK * Math.min(4, 2 ** w.n); if (again) { await this.drop(b.id); b = null; }   // (refused: made again, 10 times at most)
+        if (t.length > 15 && (!same || again) && await put(b, { title: s.name + " folders (Bento OS)", url: this.AT + "folders." + this.pack({ dev: s.dev, x: noteHash(t) }), description: t })) s.fs = { t: now, n: again ? w.n + 1 : 0 }; }
       for (const d of dirs.slice(0, -1)) if (d.id !== home && !(await this.bm("getChildren", d.id))?.length) await this.bm("removeTree", d.id);
       for (const k of ["wait", "sent"]) for (const u of Object.keys(s[k])) if (!rec[u]) delete s[k][u];
       for (const id of Object.keys(s.binned)) if (map[id] || (!bin.has(id) && !L.has(id))) delete s.binned[id];
@@ -5743,7 +5800,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* a note deleted in Vivaldi's own Notes panel or page is deleted by you: a press or a key there just before */
   { let at = 0; const touch = e => { if (e.target?.closest?.("[class*='notes' i], [id*='notes' i]") && !e.target.closest(".vos-org, .lp-wcard")) at = Date.now(); };
     for (const t of ["pointerdown", "keydown", "contextmenu"]) document.addEventListener(t, touch, { capture: true, passive: true });
-    for (const e of ["onMoved", "onRemoved"]) try { vivaldi.notes[e].addListener(id => { if (Date.now() - at < 10000) noteSync.byHand.add(String(id)); }); } catch (x) {} }
+    for (const e of ["onMoved", "onRemoved"]) try { vivaldi.notes[e].addListener(id => { if (Date.now() - at < 10000) { noteSync.byHand.add(String(id)); if (e === "onMoved") noteSync.moved.add(String(id)); } }); } catch (x) {} }
   try { for (const e of ["onCreated", "onChanged", "onRemoved", "onMoved"]) vivaldi.notes?.[e]?.addListener(() => noteSync.soon(2500)); } catch (e) {}
   try { const ours = n => /^about:blank#bento-/i.test(n?.url || ""); chrome.bookmarks.onCreated.addListener((id, n) => { if (ours(n)) noteSync.soon(); }); chrome.bookmarks.onChanged.addListener((id, n) => { if (ours(n)) noteSync.soon(); }); chrome.bookmarks.onRemoved.addListener((id, i) => { if (ours(i?.node)) noteSync.soon(); }); chrome.bookmarks.onImportEnded?.addListener(() => noteSync.soon()); } catch (e) {}
   { let n = 0; (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (++n % 120 === 0) noteSync.now(); }); }   // (every 5 minutes: does Vivaldi Sync still refuse something?)

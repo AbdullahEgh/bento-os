@@ -1323,6 +1323,20 @@
     lp.sheet = sheet; lp.layer.setAttribute("data-raised", "");
     setTimeout(() => no.focus(), 30);   // 1.0.469: Cancel - Enter never deletes by itself
   }
+  /* 1.0.605: a name asked for, in the same alert */
+  function askName(title, value, okLabel, onOk) {
+    document.querySelector("#browser > .vos-alert")?.remove();
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
+    const sheet = mk("div", "lp-sheet lp-alert-veil vos-vars vos-alert"), box = mk("div", "lp-alert"), i = mk("input", "lp-alert-in"), row = mk("div", "lp-alert-btns"), no = mk("button", "", "Cancel"), ok = mk("button", "lp-alert-ok", okLabel);
+    i.type = "text"; i.value = value; i.maxLength = 40; i.placeholder = "Name"; i.spellcheck = false; i.setAttribute("aria-label", title);
+    const can = () => { ok.disabled = !i.value.trim(); }, shut = () => sheet.remove(), go = () => { if (ok.disabled) return; const v = i.value; shut(); onOk(v); };
+    no.onclick = shut; ok.onclick = go; i.addEventListener("input", can); can();
+    for (const t of ["keydown", "keyup", "keypress"]) sheet.addEventListener(t, ev => { ev.stopPropagation(); if (t !== "keydown" || ev.isComposing) return; if (ev.key === "Escape") { ev.preventDefault(); shut(); } else if (ev.key === "Enter" && ev.target === i) { ev.preventDefault(); go(); } });
+    for (const t of ["pointerdown", "contextmenu"]) sheet.addEventListener(t, ev => ev.stopPropagation()); sheet.addEventListener("click", ev => { ev.stopPropagation(); if (ev.target === sheet) shut(); });
+    row.append(no, ok); box.append(mk("div", "lp-alert-title", title), i, row); sheet.append(box); (document.getElementById("browser") || document.body).appendChild(sheet);
+    box.animate([{ transform: "scale(1.15)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+    i.focus({ preventScroll: true }); i.select();
+  }
   function delBadge(run) {                          // the ⊖ on every icon and widget in editing mode
     const d = document.createElement("span");
     d.className = "lp-del"; d.title = "Remove";
@@ -1426,6 +1440,8 @@
     [/^shared pages$/i, MI('<rect x="4.500" y="4.500" width="11" height="11" rx="2.500"/><path d="M19.500 9v8a2.500 2.500 0 0 1-2.500 2.500H9"/>')],
     [/^isolated pages$/i, MI('<rect x="6.500" y="6.500" width="11" height="11" rx="2.500"/>')],
     [/^turn (on|off) organizer$/i, MI('<path d="M12 4v7M7.500 6.500a7 7 0 1 0 9 0"/>')],
+    [/^select( all| note)?$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M8.500 12.300l2.400 2.400 4.800-5"/>')],   // 1.0.605
+    [/^done selecting$/i, MI('<path d="M5 12.500l4.500 4.500L19 7.500"/>')],
     [/^notes sync/i, MI('<path d="M5 9.500A7.500 7.500 0 0 1 19 9M19 5v4h-4M19 14.500A7.500 7.500 0 0 1 5 15M5 19v-4h4"/>')],
     [/^close$/i, MI('<path d="M7 7l10 10M17 7L7 17"/>')],             // 1.0.544: a window's buttons' menus
     [/^ai$/i, MI('<path d="M11 5l1.6 4.400L17 11l-4.400 1.600L11 17l-1.600-4.400L5 11l4.400-1.600zM18 15.500v4M16 17.500h4"/>')],   // 1.0.560
@@ -2881,13 +2897,33 @@
     const v = keep.map(k => k[0]).join("\n"); card.__kept = [[old, F], [v, keep.map(k => k[1]).join("0")]]; card.__pen = null;
     ta.focus({ preventScroll: true }); typeIn(ta, 0, old.length, v);
   }
+  /* 1.0.605: FOLDERS, all from the right-click menu. The Notes widget shows all notes or one folder (kept with the widget: fo); a note
+     goes to a folder by its menu, several after Select. The folders are Vivaldi's own (js/floating-tile.js: vosNotebook) */
+  const noteFolder = card => { const N = window.vosNotebook, w = card.__get?.(); let f = w?.fo; for (let i = 0; f && i < 9 && !N?.folders.includes(f); i++) f = N?.fwas[f]; return f && N.folders.includes(f) ? f : ""; };
+  const noteShown = card => { const f = noteFolder(card); return (window.vosNotebook?.list || []).filter(n => !f || n.f === f); };
+  const noteFolderShow = (card, f) => { const w = card.__get(); if (f) w.fo = f; else delete w.fo; card.__saved?.(); notePick(card, null); };
+  function notePick(card, ids) {                      // the chosen notes (null: not choosing)
+    card.__sel = ids ? new Set(ids) : null; card.toggleAttribute("data-pick", !!ids); const w = card.__get?.(); if (w) drawNote(card, w);
+    if (card.__selOff) { removeEventListener("pointerdown", card.__selOff, true); card.__selOff = null; }
+    if (ids) addEventListener("pointerdown", card.__selOff = ev => { if (!card.isConnected || (!card.contains(ev.target) && !ev.target?.closest?.(".lp-menu, .lp-sheet"))) notePick(card, null); }, true);   // (a click elsewhere: done)
+  }
+  const folderItem = (name, on, fn) => done => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-menu-item" + (on ? " lp-menu-on" : ""); menuLabel(b, "Folder"); b.querySelector(".lp-mi-text").textContent = name; b.addEventListener("click", ev => { ev.stopPropagation(); done(); fn(); }); return b; };   // (its own icon, whatever its name is)
+  const newFolder = then => askName("New Folder", "", "Create", async v => { const f = await window.vosNotebook.mkdir(v); if (f) then(f); });
+  const folderMove = (card, ids) => { const N = window.vosNotebook, at = new Set(ids.map(id => N.list.find(n => n.id === id)?.f ?? "")), one = at.size === 1 ? [...at][0] : null, go = async f => { await card.__flush?.(); await N.into(ids, f); notePick(card, null); };
+    return [["No Folder", () => go(""), one === ""], ...(N.folders.length ? ["-"] : []), ...N.folders.map(f => folderItem(f, one === f, () => go(f))), "-", ["New Folder", () => newFolder(go)]]; };
+  function folderMenu(card) {                         // Folders: which one it shows; new, rename, delete
+    const N = window.vosNotebook, now = noteFolder(card), F = N.folders;
+    return [["All Notes", () => noteFolderShow(card, ""), !now], ...(F.length ? ["-"] : []), ...F.map(f => folderItem(f, now === f, () => noteFolderShow(card, f))), "-", ["New Folder", () => newFolder(f => noteFolderShow(card, f))],
+      ...(F.length ? [["Rename Folder", F.map(f => folderItem(f, false, () => askName("Rename Folder", f, "Rename", v => N.rename(f, v))))],
+        ["Delete Folder", F.map(f => folderItem(f, false, () => { const c = N.list.filter(n => n.f === f).length; askFirst(`Delete "${f}"?`, c ? `Its ${c === 1 ? "note stays" : c + " notes stay"}, outside folders.` : "The folder is empty.", "Delete", () => N.rmdir(f)); }))]] : [])];
+  }
   function buildNote(card, many) {
     card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button>' +
       '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
     const save = () => { clearTimeout(t); t = 0; const r = ref(), v = noteOut(card); if (!r) return Promise.resolve();   // (one after the other: a new note is made once)
-      card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v); card.toggleAttribute("data-err", !id); if (id && id !== r.id) r.id = id; }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
+      card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v, many ? noteFolder(card) : ""); card.toggleAttribute("data-err", !id); if (id && id !== r.id) r.id = id; }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
       return card.__q; };
     card.__flush = () => t ? save() : (card.__q || Promise.resolve());
     card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; noteIn(card, ""); drawNote(card, card.__get());
@@ -2899,13 +2935,15 @@
     ta.addEventListener("input", () => { noteTyped(card); paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
     ta.addEventListener("blur", () => { if (t) save(); });
     for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev) && !styleKey(card, ev)) { if (/^(Arrow|Home|End|Page)/.test(ev.key)) card.__pen = null; bulletKey(ta, ev); } } });
-    card.addEventListener("contextmenu", ev => { const c = ev.target === ta ? document.caretPositionFromPoint?.(ev.clientX, ev.clientY) : null; card.__at = c?.offsetNode === ta ? c.offset : ta.value.length; }, true);
+    card.addEventListener("contextmenu", ev => { card.querySelector(".lp-nt-row[data-at]")?.removeAttribute("data-at"); const row = ev.target.closest?.(".lp-nt-row"); card.__row = row?.dataset.n || null; if (row && !card.__sel) { row.setAttribute("data-at", ""); addEventListener("pointerdown", () => row.removeAttribute("data-at"), { once: true, capture: true }); }   /* (the note the menu is for) */
+      const c = ev.target === ta ? document.caretPositionFromPoint?.(ev.clientX, ev.clientY) : null; card.__at = c?.offsetNode === ta ? c.offset : ta.value.length; }, true);
     ta.addEventListener("wheel", ev => { if (ta.scrollHeight > ta.clientHeight + 1) ev.stopPropagation(); }, { passive: true });
     card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; card.__pen = null; });
     ta.addEventListener("mousedown", ev => { if (document.activeElement !== ta || bulletAt(card, ev.clientX, ev.clientY) >= 0) ev.preventDefault(); });   // (not being written in: a press may be the start of a drag)
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
+      if (row && card.__sel) { const s = card.__sel, n = row.dataset.n; if (!s.delete(n)) s.add(n); return notePick(card, s); }
       if (row) return card.__show(row.dataset.n);
       if (b) { if (b.classList.contains("lp-nt-clr")) return ev.pointerType === "touch" && +getComputedStyle(b).opacity < .5 ? void 0 : clearDone(card);   /* (1.0.577: by finger the first tap shows it, the second clears) */
         if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
@@ -2919,9 +2957,9 @@
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
       card.toggleAttribute("data-open", !!card.__open);
-      if (!card.__open) { const key = N?.ok ? "k" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) return; card.__key = key; box.textContent = "";
-        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); box.appendChild(b); }
-        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = "No notes yet"; box.appendChild(e); } return; }
+      if (!card.__open) { const fo = noteFolder(card), all = list, show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) return; card.__key = key; box.textContent = "";
+        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
+        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = all.length ? "No notes in " + fo : "No notes yet"; box.appendChild(e); } return; } }
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;
@@ -2942,7 +2980,16 @@
       if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { if (w.ns) delete w.ns; else w.ns = 1; card.toggleAttribute("data-nosec", !!w.ns); card.__saved?.(); staleAside(); }, done, w.ns ? "" : "lp-menu-on");
       if (w.k === "timer") { const st = tmState(), org = !!card.closest(".vos-org"); if (st !== "idle") menuItem(m, "Cancel Timer", () => tmDo("cancel", null, org), done); nestedItem(m, "Set Time", PRESETS.map(p => [presetLabel(p), () => tmChange(p, org), Math.round(tm.dur / 60000) === p]), done); }
       if (w.k === "note" || w.k === "notes") {
-        const id = w.k === "note" ? w.n : card.__open?.id, one = w.k === "note" || !!card.__open;
+        const id = w.k === "note" ? w.n : card.__open?.id, one = w.k === "note" || !!card.__open, sep = () => { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); };
+        const bin = async ids => { for (const i of ids) await N.bin(i); notePick(card, null); }, has = i => N?.list.some(n => n.id === i);
+        if (!one && card.__sel && N) {                // choosing: what to do with them
+          const ids = [...card.__sel].filter(has), k = ids.length; if (k) nestedItem(m, k === 1 ? "Move to Folder" : `Move ${k} Notes to Folder`, folderMove(card, ids), done);
+          if (k < noteShown(card).length) menuItem(m, "Select All", () => notePick(card, noteShown(card).map(n => n.id)), done);
+          menuItem(m, "Done Selecting", () => notePick(card, null), done);
+          if (k) menuItem(m, k === 1 ? "Delete Note" : `Delete ${k} Notes`, () => k === 1 ? bin(ids) : askFirst(`Delete ${k} Notes?`, "They go to the Trash in Vivaldi's Notes.", "Delete", () => bin(ids)), done, "lp-danger"); return;
+        }
+        const row = !one && card.__row && has(card.__row) ? card.__row : null; card.__row = null;
+        if (row) { nestedItem(m, "Move to Folder", folderMove(card, [row]), done); menuItem(m, "Select Note", () => notePick(card, [row]), done); menuItem(m, "Delete Note", () => bin([row]), done, "lp-danger"); sep(); }
         if (one) { const row = document.createElement("div"); row.className = "lp-menu-cols"; const now = (id && N?.color(id)) ?? (w.k === "note" ? w.c ?? 0 : 4);
           NOTE_COLS.forEach((name, c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(c === +now)); b.addEventListener("click", ev => { ev.stopPropagation(); done(); if (w.k === "note") { w.c = c; card.__saved?.(); } if (id) N?.color(id, c); drawNote(card, w); }); row.appendChild(b); }); m.appendChild(row); }
         if (one) { const at = card.__at ?? 0, q = isMac ? "\u2318" : "Ctrl+", [a, b] = noteRange(card, at); for (const [l, k, bit] of [["Bold", "B", 1], ["Highlight", "U", 2]]) menuItem(m, `${l} (${q}${k})`, () => { noteStyle(card, bit, at); card.querySelector("textarea").focus({ preventScroll: true }); }, done, noteHas(card, a, b, bit) ? "lp-menu-on" : ""); }
@@ -2951,6 +2998,8 @@
         if (w.k === "note" && card.__more) menuItem(m, "New Note", card.__more, done);   // 1.0.548: one more beside it, this one stays
         else menuItem(m, "New Note", () => card.__show("").then(() => card.querySelector("textarea").focus({ preventScroll: true })), done);
         const rest = (N?.list || []).filter(n => n.id !== id); if (rest.length && w.k === "note") nestedItem(m, "Show Note", rest.slice(0, 12).map(n => [noteTitle(n.content), () => card.__show(n.id)]), done);
+        if (N?.ok && id && has(id)) nestedItem(m, "Move to Folder", folderMove(card, [id]), done);
+        if (N?.ok && !one) nestedItem(m, "Folders", folderMenu(card), done);
         menuItem(m, "Notes Sync\u2026", () => { settingsSheet.open = "notes"; settingsWindow(); }, done);
         if (id) menuItem(m, "Delete Note", async () => { await card.__flush(); card.__dirty = false; if (await N.bin(id)) card.__show(w.k === "notes" ? null : ""); }, done, "lp-danger");
       }

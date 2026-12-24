@@ -3040,6 +3040,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser [data-size="thin"] .vos-org-wg .lp-nt { font-size: calc(11.5px * var(--nt-k, 1)) !important; padding: 8px 9px !important; }
 #browser [data-size="thin"] .vos-org-wg .lp-nt-row { font-size: 11.5px !important; padding: 3px 4px 3px 12px !important; }
 #browser [data-size="thin"] .vos-org-wg .lp-nt-row::before { left: 4px !important; }
+#browser [data-size="thin"] .vos-org-wg .lp-nt-row[aria-pressed] { padding-left: 16px !important; } #browser [data-size="thin"] .vos-org-wg .lp-nt-row[aria-pressed]::before { left: 1px !important; } #browser [data-size="thin"] .vos-org-wg .lp-nt-row[aria-pressed]::after { left: 5.500px !important; }   /* 1.0.605 */
 /* bottom center: it lies down - widgets, pages in the middle of the screen, widgets */
 #browser > .vos-org[data-pos^="c-"] { top: auto; bottom: calc(var(--ab) + 12px); right: auto; width: max-content; max-width: calc(100vw - var(--al) - var(--ar) - 24px); height: var(--bh); max-height: none; flex-direction: row; }
 #browser > .vos-org[data-pos^="c-"][data-hide] { translate: 0 calc(100% + 20px); }

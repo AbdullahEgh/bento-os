@@ -4,6 +4,18 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.606 — Note folders
+
+- **Notes:** Right-click for folders: make, rename and delete them, and choose which one the widget shows.
+- **Notes:** Right-click a note to move it to a folder. Select Note chooses several to move or delete together.
+- **Notes:** Deleting a folder keeps its notes. Folders sync to your other computers with Vivaldi.
+
+## 1.0.605 (beta) — Note folders
+
+- **Notes:** Right-click for folders: make, rename and delete them, and choose which one the widget shows.
+- **Notes:** Right-click a note to move it to a folder. Select Note chooses several to move or delete together.
+- **Notes:** Deleting a folder keeps its notes. Folders sync to your other computers with Vivaldi.
+
 ## 1.0.604 — Update notes without repeats
 
 - **Update Log:** What's New and the Update Log no longer show the same point twice.
