@@ -4,6 +4,7 @@
   const go = () => {
     const b = document.getElementById("browser"); if (!b) return setTimeout(go, 30);
     if (b.classList.contains("popup")) { document.querySelectorAll('link[href*="css-mods"]').forEach(l => { l.disabled = true; }); return; }
+    if (b.classList.contains("is-settingspage")) return;   // 1.0.614: Vivaldi's Settings in its own window: no desktop there (the Organizer covered its list of sections)
     if (window.__vosRan_lp) return; window.__vosRan_lp = 1;   // 1.0.425: loaded twice (an older install's all-in-one file left beside the separate ones): the second copy does nothing - two timers, a Bento click undone by its twin
     vosRun();
   };
@@ -3219,7 +3220,7 @@
 
   /* 1.0.583: ONBOARDING - six steps (websites are apps, the tab bar, the Launchpad, Bento, pages, desktops), each picture a short
      loop (transform and opacity only; none with Reduce Motion). Once on a new install (floating-tile.js calls first()), and again
-     from Bento OS Settings. Get Started: the desktop, with the Launchpad open */
+     from Bento OS Settings. Get Started, Skip: the desktop */
   {
 
 const F = 'font-family="-apple-system,system-ui,Segoe UI,sans-serif"';
@@ -3354,17 +3355,17 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     d.innerHTML = `<div class="vos-onb-stage"></div><div class="vos-onb-txt"></div><div class="ft"><div class="dots">${S.map((_, k) => `<i data-k="${k}"></i>`).join("")}</div><div class="b"><button type="button" class="s"></button><button type="button" class="p"></button></div></div>`;
     const stage = d.querySelector(".vos-onb-stage"), txt = d.querySelector(".vos-onb-txt"), back = d.querySelector(".s"), next = d.querySelector(".p");
     let at = -1;
-    const end = start => { if (onbEl !== d) return; onbEl = null; vstore.set("vosOnboarded", true);
+    const end = () => { if (onbEl !== d) return; onbEl = null; vstore.set("vosOnboarded", true);
       d.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }], { duration: 200, easing: "ease-in" }).finished.then(() => d.remove(), () => d.remove());
-      if (start) setTimeout(() => { try { if (!window.vosLaunchpad?.isOpen) window.vosLaunchpad?.toggle(); } catch (e) {} }, 220); };
-    const go = i => { if (i === at || i < 0) return; if (i >= S.length) return end(true); const dir = i > at ? "l" : "r";
+      try { if (lp && !lp.desktop) close(); window.vosShowDesktop?.(); } catch (e) {} };   // 1.0.614: then the desktop (it was the Launchpad)
+    const go = i => { if (i === at || i < 0) return; if (i >= S.length) return end(); const dir = i > at ? "l" : "r";
       for (const [box, html] of [[stage, `<div class="vos-onb-slide">${svgOf(i)}</div>`], [txt, `<div><h2>${S[i].t}</h2><p>${S[i].d}</p></div>`]]) {
         const old = box.lastElementChild; box.insertAdjacentHTML("beforeend", html); const nw = box.lastElementChild;
         if (old && at >= 0) { nw.classList.add(dir === "l" ? "out-r" : "out-l"); nw.getBoundingClientRect(); nw.classList.remove("out-r", "out-l"); old.classList.add("out-" + dir); setTimeout(() => old.remove(), 450); } }
       at = i; d.querySelectorAll(".dots i").forEach((e, k) => e.classList.toggle("on", k === i)); back.textContent = i ? "Back" : "Skip"; next.textContent = i === S.length - 1 ? "Get Started" : "Next"; };
-    next.onclick = () => go(at + 1); back.onclick = () => (at ? go(at - 1) : end(false));
+    next.onclick = () => go(at + 1); back.onclick = () => (at ? go(at - 1) : end());
     d.querySelectorAll(".dots i").forEach(e => (e.onclick = () => go(+e.dataset.k)));
-    d.addEventListener("keydown", ev => { if (ev.key === "Escape") end(false); else if (ev.key === "ArrowRight" || ev.key === "Enter") go(at + 1); else if (ev.key === "ArrowLeft") go(at - 1); else return; ev.preventDefault(); ev.stopPropagation(); });
+    d.addEventListener("keydown", ev => { if (ev.key === "Escape") end(); else if (ev.key === "ArrowRight" || ev.key === "Enter") go(at + 1); else if (ev.key === "ArrowLeft") go(at - 1); else return; ev.preventDefault(); ev.stopPropagation(); });
     (document.getElementById("browser") || document.body).appendChild(d); go(0);
     d.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
     d.focus({ preventScroll: true });
@@ -3891,6 +3892,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       min: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9M8.500 9.800L12 13.300l3.500-3.500"/><rect x="5" y="16.500" width="14" height="4" rx="1.800" fill="currentColor" stroke="none"/></svg>', "#0a84ff"],
+      links: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18.500 13.500v4a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2h4"/><path d="M14.500 4.500h5v5M19.500 4.500l-8 8"/></svg>', "#30b14c"],
       notes: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h14v10l-5 5H5z"/><path d="M19 14.500h-5v5M8.500 9h7M8.500 12.500h4"/></svg>', "#e0a400"],
       update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l1.5 6.3 5.6-3.4-3.4 5.6 6.3 1.5-6.3 1.5 3.4 5.6-5.6-3.4L12 22.6l-1.5-6.3-5.6 3.4 3.4-5.6-6.3-1.5 6.3-1.5-3.4-5.6 5.6 3.4z"/></svg>', "#d97757"],
       chatgpt: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/></svg>', "#000"] };
@@ -4041,6 +4043,14 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : toTab(p))]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
+      if (window.vosLinks) {                         // 1.0.613: a link opened from an app: in its window, or a window of its own
+        const box = (x, y, w, h, o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="currentColor" opacity="${o}"/>`;
+        const pl = choice(card(1, "Links Open In", "When you open a new website from an app.", "links"), "lp-set-tiles", [
+          ["split", "Split View", win(box(8, 9, 23, 26, .4) + box(33, 9, 23, 26, .8))],
+          ["window", "New Window", win(box(8, 7, 32, 21, .4) + box(24, 16, 32, 21, .8))]],
+          window.vosLinks.how, v => window.vosLinks.set(v));
+        live.push(() => pl(window.vosLinks.how));
+      }
       if (window.vosFloors) {                        // 1.0.547: where a minimized window goes
         const pm = choice(card(1, "Minimize Windows Into", "", "min"), "lp-set-tiles", [
           ["tab", "Tab Bar", p => win(toTab(p))],
@@ -5775,7 +5785,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       for (const t of tabs.slice(1)) if (!same(ext(t).workspaceId, ws)) await Q().toDesk?.(t.id, ws);
       if (ws != null && !same(curDesk(), ws)) { const d = list.find(x => same(x.id, ws)); if (d) await goDesk(d, list); }
       await cb(chrome.tabs.update, ids[0], { active: true }); await sleep(300);
-      for (let i = 1; i < ids.length; i++) { await Q().splitInto?.(String(ids[i]), String(ids[i - 1]), "right"); await sleep(500); }
+      for (let i = 1; i < ids.length; i++) { await Q().splitInto?.(String(ids[i]), String(ids[0]), "auto"); await sleep(500); }
       return { split: ids };
     },
     async show_desktop() { window.vosShowDesktop?.(); return "done"; },

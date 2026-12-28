@@ -2250,10 +2250,13 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
    split's look, not Vivaldi's (it showed Vivaldi's dark, then the split's light) ===== */
 #browser#browser #webpage-stack > .vos-vsplit-shell[data-vos-look="light"] { --colorBg: #ffffff; --colorFg: #000000; }
 #browser#browser #webpage-stack > .vos-vsplit-shell[data-vos-look="dark"] { --colorBg: #1c1c1e; --colorFg: #ffffff; }
-#browser .tiled[data-ft-float]:not(.webpageview):not([data-vos-pinlook], [data-ft-mc-held], [data-vos-split-armed]), #browser #webpage-stack > .vos-vsplit-shell:not([data-vos-pinlook]) { transition: background-color 0.3s ease, background 0.3s ease !important; }
+/* 1.0.613: a split just made has its background from its first frame (it faded in from nothing: the wallpaper showed) */
+#browser .tiled:not(.webpageview) { --vos-lit: 0s; }
+#browser .tiled[data-vos-lit]:not(.webpageview), #browser .vos-vsplit-shell { --vos-lit: 0.3s; }
+#browser .tiled[data-ft-float]:not(.webpageview):not([data-vos-pinlook], [data-ft-mc-held], [data-vos-split-armed]), #browser #webpage-stack > .vos-vsplit-shell:not([data-vos-pinlook]) { transition: background-color var(--vos-lit) ease, background var(--vos-lit) ease !important; }
 /* (beta) a split changes floor as any window: the same glide and fade */
 #browser#browser[data-ft-desktop]:not([data-vos-mission]) #webpage-stack :is(.tiled[data-ft-float]:not(.webpageview), .vos-vsplit-shell):not([data-vos-floor-above], [data-vos-pinlook], [data-ft-mc-held], [data-vos-split-armed]) {
-  transition: filter 430ms var(--vos-go), scale 430ms var(--vos-go), transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s, background-color .3s ease !important;
+  transition: filter 430ms var(--vos-go), scale 430ms var(--vos-go), transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s, background-color var(--vos-lit) ease !important;
 }
 /* 1.0.405: MISSION CONTROL - A SPLIT GLIDES WITH THE OTHER WINDOWS. The colour fade above outranked the Mission Control
    glide (more specific): a split window (Vivaldi's drawn one and the shell behind one not drawn) jumped to its thumbnail
@@ -2280,7 +2283,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
    data-vos-look - most of its apps), fading in the same 0.4s as its icons, its pill and a floating split's frame ===== */
 #browser#browser #webpage-stack .tiled:not([data-ft-float]):not(.webpageview)[data-vos-look="light"] { --colorBg: #ffffff; --colorFg: #000000; background-color: #ffffff !important; }
 #browser#browser #webpage-stack .tiled:not([data-ft-float]):not(.webpageview)[data-vos-look="dark"] { --colorBg: #1c1c1e; --colorFg: #ffffff; background-color: #1c1c1e !important; }
-#browser#browser #webpage-stack .tiled:not([data-ft-float]):not(.webpageview) { transition: background-color 0.3s ease !important; }
+#browser#browser #webpage-stack .tiled:not([data-ft-float]):not(.webpageview) { transition: background-color var(--vos-lit) ease !important; }
 
 /* 1.0.375: A NORMAL WINDOW'S TITLE BAR, REVEALED AT ITS CORNERS - slides down over its top: its buttons at the left, its
    app's icon and title in the middle; its look's colours, frosted; slides back up when the pointer leaves it */
@@ -2945,7 +2948,6 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser:not([data-vos-mission], [data-launchpad]) #panels-container.overlay.expanded { z-index: 1910 !important; }
 #browser#browser:not([data-vos-mission], [data-launchpad]):has(> .vos-org[data-full]) #panels-container.overlay.expanded { z-index: 90310 !important; }
 #browser#browser #panels-container.overlay.expanded .panel-group { backdrop-filter: blur(46px) saturate(1.45) !important; }   /* (a see-through theme: the bar under it is only light) */
-#browser.fullscreen-webview > .vos-org { display: none; }
 /* pages */
 .vos-org-pgs { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .vos-org-pg, .vos-org-new { position: relative; flex: none; width: var(--tw); height: var(--th); border-radius: var(--ri, 18px); }
@@ -3125,10 +3127,10 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser[data-vos-lift] > .vos-org:not([data-full], [data-moving]) { z-index: 1960; }   /* 1.0.566: (a pinned app in front is 1950: out of the page area too, meanwhile) */
 /* 1.0.562: a full-screen app beside the Organizer (Floating is a Bar there): the app alone makes the room */
 #browser[data-vos-fullbar] #webview-container { background-color: var(--browserBackgroundColor) !important; background-image: var(--browserBackgroundImage) !important; background-position: var(--browserBackgroundPosition) !important; background-repeat: var(--browserBackgroundRepeat) !important; background-size: var(--browserBackgroundSize) !important; background-attachment: fixed !important; }
-#browser#browser[data-vos-fullbar="l"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { left: var(--vos-fullbar) !important; }
-#browser#browser[data-vos-fullbar="r"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { right: var(--vos-fullbar) !important; }
-#browser#browser[data-vos-fullbar="t"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { top: var(--vos-fullbar) !important; }
-#browser#browser[data-vos-fullbar="b"]:not(.fullscreen-webview) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { bottom: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="l"]:not(.inner) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { left: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="r"]:not(.inner) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { right: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="t"]:not(.inner) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { top: var(--vos-fullbar) !important; }
+#browser#browser[data-vos-fullbar="b"]:not(.inner) #webpage-stack > :is(.webpageview, .tiled):not([data-ft-float]):not([data-ft-cover]):not(:has(.startpage)) { bottom: var(--vos-fullbar) !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="l"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { left: var(--vos-fullbar) !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="r"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { right: var(--vos-fullbar) !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="t"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { top: var(--vos-fullbar) !important; }

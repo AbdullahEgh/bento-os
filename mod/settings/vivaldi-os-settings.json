@@ -95,7 +95,8 @@
     "vivaldi.panels.window_defaults": {
       "barVisible": false,
       "contentVisible": false,
-      "width": 463
+      "selectedPanel": "PanelDownloads",
+      "width": 260
     },
     "vivaldi.startpage": {
       "navigation": 2,
@@ -736,7 +737,7 @@
     }
   ],
   "setOnce": {
-    "vivaldi.themes.current": "Vivaldi2",
+    "vivaldi.themes.current": "Vivaldi1",
     "vivaldi.toolbars.panel": [
       "PanelMail",
       "PanelContacts",

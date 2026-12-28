@@ -4,6 +4,32 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.615 — Better split view
+
+- **Links:** Open them in Split View or in a New Window: Settings > Windows > Links Open In.
+- **Split View:** New apps go beside or under the others, wherever there is more room.
+- **Split View:** Close an app or drag it out, and the others keep their places.
+- **Split View:** The window background no longer disappears.
+- **Organizer:** It hides while a video is in full screen, and comes back on exit. Point at its edge to bring it out.
+- **Vivaldi Settings:** The Organizer no longer shows in its window.
+- **Onboarding:** It ends on the desktop, not the Launchpad.
+
+## 1.0.614 (beta) — Clean Settings window
+
+- **Vivaldi Settings:** The Organizer no longer shows in its window.
+- **Onboarding:** It ends on the desktop, not the Launchpad.
+
+## 1.0.613 (beta) — Better split view
+
+- **Links:** Open them in Split View or in a New Window: Settings > Windows > Links Open In.
+- **Split View:** New apps go beside or under the others, wherever there is more room.
+- **Split View:** Close an app or drag it out, and the others keep their places.
+- **Split View:** The window background no longer disappears.
+
+## 1.0.612 (beta) — Organizer hides in video full screen
+
+- **Organizer:** It hides while a video is in full screen, and comes back on exit. Point at its edge to bring it out.
+
 ## 1.0.611 — Claude for Vivaldi stays
 
 - **Claude for Vivaldi (Windows):** It no longer disappears after an update or a restart.

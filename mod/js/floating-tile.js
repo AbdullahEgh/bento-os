@@ -4,6 +4,7 @@
   const go = () => {
     const b = document.getElementById("browser"); if (!b) return setTimeout(go, 30);
     if (b.classList.contains("popup")) { document.querySelectorAll('link[href*="css-mods"]').forEach(l => { l.disabled = true; }); return; }
+    if (b.classList.contains("is-settingspage")) return;   // 1.0.614: Vivaldi's Settings in its own window: no desktop there (the Organizer covered its list of sections)
     if (window.__vosRan_ft) return; window.__vosRan_ft = 1;   // 1.0.425: loaded twice (an older install's all-in-one file left beside the separate ones): the second copy does nothing - two timers, a Bento click undone by its twin
     vosRun();
   };
@@ -496,7 +497,7 @@ window.vosBeat = window.vosBeat || (() => {
       void chrome.runtime.lastError;
       for (const t of tabs || []) {
         const k = String(t.id), g = tilingOfTab(t), ti = extOf(t)?.tiling;
-        if (splitOfTab.get(k) !== g) { splitOfTab.set(k, g); tilingAt = Date.now(); }
+        if (splitOfTab.get(k) !== g) { splitHeal(splitOfTab.get(k)); splitOfTab.set(k, g); tilingAt = Date.now(); }
         if (ti?.id) tileMeta.set(k, { index: Number(ti.index) || 0, layout: ti.layout === "column" ? "column" : "row" }); else tileMeta.delete(k);
       }
       readTrees().then(() => res());
@@ -575,7 +576,7 @@ window.vosBeat = window.vosBeat || (() => {
         for (const t of tabs) {
           const k = String(t.id), g = tilingOfTab(t);
           live.add(k);
-          if (splitOfTab.get(k) !== g) { splitOfTab.set(k, g); changed = true; tilingAt = Date.now(); }
+          if (splitOfTab.get(k) !== g) { splitHeal(splitOfTab.get(k)); splitOfTab.set(k, g); changed = true; tilingAt = Date.now(); }
           { const ti = extOf(t)?.tiling; if (ti?.id) tileMeta.set(k, { index: Number(ti.index) || 0, layout: ti.layout === "column" ? "column" : "row" }); else tileMeta.delete(k); }
           if (extOf(t)?.panelId != null) {                              // a side panel's page (web panel, extension panel): not a window
             panelTabs.add(k);
@@ -3191,8 +3192,9 @@ window.vosBeat = window.vosBeat || (() => {
       { const pick = p => p && isTiled(p) && !winOf(p.dataset.id) ? membersOf(p) : [];
         let ap = activePage(), mem = pick(ap);
         if (mem.length < 2 && underId) { ap = pageOf(underId); mem = pick(ap); }   // 1.0.586: a full-screen split under the windows: the same look
-        const box = mem.length > 1 ? ap.parentElement?.closest(".tiled:not(.webpageview)") : null;
-        if (box && !box.hasAttribute("data-ft-float")) parts.set(box, splitTone(mem)); }
+        const box = mem.length > 1 ? rootOf(ap) : null;               // 1.0.613: the whole split, not the group of panes the app in front is in (three or more: the wallpaper showed through the rest)
+        if (box && !box.hasAttribute("data-ft-float")) { parts.set(box, splitTone(mem)); litSoon(box); }
+        for (const o of $$("#webpage-stack .tiled[data-vos-look]:is([data-vos-swmax], [data-vos-swmax-in], [data-vos-swo], [data-vos-swi]):not([data-ft-float]):not(.webpageview)")) if (!parts.has(o)) parts.set(o, o.getAttribute("data-vos-look")); }   // (sliding to another desktop: it keeps its background)
       for (const o of $$("#main [data-ft-float][data-vos-look], #webpage-stack > .vos-pin-badge[data-vos-look], #webpage-stack > .vos-vsplit-shell[data-vos-look], #webpage-stack .tiled:not([data-ft-float]):not(.webpageview)[data-vos-look]")) if (!parts.has(o)) o.removeAttribute("data-vos-look");
       for (const [o, look] of parts) if (o.getAttribute("data-vos-look") !== look) o.setAttribute("data-vos-look", look);
       if (wctl && wctlFor) wctlLook(wctlFor);                          // 1.0.381: ONE place decides the title bar's look (two fought: it blinked dark/light)
@@ -3859,6 +3861,11 @@ window.vosBeat = window.vosBeat || (() => {
   const pinsRead = (v, told) => { try { const o = JSON.parse(v || "{}"), was = JSON.stringify(pinP); for (const k in pinP) pinP[k] = k === "how" ? (o.how === "pin" ? "pin" : "min") : o[k] !== false; if (told && was !== JSON.stringify(pinP)) pinsTold(); } catch (e) {} };
   setTimeout(() => vstore.get("vosPins").then(v => { pinsRead(v); dispatchEvent(new Event("vos-pins")); if (!pinP.on) setTimeout(pinsTold, 4500); }), 0);
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosPins" in ch) pinsRead(ch.vosPins.newValue, true); }); } catch (e) {}   // (the other windows)
+  let linkHow = "split";                              // 1.0.613: a link opened from an app: "split" (beside it) or "window" (Settings > Windows)
+  const linkRead = v => { linkHow = v === "window" ? "window" : "split"; };
+  setTimeout(() => vstore.get("vosLinkOpen").then(linkRead), 0);
+  try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosLinkOpen" in ch) linkRead(ch.vosLinkOpen.newValue); }); } catch (e) {}
+  window.vosLinks = { get how() { return linkHow; }, set(v) { linkRead(v); vstore.set("vosLinkOpen", linkHow); } };
   window.vosPins = { get: k => pinP[k], set(k, v) { if (k === "how") v = v === "min" ? "min" : "pin"; else v = !!v; if (pinP[k] === v) return; pinP[k] = v; vstore.set("vosPins", JSON.stringify(pinP)); pinsTold(); } };
   window.vosPinApp = async id => {
     id = String(id); if (!pinP.on) return false;
@@ -4881,7 +4888,17 @@ window.vosBeat = window.vosBeat || (() => {
      Auto-Hide, for both: shown, and away while an app is over its place (1.0.563), nothing kept free for it. Else the Bar has its strip (orgRoomy), and
      a full-screen app leaves that place free by itself - the windows of the desktop do not move for it (css data-vos-fullbar) */
   var orgFull = false;
-  const orgRoomy = () => org.mode === "sticky" && !org.auto;
+  /* 1.0.612: A VIDEO IN FULL SCREEN (Vivaldi's window is "fullscreen inner" then): Auto-Hide, whatever the setting - no place kept, away,
+     out at its edge. On exit all as it was (org.auto itself never changes) */
+  var orgVid = false;
+  const orgAuto = () => !!org.auto || orgVid;
+  function orgVidSee() {
+    const v = !!browserEl()?.matches(".fullscreen.inner"); if (v === orgVid) return;
+    orgVid = v; floorPeek = false; clearTimeout(peekT); if (!orgUi) return;
+    if (v && orgUi.contains(document.activeElement)) document.activeElement.blur();
+    orgUi.__key = ""; orgStrip(); orgFit();
+  }
+  const orgRoomy = () => org.mode === "sticky" && !orgAuto();
   const orgSave = () => orgReady && vstore.set(ORG_KEY, JSON.stringify({ ...org, hide: undefined }));
   const pagesSave = () => orgReady && vstore.set(PAGES_KEY, JSON.stringify({ slots: pageSlots, n: pageN, three: true }));
   function orgLoad(o, pos) {
@@ -5126,7 +5143,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* STICKY: the bar has a strip of its own and the desktop starts beside it */
   function orgStrip(live) {                           // live (1.0.563): while you size it - the lengths on the desktop's element alone: nothing else needs them
     live = live || !!orgHold; const b = browserEl(); if (!b) return false; const at0 = (live && document.getElementById("webpage-stack")) || document.documentElement;
-    const on = floorsOn !== false && orgReady && !!orgUi && orgRoomy(), fb = floorsOn !== false && orgReady && !!orgUi && org.mode !== "sticky" && !org.auto, d = on || fb ? orgDims() : null, at = orgRow() ? org.pos[2] : org.pos[0], s = on ? at : "", wide = d ? (orgRow() ? d.bh : d.w) : 0, px = on ? wide : 0;
+    const on = floorsOn !== false && orgReady && !!orgUi && orgRoomy(), fb = floorsOn !== false && orgReady && !!orgUi && org.mode !== "sticky" && !orgAuto(), d = on || fb ? orgDims() : null, at = orgRow() ? org.pos[2] : org.pos[0], s = on ? at : "", wide = d ? (orgRow() ? d.bh : d.w) : 0, px = on ? wide : 0;
     /* 1.0.597: two places: beside a full-screen app (data-vos-fullbar) and on the desktop (data-vos-homebar). Both always there: nothing changes its place while one comes or goes */
     const side = p => p[0] === "c" ? p[2] : p[0], room = p => { const q = p === orgPos() ? d : orgDims(p); return p[0] === "c" ? q.bh + 24 : q.w + 20; }, hp = org.pos, hw = fb ? room(hp) : 0, fw = hw;
     if ((b.getAttribute("data-vos-fullbar") || "") !== (fb ? side(hp) : "")) { if (fb) b.setAttribute("data-vos-fullbar", side(hp)); else b.removeAttribute("data-vos-fullbar"); }
@@ -5338,14 +5355,15 @@ window.vosBeat = window.vosBeat || (() => {
   var floorEdge = null, floorPeek = false, peekT = 0;
   function floorPeekEnd(ms) { if (orgUi && !liveMove && !orgUi.querySelector(".vos-org-win[style*='opacity: 0']")) orgDragOff(); if (!floorPeek) return; clearTimeout(peekT); peekT = setTimeout(() => { if (orgUi?.matches(":hover")) return; floorPeek = false; orgFit(); floorHide(); }, ms); }
   function floorHideLive() { const t = performance.now(); if (t - (floorHideLive.at || 0) < 70) return; floorHideLive.at = t; floorHide(); }   // (a window moving: the bar comes back as it uncovers it)
-  const orgBusy = () => orgUi.hasAttribute("data-moving") || orgUi.hasAttribute("data-sizing") || orgUi.hasAttribute("data-wgdrag") || orgUi.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" || !!wsMenuEl?.__org || !!document.querySelector("#browser > .vos-chatwin[data-from]:not([data-min])");   // (a chat out of its widget: the bar stays with it)
+  const orgBusy = () => orgUi.hasAttribute("data-moving") || orgUi.hasAttribute("data-sizing") || orgUi.hasAttribute("data-wgdrag") || orgUi.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" || !!wsMenuEl?.__org || !orgVid && !!document.querySelector("#browser > .vos-chatwin[data-from]:not([data-min])");   // (a chat out of its widget: the bar stays with it)
   function floorHide() {
     const b = browserEl(), u = orgUi;
     if (!u || !b) { floorEdge?.remove(); floorEdge = null; return; }
+    orgVidSee();
     // a full-screen app (or a window in full view): the bar is away, and comes over it from its edge. (Sticky has its own strip: only a window in full view covers it)
-    if (deskIs.b !== b) { deskIs.mo.disconnect(); deskIs.mo.observe(deskIs.b = b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins"] }); }
+    if (deskIs.b !== b) { deskIs.mo.disconnect(); deskIs.mo.observe(deskIs.b = b, { attributes: true, attributeFilter: ["data-ft-desktop", "data-ft-home", "data-ft-wins", "class"] }); }
     const go = !!fullGo?.st;                           // 1.0.565: one on its way in: the bar is a Bar already (not only once it has landed)
-    const home = !go && (b.hasAttribute("data-ft-home") || (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins") && !liveMove)), cov = !home && !!cover && !coverBeside() && !offFloor(cover), bare = go || !home && !b.hasAttribute("data-ft-desktop"), low = !home && !bare && !!underId && !awayWs(underId) && !!pageOf(underId)?.hasAttribute("data-ft-under"), full = cov || (!!org.auto && (bare || low));   // low: a full-screen app under the windows
+    const home = !go && (b.hasAttribute("data-ft-home") || (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins") && !liveMove)), cov = !home && !!cover && !coverBeside() && !offFloor(cover), bare = go || !home && !b.hasAttribute("data-ft-desktop"), low = !home && !bare && !!underId && !awayWs(underId) && !!pageOf(underId)?.hasAttribute("data-ft-under"), full = cov || orgVid || (!!org.auto && (bare || low));   // low: a full-screen app under the windows
     if (!mission && !b.hasAttribute("data-launchpad")) {             // 1.0.562: a full-screen app there (also with windows over it): Floating is a Bar
       const f = org.mode !== "sticky" && !home && !cov && (bare || low);
       if (f !== orgFull) { const was = u.getBoundingClientRect(), fit = () => { orgFull = f; u.__key = ""; orgFit(); }; orgGlide(fit); if (!f) orgMelt(was); if (roomFills()) queueRender(); }
@@ -5396,7 +5414,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* 1.0.571: does it touch an icon or a widget of the desktop? Their places at rest (not mid-animation), as far as they are scrolled.
      Asked again when they change, or scroll */
   /* 1.0.597: the desktop there again, or gone: the bar looks again (a full-screen app closed under a window: the last look came too early, and it stayed a Bar) */
-  var deskIs = { b: null, q: 0 }; deskIs.mo = new MutationObserver(() => { if (!deskIs.q) deskIs.q = requestAnimationFrame(() => { deskIs.q = 0; floorHide(); }); });
+  var deskIs = { b: null, q: 0 }; deskIs.mo = new MutationObserver(l => { if (l.every(m => m.attributeName === "class") && deskIs.b.matches(".fullscreen.inner") === orgVid) return; if (!deskIs.q) deskIs.q = requestAnimationFrame(() => { deskIs.q = 0; floorHide(); }); });
   const deskEye = { g: null, go() { floorHideLive(); clearTimeout(deskEye.t); deskEye.t = setTimeout(floorHide, 110); } };
   deskEye.mo = new MutationObserver(deskEye.go); deskEye.ro = new ResizeObserver(deskEye.go);
   document.addEventListener("scroll", e => { if (org.auto && e.target === deskEye.g?.parentElement) deskEye.go(); }, { capture: true, passive: true });
@@ -7703,6 +7721,29 @@ window.vosBeat = window.vosBeat || (() => {
       return true;
     } catch (e) { LOG("layout moved", e); return false; }
   }
+  /* 1.0.613: A PANE GONE, THE OTHERS KEEP THEIR PLACES - Vivaldi keeps the closed pane in the split's layout, finds that it no
+     longer fits and falls back to a row of columns (or leaves a hole). Its layout is given back without that pane */
+  const healAt = new Map(), healed = new Map();     // (split -> a layout given back: when - Vivaldi writes it down a second later)
+  const healGone = new Set();                         // (tabs just closed: still in the last read)
+  function splitHeal(g, closed) {
+    if (!g) return;
+    if (closed) healGone.add(closed);
+    clearTimeout(healAt.get(g));
+    healAt.set(g, setTimeout(async () => {
+      healAt.delete(g);
+      try {
+        const mine = Date.now() - (healed.get(g) || 0) < 4000 ? tileTrees[g] : null;
+        await syncTiling();
+        if (healGone.size) { for (const k of healGone) { splitOfTab.delete(k); tileMeta.delete(k); } healGone.clear(); markPills(); }
+        const tree = mine || tileTrees[g], byIdx = new Map([...splitOfTab].filter(([k, v]) => v === g && tileMeta.has(k)).map(([k]) => [tileMeta.get(k).index, k]));
+        const lv = leavesOf(tree);
+        if (!tree || byIdx.size < 2 || lv.length <= byIdx.size || ![...byIdx.keys()].every(i => lv.includes(i))) return;   // (as it should be - or not known)
+        const cut = n => { if (typeof n === "number") return byIdx.get(n) ?? null; const a = cut(n.first), b = cut(n.second); return a == null ? b : b == null ? a : { ...n, first: a, second: b }; };
+        for (const [k, t] of healed) if (Date.now() - t > 4000) healed.delete(k);
+        if (await layOutTabs(cut(tree))) healed.set(g, Date.now()); queueRender();
+      } catch (e) { LOG("split layout", e); }
+    }, 16));
+  }
   async function rearrange(win, id, to, side, full) {
     const api = vivTile();
     if (!api) return false;
@@ -7755,8 +7796,26 @@ window.vosBeat = window.vosBeat || (() => {
       return false;                                                  // (never a flat re-split: the layout stays as it is)
     } catch (e) { LOG("rearrange", e); dropInfo = null; render(); return false; }
   }
+  /* 1.0.613: WHERE A NEW PANE FITS - a split of three or more was a row of ever thinner columns (each new app on the right of
+     the last). Every pane is tried cut in two, side by side and one above the other: the cut that leaves the most readable
+     halves wins (the app it was opened from when it is about as good; side by side on a tie). one: only that pane */
+  function splitRoom(ref, one) {
+    const pg = pageOf(ref), tiled = isTiled(pg), G = 6;
+    const ids = tiled && !one ? membersOf(pg).filter(m => !paneMin.has(m)) : [String(ref)];
+    let best = null;
+    for (const m of ids.length ? ids : [String(ref)]) {
+      const p = pageOf(m), t = (tiled && tileOf(p)) || p; if (!t) continue;
+      const w = t.offsetWidth, h = t.offsetHeight, fit = (a, b) => Math.min(1, a / 480, b / 360);
+      for (const [side, s] of [["right", fit((w - G) / 2, h)], ["bottom", fit(w, (h - G) / 2)]]) {
+        const v = s * (m === String(ref) ? 1.2 : 1);
+        if (!best || v > best.v + 0.001) best = { v, side, pane: tiled ? m : null };
+      }
+    }
+    return best || { side: "right", pane: tiled ? String(ref) : null };
+  }
   async function splitInto(src, target, side, pane, full) {   // full (1.0.434): a full-screen app's split - it stays full screen, no window
     const api = vivTile();
+    if (side === "auto") { const r = splitRoom(pane || target); side = r.side; pane = r.pane; }   // 1.0.613: where it fits
     if (!api) { LOG("tile: Vivaldi's split not found"); render(); return false; }
     const land = await splitCover(src, target);                       // 1.0.440: no blank panes while Vivaldi draws them anew
     try {
@@ -10836,6 +10895,7 @@ window.vosBeat = window.vosBeat || (() => {
     const top = panes.filter(x => x.r.top - rr.top < 40).sort((a, b) => a.r.left - b.r.left);
     const lk = (top.length ? top : panes).filter(x => !paneMin.has(x.id)).some(x => barLook(x.id) === "dark") ? "dark" : "light";
     if (tb.getAttribute("data-vos-strip-look") !== lk) tb.setAttribute("data-vos-strip-look", lk);
+    litSoon(pg);
     if (pg.getAttribute("data-vos-frame") !== lk) pg.setAttribute("data-vos-frame", lk);   // 1.0.427: the frame in the title bar's look
     if (!tb.hasAttribute("data-vos-split")) tb.setAttribute("data-vos-split", "");
     const cols = top.map(c => ({ c, apps: panes.filter(x => { const cx = x.r.left + x.r.width / 2; return cx >= c.r.left && cx <= c.r.right; }).sort((a, b) => a.r.top - b.r.top) }));
@@ -10860,6 +10920,10 @@ window.vosBeat = window.vosBeat || (() => {
       return d;
     }));
     return true;
+  }
+  function litSoon(el) {                              // 1.0.613: a new split has its background at once; only a later change of look fades
+    if (el.hasAttribute("data-vos-lit") || el.__vosLit) return; el.__vosLit = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.__vosLit = false; el.setAttribute("data-vos-lit", ""); }));
   }
   function stripSync(pg) {
     const tb = pg?.querySelector?.(":scope > .ft-titlebar"); if (!tb) return;
@@ -11019,6 +11083,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (f) floorOf.set(src, f); else floorOf.delete(src); persist(src); }
     if (splitId(dst) && !isTiled(pageOf(dst))) { activate(dst, { quiet: true }); await untilOk(() => isTiled(pageOf(dst)), 1500); }   // (a split Vivaldi has not drawn yet)
     const pane = isTiled(pageOf(dst)) ? dst : null;
+    if (pane && (side === "left" || side === "right") && splitRoom(dst, true).side === "bottom") side = side === "left" ? "top" : "bottom";   // 1.0.613: no room beside it: above or under it
     let ok = false;
     for (let k = 0; k < 8 && !ok && !isTiled(pageOf(src)); k++) { ok = await splitInto(src, full ? dst : w, side, pane, full); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
     const done = () => sameSplit(src, dst);
@@ -11755,7 +11820,7 @@ window.vosBeat = window.vosBeat || (() => {
     // 1.0.434: a link from a full-screen app: a full-screen split - the new tab on the right, never a window on the desktop
     async function joinFull(id, op) {
       let ok = false;
-      for (let k = 0; k < 8 && !ok && !isTiled(pageOf(id)); k++) { ok = await splitInto(id, op, "right", isTiled(pageOf(op)) ? op : null, true); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
+      for (let k = 0; k < 8 && !ok && !isTiled(pageOf(id)); k++) { ok = await splitInto(id, op, "auto", isTiled(pageOf(op)) ? op : null, true); if (!ok) await new Promise(r => setTimeout(r, k < 4 ? 40 : 300)); }
       for (let k = 0; k < 60 && !isTiled(pageOf(id)); k++) await new Promise(r => setTimeout(r, 50));
       if (isTiled(pageOf(id))) { forget(id); inSplit.add(id); activate(id); render(); }
       joinShow(id);
@@ -11765,9 +11830,10 @@ window.vosBeat = window.vosBeat || (() => {
       if (d?.sourceTabId == null || d.tabId == null || d.sourceTabId === d.tabId) return;
       chrome.tabs.get(d.tabId, t => { if (chrome.runtime.lastError || !t || !mine(t.windowId) || t.pinned) return; linkSplit(String(d.tabId), String(d.sourceTabId)); });
     });
+    let linkQ = Promise.resolve();                                    // 1.0.613: several links at once join one after the other (each sees the room the last one left)
     function linkSplit(id, op) {
       if (linkDone.has(id)) return; linkDone.add(id); setTimeout(() => linkDone.delete(id), 10000);
-      const t0 = Date.now();
+      if (linkHow === "window") return;                                // 1.0.613: Settings > Windows > Links Open In: New Window
       const into = () => {                                             // the window it joins (none: its own window)
         const pg = pageOf(op);
         if (!pg) return null;                                          // (its app closed meanwhile)
@@ -11781,13 +11847,19 @@ window.vosBeat = window.vosBeat || (() => {
       };
       { const w = into(); if (w) joinHide(id, w === LINK_FULL ? op : w); }                                        // 1.0.427: straight into the split - never seen as a window first
       const go = async () => {
-        const w = into(); if (!w) return joinShow(id);
-        if (isTiled(pageOf(id))) return joinShow(id);
-        if (!pageOf(id) || !floating.has(id)) { if (Date.now() - t0 < 3000) setTimeout(go, 12); else joinShow(id); return; }   // (a window of its own for a moment, unseen: Vivaldi has its page then)
+        await syncTiling();                                          // (the panes as they are now, also when another link has just joined)
+        let w; const t0 = Date.now();
+        for (;;) {
+          w = into(); if (!w || isTiled(pageOf(id))) return joinShow(id);
+          if (pageOf(id) && floating.has(id)) break;                   // (a window of its own for a moment, unseen: Vivaldi has its page then)
+          if (Date.now() - t0 > 3000) return joinShow(id);
+          await new Promise(r => setTimeout(r, 12));
+        }
         if (w === LINK_FULL) return joinFull(id, op);
-        await joinInto(id, w, "right", isTiled(pageOf(op)) ? op : null);
+        const at = splitRoom(op);                                      // 1.0.613: beside or under, where there is room
+        await joinInto(id, w, at.side, at.pane);
       };
-      setTimeout(go, 0);
+      linkQ = linkQ.then(go).catch(e => { LOG("link", e); joinShow(id); });
     }
     chrome.tabs.onCreated.addListener(tab => {
       // every new site opens as a floating window (the default).
@@ -11808,8 +11880,9 @@ window.vosBeat = window.vosBeat || (() => {
         if (!/^chrome:\/\/vivaldi-webui\/startpage/.test(t.pendingUrl || t.url || "")) linkSplit(id, String(t.openerTabId)); }), 150);
       render();                                                     // float before it is ever drawn
     });
-    const gone = tabId => {
+    const gone = (tabId, info) => {
       const id = String(tabId);
+      if (!info?.isWindowClosing) splitHeal(splitOfTab.get(id), id);   // 1.0.613: the panes that stay keep their layout
       const rest = (lastGroup.get(id) || "").split(",").filter(m => m && m !== id && pageOf(m));
       if (rest.length) {
         const floatingSplit = groupFloat.has(id) || rest.some(m => groupFloat.has(m) && floating.has(m));
