@@ -4,6 +4,29 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.639 — Windows and Tabs
+
+- **Windows and Tabs:** all your windows in columns: desktops, windows, and the tabs of a window that has several. Click to open, × to close, type to search, or use the arrow keys. Recently Closed and your other devices are there too.
+- **The cloud button** opens it: at the left of the tab bar, where Pages was, and beside the Launchpad's search. The Pages button can be put back in Bento OS Settings.
+- **Windows and Tabs widget** for the desktop. The cloud can be added to the Organizer too.
+- **Right-click menus** close when you click a website too.
+- **Popup Launchpad:** icons you chose yourself fill their tile again.
+- **Edit Controls:** Date has its icon.
+- **Claude for Vivaldi:** no more "Failed to load extension" after an update. A folder with a file missing is made again by itself.
+- **Popup Launchpad:** it opens out of the + button or the Organizer's Launchpad button, wherever they are. Folders open inside it, with a Back button. Full Screen is in Bento OS Settings > Windows > Launchpad.
+- **Launchpad in Full Screen:** over the desktop, the icons glide between the two instead of blinking off and flying in again.
+- **Controls:** Timer, Date, Dark Mode and Settings can be added too (right-click > Edit Controls).
+- **Light and Dark in Settings:** the Settings window follows them again, also after its grey button was used.
+- **Bento button:** taken off the tab bar, it no longer comes back by itself.
+
+## 1.0.638 (beta)
+
+- **Popup Launchpad:** it opens out of the + button or the Organizer's Launchpad button, wherever they are. Folders open inside it, with a Back button. Full Screen is in Bento OS Settings > Windows > Launchpad.
+- **Launchpad in Full Screen:** over the desktop, the icons glide between the two instead of blinking off and flying in again.
+- **Controls:** Timer, Date, Dark Mode and Settings can be added too (right-click > Edit Controls).
+- **Light and Dark in Settings:** the Settings window follows them again, also after its grey button was used.
+- **Bento button:** taken off the tab bar, it no longer comes back by itself.
+
 ## 1.0.637 — Inner tabs
 
 - A link you open from an app fills that app's window. The page before it waits behind, its name dim in the title bar. Click a name to switch.

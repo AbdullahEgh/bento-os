@@ -604,7 +604,9 @@
       e.textContent = chosen ? "This folder is empty" : "Your Bookmark Bar is empty";
       lp.grid.appendChild(e);
     }
+    if (lp.pop) popPlace();
     suggest(raw, q ? list : null);
+    if (lp.pop && parked?.shown && qOnly !== true) { const p = lp; lp = parked; try { render(); } finally { lp = p; parked.stale = false; } }   // (the desktop seen behind the popup, in step)
   }
 
   function openFolder(n, trail, rename, quiet) {
@@ -628,10 +630,11 @@
     card.__folder = n; card.__trail = trail;
     const head = document.createElement("div");
     head.className = "lp-card-head";
-    if (trail.length) {
+    if (trail.length || lp.pop) {                   // 1.0.638: in the popup always (the folder covers it all): back to the apps
       const back = document.createElement("button");
-      back.type = "button"; back.className = "lp-back"; back.textContent = "‹"; back.title = "Back";
-      back.onclick = ev => { ev.stopPropagation(); openFolder(trail[trail.length - 1], trail.slice(0, -1)); };
+      back.type = "button"; back.className = "lp-back"; back.title = "Back"; back.setAttribute("aria-label", "Back");
+      if (lp.pop) back.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>'; else back.textContent = "‹";
+      back.onclick = ev => { ev.stopPropagation(); if (lp.editing && !trail.length) exitEdit(); if (trail.length) openFolder(trail[trail.length - 1], trail.slice(0, -1)); else { closeFolder(); lp?.search.focus(); } };
       head.appendChild(back);
     }
     const title = document.createElement("div");
@@ -804,7 +807,7 @@
   function onDown(ev) {
     if (ev.button !== 0 || !lp || drag) return;
     armLongPress(ev);
-    if (lp.search.value || ev.target.closest?.(".lp-del, .lp-wg-btn")) return;
+    if (lp.search.value || lp.wt || ev.target.closest?.(".lp-del, .lp-wg-btn")) return;
     const wEl = ev.target.closest?.(".lp-widget");
     if (wEl) { if (wEl.parentElement === lp.grid && !writing(ev)) widgetDown(ev, wEl); return; }
     const el = ev.target.closest?.(".lp-app");
@@ -931,7 +934,7 @@
     };
     add(lp.editing ? "Done Editing" : "Edit Home Screen", () => (lp.editing ? exitEdit() : enterEdit()));
     add("Add Website…", () => { if (!lp.desktop) enterEdit(); siteGallery(); });   // the desktop: just the sheet, no editing
-    add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
+    if (!lp.pop) add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
     sep();
@@ -1028,12 +1031,166 @@
     setTimeout(() => { const f = add ? addr : name; f.focus(); f.select(); }, 30);
   }
 
+  /* 1.0.638: THE LAUNCHPAD AS A POPUP (the default; Bento OS Settings: Full Screen): out of what was clicked - the + of the tab bar, or
+     the Launchpad button of the Organizer, whatever its place. Its layer is as big as the window but clear: a click beside it closes it, and
+     menus, sheets, folders and dragging are the Launchpad's own. The desktop and the windows stay as they are behind it (its data-launchpad
+     is never set). Only the apps: the widgets are the desktop's */
+  let padHow = "popup", padAt = null;
+  vstore.get("vosLaunchpadHow").then(v => { if (v === "full") padHow = v; });
+  function padOpen(at) {
+    if (padHow === "popup") { if (lp && !deskKeep()) close(true, true); return open({ pop: true, at }); }
+    const from = deskPlaces(); if (lp && !deskAside(!!from)) close(true, true); open({ from });
+  }
+  const POPW = 508, POPROW = 90;
+  function popPlace(L = lp) {                        // its size (as many rows as it has apps, then it scrolls), and its place beside the button
+    if (!L?.pop || !L.layer.isConnected) return "translateY(0px)";
+    const at = padAt?.isConnected ? padAt : null, w = Math.min(L.wt?.wide ? WTW : POPW, innerWidth - 16), rows = Math.ceil(L.grid.querySelectorAll(":scope > .lp-app").length / 5) || 1;
+    const h = Math.min(L.wt ? WTH : Math.max(300, rows * POPROW + 92), 542, innerHeight - 16), p = L.pane, w0 = Math.min(POPW, innerWidth - 16);
+    p.style.width = w + "px"; p.style.height = h + "px"; let way = "translateY(0px)";
+    if (at && shown(at)) way = placeNear(p, at, 10, [w0, h]); else { p.style.left = Math.round((innerWidth - w0) / 2) + "px"; p.style.top = Math.round((innerHeight - h) / 2) + "px"; }
+    const x0 = parseFloat(p.style.left), x = way === "translateX(8px)" ? Math.max(8, x0 + w0 - w) : Math.max(8, Math.min(x0, innerWidth - w - 8)), y = Math.max(8, Math.min(innerHeight - h - 8, parseFloat(p.style.top))); p.style.left = x + "px"; p.style.top = y + "px";   // (1.0.639: a column more: it grows to the right, away from an Organizer at the right)
+    for (const [k, v] of [["--px", x], ["--py", y], ["--pw", w], ["--ph", h]]) L.layer.style.setProperty(k, Math.round(v) + "px");
+    const r = at?.getBoundingClientRect(); L.layer.style.transformOrigin = r?.width ? `${Math.round(Math.max(x, Math.min(x + w, r.x + r.width / 2)))}px ${Math.round(Math.max(y, Math.min(y + h, r.y + r.height / 2)))}px` : `${x + w / 2}px ${y + h / 2}px`;
+    return way;
+  }
+  // (opacity on each part, never on the layer: the glass keeps its blur while it comes and goes)
+  const popFx = (L, frames, o) => [L.layer.animate(frames.map(f => ({ scale: f.s })), o), ...[L.pane, L.search.parentElement, L.grid, L.sug, L.card, L.wt?.root].filter(Boolean).map(e => e.animate(frames.map(f => ({ opacity: f.o })), o))];
+  addEventListener("resize", () => { if (lp?.pop) popPlace(); });
+  function deskKeep() {                              // the desktop under a popup: put aside, but still seen
+    if (!lp?.desktop || drag || document.getElementById("browser")?.hasAttribute("data-vos-swipe")) return false;
+    close(); parked = lp; parked.shown = true; lp = null; return true;
+  }
+  /* 1.0.638: FULL SCREEN OVER THE DESKTOP: its icons are the same ones. They went out in one frame, nothing was there for a moment, and
+     they flew in again somewhere else. Now each one glides from its place on the desktop to its place in the Launchpad, and back */
+  /* ===== WINDOWS AND TABS (1.0.639) ============================================================================================
+     Finder's columns on Bento's glass: Desktops | Windows | Tabs - the last one only for a window that has several. Three places, one
+     list: the popup Launchpad (the cloud beside its search, or its own button in the Organizer), Full Screen, a widget on the desktop
+     (small: this desktop's windows). What is open and what a click does: js/floating-tile.js, vosWins. Here also what was closed, and what
+     is open on your other devices (Vivaldi's own sessions) */
+  const WTW = 732, WTH = 400, CLOUD = '<svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M5 14.300a3.700 3.700 0 0 1-.500-7.360A4.700 4.700 0 0 1 13.400 7.500a3.420 3.420 0 0 1-.200 6.800z"/></svg>';
+  let wtNext = false, wtMv = 0;
+  const WS = 'fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"';
+  const WT_DEV = `<svg viewBox="0 0 18 18" ${WS}><rect x="3.500" y="4" width="11" height="7.500" rx="1.500"/><path d="M1.800 14.200h14.400"/></svg>`, WT_OLD = `<svg viewBox="0 0 18 18" ${WS}><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></svg>`;
+  const WT_X = '<svg viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7"/></svg>', WT_CH = '<svg viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l4 4-4 4"/></svg>';
+  const wtAsk = (f, ...a) => new Promise(r => { setTimeout(() => r([]), 1500); try { chrome.sessions[f](...a, v => { void chrome.runtime.lastError; r(v || []); }); } catch (e) { r([]); } });
+  const wtWeb = u => /^https?:/.test(u || ""), wtPic = u => `chrome://favicon2/?size=32&scaleFactor=2x&pageUrl=${encodeURIComponent(u)}&allowGoogleServerFallback=0`;
+  async function wtData(small) {
+    const D = (await window.vosWins?.read()) || []; if (small) return D.slice(0, 1);
+    const [dev, old] = await Promise.all([wtAsk("getDevices"), wtAsk("getRecentlyClosed", { maxResults: 25 })]), page = (t, k) => ({ k, url: t.url, t: t.title || t.url.replace(/^https?:\/\/(www\.)?/, ""), u: t.url, ids: [] });
+    for (const d of dev) { const wins = (d.sessions || []).flatMap(s => s.tab ? [s.tab] : s.window?.tabs || []).filter(t => wtWeb(t.url)).map((t, i) => page(t, "d" + (t.sessionId || i))); if (wins.length) D.push({ id: "dev:" + d.deviceName, name: d.deviceName, kind: "dev", wins }); }
+    const wins = old.flatMap(s => s.tab ? [[s.tab, s.tab.sessionId]] : (s.window?.tabs || []).map(t => [t, t.sessionId])).filter(([t, id]) => id && wtWeb(t.url)).map(([t, id]) => ({ ...page(t, "o" + id), sid: id }));
+    if (wins.length) D.push({ id: "old", name: "Recently Closed", kind: "old", wins });
+    return D;
+  }
+  function wtMake(small, o) {
+    const root = document.createElement("div"), col = (c, label) => { const e = document.createElement("div"); e.className = "lp-wt-col"; e.dataset.c = c; e.setAttribute("role", "listbox"); e.setAttribute("aria-label", label); return e; };
+    const C = [col(0, "Desktops"), col(1, "Windows"), col(2, "Tabs"), col(3, "Results")]; root.className = "lp-wt"; root.toggleAttribute("data-small", small); root.append(...(small ? [C[1]] : [C[0], C[1]]));
+    let D = [], sel = [0, -1, -1, 0], depth = 0, q = "", seq = 0, tm = 0, last = [0, 0], down = [0, 0], hits = [];
+    const desk = () => D[sel[0]], win = () => desk()?.wins[sel[1]];
+    const icon = (ids, url) => { const e = document.createElement("span"), im = src => { const c = document.createElement("span"), i = document.createElement("img"); c.className = "lp-wt-ic"; i.alt = ""; i.draggable = false; if (src) i.src = src; c.appendChild(i); return c; };
+      if (!ids.length) { const c = im(wtPic(url)); c.dataset.web = ""; return c; } if (ids.length < 2) { const c = im(); window.vosWins.icon(c, ids[0]); return c; }
+      e.className = "lp-wt-pill"; for (const id of ids) { const c = im(); window.vosWins.icon(c, id); e.appendChild(c); } window.vosWins.pill(e, ids); return e; };
+    function row(c, i, x) {                           // x: icon, t, n (how many inside), on, min, shut, side
+      const e = document.createElement("div"), t = document.createElement("span"); e.className = "lp-wt-row"; e.dataset.i = i; e.setAttribute("role", "option"); e.id = `lp-wt-${c}-${i}`; if (small) { e.tabIndex = 0; e.removeAttribute("id"); } if (x.min) e.setAttribute("data-min", "");
+      t.className = "lp-wt-t"; t.textContent = x.t; e.append(x.icon, t); const add = (cls, h, text) => { const y = document.createElement(cls === "lp-wt-x" ? "button" : "span"); y.className = cls; if (text) y.textContent = h; else y.innerHTML = h; e.appendChild(y); return y; };
+      if (x.on) add("lp-wt-on", ""); if (x.side) add("lp-wt-n", x.side, true); if (x.n != null) { add("lp-wt-n", String(x.n), true); add("lp-wt-ch", WT_CH); } if (x.shut) { const b = add("lp-wt-x", WT_X); b.type = "button"; b.tabIndex = -1; b.title = "Close"; b.setAttribute("aria-label", "Close"); }
+      return e; }
+    function fill(e, L, key, none) {                  // a column drawn again only when what is in it changed (its place kept)
+      if (e.__key === key) return; e.__key = key; const y = e.scrollTop; if (L.length) e.replaceChildren(...L); else { const n = document.createElement("div"); n.className = "lp-wt-none"; n.textContent = none; e.replaceChildren(n); } e.scrollTop = y; }
+    const picKey = w => w.ids.map(id => { const p = document.createElement("span"); p.innerHTML = "<img>"; window.vosWins.icon(p, id); return (p.firstChild.getAttribute("src") || "") + p.style.background; });
+    const wkey = (w, d) => [w.k, w.t, w.on, w.min, w.tabs?.length, w.ids, w.url || picKey(w), d.kind];
+    function paint(scroll) {
+      const d = desk(), w = win(), found = !!q; let L = [];
+      if (found) {
+        hits = []; D.forEach(d => d.wins.forEach(w => { const m = x => (x.t + " " + x.u).toLowerCase().includes(q); if (w.tabs) { const T = w.tabs.filter(m); if (T.length) for (const t of T) hits.push([d, w, t]); else if (m(w)) hits.push([d, w, null]); } else if (m(w)) hits.push([d, w, null]); }));
+        sel[3] = Math.max(0, Math.min(sel[3], hits.length - 1)); depth = 3;
+        fill(C[3], hits.map(([d, w, t], i) => { const x = t || w; return row(3, i, { icon: icon(x.ids, x.url), t: x.t, side: d.name, shut: !d.kind, min: w.min && !t }); }), JSON.stringify(hits.map(([d, w, t]) => [d.name, wkey(w, d), t?.ids, t?.t])), "No windows or tabs"); L = [C[3]];
+      } else {
+        if (depth === 3) depth = 0;
+        if (!small) { fill(C[0], D.flatMap((d, i) => { const m = document.createElement("span"); m.className = "lp-wt-mk"; m.innerHTML = d.kind === "dev" ? WT_DEV : d.kind === "old" ? WT_OLD : `<i${d.now ? ' data-now=""' : ""}></i>`; const e = row(0, i, { icon: m, t: d.name, n: d.wins.length }); if (!d.kind || !i || D[i - 1].kind) return [e]; const s = document.createElement("div"); s.className = "lp-wt-sep"; return [s, e]; }), JSON.stringify(D.map(d => [d.name, d.now, d.kind, d.wins.length])), ""); L.push(C[0]); }
+        fill(C[1], (d?.wins || []).map((w, i) => row(1, i, { icon: icon(w.ids, w.url), t: w.t, on: w.on, min: w.min, n: w.tabs?.length, shut: !d.kind })), JSON.stringify([d?.id, (d?.wins || []).map(w => wkey(w, d))]), "No windows"); L.push(C[1]);
+        if (w?.tabs) { fill(C[2], w.tabs.map((t, i) => row(2, i, { icon: icon(t.ids), t: t.t, shut: true })), JSON.stringify([w.k, w.tabs.map(t => [t.ids, t.t, picKey(t)])]), ""); L.push(C[2]); }
+      }
+      const had = root.contains(C[2]), wide = L.includes(C[2]); if (L.length !== root.children.length || L.some((e, i) => root.children[i] !== e)) root.replaceChildren(...L);
+      if (wide && !had && !calmNow()) C[2].animate([{ opacity: 0, translate: "-16px 0" }, { opacity: 1, translate: "0 0" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+      if (v.wide !== wide) { v.wide = wide; root.toggleAttribute("data-wide", wide); o.size?.(); }
+      for (const e of L) { const c = +e.dataset.c; for (const r of e.querySelectorAll(".lp-wt-row")) { const on = +r.dataset.i === sel[c], s = on && depth === c && (!small || c === depth); if (r.hasAttribute("data-sel") !== s) r.toggleAttribute("data-sel", s); if (r.hasAttribute("data-path") !== (on && !s)) r.toggleAttribute("data-path", on && !s); const a = String(on); if (r.getAttribute("aria-selected") !== a) r.setAttribute("aria-selected", a); if (s && scroll) r.scrollIntoView({ block: "nearest" }); if (s && !small) o.at?.(r.id); } }
+    }
+    function pick(c, i, scroll) { if (sel[c] === i && depth === c) return; if (sel[c] !== i) { if (c === 0) sel[1] = sel[2] = -1; if (c === 1) sel[2] = -1; } sel[c] = i; depth = c; paint(scroll); }
+    const cur = () => depth === 3 ? hits[sel[3]] || [] : [desk(), win(), depth === 2 ? win()?.tabs?.[sel[2]] : null];
+    function go() {
+      const [d, w, t] = cur(); if (!w) return; o.done?.();
+      if (d.kind === "old") return void chrome.sessions.restore(w.sid, () => { void chrome.runtime.lastError; setTimeout(v.load, 300); }); if (d.kind) return openUrl(w.url, true);
+      window.vosWins.open((t || w).ids, d.id);
+    }
+    function shut() {                                 // gone from the list at once; what is open is read again after
+      const [d, w, t] = cur(); if (!w || d.kind) return; const ids = t ? t.ids : w.all;
+      if (t) { w.tabs = w.tabs.filter(x => x !== t); w.all = w.tabs.flatMap(x => x.ids); if (depth === 2) sel[2] = Math.min(sel[2], w.tabs.length - 1); if (w.tabs.length < 2) { const x = w.tabs[0]; Object.assign(w, { ids: x.ids, t: x.t, u: x.u, tabs: null }); if (depth === 2) { depth = 1; sel[2] = -1; } } }
+      else { d.wins = d.wins.filter(x => x !== w); if (depth === 1) { sel[1] = Math.min(sel[1], d.wins.length - 1); if (sel[1] < 0) depth = 0; } }
+      seq++; paint(); window.vosWins.close(ids); setTimeout(v.load, 500);
+    }
+    root.addEventListener("pointermove", ev => { if (ev.clientX === last[0] && ev.clientY === last[1]) return; last = [ev.clientX, ev.clientY]; const r = ev.target.closest(".lp-wt-row"); if (r === v.over) return; v.over = r; clearTimeout(tm); if (!r) return;
+      const c = +r.parentElement.dataset.c, i = +r.dataset.i; if (sel[c] === i && depth === c) return; tm = setTimeout(() => { if (r.isConnected) pick(c, i); }, c < 2 && sel[c] !== i ? 110 : 0); });   // (a moment, so that rows crossed on the way do not switch)
+    root.addEventListener("pointerleave", () => { clearTimeout(tm); v.over = null; if (small && !root.contains(document.activeElement)) { sel = [0, -1, -1, 0]; depth = 0; paint(); } });
+    root.addEventListener("pointerdown", ev => { down = [ev.clientX, ev.clientY]; if (!small) ev.preventDefault(); });   // (the search keeps the keyboard)
+    root.addEventListener("click", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.detail && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) || lp?.swallow || (small && lp?.editing)) return; ev.stopPropagation(); clearTimeout(tm); const c = +r.parentElement.dataset.c; pick(c, +r.dataset.i); if (ev.target.closest(".lp-wt-x")) shut(); else if (c) go(); });
+    if (small) root.addEventListener("keydown", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.key !== "Enter" && ev.key !== " ")) return; ev.preventDefault(); ev.stopPropagation(); pick(+r.parentElement.dataset.c, +r.dataset.i); go(); });
+    const v = root.__v = { root, wide: false, over: null,
+      async load() { const n = ++seq, d = await wtData(small); if (n !== seq) return; const k0 = desk()?.id, had = D.length, k1 = win()?.k, k2 = win()?.tabs?.[sel[2]]?.ids[0]; D = d;   // (what is chosen stays chosen)
+        const a = D.findIndex(x => x.id === k0); sel[0] = had && a >= 0 ? a : 0; sel[1] = k1 == null || (had && a < 0) ? -1 : D[sel[0]]?.wins.findIndex(w => w.k === k1) ?? -1; sel[2] = win()?.tabs && k2 != null ? win().tabs.findIndex(t => t.ids.includes(k2)) : -1;
+        if (depth === 2 && sel[2] < 0) depth = 1; if (depth === 1 && sel[1] < 0) depth = 0; paint(); },
+      find(t) { const n = t.trim().toLowerCase(); if (n === q) return; q = n; sel = [0, -1, -1, 0]; depth = q ? 3 : 0; paint(true); },
+      key(ev) {                                       // as in Finder
+        if (ev.isComposing || ev.metaKey || ev.ctrlKey || ev.altKey) return false; const n = depth === 3 ? hits.length : depth === 0 ? D.length : depth === 1 ? desk()?.wins.length || 0 : win()?.tabs?.length || 0;
+        if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { if (n) pick(depth, Math.max(0, Math.min(n - 1, sel[depth] + (ev.key === "ArrowDown" ? 1 : -1))), true); return true; }
+        if (ev.key === "ArrowRight" && !q) { if (depth === 0 && desk()?.wins.length) pick(1, 0, true); else if (depth === 1 && win()?.tabs) pick(2, 0, true); return true; }
+        if (ev.key === "ArrowLeft" && !q) { if (depth > 0) { sel[depth] = -1; depth--; paint(true); } return true; }
+        if (ev.key === "Enter") { if (depth) go(); return true; } return false; } };
+    v.load(); return v;
+  }
+  if (window.vosWins) window.vosWins.on = () => { for (const e of document.querySelectorAll(".lp-wt")) if (e.checkVisibility({ visibilityProperty: true })) e.__v?.load(); };
+  function wtButton() {
+    const b = document.createElement("button"); b.type = "button"; b.className = "lp-wt-btn"; b.title = "Windows and Tabs"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", "false"); b.innerHTML = CLOUD;
+    b.addEventListener("pointerdown", ev => { ev.preventDefault(); ev.stopPropagation(); }); b.addEventListener("click", ev => { ev.stopPropagation(); if (lp) wtMode(!lp.wt); }); return b;
+  }
+  function wtGrow() { if (!lp?.pop) return; if (!calmNow()) { const l = lp.layer; l.setAttribute("data-wt-mv", ""); clearTimeout(wtMv); wtMv = setTimeout(() => l.removeAttribute("data-wt-mv"), 300); } popPlace(); }
+  function wtOff(L) { if (!L.wt) return; L.wt.root.remove(); L.wt = null; L.layer.removeAttribute("data-wt"); L.layer.removeAttribute("data-wt-mv"); L.search.value = ""; L.search.placeholder = "Search or enter address"; L.search.removeAttribute("aria-activedescendant"); L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "false"); }
+  function wtMode(on, only) {                         // the apps, or the list, in the Launchpad that is open
+    if (!lp || lp.desktop || !!lp.wt === on) return; const L = lp;
+    if (on) { closeMenu(); closeFolder(true); exitEdit(); L.search.value = ""; render(true); clearTimeout(sugTimer); sugSeq++; L.sug.hidden = true;
+      L.wt = wtMake(false, { done: () => close(), size: () => { if (lp === L) wtGrow(); }, at: id => L.search.setAttribute("aria-activedescendant", id) }); L.layer.setAttribute("data-wt", only ? "only" : ""); L.layer.appendChild(L.wt.root); L.search.placeholder = "Search windows and tabs"; L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "true"); }
+    else { wtOff(L); render(true); }
+    if (only) return; wtGrow(); if (!calmNow()) (L.wt?.root || L.grid).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); L.search.focus();
+  }
+  function wtOpen(at) {                               // its own button: the list alone
+    if (lp && !lp.desktop) { const mine = lp.layer.getAttribute("data-wt") === "only"; close(true, !mine); if (mine) return; }
+    if (lp && !deskKeep()) close(true, true); wtNext = true; try { open({ pop: true, at }); } finally { wtNext = false; }
+  }
+  const keyOf = e => e.__node ? "a" + e.__node.id : e.__w ? "w" + e.__w.id : "";
+  function placesOf(grid) {
+    fxOff(grid); const m = new Map(), a = [...grid.children].filter(e => e.matches(".lp-app, .lp-widget"));
+    for (const e of a) { const r = e.getBoundingClientRect(); if (r.width && keyOf(e)) m.set(keyOf(e), r); } return m;
+  }
+  const calmNow = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const deskPlaces = () => lp?.desktop && !lp.layer.hasAttribute("data-lp-park") && !document.hidden && !calmNow() ? placesOf(lp.grid) : null;
+  const GLIDE = 430, GLIDEB = 260, SWAP = 130;
+  function glide(grid, to, back) {                   // every icon from / to its place on the desktop (translate only)
+    const here = placesOf(grid), out = [];
+    for (const e of grid.children) { const k = keyOf(e), a = here.get(k), b = to.get(k); if (!a) continue;
+      const o = { duration: back ? GLIDEB : GLIDE, easing: "cubic-bezier(0.5, 0, 0.15, 1)", id: back ? "lp-leave" : "lp-enter", fill: back ? "forwards" : "none" };
+      const p = b ? { translate: `${(b.left - a.left).toFixed(1)}px ${(b.top - a.top).toFixed(1)}px` } : { opacity: 0 }, q = b ? { translate: "0px 0px" } : { opacity: 1 };
+      out.push(e.animate(back ? [q, p] : [{ ...p, easing: "linear" }, { ...p, offset: (SWAP + 20) / GLIDE, easing: o.easing }, q], back ? o : { ...o, easing: "linear" })); }   // (it stands still until the desktop's is hidden under it)
+    return out;
+  }
+  const deskWants = () => { const b = document.getElementById("browser"); return !!b && !b.hasAttribute("data-vos-fullin") && (b.hasAttribute("data-ft-home") || (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins"))); };
+
   function open(opts) {
     if (lp) return;
+    const pop = !!opts?.pop; if (pop) padAt = opts.at || null;
     const desk = !!opts?.desktop;                    // the desktop: on the wallpaper, under the windows
     // a site icon missing (its letter shown) - the desktop one drawn again when it comes back, the one put aside not used: icons tried again, as before
     if (!desk && parked?.layer.querySelector(".lp-letter")) parked.stale = true;
-    const s = !desk && spare && !spare.stale && !spare.layer.querySelector(".lp-letter") ? spare : null;
+    const s = !desk && spare && !!spare.pop === pop && !spare.stale && !spare.layer.querySelector(".lp-letter") ? spare : null;
     if (!desk) dropSpare();                          // (taken now, or out of date: let go)
     if (s) {                                         /* 1.0.403 perf: the one put aside comes back as it was - nothing built */
       const now = new Date();
@@ -1043,29 +1200,33 @@
         if (c.__secW || c.__sqW) cardIn(c);
       }
       (document.getElementById("browser") || document.body).appendChild(s.layer);
-      lp = { layer: s.layer, search: s.search, grid: s.grid, sug: s.sug, rows: [], sel: -1, card: null, menu: null, sheet: null, editing: false, swallow: false, desktop: false, built: s.built, base: s.base };
+      lp = { layer: s.layer, search: s.search, grid: s.grid, sug: s.sug, rows: [], sel: -1, card: null, menu: null, sheet: null, editing: false, swallow: false, desktop: false, built: s.built, base: s.base, pop, pane: s.pane };
       secSync(s.layer);                              // (back in the page: the second hands start again, on the right second)
       ensureTick();
-      return openFx(s.layer, s.grid, s.search);
+      return openFx(s.layer, s.grid, s.search, opts?.from);
     }
     const layer = document.createElement("div");
-    layer.className = "lp-layer" + (desk ? " lp-desktop" : "");
+    layer.className = "lp-layer" + (desk ? " lp-desktop" : pop ? " lp-pop" : "");
     const search = document.createElement("input");
     search.className = "lp-search"; search.type = "search"; search.placeholder = "Search or enter address"; search.spellcheck = false;
     const bar = document.createElement("div");
     bar.className = "lp-searchbar";
-    bar.appendChild(search);
+    bar.appendChild(search); if (!desk) bar.appendChild(wtButton());
     const grid = document.createElement("div");
     grid.className = "lp-grid";
     const sug = document.createElement("div");
     sug.className = "lp-suggest"; sug.hidden = true;
+    const pane = pop ? document.createElement("div") : null; if (pane) { pane.className = "lp-pane"; layer.appendChild(pane); }
     layer.append(bar, sug, grid, ...edges());
     (desk ? document.getElementById("webpage-stack") : document.getElementById("browser") || document.body).appendChild(layer);
-    lp = { layer, search, grid, sug, rows: [], sel: -1, card: null, menu: null, sheet: null, editing: false, swallow: false, desktop: desk, base: layer.childElementCount };
+    lp = { layer, search, grid, sug, rows: [], sel: -1, card: null, menu: null, sheet: null, editing: false, swallow: false, desktop: desk, base: layer.childElementCount, pop, pane };
     render(true);                                    // (1.0.403 perf: a new one is built whole; the one put aside is not marked out of date by it)
     ensureTick();
-    search.addEventListener("input", () => { closeFolder(true); render(true); });   // 1.0.403 perf: typing never builds the icons again
+    // 1.0.638: an app still loading takes the keyboard when its page comes: back to the search field, in the first moments
+    search.addEventListener("blur", () => setTimeout(() => { if (lp?.search === search && !desk && !lp.sheet && !lp.card && !lp.menu && performance.now() - (lp.at || 0) < 4000 && /^(WEBVIEW|BODY)$/.test(document.activeElement?.tagName || "")) search.focus(); }, 0));
+    search.addEventListener("input", () => { if (lp?.wt) return lp.wt.find(search.value); closeFolder(true); render(true); });   // 1.0.403 perf: typing never builds the icons again
     search.addEventListener("keydown", ev => {
+      if (lp?.wt) { if (lp.wt.key(ev)) ev.preventDefault(); return; }
       if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && lp.rows.length) {   // walk the suggestions
         ev.preventDefault();
         const n = lp.rows.length;
@@ -1092,20 +1253,21 @@
       const wb = ev.target.closest(".lp-widget");
       if (a?.__node && !drag) showMenu(a.__node, ev.clientX, ev.clientY);
       else if (wb?.__w && wb.parentElement === lp?.grid && !drag) widgetMenu(wb, ev.clientX, ev.clientY);
-      else if (!drag && !ev.target.closest(".lp-widget, .lp-searchbar, .lp-suggest, .lp-card, .lp-sheet, .lp-edge")) spaceMenu(ev.clientX, ev.clientY);
+      else if (!drag && !lp?.wt && !ev.target.closest(".lp-widget, .lp-searchbar, .lp-suggest, .lp-card, .lp-sheet, .lp-edge")) spaceMenu(ev.clientX, ev.clientY);
       else closeMenu();
     });
     layer.addEventListener("click", ev => {          // the empty space: a folder closes first, then the Launchpad
       if (Date.now() - appOpenedAt < 600) return;                  // the release opened an app: its click is not the background's
       if (lp?.swallow) { lp.swallow = false; return; }
       if (lp?.menuJustClosed) { lp.menuJustClosed = false; return; }
-      if (justDragged || ev.target.closest(".lp-searchbar, .lp-suggest")) return;
+      if (justDragged || ev.target.closest(".lp-searchbar, .lp-suggest, .lp-wt")) return;
       if (lp.editing && lp.card) { exitEdit(); return; }             // editing in a folder: editing ends - the folder stays open
       if (closeFolder() || exitEdit()) return;      // a folder closes first, then editing ends, then the Launchpad
+      if (lp.pop && ev.target !== layer) return;     // (in the popup, between the icons)
       close();
     });
     if (desk) return;                                // the desktop: just there, no focus taken
-    openFx(layer, grid, search);
+    openFx(layer, grid, search, opts?.from);
   }
   /* 1.0.560: THE ENTRANCE (as the iPhone's Home Screen): every icon and widget springs out to its place, the middle ones first.
      Only opacity, scale and translate, all started and ended together (a later one waits inside its own keyframes): the graphics chip
@@ -1140,10 +1302,22 @@
   let deskGone = 0, swipeEnd = 0;
   function deskIn() {                                // the desktop's icons, when they are shown again (not slid in by a swipe, not back from a blink)
     const b = document.getElementById("browser"), now = performance.now();
-    if (!lp?.desktop || document.hidden || b.hasAttribute("data-vos-swipe") || now - swipeEnd < 600 || now - deskGone < 250) return;
+    if (!lp?.desktop || document.hidden || b.hasAttribute("data-vos-swipe") || now - swipeEnd < 600 || now - deskGone < 250 || now - deskQuiet < 400) return;
     enterFx(lp.layer, lp.grid);
   }
-  function openFx(layer, grid, search) {             // (1.0.403: shared by a new overlay and the one put aside - the same animations)
+  function openFx(layer, grid, search, from) {
+    if (lp) lp.at = performance.now();
+    if (wtNext) { wtNext = false; wtMode(true, true); }
+    if (lp?.pop) {
+      const way = popPlace(); grid.scrollTop = 0; if (calmNow()) popFx(lp, [{ s: "1", o: 0 }, { s: "1", o: 1 }], { duration: 120 });
+      else { popFx(lp, [{ s: "0.9", o: 0 }, { s: "1", o: 1 }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }); layer.animate([{ transform: way }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }); }
+      setTimeout(() => search.focus(), 30); return;
+    }
+    if (from?.size) {                                // over the desktop: its own icons, from their places there
+      layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SWAP, easing: "ease-out" }); glide(grid, from);
+      search.parentElement?.animate([{ opacity: 0, translate: "0px -10px" }, { opacity: 1, translate: "0px 0px" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+      setTimeout(() => search.focus(), 30); document.getElementById("browser")?.setAttribute("data-launchpad", ""); return;
+    }            // (1.0.403: shared by a new overlay and the one put aside - the same animations)
     layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });   /* 1.0.401 perf: 220/320 -> 160/240 (fewer frames of the full-window blur) */
     if (enterFx(layer, grid)) search.parentElement?.animate([{ opacity: 0, translate: "0px -10px" }, { opacity: 1, translate: "0px 0px" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     else grid.animate([{ transform: "scale(1.08)", opacity: 0 }, { transform: "none", opacity: 1 }],
@@ -1163,7 +1337,21 @@
     lp = null;
     clearTimeout(sugTimer); sugSeq++;                // 1.0.405: a suggestion list still on its way is not drawn into the next Launchpad (the desktop's)
     ensureTick();
+    if (was.pop && !instant) {                       // the popup: back into its button, the desktop under it is the one in use again at once
+      layer.style.setProperty("pointer-events", "none", "important"); const an = popFx(was, [{ s: "1", o: 1 }, { s: calmNow() ? "1" : "0.94", o: 0 }], { duration: 130, easing: "ease-in", fill: "forwards" }); let ended = false;
+      const end = () => { if (ended) return; ended = true; layer.remove(); for (const x of an) x.cancel(); layer.style.removeProperty("pointer-events"); if (keep && gen === asideGen && lp?.layer !== layer) stash(was); else cardsOut(layer); };
+      an[0].finished.catch(() => {}).then(end); setTimeout(end, 400); syncDesk(); return;
+    }
     if (wasDesk || instant) { if (keep && !layer.scrollTop) stash(was); else cardsOut(layer); layer.remove(); if (!wasDesk) { document.getElementById("browser")?.removeAttribute("data-launchpad"); setTimeout(syncDesk); } return; }   // 1.0.405: closed at once (Home, Settings, Wallpaper): the windows under it take clicks again and are not left frozen
+    const home = !calmNow() && !document.hidden && deskWants() && parked && !parked.stale && parked.layer.isConnected && !was.sheetOnly && !was.card && !was.wt && !was.search.value ? placesOf(parked.grid) : null;
+    if (home?.size) {                                // over the desktop: each icon back to its place there, then the desktop itself
+      document.getElementById("browser")?.removeAttribute("data-launchpad"); layer.style.setProperty("pointer-events", "none", "important");
+      const go = glide(grid, home, true), t = GLIDEB + SWAP, z = GLIDEB / t; let ended = false;
+      const la = layer.animate([{ opacity: 1 }, { opacity: 1, offset: z }, { opacity: 0 }], { duration: t, easing: "linear", fill: "forwards" }); search0(was)?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in", fill: "forwards", id: "lp-leave" });
+      setTimeout(() => { deskQuiet = performance.now(); syncDesk(); }, GLIDEB - 30);
+      const end = () => { if (ended) return; ended = true; layer.remove(); la.cancel(); for (const x of go) x.cancel(); for (const x of search0(was)?.getAnimations() || []) x.cancel(); layer.style.removeProperty("pointer-events"); if (layer.getAttribute("style") === "") layer.removeAttribute("style"); if (keep && gen === asideGen && !layer.scrollTop && lp?.layer !== layer) stash(was); else cardsOut(layer); };
+      la.finished.catch(() => {}).then(end); setTimeout(end, t + 300); return;
+    }
     setTimeout(syncDesk, 180);                       // the desktop Launchpad comes back after the overlay (1.0.401 perf: 240 -> 180, after the 160 fade)
     document.getElementById("browser")?.removeAttribute("data-launchpad");
     const out = leaveFx(layer, grid);                // 1.0.562: its icons go out one by one, the veil with them
@@ -1177,12 +1365,14 @@
     }) && setTimeout(() => { if (layer.__cid === cid && lp?.layer !== layer) layer.remove(); }, 2500);   // (1.0.403: never the same one, shown again meanwhile)
   }
   /* 1.0.403 perf: an overlay closed in its plain state (no search, folder, menu, sheet, editing, nothing added) can come back as it is */
-  const reusable = L => !L.desktop && !L.sheetOnly && !L.card && !L.menu && !L.sheet && !L.editing && !L.picker && !L.search.value &&
-    L.base != null && L.layer.childElementCount === L.base && L.layer.getAttributeNames().every(n => n === "class") && !L.search.parentElement?.hasAttribute("style");
+  const search0 = L => L.search.parentElement; let deskQuiet = -1e9;
+  const reusable = L => !L.desktop && !L.sheetOnly && !L.card && !L.menu && !L.sheet && !L.editing && !L.picker && (!L.search.value || L.wt) &&
+    L.base != null && L.layer.childElementCount === L.base + (L.wt ? 1 : 0) && L.layer.getAttributeNames().every(n => n === "class" || n === "data-wt" || n === "data-wt-mv" || (n === "style" && L.pop)) && !L.search.parentElement?.hasAttribute("style");
   function stash(L) {
+    wtOff(L);
     dropSpare();
     cardsOut(L.layer);                               // (put aside: its clocks unwatched, its timer ring stopped - all set again when it comes back)
-    spare = { layer: L.layer, search: L.search, grid: L.grid, sug: L.sug, built: L.built, base: L.base, stale: false };
+    spare = { layer: L.layer, search: L.search, grid: L.grid, sug: L.sug, built: L.built, base: L.base, stale: false, pop: L.pop, pane: L.pane };
     spareT = setTimeout(dropSpare, 3 * 60000);      // (unused for 3 minutes: let go - the next one is built as before)
   }
   addEventListener("keydown", ev => {
@@ -1195,6 +1385,7 @@
     if (ev.target?.isContentEditable || ev.target?.classList?.contains("lp-nt")) return;   // (a note: Esc stops writing)
     ev.preventDefault(); ev.stopPropagation();
     if (closeSheet() || closeMenu()) return;                             // Esc: an open menu or sheet first
+    if (lp.wt && lp.search.value) { lp.search.value = ""; lp.wt.find(""); return; }
     if (lp.search.value) { lp.search.value = ""; render(true); return; }   // Esc: the search, the folder, editing, then close (1.0.403 perf: the icons kept)
     if (lp.editing && lp.card) { exitEdit(); return; }               // (editing in a folder: editing ends first - the folder stays)
     if (closeFolder() || exitEdit()) return;
@@ -1404,7 +1595,7 @@
   /* the top buttons never cover the search field: short of room, only their icons */
   function fitEdges() {
     const L = lp?.layer;
-    if (!L || !lp.editing) return;
+    if (!L || !lp.editing || lp.pop) return;
     L.removeAttribute("data-edge-compact");
     const sb = L.querySelector(":scope > .lp-searchbar");
     sb?.style.removeProperty("width");
@@ -1495,7 +1686,8 @@
     [/^pages( across desktops)?$/i, MI('<rect x="5.500" y="3.500" width="13" height="7" rx="2"/><rect x="5.500" y="13.500" width="13" height="7" rx="2"/>')],
     [/^minimize into$/i, MI('<path d="M12 4v9M8.500 9.500L12 13l3.500-3.500M5 18.500h14"/>')],
     [/^swap with desktop$/i, MI('<path d="M7 7h12l-3-3M17 17H5l3 3"/>')],
-    [/^calendar$/i, MI('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>')],
+    [/^windows and tabs$/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><path d="M5 14.300a3.700 3.700 0 0 1-.500-7.360A4.700 4.700 0 0 1 13.400 7.500a3.420 3.420 0 0 1-.200 6.800z"/></svg>'],   // 1.0.639
+    [/^(calendar|date)$/i, MI('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>')],
     [/^(timer|set time)$/i, MI('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4M9.5 3h5"/>')],
     [/^notes$/i, MI('<path d="M9 7h11M9 12h11M9 17h11M4.500 7v.1M4.500 12v.1M4.500 17v.1"/>')],
     [/^(sticky|new|show) note$/i, MI('<path d="M5 5h14v9l-5 5H5z"/><path d="M14 19v-5h5"/>')],
@@ -2113,6 +2305,8 @@
     "notes":      { name: "Notes", sub: "" },
     "go":           { name: "Controls", sub: "", sizes: ["s"], org: true },     // 1.0.628: the tab bar's buttons, for the Organizer: all, or one
     "go-launchpad": { name: "Launchpad", sub: "", sizes: ["s"], org: true },
+    "go-tabs":      { name: "Windows and Tabs", sub: "", sizes: ["s"], org: true },   // 1.0.639
+    "tabs":         { name: "Windows and Tabs", sub: "", sizes: ["m"] },
     "go-bento":     { name: "Bento", sub: "", sizes: ["s"], org: true },
     "go-mission":   { name: "Mission Control", sub: "", sizes: ["s"], org: true },
     "go-pages":     { name: "Pages", sub: "", sizes: ["s"], org: true },
@@ -2202,6 +2396,7 @@
     else if (w.k === "note" || w.k === "notes") buildNote(card, w.k === "notes");
     else if (w.k === "timer") buildTimer(card, w);
     else if (/^go(-|$)/.test(w.k)) buildGo(card, w.k);
+    else if (w.k === "tabs") { const v = card.__wt = wtMake(true, { done: () => { if (lp && !lp.desktop) close(); } }); card.replaceChildren(v.root); }
     drawWidget(card, w);
   }
   /* the second hand on a layer of its own: the same hand and hub, drawn over the face and
@@ -2366,6 +2561,7 @@
     return 0;
   }
   function drawWidget(card, w, now = new Date()) {
+    if (w.k === "tabs") return void card.__wt?.load();
     if (isClock(w.k)) {
       const sec = now.getSeconds(), min = now.getMinutes() + sec / 60, hr = (now.getHours() % 12) + min / 60;
       if (w.k === "clock-sq" || w.k === "clock-wide" || (w.k === "clockcal" && card.dataset.f === "sq")) {
@@ -2433,14 +2629,19 @@
   }
 
   /* 1.0.628: Launchpad, Bento, Mission Control, Pages: what they show and do is the tab bar's (js/floating-tile.js: vosGo) */
-  const goName = g => WG["go-" + g]?.name || (g === "gpt" ? "ChatGPT" : "Claude");
+  const goName = g => WG["go-" + g]?.name || { gpt: "ChatGPT", claude: "Claude", dark: "Dark Mode", timer: "Timer", date: "Date", settings: "Settings" }[g];
   function buildGo(card, k) {
     const G = window.vosGo;
     card.innerHTML = (k === "go" ? G.list(card.__get?.()) : [k.slice(3)]).map(g => { const n = goName(g); return `<button type="button" class="lp-go" data-go="${g}" title="${n}" aria-label="${n}"><span class="lp-go-ic" aria-hidden="true"></span><span class="lp-go-t">${n}</span></button>`; }).join("");
     let x = 0, y = 0; card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
     const b = card.querySelector('[data-go="bento"]'); if (b) G?.hold(b);
     card.addEventListener("click", ev => { const e = ev.target.closest(".lp-go"); if (!e || (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5)) return; ev.stopPropagation(); if (e === b && G.held(b)) return; G?.run(e.dataset.go, e); });
-    G?.paint(card);
+    G?.paint(card); goTimers(card);
+  }
+  function goTimers(root) {                           // 1.0.638: the Timer in the Controls card: its ring runs down there
+    const all = (root || document.querySelector("#browser > .vos-org"))?.querySelectorAll('.lp-go[data-go="timer"]'); if (!all?.length) return; const st = tmState();
+    for (const b of all) { const s = b.querySelector(".lp-go-tm"); if (!s) continue; if (s.dataset.st !== st) s.dataset.st = st; overTone(s, st); ringSet(s.querySelector(".lp-go-tm1"), st);
+      const t = st === "idle" ? "Timer" : "Timer " + (st === "over" ? fmtUp(tmOver()) : fmt(tmLeft())); if (b.title !== t) b.title = t; }
   }
   /* 1.0.547: Claude and ChatGPT: a click opens their chat (the tab bar's popup) */
   function buildAi(card, k) {
@@ -2511,7 +2712,7 @@
       if (!b || (lp?.editing && !card.closest(".vos-tm-pop"))) return;
       ev.stopPropagation();
       if (b.dataset.act === "set") return tmChange(+b.dataset.arg);
-      tmDo(b.dataset.act, b.dataset.arg != null ? +b.dataset.arg : undefined, !!card.closest(".vos-org"));
+      tmDo(b.dataset.act, b.dataset.arg != null ? +b.dataset.arg : undefined, !!card.closest(".vos-org") || (!!tmAt && !!card.closest(".vos-tm-pop") && !document.querySelector("#browser .vos-chain-vostimer")));
     });
     card.addEventListener("wheel", ev => {           // idle: the wheel sets the minutes
       if (tmState() !== "idle" || lp?.editing) return;
@@ -2567,7 +2768,7 @@
   const paintTimers = () => {
     lp?.layer.querySelectorAll(".lp-wk-timer").forEach(c => drawTimer(c));
     tmPop?.querySelectorAll(".lp-wk-timer").forEach(c => drawTimer(c));
-    document.querySelectorAll(".vos-org .lp-wcard.lp-wk-timer").forEach(c => c.__get && drawTimer(c)); window.vosOrgBeat?.();
+    document.querySelectorAll(".vos-org .lp-wcard.lp-wk-timer").forEach(c => c.__get && drawTimer(c)); goTimers(); window.vosOrgBeat?.();
   };
   function chime() {
     try {
@@ -2590,11 +2791,13 @@
 
   /* a started timer: just a ring left of the tab bar clock, until it is cancelled;
      a click shows the Timer widget in a popup above it */
-  let tmMini = null, tmPop = null;
+  let tmMini = null, tmPop = null, tmAt = null;       // tmAt: the Controls card's Timer button the popup came out of (none: the ring)
+  const tmHost = () => !tmAt ? tmMini : tmAt.isConnected ? tmAt : (tmAt = document.querySelector('#browser > .vos-org .lp-go[data-go="timer"]')) || tmMini;
   function paintMini() {
+    goTimers();
     const st = tm.org ? "idle" : tmState();          // 1.0.547: the Organizer's timer is the Organizer's alone
     const host = document.querySelector("#browser .vos-chain-vostimer");   // the Timer on the tab bar: always its ring, in its place
-    if (!tm.mini && st === "idle" && !host) { tmMini?.remove(); tmMini = null; closeTmPop(); closeTmMenu(); return; }
+    if (!tm.mini && st === "idle" && !host) { tmMini?.remove(); tmMini = null; if (!tmAt) closeTmPop(); closeTmMenu(); return; }
     const clock = document.querySelector("#browser .ClockButton");
     const anchor = host || clock?.closest(".button-toolbar") || clock;
     if (!anchor?.parentElement) { tmMini?.remove(); tmMini = null; return; }
@@ -2604,7 +2807,7 @@
       tmMini.innerHTML = '<svg viewBox="0 0 20 20"><circle class="vos-tm-bg" cx="10" cy="10" r="8"/>' +
                          '<circle class="vos-tm-fg" cx="10" cy="10" r="8" pathLength="100" transform="rotate(-90 10 10)"/></svg>';
       tmMini.addEventListener("pointerdown", ev => ev.stopPropagation());
-      tmMini.addEventListener("click", ev => { ev.stopPropagation(); closeTmMenu(); tmPop ? closeTmPop() : openTmPop(); });
+      tmMini.addEventListener("click", ev => { ev.stopPropagation(); closeTmMenu(); const mine = !!tmPop && !tmAt; closeTmPop(); if (!mine) openTmPop(); });
       tmMini.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); closeTmPop(); openTmMenu(); });
     }
     if (tmMini.nextSibling !== anchor) anchor.parentElement.insertBefore(tmMini, anchor);
@@ -2615,8 +2818,8 @@
     const tt = tm.org ? "Timer" : (st === "over" ? "Timer " + fmtUp(tmOver()) : "Timer " + fmt(tmLeft())) + " - right-click to change or remove";
     if (tmMini.title !== tt) tmMini.title = tt;
   }
-  function openTmPop() {
-    if (!tmMini || tmPop) return;
+  function openTmPop(at) {
+    if (!(at || tmMini) || tmPop) return; tmAt = at || null;
     closeClkPop();
     const pop = document.createElement("div");
     pop.className = "vos-tm-pop vos-vars";
@@ -2624,12 +2827,7 @@
     pop.addEventListener("pointerdown", ev => ev.stopPropagation());
     pop.addEventListener("click", ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(pop);
-    const r = tmMini.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
-    const above = r.top - h - 10 >= 8;              // above the tab bar (bottom), else below it (top)
-    pop.style.left = left + "px";
-    pop.style.top = (above ? r.top - h - 10 : r.bottom + 10) + "px";
-    pop.animate([{ transform: `translateY(${above ? 8 : -8}px) scale(0.96)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+    pop.animate([{ transform: `${placeNear(pop, tmHost())} scale(0.96)`, opacity: 0 }, { transform: "none", opacity: 1 }],
                 { duration: 160, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });   /* 1.0.401 perf: 220 -> 160 */
     tmPop = pop;
     pageFocused();
@@ -2639,7 +2837,7 @@
       addEventListener("keydown", popKey, true);
     });
   }
-  const outside = ev => { if (!tmPop?.contains(ev.target) && !tmMini?.contains(ev.target)) closeTmPop(); };
+  const outside = ev => { if (!tmPop?.contains(ev.target) && !tmHost()?.contains(ev.target)) closeTmPop(); };
   /* a click inside an app (a web page) closes the popups too: the page takes the focus (no
      pointer event reaches the browser's own document from there); a window only hovered does not */
   const pageFocused = () => { const a = document.activeElement; if (a?.closest?.("#webpage-stack")) a.blur?.(); };   // so the next click in a page is heard
@@ -2654,7 +2852,7 @@
   const popKey = ev => { if (ev.key === "Escape" && tmPop) { ev.stopPropagation(); closeTmPop(); } };
   function closeTmPop() {
     if (!tmPop) return;
-    const p = tmPop; tmPop = null;
+    const p = tmPop; tmPop = null; tmAt = null;
     removeEventListener("pointerdown", outside, true);
     removeEventListener("keydown", popKey, true);
     p.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.97)" }], { duration: 140, easing: "ease-in", fill: "forwards" })
@@ -2687,11 +2885,7 @@
     pop.addEventListener("pointerdown", ev => ev.stopPropagation());
     pop.addEventListener("click", ev => ev.stopPropagation());
     (document.getElementById("browser") || document.body).appendChild(pop);
-    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    const above = r.top - h - 10 >= 8;
-    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
-    pop.style.top = (above ? r.top - h - 10 : r.bottom + 10) + "px";
-    pop.animate([{ transform: `translateY(${above ? 8 : -8}px) scale(0.96)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+    pop.animate([{ transform: `${placeNear(pop, btn)} scale(0.96)`, opacity: 0 }, { transform: "none", opacity: 1 }],
                 { duration: 160, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });   /* 1.0.401 perf: 220 -> 160 */
     clkPop = pop; clkAt = btn;
     pageFocused();
@@ -2721,18 +2915,25 @@
   }, true);
 
   /* the popups by the tab bar follow their button when the Vivaldi window changes size */
-  function placeNear(pop, anchor, gap = 10) {
-    if (!pop?.isConnected || !anchor?.isConnected) return;
-    const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  function placeNear(pop, anchor, gap = 10, size) {
+    if (!pop?.isConnected || !anchor?.isConnected) return "translateY(0px)";
+    const r = anchor.getBoundingClientRect(), w = size?.[0] ?? pop.offsetWidth, h = size?.[1] ?? pop.offsetHeight, o = anchor.closest(".vos-org");
+    if (o && !/^c-/.test(o.dataset.pos || "")) {      // 1.0.638: out of an Organizer at a side: beside it
+      const q = o.getBoundingClientRect(), right = q.left + q.width / 2 > innerWidth / 2;
+      pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, right ? q.left - w - gap : q.right + gap)) + "px"; pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + "px";
+      return `translateX(${right ? 8 : -8}px)`;
+    }
+    const above = r.top - h - gap >= 8;
     pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
-    pop.style.top = (r.top - h - gap >= 8 ? r.top - h - gap : r.bottom + gap) + "px";
+    pop.style.top = (above ? r.top - h - gap : r.bottom + gap) + "px";
+    return `translateY(${above ? 8 : -8}px)`;
   }
   const shown = el => !!el?.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
   const followAll = () => {
-    if (tmPop && !shown(tmMini)) closeTmPop();               // its ring hidden (a narrow window): the popup goes too
+    if (tmPop && !shown(tmHost())) closeTmPop();               // its ring hidden (a narrow window): the popup goes too
     if (tmMenu && !shown(tmMini)) closeTmMenu();
     if (clkPop && !shown(clkAt)) closeClkPop();
-    placeNear(tmPop, tmMini); placeNear(clkPop, clkAt); placeNear(tmMenu, tmMini, 8);
+    placeNear(tmPop, tmHost()); placeNear(clkPop, clkAt); placeNear(tmMenu, tmMini, 8);
   };
   addEventListener("resize", () => { requestAnimationFrame(followAll); setTimeout(followAll, 200); });   // (again once the tab bar has made room)
   /* right-click on the ring: another time (asks first while one is going), or remove it */
@@ -2790,7 +2991,7 @@
     if (tmState() === "over" && !tm.rang) {
       tm = { ...tm, rang: true }; saveTm(); chime();
       paintMini();                                                 // time's up: the timer widget pops up from its ring
-      if (tm.org && window.vosOrgTimeUp?.()) {} else if (tmMini && !tmPop) openTmPop();   // (the Organizer's: the Organizer shows it)
+      const up = tm.org && window.vosOrgTimeUp?.(); if (up === "go") setTimeout(() => window.vosTimer.at(null, true), 350); else if (up) {} else if (tmMini && !tmPop) openTmPop();   // (the Organizer's: the Organizer shows it)
     }
     if (document.hidden) return;
     const now = new Date();
@@ -2801,7 +3002,7 @@
     if (orgLive) window.vosOrgBeat?.();
     if (clkPop) for (const c of clkPop.querySelectorAll(".lp-wcard")) drawWidget(c, c.parentElement.__w, now);
     if (!lp) return;
-    for (const c of lp.layer.querySelectorAll(".lp-wcard")) {
+    for (const c of (parked?.shown ? parked : lp).layer.querySelectorAll(".lp-wcard")) {
       const w = c.parentElement?.__w;
       if (w) drawWidget(c, w, now);
     }
@@ -3198,7 +3399,7 @@
     galHead(body, "Tab Bar", "Tap one to show or hide it in the tab bar");
     const g = document.createElement("div"); g.className = "lp-gal-row lp-tb-tiles";
     body.append(g);
-    tbTiles(g, [["bento", "Bento"], ["desktops", "Desktops"], ["pages", "Pages"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["chatgpt", "ChatGPT"]]);
+    tbTiles(g, [["bento", "Bento"], ["desktops", "Desktops"], ["tabs", "Windows and Tabs"], ["pages", "Pages"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["chatgpt", "ChatGPT"]]);
   }
   function tbTiles(g, items) {                        // a tile each: the Widgets screen's, and Settings' (1.0.556)
     const tbw = window.vosTabbarWidgets;
@@ -3304,13 +3505,15 @@
       ev.preventDefault();
       ev.stopImmediatePropagation();
       if (type !== "click") return;
-      if (plus) { if (lp && !lp.desktop) close(); else { if (lp && !deskAside()) close(true, true); open(); } }   // (1.0.403 perf: the desktop's put aside, not thrown away)
+      if (plus) { if (lp && !lp.desktop) close(); else padOpen(plus); }   // (1.0.403 perf: the desktop's put aside, not thrown away)
       else { if (lp && !lp.desktop) close(true, true); window.vosShowDesktop?.(); setTimeout(syncDesk, 50); }
     }, true);
 
   // the "OS · Timer" toolbar button: its ring shows by the clock, and the timer opens / closes
   window.vosClockPop = btn => (clkPop ? closeClkPop() : openClkPop(btn));   // the tab bar Date: the calendar too
-  window.vosTimer = { paint: () => paintMini(), hide() { if (tmState() === "idle") { tm = { ...tm, mini: false }; saveTm(); paintMini(); setTimeout(paintMini, 700); } }, toggle() {
+  window.vosTimer = { at(b, up) {                    // 1.0.638: out of the Controls card's button (up: the time is up)
+      b ||= document.querySelector('#browser > .vos-org .lp-go[data-go="timer"]'); if (!shown(b)) return; if (tmPop) { const same = !!tmAt; if (up && same) return; closeTmPop(); if (same) return; }
+      closeClkPop(); closeTmMenu(); openTmPop(b); }, paint: () => paintMini(), hide() { if (tmState() === "idle") { tm = { ...tm, mini: false }; saveTm(); paintMini(); setTimeout(paintMini, 700); } }, toggle() {
     if (!tm.mini) { tm = { ...tm, mini: true }; saveTm(); }
     paintMini(); ensureTick();
     setTimeout(() => (tmPop ? closeTmPop() : openTmPop()), 0);
@@ -3472,7 +3675,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     async first() { if (await vstore.get("vosOnboarded")) return; onbOpen(); } };
   }
   window.vosBridgeLP = { load, nameOf, openUrl, notify: (title, text) => updateNotice(null, title, text) };   // 1.0.454: for the Bento OS connector (bridge, at the end)
-  window.vosLaunchpad = { open, close, toggle: () => (lp && !lp.desktop ? close() : (lp && !deskAside() && close(true, true), open())), bookmarks: () => folderPicker(),
+  window.vosLaunchpad = { open, close, tabs: wtOpen, toggle: at => (lp && !lp.desktop ? close() : padOpen(at)), get how() { return padHow; }, set(v) { padHow = v === "full" ? "full" : "popup"; vstore.set("vosLaunchpadHow", padHow); }, bookmarks: () => folderPicker(),
                           icons: { set: setIcon, get: ownIcon, picker: (url, name) => iconPicker(url, name) },
                           get isOpen() { return !!lp && !lp.desktop; } };
 
@@ -3482,6 +3685,8 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const want = !!b && !!stack && !b.hasAttribute("data-vos-fullin") && (b.hasAttribute("data-ft-home") ||   // (1.0.565: not while a full-screen app comes in over it)
                 
                  (b.hasAttribute("data-ft-desktop") && !b.hasAttribute("data-ft-wins")));   // windows open, or an empty desktop: only the wallpaper
+    if (lp?.pop && parked?.shown && !want && !drag) close(true, true);     // 1.0.638: the desktop behind a popup went away: the popup too
+    if (!lp && parked?.shown) { lp = parked; parked = null; lp.shown = false; if (lp.stale) { lp.stale = false; render(); } ensureTick(); }
     if (want && !lp && parked?.layer.parentElement === stack) {   // back at once: nothing to build, no icon to load
       lp = parked; parked = null; deskBack(lp);
       secSync(lp.layer); lp.layer.removeAttribute("data-lp-park");  // 1.0.403 perf: its second hands go again, from the right second
@@ -3498,10 +3703,11 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const L = p.layer, v = L.__leave; if (!v) return; clearTimeout(L.__leaveT); L.__leave = null; L.removeAttribute("data-lp-leave");
     for (const a of v.go) { a.onfinish = () => a.cancel(); a.reverse(); }
   }
-  function parkDesk() {                              // the desktop Launchpad put aside, hidden, as it is
+  function parkDesk(glided) {                              // the desktop Launchpad put aside, hidden, as it is
     close();                                                       // (its plain state: no menu, folder or search)
     const p = lp; lp = null;
     const b = document.getElementById("browser"), L = p.layer, off = () => { clearTimeout(L.__leaveT); L.__leave = null; L.removeAttribute("data-lp-leave"); L.style.setProperty("visibility", "hidden", "important"); fxOff(p.grid); };
+    if (glided) { L.__leave = { go: [], off }; L.setAttribute("data-lp-leave", ""); L.__leaveT = setTimeout(off, SWAP); L.setAttribute("data-lp-park", ""); ringsOff(L); parked = p; deskGone = performance.now(); ensureTick(); return; }   // (hidden once the Launchpad covers it)
     // 1.0.562: windows over the desktop: the icons go out under them (a full-screen app covers it, a swipe slid it out: hidden at once)
     const go = (b?.hasAttribute("data-ft-desktop") || b?.hasAttribute("data-vos-fullin")) && !document.hidden && performance.now() - swipeEnd > 600 ? leaveFx(L, p.grid) : null;
     if (go) { L.__leave = { go, off }; L.setAttribute("data-lp-leave", ""); L.__leaveT = setTimeout(off, LEAVE + 10); } else off();
@@ -3511,7 +3717,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   }
   /* 1.0.403 perf: the + (or the toggle) over the empty desktop puts its Launchpad aside instead of throwing it away - it
      comes back at once when the overlay closes (it was built again, every icon loaded again, each time) */
-  const deskAside = () => { if (!lp?.desktop || drag || document.getElementById("browser")?.hasAttribute("data-vos-swipe")) return false; parkDesk(); return !lp; };
+  const deskAside = glided => { if (!lp?.desktop || drag || document.getElementById("browser")?.hasAttribute("data-vos-swipe")) return false; parkDesk(glided); return !lp; };
   (function watchDesk() {
     const b = document.getElementById("browser");
     if (!b) return setTimeout(watchDesk, 50);
@@ -3949,7 +4155,16 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   setTimeout(followOs, 1200);
   try { vivaldi.prefs.onChanged.addListener(p => { if (/desktop_theme_color/.test(String(p?.path ?? p ?? ""))) setTimeout(followOs, 30); }); } catch (e) {}
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setTimeout(followOs, 60)); } catch (e) {}
-  window.vosAppearance = { isDark: isDarkNow, set: on => dissolve(() => setDark(on)), async toggle() { const d = await isDarkNow(); await dissolve(() => setDark(!d)); } };
+  /* 1.0.638: the look chosen anywhere is every window's: Settings' own (its grey button) ends there. Chosen again while the last switch
+     is still running: the last choice wins (it was dropped) */
+  let lookTo = null, lookNext = null;
+  async function lookSet(on) {
+    window.vosSetLookOff?.(); vstore.set("vosSetLook", null);
+    if (dissolving && Date.now() - dissolving < 6000) { lookNext = on; return; }
+    lookTo = on; try { await dissolve(() => setDark(on)); } finally { lookTo = null; }
+    if (lookNext !== null) { const n = lookNext; lookNext = null; if (n !== on) return lookSet(n); }
+  }
+  window.vosAppearance = { isDark: isDarkNow, set: on => lookSet(!!on), async toggle() { await lookSet(!(lookNext ?? lookTo ?? await isDarkNow())); } };
   async function changeWallpaper(mode = "both", stay) {   // (stay: Bento OS Settings, which stays open)
     if (stay) {} else if (lp && !lp.desktop) close(true, true); else close();
     try {
@@ -3990,6 +4205,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       min: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9M8.500 9.800L12 13.300l3.500-3.500"/><rect x="5" y="16.500" width="14" height="4" rx="1.800" fill="currentColor" stroke="none"/></svg>', "#0a84ff"],
+      pad: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="4" height="4" rx="1.200"/><rect x="10" y="4" width="4" height="4" rx="1.200"/><rect x="16" y="4" width="4" height="4" rx="1.200"/><rect x="4" y="10" width="4" height="4" rx="1.200"/><rect x="10" y="10" width="4" height="4" rx="1.200"/><rect x="16" y="10" width="4" height="4" rx="1.200"/><rect x="4" y="16" width="4" height="4" rx="1.200"/><rect x="10" y="16" width="4" height="4" rx="1.200"/><rect x="16" y="16" width="4" height="4" rx="1.200"/></svg>', "#ff375f"],
       links: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18.500 13.500v4a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2h4"/><path d="M14.500 4.500h5v5M19.500 4.500l-8 8"/></svg>', "#30b14c"],
       notes: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h14v10l-5 5H5z"/><path d="M19 14.500h-5v5M8.500 9h7M8.500 12.500h4"/></svg>', "#e0a400"],
       update: [ic("update"), "#30b14c"], claude: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>', "#d97757"],
@@ -4130,6 +4346,8 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const paint = choice(c, "lp-set-tiles", [[false, "Light", look("#f4f4f6", "#b9b9c0")], [true, "Dark", look("#232327", "#5a5a62")]],
         null, v => window.vosAppearance.set(v));
       isDarkNow().then(d => paint(!!d));
+      { const b = document.getElementById("browser"), is = () => !!b?.classList.contains("theme-dark"); let was = is();   // 1.0.638: changed elsewhere (the menu, the system): the chosen picture follows
+        const mo = new MutationObserver(() => { if (!c.isConnected) return mo.disconnect(); if (is() !== was) paint(was = is()); }); if (b) mo.observe(b, { attributes: true, attributeFilter: ["class"] }); }
     }
     });
     group(1, "Windows", "Hold a window's red button for focus mode.", null, () => {
@@ -4141,6 +4359,13 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : toTab(p))]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
+      {                                              // 1.0.638: the Launchpad: a popup out of its button, or the whole window
+        const dots = (x, y, nx, ny, g, r) => Array.from({ length: nx * ny }, (_, i) => `<rect x="${x + (i % nx) * g}" y="${y + Math.floor(i / nx) * g}" width="${r}" height="${r}" rx="${r * .3}" fill="currentColor" opacity="0.9"/>`).join("");
+        choice(card(1, "Launchpad", "How it opens from the + button and the Organizer.", "pad"), "lp-set-tiles", [
+          ["popup", "Popup", win('<circle cx="32" cy="7" r="2" fill="currentColor" opacity="0.9"/><rect x="17" y="12" width="30" height="24" rx="5" fill="currentColor" opacity="0.28"/>' + dots(21.500, 16, 4, 3, 5.800, 3.600))],
+          ["full", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.28"/>' + dots(12.500, 11, 5, 3, 8.400, 5.400))]],
+          padHow, v => window.vosLaunchpad.set(v));
+      }
       if (window.vosLinks) {                         // 1.0.613: a link opened from an app: in its window, or a window of its own
         const box = (x, y, w, h, o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="currentColor" opacity="${o}"/>`;
         const pl = choice(card(1, "Links Open In", "When you open a new website from an app.", "links"), "lp-set-tiles", [
@@ -4226,7 +4451,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     });
     if (window.vosTabbarWidgets) group(1, "Tab Bar", "",
       tabArt, () => {
-      const g = el("div", "lp-set-tbtiles"); card(1, "Widgets", "", "tabbar").append(g); tbTiles(g, [["bento", "Bento"], ["pages", "Pages"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]]);
+      const g = el("div", "lp-set-tbtiles"); card(1, "Widgets", "", "tabbar").append(g); tbTiles(g, [["tabs", "Windows and Tabs"], ["bento", "Bento"], ["pages", "Pages"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]]);
     });
     group(0, "Claude & ChatGPT", "",
       aiArt, () => {
@@ -4561,6 +4786,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     bGry.addEventListener("click", ev => { ev.stopPropagation();
       const dark = w.dataset.look ? w.dataset.look === "dark" : document.getElementById("browser")?.classList.contains("theme-dark");
       const v = dark ? "light" : "dark"; w.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); look(v); vstore.set("vosSetLook", v); });
+    window.vosSetLookOff = () => { if (setWin === w) look(""); };
     vstore.get("vosSetLook").then(v => look(v === "light" || v === "dark" ? v : ""));
     head?.prepend(lights);
     head?.addEventListener("dblclick", ev => { if (!ev.target.closest("button")) zoomIt(); });
@@ -4785,7 +5011,8 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   const claudePing = async () => { for (let i = 0; i < 3; i++) { const r = await claudePing1(); if (r) return r; await new Promise(w => setTimeout(w, 1200)); } return null; };
   // 1.0.479: reload Claude for Vivaldi from its folder - it reloads itself when asked (turning it off and on does NOT load
   // new files, and Vivaldi keeps running its old service worker), then Bento turns it back on (Vivaldi leaves it off)
-  function claudeReload() {
+  function claudeReload(fixed) {
+    if (!fixed) return claudeFix().then(r => { if (!r) claudeReload(true); });   // 1.0.639: (never onto a folder with a file missing: Vivaldi says "Failed to load extension" and drops it)
     try { chrome.runtime.sendMessage(CLAUDE_ID, { __vosReload: 1 }, () => void chrome.runtime.lastError); } catch (e) {}
     setTimeout(() => { try { chrome.management.setEnabled(CLAUDE_ID, true, () => void chrome.runtime.lastError); } catch (e) {} }, 1500);
   }
@@ -4875,7 +5102,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
      allow it. Files the last version had and this one hasn't are deleted. Then a reload loads it: one click, or none */
   const mailP = vivaldi?.mailPrivate;
   const mcall = (f, ...a) => new Promise((res, rej) => { try { const p = mailP[f](...a, x => { const e = chrome.runtime.lastError; e ? rej(new Error(e.message)) : res(x); }); if (p?.then) p.then(res, rej); } catch (e) { rej(e); } });
-  async function claudeWrite(files) {
+  async function claudeAt() {                          // where its folder is, for Vivaldi's file writer
     if (!mailP?.writeBufferToMessageFile) throw new Error("this Vivaldi can't save files");
     const probe = await mcall("getFileDirectory", "vos-claude").catch(() => null) || await mcall("createFileDirectory", "vos-claude");   // <profile>/Mail/vos-claude: where paths start
     const win = /\\/.test(probe), sp = x => x.split(/[\\/]+/).filter(Boolean), mail = sp(probe).slice(0, -1);
@@ -4886,11 +5113,21 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     }
     let c = 0; while (c < mail.length && c < want.length && same(mail[c], want[c])) c++;
     if (!c) throw new Error("Claude for Vivaldi's folder is on another drive");
-    const base = Array(mail.length - c).fill("..").concat(want.slice(c));
-    for (const [n, d] of files) {
-      const parts = n.split("/"), name = parts.pop();
-      await mcall("writeBufferToMessageFile", base.concat(parts), name, d.slice().buffer);
-    }
+    const base = Array(mail.length - c).fill("..").concat(want.slice(c)), at = n => { const p = n.split("/"), name = p.pop(); return [base.concat(p), name]; };
+    return { win, want, base, dir: (win ? "" : "/") + want.join(win ? "\\" : "/"), has: n => mcall("messageFileExists", ...at(n)).catch(() => false), put: (n, d) => mcall("writeBufferToMessageFile", ...at(n), d.slice().buffer) };
+  }
+  /* 1.0.639: ITS FOLDER IS ALWAYS WHOLE. The manifest names the other files, so it is written last, and only once each of them is
+     there: stopped half-way (Vivaldi closed, a file refused), the version before it still loads */
+  let claudeSaving = false;
+  async function claudeWrite(files) {
+    const { win, want, base, has, put } = await claudeAt(), M = "manifest.json";
+    claudeSaving = true;
+    try {
+      const L = [...files.keys()].filter(n => n !== M).sort((a, b) => b.includes("/") - a.includes("/"));
+      for (const n of L) await put(n, files.get(n));
+      if (L.length && await has(L[L.length - 1])) for (const n of L) if (!await has(n)) { await put(n, files.get(n)); if (!await has(n)) throw new Error("could not save " + n); }
+      if (files.has(M)) await put(M, files.get(M));
+    } finally { claudeSaving = false; }
     // files the last version had and this one hasn't: deleted at a LATER start (the running Claude may still load them)
     const old = (await vstore.get("vosClaudeFiles")) || [], gone = (await vstore.get("vosClaudeGone")) || { at: 0, list: [] };
     if (gone.at && gone.at < performance.timeOrigin) {
@@ -4902,6 +5139,35 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     return (win ? "" : "/") + want.join(win ? "\\" : "/");
   }
   window.vosClaudeWrite = claudeWrite;
+  // the files its manifest names that are not there ([]: whole; null: no folder, or no way to look)
+  async function claudeMissing() {
+    try {
+      const { win, dir, has } = await claudeAt(), t = await mcall("readFileToText", dir + (win ? "\\" : "/") + "manifest.json"); if (!t) return null;
+      let m; try { m = JSON.parse(t.replace(/^\uFEFF/, "")); } catch (e) { return ["manifest.json"]; }
+      if (!await has("manifest.json")) return null;
+      const L = new Set([m.background?.service_worker, m.side_panel?.default_path, m.options_page, ...(m.content_scripts || []).flatMap(c => [...(c.js || []), ...(c.css || [])])].filter(Boolean).map(n => n.replace(/^\//, "").split(/[?#]/)[0])), out = [];
+      for (const n of L) if (!await has(n)) out.push(n);
+      return out;
+    } catch (e) { return null; }
+  }
+  window.vosClaudeMissing = claudeMissing;
+  /* a folder with a file missing is made again, once a run. true: it was broken (made whole and loaded, or at the next start) */
+  let claudeFixP = null, claudeFixN = 0;
+  function claudeFix() {
+    return claudeFixP ||= (async () => {
+      if (claudeSaving || claudeFixN > 2 || !(await claudeMissing())?.length) return false;
+      await new Promise(r => setTimeout(r, window.vosClaudeFixWait ?? 20000));                       // (the installer may be writing it just now)
+      const gone = await claudeMissing(); if (claudeSaving || !gone?.length) return false;
+      console.warn("Bento OS: Claude for Vivaldi misses " + gone.join(", "));
+      try {
+        await window.vosClaudeMake(() => {}, { write: true });
+        const x = await new Promise(r => chrome.management.get(CLAUDE_ID, e => { void chrome.runtime.lastError; r(e || null); }));
+        if (x) claudeReload(true); else updateNotice(null, "Claude for Vivaldi is repaired", "Restart Vivaldi to load it.");
+      } catch (e) { claudeFixN++; setTimeout(() => (claudeFixP = null)); console.warn("Bento OS: Claude for Vivaldi repair", e?.message || e); }   // (no internet: tried again, 3 times at most)
+      return true;
+    })().then(r => { if (!r) claudeFixP = null; return r; }, () => { claudeFixP = null; return false; });
+  }
+  window.vosClaudeFix = claudeFix;
   /* 1.0.521: BENTO OS STAYS THROUGH A VIVALDI UPDATE (Windows). Vivaldi installs an update into a new version folder next to
      the running one (Application\<version>) and uses it at the next start - without Bento OS in it, so Bento OS was gone after
      the restart (PCs that can't run the installer had no way back but the Command Prompt line). While the old Vivaldi still
@@ -5726,6 +5992,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       if (g("vosClaudeBuilt")) window.vosClaudeBuilt = g("vosClaudeBuilt"); if (g("vosClaudeStamp")) window.vosClaudeStamp = g("vosClaudeStamp"); } catch (e) {}
     // 1.0.452: also when only Bento OS's fix in it changed (window.vosClaudeStamp: Claude's version + the fix's fingerprint)
     const CID = "fcoeoabgfenejglbffodgkkbkcdhcgfn", v = window.vosClaudeBuilt, sp = window.vosClaudeStamp || "";
+    if (await claudeFix()) return;                                    // 1.0.639: a file was missing: made again
     if (await claudeKeep()) return;                                   // (reloaded just now)
     await claudeAutoWrite();
     if (!v || !chrome.management) return;

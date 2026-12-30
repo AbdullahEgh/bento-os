@@ -36,17 +36,27 @@ function Read-Crx([string]$file, [string]$id, [string]$zipOut) {
   return [Convert]::ToBase64String([byte[]]$key)
 }
 
+# 1.0.639: is this folder whole? Each file its manifest names is there (one missing: Vivaldi says "Failed to load extension")
+function Test-Whole([string]$dir) {
+  try {
+    $m = [IO.File]::ReadAllText((Join-Path $dir 'manifest.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $n = @(@($m.background.service_worker) + @($m.content_scripts | ForEach-Object { $_.js; $_.css }) | Where-Object { $_ })
+    foreach ($f in $n) { if (-not (Test-Path -LiteralPath (Join-Path $dir $f.TrimStart('/')) -PathType Leaf)) { return $false } }
+    return $n.Count -gt 0
+  } catch { return $false }
+}
+
 try {
   $id = 'fcoeoabgfenejglbffodgkkbkcdhcgfn'; $here = $PSScriptRoot
   $out = Join-Path $env:LOCALAPPDATA 'Claude for Vivaldi'
   $utf8 = New-Object Text.UTF8Encoding $false
   $vn = { param($n) try { [version](($n -split '_')[0]) } catch { [version]'0.0' } }
   # the copy of Claude in this Vivaldi (from the store), if there is one
-  $src = Get-ChildItem (Join-Path $UserData "Default\Extensions\$id") -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'manifest.json') } |
+  $src = Get-ChildItem (Join-Path $UserData "Default\Extensions\$id") -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Whole $_.FullName } |
     Sort-Object { & $vn $_.Name } -Descending | Select-Object -First 1
   # the newest Claude from the Chrome Web Store, kept in Vivaldi's folder (the newest only)
   $dl = Join-Path $UserData 'VivaldiOS\claude-store'; New-Item -ItemType Directory -Force $dl | Out-Null
-  $kept = { Get-ChildItem $dl -Directory | Where-Object { $_.Name -match '^[0-9.]+$' -and (Test-Path (Join-Path $_.FullName 'manifest.json')) } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 }
+  $kept = { Get-ChildItem $dl -Directory | Where-Object { $_.Name -match '^[0-9.]+$' -and (Test-Whole $_.FullName) } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 }
   $have = [version]'0.0'; if ($src) { $have = & $vn $src.Name }; $k0 = & $kept; if ($k0 -and [version]$k0.Name -gt $have) { $have = [version]$k0.Name }
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -78,7 +88,7 @@ try {
   $tg = Join-Path $here 'vos-tabgroups.js'
   $sha1 = [BitConverter]::ToString((New-Object Security.Cryptography.SHA1Managed).ComputeHash([IO.File]::ReadAllBytes($tg))).Replace('-', '').Substring(0, 12)
   $stamp = "$name $sha1"; $sf = Join-Path $UserData 'VivaldiOS\claude-for-vivaldi.built'
-  if ((Test-Path (Join-Path $out 'manifest.json')) -and (Test-Path $sf) -and (Get-Content $sf -Raw).Trim() -eq $stamp) { Write-Host 'Claude for Vivaldi: up to date'; exit 0 }
+  if ((Test-Whole $out) -and (Test-Path $sf) -and (Get-Content $sf -Raw).Trim() -eq $stamp) { Write-Host 'Claude for Vivaldi: up to date'; exit 0 }
   $tmp = Join-Path $env:TEMP ('BentoOS-claude-' + [guid]::NewGuid().ToString('N')); $x = Join-Path $tmp 'x'
   try {
     New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -127,7 +137,12 @@ try {
     }
     # 1.0.610: over the old files, and only then the ones this version no longer has go (the folder was emptied first: a
     # Vivaldi that started just then came up without Claude for Vivaldi)
-    New-Item -ItemType Directory -Force $out | Out-Null; Copy-Item (Join-Path $x '*') $out -Recurse -Force
+    New-Item -ItemType Directory -Force $out | Out-Null; 
+    # 1.0.639: the manifest last, when all it names is there (stopped half-way, the version before it still loads)
+    if (-not (Test-Whole $x)) { throw 'a file is missing' }
+    Get-ChildItem $x -Force | Where-Object { $_.Name -ne 'manifest.json' } | Copy-Item -Destination $out -Recurse -Force
+    Copy-Item (Join-Path $x 'manifest.json') $out -Force
+    if (-not (Test-Whole $out)) { Remove-Item $sf -Force -ErrorAction SilentlyContinue; throw 'a file could not be saved' }
     $xl = (Get-Item $x).FullName.Length; $new = @{}; Get-ChildItem $x -Recurse -File -Force | ForEach-Object { $new[$_.FullName.Substring($xl)] = 1 }
     $ol = (Get-Item $out).FullName.Length; Get-ChildItem $out -Recurse -File -Force | Where-Object { -not $new.ContainsKey($_.FullName.Substring($ol)) } | Remove-Item -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force (Split-Path $sf) | Out-Null; Set-Content -Path $sf -Value $stamp

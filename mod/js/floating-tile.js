@@ -2887,7 +2887,7 @@ window.vosBeat = window.vosBeat || (() => {
 
   let marked = new Map();                           // element -> { attr: value } from the last render
   let lastSiteTab = null;
-  function render() { try { queued = false; } catch (e) {} hitGen++; const t = performance.now(), pc0 = pageCache, sc0 = splitIdsCache; pipSideCache = new Map(); originCache = new Map(); pageCache = new Map(); splitIdsCache = new Map(); const pic0 = picCache; picCache = new Map(); try { return renderNow(); } finally { pipSideCache = null; originCache = null; pageCache = pc0; splitIdsCache = sc0; picCache = pic0; perf.render[0]++; perf.render[1] += performance.now() - t; } }   // (1.0.403 perf: pageCache - one lookup per page per redraw)
+  function render() { try { queued = false; } catch (e) {} hitGen++; const t = performance.now(), pc0 = pageCache, sc0 = splitIdsCache; pipSideCache = new Map(); originCache = new Map(); pageCache = new Map(); splitIdsCache = new Map(); const pic0 = picCache; picCache = new Map(); try { return renderNow(); } finally { pipSideCache = null; originCache = null; pageCache = pc0; splitIdsCache = sc0; picCache = pic0; perf.render[0]++; perf.render[1] += performance.now() - t; wtTell(); } }   // (1.0.403 perf: pageCache - one lookup per page per redraw)
   let focusTry = { id: null, at: 0 };                 // the last window brought up because the keyboard focus was in it
   const parked = new Map();                          // 1.0.405 perf: window id -> { key, el } - another desktop's window, written once (see renderNow)
   const holdPlace = new Map();                       // 1.0.405 perf: id -> the box it keeps while it glides scaled (see glideScaled)
@@ -5827,7 +5827,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     const live = !!orgUi && !orgUi.hasAttribute("data-hide") && !document.hidden && !lpOn() && org.W.some(w => /^clock(cal|-num|-pill|-sq)$/.test(w.k) || (w.k === "timer" && ["run", "over"].includes(window.vosOrgTimer?.get().state)));
     if (live === !!orgTick.on) return; orgTick.on = live; const kit = orgKit(); if (live && kit) { kit.sync(orgUi); orgDraw(); } kit?.live(live);
   }
-  window.vosOrgTimeUp = () => { if (floorsOn === false || !orgUi || !org.W.some(w => w.k === "timer")) return false; orgPeek(8000); return true; };   // (its timer is done: it shows itself)
+  window.vosOrgTimeUp = () => { const go = org.W.some(w => w.k === "go" && window.vosGo.list(w).includes("timer")); if (floorsOn === false || !orgUi || !go && !org.W.some(w => w.k === "timer")) return false; orgPeek(8000); return org.W.some(w => w.k === "timer") ? true : "go"; };   // (its timer is done: it shows itself)
   window.vosOrgBeat = () => { orgTick(); if (orgTick.on) orgDraw(); };
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (orgUi && org.W.length > 1 && !document.hidden) { orgTick(); if (!orgUi.hasAttribute("data-hide")) orgDraw(); } });
   function orgWgGrab(ev, e) {                         // a widget dragged (the pages too): the others make room
@@ -6088,7 +6088,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       ...(n < PAGES_MAX && !noPages() ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
       ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")],
         ["AI", [...(window.vosClaudeChat && window.vosGptChat ? [["Claude & ChatGPT", add("ai")]] : []), ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])]],
-        ["Controls", [["All Controls", add("go")], "-", ["Launchpad", add("go-launchpad")], ["Bento", add("go-bento")], ["Pages", add("go-pages")], ["Mission Control", add("go-mission")]]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
+        ["Controls", [["All Controls", add("go")], "-", ["Launchpad", add("go-launchpad")], ["Windows and Tabs", add("go-tabs")], ["Bento", add("go-bento")], ["Pages", add("go-pages")], ["Mission Control", add("go-mission")]]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
       ["Location", [orgWhere]],
       ["Size", [["Small", 104, "thin"], ["Medium", ORG_W, "normal"], ["Large", 300, "wide"]].map(([l, v, z]) => [l, set({ w: v }), size ? size === z : Math.abs(org.w - v) < 40])], "-",
       ["Floating", set({ mode: "float" }), org.mode !== "sticky"], ["Bar", set({ mode: "sticky" }), org.mode === "sticky"], ["Auto-Hide", set({ auto: !org.auto }), !!org.auto],
@@ -6794,6 +6794,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   const OS_CHAINS = [
     { key: "vosbento", label: "OS · Bento", old: ["Bento"] },
     { key: "vosmission", label: "OS · Desktops" },
+    { key: "vostabs", label: "OS · Windows and Tabs" },               // 1.0.639: by default, in the place of Pages
     { key: "vospages", label: "OS · Pages" },                          // 1.0.616: Pages on or off
     { key: "vostimer", label: "OS · Timer" },
     { key: "vosdate", label: "OS · Date" },
@@ -6885,9 +6886,16 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     if (!stateLoad.done) return;
     const has = (await window.vosTabbarWidgets.get()).bento; let said = await vstore.get("vosBentoBtn");
     if (said == null && await vstore.get("vosBentoOff")) said = false;
-    const card = floorsOn !== false && org.W.some(w => w.k === "go" && window.vosGo.list(w).includes("bento")), want = said ?? !card;
-    if (has === want) return;
-    if (upd || bentoKeep.on === undefined) await window.vosTabbarWidgets.set("bento", want, true); else if (has !== bentoKeep.on) await vstore.set("vosBentoBtn", has); else return;
+    const card = floorsOn !== false && org.W.some(w => (w.k === "go" && window.vosGo.list(w).includes("bento")) || w.k === "go-bento"); let want = said ?? !card;
+    if (has && said === true && !(await vstore.get("vosBentoMine"))) {   // 1.0.637 and before took any change of the tab bar for yours, Vivaldi Sync's too: such a button stands after Desktops (one of yours before it)
+      const tb = (await prefGet("vivaldi.toolbars.tabbar_before")) || []; if (card && Array.isArray(tb) && tb.indexOf("COMMAND_vosmission") >= 0 && tb.indexOf(BENTO_CHAIN) === tb.indexOf("COMMAND_vosmission") + 1) { await vstore.set("vosBentoBtn", false); want = false; }
+    }
+    await vstore.set("vosBentoMine", true);
+    if (has === want) { if (!editingToolbar()) bentoKeep.mine = false; return; }
+    /* 1.0.638: put on the tab bar in Vivaldi's toolbar editor, or taken off by a right-click: yours. Any other way it appears (an update,
+       Vivaldi Sync from another computer): not yours, off again */
+    if (!upd && (has ? bentoKeep.mine : bentoKeep.on)) { bentoKeep.mine = false; await vstore.set("vosBentoBtn", has); await vstore.set("vosBentoOff", !has); return; }
+    await window.vosTabbarWidgets.set("bento", want, true);
     setTimeout(bentoButton, 300);
   }
   const pagesBorn = performance.now();
@@ -6899,18 +6907,24 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     pagesKeep.busy = true;
     try {
       await bentoKeep(upd);
-      const has = (await window.vosTabbarWidgets.get()).pages, said = await vstore.get("vosPagesBtn"), want = said !== false;
-      if (has && !(await vstore.get("vosPagesLeft1"))) {            // 1.0.632: once: the first at the left of the tab bar (moved by you later, it stays there)
-        await window.vosTabbarWidgets.set("pages", false, true);
-        await window.vosTabbarWidgets.set("pages", true);
+      /* 1.0.639: WINDOWS AND TABS IN THE PLACE OF PAGES, for everyone, once. After that both are as you leave them: the cloud there unless
+         you took it off, Pages only if you put it back (Pages itself stays as it is: on or off in the Organizer's menu) */
+      if (!(await vstore.get("vosTabsFirst1"))) {
+        const P = TB_WIDGETS.pages, W = TB_WIDGETS.tabs, bars = await tbBars(); if (!(await ensureChain(W))) return;
+        let put = Object.values(bars).some(v => Array.isArray(v) && v.includes(W));
+        for (const [b, v] of Object.entries(bars)) if (Array.isArray(v) && v.includes(P)) { const n = v.flatMap(x => x !== P ? [x] : put ? [] : (put = true, [W])); if (!(await prefSet("vivaldi.toolbars." + b, n))) return; }
+        if (!put && !(await window.vosTabbarWidgets.set("tabs", true, true))) return;
+        await vstore.set("vosPagesBtn", false); await vstore.set("vosTabsBtn", true); await vstore.set("vosTabsFirst1", true); vstore.set("vosPagesLeft1", true);
       }
-      vstore.set("vosPagesLeft1", true);
-      if (has !== want) { if (upd || said == null) await window.vosTabbarWidgets.set("pages", want); else vstore.set("vosPagesBtn", has); }
+      for (const [k, key] of [["tabs", "vosTabsBtn"], ["pages", "vosPagesBtn"]]) {
+        const has = (await window.vosTabbarWidgets.get())[k], said = await vstore.get(key), want = k === "tabs" ? said !== false : said === true;
+        if (has !== want) { if (upd || said == null) await window.vosTabbarWidgets.set(k, want); else await vstore.set(key, has); }
+      }
       await (tbLast = tbLast.catch(() => {}).then(tbDraw));
     } catch (e) { LOG("pages button", e); } finally { pagesKeep.busy = false; }
   }
   for (const t of [3500, 5500, 9000, 14000]) setTimeout(pagesKeep, t);
-  (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (!editingToolbar() && performance.now() - pagesBorn > 16000 && (!!osChainButtons().vospages !== pagesKeep.on || !!chainButton() !== bentoKeep.on)) { pagesKeep.on = !!osChainButtons().vospages; pagesKeep().then(() => { bentoKeep.on = !!chainButton(); }); } });
+  (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (!editingToolbar() && performance.now() - pagesBorn > 16000 && (!!osChainButtons().vospages !== pagesKeep.on || !!osChainButtons().vostabs !== pagesKeep.wt || !!chainButton() !== bentoKeep.on)) { pagesKeep.on = !!osChainButtons().vospages; pagesKeep.wt = !!osChainButtons().vostabs; pagesKeep().then(() => { bentoKeep.on = !!chainButton(); }); } });
   function osChainButtons() {                       // Vivaldi's buttons for the OS chains, wherever they are
     const out = {};
     for (const b of document.querySelectorAll("#browser .toolbar button")) {
@@ -6926,18 +6940,22 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   const PAGES_ICON = on => `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor" opacity="${on ? 1 : OFF_DIM}"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;   // 1.0.616: two pages
   /* 1.0.628: THE SAME BUTTONS AS ORGANIZER WIDGETS (js/launchpad.js: buildGo): the tab bar's drawings and what they do there */
   const LP_ICON = `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="${[2, 7.1, 12.2].flatMap(y => [2, 7.1, 12.2].map(x => rrect(x, y, 3.8, 3.8, 1.2))).join("")}"/></svg>`;
+  const CLOUD_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M5 14.300a3.700 3.700 0 0 1-.500-7.360A4.700 4.700 0 0 1 13.400 7.500a3.420 3.420 0 0 1-.200 6.800z"/></svg>';   // 1.0.639: Windows and Tabs
+  /* 1.0.638: the Timer (its ring runs down in the button: launchpad.js, goTimers) and the Date (a calendar's page with today on it) */
+  const GO_TIMER = '<svg class="lp-ring lp-go-tm" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke="currentColor" opacity="0.3"/><path class="lp-go-tm0" d="M10 2.5a7.5 7.5 0 1 1-7.13 5.18" stroke="#ff9f0a"/><circle class="lp-go-tm1" cx="10" cy="10" r="7.5" pathLength="100" stroke="#ff9f0a" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 10 10)"/></svg>';
+  const goDate = () => `<svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4.900 1.800h8.200A3.100 3.100 0 0 1 16.200 4.900v8.200a3.100 3.100 0 0 1-3.100 3.100H4.900a3.100 3.100 0 0 1-3.100-3.100V4.900A3.100 3.100 0 0 1 4.900 1.800zM4.800 5.400a1.300 1.300 0 0 0-1.300 1.300v6.300a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500V6.700a1.300 1.300 0 0 0-1.300-1.300z"/><text x="9" y="13" text-anchor="middle" font-family="-apple-system,'Segoe UI',system-ui,sans-serif" font-size="8" font-weight="700">${new Date().getDate()}</text></svg>`;
   var goDesks = "";                                   // (the desktops' dots, as the tab bar's: deskIndicator)
   window.vosGo = {
     /* 1.0.629: THE CARD WITH MANY: which are in it is its own (w.g), always in this order, the desktops last. It starts with
        Launchpad and Bento (1.0.631); the others can be added */
-    ALL: ["launchpad", "bento", "pages", "claude", "gpt", "mission"], DEF: ["launchpad", "bento"],
+    ALL: ["launchpad", "bento", "tabs", "pages", "dark", "timer", "date", "settings", "claude", "gpt", "mission"], DEF: ["launchpad", "bento"],
     list(w) { const g = Array.isArray(w?.g) ? w.g : this.DEF, L = this.ALL.filter(k => g.includes(k)); return L.length ? L : this.DEF; },
     set(w, k, on) { const g = this.list(w).filter(x => x !== k); if (on) g.push(k); if (!g.length) return; w.g = this.ALL.filter(x => g.includes(x)); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); },
-    icon: k => k === "claude" ? CLAUDE_ICON : k === "gpt" ? GPT_ICON : k === "launchpad" ? LP_ICON : k === "bento" ? bentoIcon(!!bento.on) : k === "mission" ? goDesks || MC_ICON : PAGES_ICON(!noPages()),
+    icon: k => k === "claude" ? CLAUDE_ICON : k === "gpt" ? GPT_ICON : k === "launchpad" ? LP_ICON : k === "tabs" ? CLOUD_ICON : k === "bento" ? bentoIcon(!!bento.on) : k === "mission" ? goDesks || MC_ICON : k === "dark" ? DARK_ICON : k === "settings" ? GEAR_ICON : k === "timer" ? GO_TIMER : k === "date" ? goDate() : PAGES_ICON(!noPages()),
     on: k => k === "bento" ? !!bento.on : k === "pages" ? !noPages() : k === "claude" ? !!window.vosClaudeChat?.isOpen?.() : k === "gpt" ? !!window.vosGptChat?.isOpen?.() : null,
-    run: (k, b) => { if (k === "claude") window.vosClaudeChat?.toggle(b); else if (k === "gpt") window.vosGptChat?.toggle(b); else if (k === "launchpad") window.vosLaunchpad?.toggle(); else if (k === "bento") bentoToggle(); else if (k === "pages") pagesSet(noPages()); else if (wsStrip) closeWsStrip(); else if (Date.now() - wsClosedAt >= 450) openWsStrip(); },
+    run: (k, b) => { if (k === "claude") window.vosClaudeChat?.toggle(b); else if (k === "gpt") window.vosGptChat?.toggle(b); else if (k === "launchpad") window.vosLaunchpad?.toggle(b); else if (k === "tabs") window.vosLaunchpad?.tabs(b); else if (k === "bento") bentoToggle(); else if (k === "pages") pagesSet(noPages()); else if (k === "dark") window.vosAppearance?.toggle(); else if (k === "settings") window.vosSettings?.(); else if (k === "timer") window.vosTimer?.at(b); else if (k === "date") window.vosClockPop?.(b); else if (wsStrip) closeWsStrip(); else if (Date.now() - wsClosedAt >= 450) openWsStrip(); },
     hold: b => bentoHoldable(b), held: b => bentoHeld(b),
-    paint(root) { for (const b of (root || orgUi || document).querySelectorAll(".lp-go")) { const k = b.dataset.go, on = this.on(k), key = on + "|" + (k === "mission" ? goDesks : ""); if (b.__key === key) continue; b.__key = key; b.firstChild.innerHTML = this.icon(k); if (on == null) b.removeAttribute("aria-pressed"); else b.setAttribute("aria-pressed", String(on)); } },
+    paint(root) { for (const b of (root || orgUi || document).querySelectorAll(".lp-go")) { const k = b.dataset.go, on = this.on(k), key = on + "|" + (k === "mission" ? goDesks : k === "date" ? new Date().getDate() : ""); if (b.__key === key) continue; b.__key = key; b.firstChild.innerHTML = this.icon(k); if (on == null) b.removeAttribute("aria-pressed"); else b.setAttribute("aria-pressed", String(on)); } },
   };
   function pagesPaint() {                             // the button as Pages is now
     window.vosGo.paint();
@@ -7022,7 +7040,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     setTimeout(() => { osWidgets(); paintDate(); }, 400);
   }
   /* THE TAB BAR WIDGETS - Desktops, Bento, Timer - on or off from the Launchpad's widget gallery */
-  const TB_WIDGETS = { desktops: "COMMAND_vosmission", pages: "COMMAND_vospages", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
+  const TB_WIDGETS = { desktops: "COMMAND_vosmission", tabs: "COMMAND_vostabs", pages: "COMMAND_vospages", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
   let tbLast = Promise.resolve();
   const TB_BARS = ["navigation", "panel", "status", "tabbar_after", "tabbar_before"];
   const TB_RIGHT = ["chatgpt", "claude", "settings", "dark", "date"].map(k => TB_WIDGETS[k]);   // the widgets right of the Timer
@@ -7037,7 +7055,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   }).catch(() => {});
   const tbBars = async () => Object.fromEntries(await Promise.all(TB_BARS.map(async b => [b, await prefGet("vivaldi.toolbars." + b)])));
   window.vosTabbarWidgets = {
-    icons: { desktops: MC_ICON, pages: PAGES_ICON(true), bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
+    icons: { desktops: MC_ICON, tabs: CLOUD_ICON, pages: PAGES_ICON(true), bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
     dateFmt: () => dateFmt,
     dateText: f => dateText(f),
     setDateFmt(f) { if (!["d", "dd", "ddm"].includes(f)) return; dateFmt = f; vstore.set("vosDateFmt", f); paintDate(); },
@@ -7052,6 +7070,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       const bars = await tbBars();
       if (key === "bento") { if (!auto) await vstore.set("vosBentoBtn", !!on); vstore.set("vosBentoOff", !on); }
       if (key === "pages" && !auto) await vstore.set("vosPagesBtn", !!on);   // 1.0.616
+      if (key === "tabs" && !auto) await vstore.set("vosTabsBtn", !!on);
       if (!on) {                                       // off every toolbar it is on
         for (const [b, v] of Object.entries(bars)) if (Array.isArray(v) && v.includes(name)) await prefSet("vivaldi.toolbars." + b, v.filter(x => x !== name));
         if (key === "timer") window.vosTimer?.hide?.();
@@ -7075,8 +7094,8 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
         return ok;
       }
       const tb = Array.isArray(bars.tabbar_before) ? [...bars.tabbar_before] : [];
-      const p0 = tb.indexOf(TB_WIDGETS.pages) + 1;        // (1.0.632: Pages is the first, at the far left)
-      if (key === "pages") tb.unshift(name);
+      const p0 = Math.max(tb.indexOf(TB_WIDGETS.pages), tb.indexOf(TB_WIDGETS.tabs)) + 1;   // (1.0.632, 1.0.639: Windows and Tabs is the first at the far left, Pages after it)
+      if (key === "tabs") tb.unshift(name); else if (key === "pages") tb.splice(tb.indexOf(TB_WIDGETS.tabs) + 1, 0, name);
       else if (key === "desktops") { const at = tb.indexOf(BENTO_CHAIN); tb.splice(at >= 0 ? at + 1 : p0, 0, name); }   // after Bento
       else { const at = tb.indexOf("WorkspaceButton"); tb.splice(at >= 0 ? at : p0, 0, name); }   // Bento: at the left, before Desktops
       return prefSet("vivaldi.toolbars.tabbar_before", tb);
@@ -7089,7 +7108,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     }
     const found = osChainButtons();
     // (1.0.405: Desktops - open, its layer over the button took the press and closed it; the click after it opened it again)
-    for (const [key, icon, act] of [["vosmission", MC_ICON, () => { if (!wsStrip && Date.now() - wsClosedAt < 450) return; openWsStrip(); }], ["vospages", PAGES_ICON(!noPages()), () => pagesSet(noPages())], ["vostimer", TIMER_ICON, b => window.vosTimer?.toggle(b)],
+    for (const [key, icon, act] of [["vosmission", MC_ICON, () => { if (!wsStrip && Date.now() - wsClosedAt < 450) return; openWsStrip(); }], ["vospages", PAGES_ICON(!noPages()), () => pagesSet(noPages())], ["vostabs", CLOUD_ICON, b => window.vosLaunchpad?.tabs(b)], ["vostimer", TIMER_ICON, b => window.vosTimer?.toggle(b)],
                                     ["vosdate", '<span class="vos-date-tx"></span>', b => window.vosClockPop?.(b)],
                                     ["vosdark", DARK_ICON, () => window.vosAppearance?.toggle()],
                                     ["vossettings", GEAR_ICON, () => window.vosSettings?.()],
@@ -11475,6 +11494,48 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     activate(src); render();
     return done();
   }
+  /* ===== WINDOWS AND TABS (1.0.639) ============================================================================================
+     What the list shows (js/launchpad.js draws it): each desktop, its windows (a split is one, a window with inner tabs is one that has
+     several), and what a click there does. on: told after a redraw, only while a list is in the page */
+  var wtTimer = 0;
+  const wtLists = document.getElementsByClassName("lp-wt");
+  function wtTell() { if (wtTimer || !wtLists.length) return; wtTimer = setTimeout(() => { wtTimer = 0; window.vosWins.on?.(); }, 140); }
+  const wtJoin = L => L.length < 3 ? L.join(" and ") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];
+  window.vosWins = {
+    on: null,
+    async read() {
+      const [list0, tabs] = await Promise.all([prefGet("vivaldi.workspaces.list"), tabsQuery({ currentWindow: true })]), list = Array.isArray(list0) ? list0 : [], cur = curWs() ?? null, mine = await myDesks(list, tabs, cur);
+      const T = new Map(), W = new Map(), act = String(pendingActive ?? activePage()?.dataset.id), wsOf = t => (wsOfTab.has(String(t.id)) ? wsOfTab.get(String(t.id)) : extOf(t)?.workspaceId) ?? null;
+      for (const t of tabs || []) if (extOf(t)?.panelId == null && !isStartUrl(t)) T.set(String(t.id), t);
+      const url = id => T.get(id)?.url || T.get(id)?.pendingUrl || "", title = id => (T.get(id)?.title || "").trim() || url(id).replace(/^https?:\/\/(www\.)?/, ""), site = id => siteName(title(id), url(id));
+      const unit = L => ({ ids: L, t: L.length > 1 ? wtJoin(L.map(site)) : title(L[0]), u: L.map(url).join(" ") });
+      for (const [id, t] of [...T].sort((a, b) => a[1].index - b[1].index)) {
+        const s = stOf(id), g = !s && splitId(id), k = s ? "s" + s.i : g ? "g" + g : id; if (W.has(k)) continue;
+        const U = (s ? s.g.map(stPages) : [g ? stPages(id) : [id]]).map(L => L.filter(m => T.has(m))).filter(L => L.length); if (!U.length) continue;
+        const f = (s && U.find(L => L.includes(s.h[0]))) || U[0], w = winOf(f[0]), min = !!w && (minimized.has(w) || (sameWs(wsOf(t), cur) && offFloor(w))) || (!w && sameWs(wsOf(t), cur) && offFloorFull(f[0]));   // (put away, or waiting in a page: dim, as its icon is)
+        W.set(k, { k, ws: wsOf(t), ids: f, t: U.length > 1 && f.length < 2 ? site(f[0]) : unit(f).t, u: unit(f).u, all: U.flat(), min, on: !min && f.includes(act), tabs: U.length > 1 ? U.map(unit) : null });
+      }
+      const D = list.map((w, i) => ({ id: w.id, name: w.name || "Desktop " + (i + 1) })).filter(d => mine.has(String(d.id)));
+      if (cur == null || [...W.values()].some(w => w.ws == null)) D.unshift({ id: null, name: "Desktop" });
+      for (const d of D) { d.now = sameWs(d.id, cur); d.wins = [...W.values()].filter(w => sameWs(w.ws, d.id)); if (!d.now) for (const w of d.wins) w.on = false; }
+      return D.sort((a, b) => b.now - a.now);
+    },
+    async open(ids, ws) {                             // that window, or that tab of it, in front - its desktop first
+      if (!sameWs(ws ?? null, curWs() ?? null)) {
+        const list = (await prefGet("vivaldi.workspaces.list")) || [], d = list.find(x => sameWs(x.id, ws)); if (ws != null && !d) return;
+        await switchWs(d ? { id: d.id, name: d.name } : { id: null }, list); for (let i = 0; i < 40 && !sameWs(ws ?? null, curWs() ?? null); i++) await new Promise(r => setTimeout(r, 50));
+        await untilOk(() => ids.some(i => pageOf(i)), 1500); deskGo = 0;   // (chosen: not the one the desktop comes back with)
+      }
+      const id = ids.length > 1 ? stFace(ids[0]) : ids[0], w = winOf(id); if (paneMin.has(id)) paneShow([id]);
+      if (w && minimized.has(w)) restore(w); else if (w) raise(w);
+      if (w ? offFloor(w) : offFloorFull(id)) pageOut(w || id);
+      activate(id); render();
+    },
+    close(ids) { if (ids.length === 1) stClose(ids[0]); else removeTabs(ids.map(tabIdOf)); },
+    icon(el, id) { mirrorTab(el, el.firstElementChild, id); },
+    pill(el, ids) { pillSetTone(el, pillToneOf(ids)); },
+  };
+
   /* ===== INNER TABS (1.0.633) ==================================================================================================
      A window can hold several tabs, one in view: a link opened from an app fills the window it came from and that page waits behind.
      A tab is one page or a whole split (a split is ONE tab). Each stays an ordinary window of Bento's (a "unit"); those that wait
@@ -12321,7 +12382,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   try { for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached"]) chrome.tabs[ev].addListener(dotsSoon); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, info) => { if (info.vivExtData != null) dotsSoon(); }); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, info) => { if (info.favIconUrl && pip.some(p => p === String(id) || splitFocus.get(p) === String(id))) queueRender(); }); } catch (e) {}   // 1.0.245: a pinned app's icon arrived: its circle shows it
-  try { vivaldi.prefs.onChanged.addListener(p => { const k = String(p?.path ?? p ?? ""); if (/workspaces/.test(k)) dotsSoon(); if (/panels/.test(k)) panelSide(); if (/toolbars/.test(k)) { if (pagesUpd()) pagesKeep.upd = true; clearTimeout(pagesKeep.t); pagesKeep.t = setTimeout(pagesKeep, 30); } });   // (1.0.616: an update's tab bar: the Pages button again, at once)
+  try { vivaldi.prefs.onChanged.addListener(p => { const k = String(p?.path ?? p ?? ""); if (/workspaces/.test(k)) dotsSoon(); if (/panels/.test(k)) panelSide(); if (/toolbars/.test(k)) { if (pagesUpd()) pagesKeep.upd = true; else if (editingToolbar()) bentoKeep.mine = true; clearTimeout(pagesKeep.t); pagesKeep.t = setTimeout(pagesKeep, 30); } });   // (1.0.616: an update's tab bar: the Pages button again, at once)
   } catch (e) {}
   setTimeout(panelSide, 1200); setInterval(() => { if (!document.hidden) panelSide(); }, 15000);
   setInterval(() => { if (!document.hidden) deskIndicatorNow(); }, 15000);

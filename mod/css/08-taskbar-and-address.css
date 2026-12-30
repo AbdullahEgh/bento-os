@@ -446,7 +446,7 @@
 #browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container .UrlBar-AddressField:not(:focus-within) .UrlField[data-ft-site]:not(.UrlField--HasEditText)::after {
   display: block !important; align-content: center !important;
 }
-#browser[data-vos-tight4]:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after :is(.vos-chain-vosclaude, .vos-chain-vosgpt, .vos-chain-vosdark, .vos-chain-vospages, .vos-chain-vostheme, .vos-chain-vosmission):not([data-on]) { display: none !important; }
+#browser[data-vos-tight4]:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after :is(.vos-chain-vosclaude, .vos-chain-vosgpt, .vos-chain-vosdark, .vos-chain-vospages, .vos-chain-vostabs, .vos-chain-vostheme, .vos-chain-vosmission):not([data-on]) { display: none !important; }
 #browser:is(.tabs-top, .tabs-bottom) #tabs-container > .toolbar-tabbar-after > .toolbar-spacer-flexible { min-width: 0 !important; padding: 0 !important; margin: 0 !important; flex-basis: 0 !important; width: 0 !important; }
 #browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .resize[data-vos-cut] .tab-strip { min-width: max-content !important; flex: 0 0 auto !important; overflow: visible !important; justify-content: flex-start !important; }
 #browser[data-vos-tight3]:is(.tabs-top, .tabs-bottom) #tabs-container > .resize:not([data-vos-cut]) { flex: 0 0 auto !important; overflow: visible !important; }
