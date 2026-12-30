@@ -778,11 +778,9 @@
 #browser .lp-widget { cursor: grab !important; }
 
 /* the clock's second hand sweeps (iOS) */
-@keyframes lp-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 #browser .lp-clock .lp-sh {
   transform-box: view-box !important;
   transform-origin: 50px 50px !important;
-  animation: lp-sweep 60s linear infinite !important;
 }
 
 /* a started timer: only a ring left of the tab bar clock */
@@ -1304,10 +1302,10 @@
   position: absolute !important; margin: 0 !important; max-width: none !important; aspect-ratio: auto !important;
   pointer-events: none !important; overflow: visible !important;
   transform-origin: 50% 50% !important; will-change: transform;   /* 1.0.553: transform - Chrome turns an SVG by `rotate` on the main thread, 60 times a second, all day */
-  animation-name: lp-sweep-layer !important; animation-duration: 60s !important; animation-timing-function: linear !important; animation-iteration-count: infinite !important;   /* its delay (the second it starts at) is set on it */
+  animation: none !important;   /* 1.0.642: a timer moves it, a few times a second (launchpad.js secBeat) */
 }
+#browser .lp-wcard[data-nosec] svg.lp-clock.lp-sec { will-change: auto !important; }
 #browser .lp-wcard svg.lp-clock.lp-sec .lp-face, #browser .lp-wcard svg.lp-clock.lp-sec .lp-sq-face { display: none !important; }
-@keyframes lp-sweep-layer { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 /* 1.0.403 perf: the desktop Launchpad put aside under the windows (visibility: hidden - launchpad.js parkDesk): its second hands
    stop and give back their layers, so nothing is animated (no frame made) for a clock nobody sees. When it comes back its hands
    start again from the right second (launchpad.js syncDesk: secSync). The swipe's copy of it (.vos-lp-ghost) keeps them going */
@@ -1315,7 +1313,6 @@
 /* 1.0.405 perf: a folder open - the icons behind it blurred (14px): a turning second hand there made the graphics card blur the
    whole grid again on every frame, for a hand nobody can see through the blur. It rests where it is (no jump); closing, it
    goes on from the right second (launchpad.js closeFolder: secRestart) */
-#browser .lp-layer[data-folder] > .lp-grid .lp-wcard svg.lp-clock.lp-sec { animation-play-state: paused !important; }
 
 /* searching: one list (Spotlight / iOS) - your apps first, then tabs, bookmarks, history, the web - no icon grid */
 #browser .lp-layer[data-searching] .lp-grid { display: none !important; }
@@ -1487,8 +1484,6 @@
 
 /* 1.0.175 (performance): the second hand sweeps in 1200 steps a minute (20 a second, ~0.2px each - still a smooth
    sweep to the eye); between steps nothing changes, so the clock card's blur is not drawn again on every frame */
-#browser .lp-clock .lp-sh { animation-timing-function: steps(1200, end) !important; }
-#browser .lp-wcard svg.lp-clock.lp-sec { animation-timing-function: steps(1200, end) !important; }
 #browser .lp-wcard svg.lp-clock.lp-sec .lp-sh { animation: none !important; }
 
 /* 1.0.192: the big icon in the bookmark manager - a click chooses your own icon */
@@ -2370,8 +2365,8 @@
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-go, #browser .vos-org[data-size="row"]:not([data-low]) .vos-org-wg > .lp-wk-go { display: grid !important; grid-template: repeat(2, 1fr) / repeat(var(--c, 2), 1fr); }
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-go { grid-template: repeat(var(--c, 2), 1fr) / 1fr 1fr; }
 #browser [data-size="normal"] .vos-org-wg:is([data-n="5"], [data-n="6"]) > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(3, 1fr); }
-#browser [data-size="normal"] .vos-org-wg:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) > .lp-wk-go { display: grid !important; grid-template: none / repeat(4, 1fr); grid-auto-rows: 1fr; }   /* 1.0.638: up to ten */
-#browser [data-size="wide"] .vos-org-wg:is([data-n="8"], [data-n="9"], [data-n="10"]) > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(5, 1fr); }
+#browser [data-size="normal"] .vos-org-wg:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"], [data-n="11"]) > .lp-wk-go { display: grid !important; grid-template: none / repeat(4, 1fr); grid-auto-rows: 1fr; }   /* 1.0.638: up to ten */
+#browser [data-size="wide"] .vos-org-wg:is([data-n="8"], [data-n="9"], [data-n="10"]) > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(5, 1fr); } #browser [data-size="wide"] .vos-org-wg[data-n="11"] > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(6, 1fr); }
 #browser .lp-go-tm .lp-go-tm1 { opacity: 0; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm1 { opacity: 1; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm0 { opacity: 0; } #browser .lp-go-tm[data-st="pause"] { opacity: .6; }
 #browser .lp-go-tm[data-over] .lp-go-tm1 { stroke: #8e8e93; } #browser .lp-go-tm[data-late] .lp-go-tm1 { stroke: #ff453a; } #browser .lp-go-tm[data-short] .lp-go-tm1 { stroke: #30d158; }
 #browser .vos-org-wg > .lp-wk-go > .lp-go { color: #fff; }   /* 1.0.629: on the glass, as the bar's own words */
@@ -2432,7 +2427,7 @@
 #browser#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row[aria-pressed]::before { left: 2px !important; top: 5px; width: 9px; height: 9px; margin-top: 0; }
 #browser#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row[aria-pressed="true"]::after { left: 6.500px; top: 7px; margin-top: 0; }
 /* 1.0.629: two by two with one left over: in the middle */
-#browser :is([data-size="thin"] .vos-org-wg:is([data-n="1"], [data-n="3"], [data-n="5"], [data-n="7"], [data-n="9"]), .vos-org[data-size="row"]:not([data-low]) .vos-org-wg:is([data-n="1"], [data-n="3"])) > .lp-wk-go > .lp-go:last-child { grid-column: 1 / -1; }
+#browser :is([data-size="thin"] .vos-org-wg:is([data-n="1"], [data-n="3"], [data-n="5"], [data-n="7"], [data-n="9"], [data-n="11"]), .vos-org[data-size="row"]:not([data-low]) .vos-org-wg:is([data-n="1"], [data-n="3"])) > .lp-wk-go > .lp-go:last-child { grid-column: 1 / -1; }
 
 /* 1.0.638: THE LAUNCHPAD AS A POPUP: a clear layer, its parts at the pane's place (launchpad.js, popPlace) */
 #browser .lp-layer.lp-pop { background: transparent !important; backdrop-filter: none !important; padding: 0 !important; overflow: hidden !important; }
@@ -2496,6 +2491,21 @@
 #browser .lp-wt-x:hover { background: color-mix(in srgb, currentColor 28%, transparent); }
 #browser .lp-wt-row:is(:hover, [data-sel]) > .lp-wt-x { display: grid; } #browser .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > :is(.lp-wt-n, .lp-wt-ch) { display: none; }
 #browser .lp-wt-sep { height: .5px; margin: 7px 8px; background: color-mix(in srgb, currentColor 22%, transparent); }
+/* 1.0.640: Edit, Select All, Close: capsules over the foot of the list; circles at the rows (the iPhone's) */
+#browser .lp-layer > .lp-wt { position: relative; } #browser .lp-layer.lp-pop > .lp-wt { position: fixed; }
+#browser .lp-wt:not([data-small]) > .lp-wt-col { padding-bottom: 48px; scroll-padding-bottom: 48px; }
+#browser .lp-wt-bar { position: absolute; inset: auto 8px 8px; display: flex; gap: 6px; pointer-events: none; }
+#browser .lp-wt-b { all: unset; box-sizing: border-box; pointer-events: auto; height: 30px; padding: 0 14px; border-radius: 15px; font: 600 12.500px/30px -apple-system, "Segoe UI", system-ui, sans-serif; cursor: default; white-space: nowrap; color: var(--lp-text); background: rgba(255,255,255,.55); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+#browser.theme-dark .lp-wt-b { background: rgba(70,70,74,.62); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24); }
+#browser .lp-wt-b:hover:not(:disabled) { filter: brightness(1.12); } #browser .lp-wt-b:active:not(:disabled) { scale: .96; } #browser .lp-wt-b[hidden] { display: none; }
+#browser .lp-wt-b:disabled { opacity: .45; } #browser .lp-wt-all { margin-left: auto; }
+#browser .lp-wt-cl:not(:disabled) { background: #ff3b30; color: #fff; box-shadow: none; }
+#browser .lp-wt-ck { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--lp-text) 45%, transparent); } #browser .lp-wt-ck > svg { width: 12px; height: 12px; }
+#browser .lp-wt-ck:is([data-on="all"], [data-on="part"]) { color: #fff; background: #0a84ff; box-shadow: none; } #browser .lp-wt-ck[data-on="part"] .a, #browser .lp-wt-ck:not([data-on="part"]) .p { display: none; }
+#browser .lp-wt[data-edit] .lp-wt-x { display: none !important; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-n { display: block; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-ch { display: grid; }
+/* Full Screen: a third column comes at the right, the two others keep their place and width (the middle one was squeezed) */
+@media (min-width: 960px) { #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-col[data-c="1"] { flex-shrink: 0; } #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-bar { right: -216px; } }
+#browser .lp-wt-hd { padding: 9px 8px 4px; font-size: 11px; line-height: 14px; font-weight: 600; opacity: .6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #browser .lp-wt-none { height: 100%; min-height: 60px; display: grid; place-items: center; opacity: .55; }
 /* the widget on the desktop: this desktop's windows */
 #browser .lp-wcard.lp-wk-tabs { padding: 10px !important; background: rgba(246,246,248,.62) !important; backdrop-filter: blur(40px) saturate(1.7) !important; } #browser.theme-dark .lp-wcard.lp-wk-tabs { background: rgba(24,24,27,.62) !important; }

@@ -4,6 +4,33 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.642 — Lighter at rest
+
+- **Lighter at rest:** with nothing happening, Bento uses far less of your computer: about 2% of one processor core, from about 21%.
+- **Clocks:** the second hand is hidden by default. Right-click a clock > Second Hand to show it. It still moves smoothly, at a quarter of the work.
+- **Mission Control:** the Organizer as a Bar hides too, on every side. The windows and the desktops panel use its space.
+- **Launchpad search:** clear what you typed and only your apps show, with no results left over them.
+- **Organizer, Add Widget, Controls:** the full list, each with a check: Dark Mode, Timer, Date, Settings, Claude and ChatGPT too. All Controls adds a card with every one.
+- **Menus with several choices stay open:** Controls, Edit Controls and Background. Click elsewhere to close.
+- **Windows and Tabs, Edit:** select several windows and tabs, on any desktop, and close them together. It asks first.
+- **Windows and Tabs, your devices:** each window and workspace has its own row, and tab stacks stay together. Phones, tablets and laptops have their own icons.
+- **Windows and Tabs, Recently Closed:** apart from the devices. A closed window keeps its tabs together.
+- **Windows and Tabs in Full Screen:** the middle column keeps its width when a third one opens.
+
+## 1.0.641 (beta)
+
+- **Mission Control:** the Organizer as a Bar hides too, on every side. The windows and the desktops panel use its space.
+- **Launchpad search:** clear what you typed and only your apps show, with no results left over them.
+- **Organizer, Add Widget, Controls:** the full list, each with a check: Dark Mode, Timer, Date, Settings, Claude and ChatGPT too. All Controls adds a card with every one.
+- **Menus with several choices stay open:** Controls, Edit Controls and Background. Click elsewhere to close.
+
+## 1.0.640 (beta)
+
+- **Windows and Tabs, Edit:** select several windows and tabs, on any desktop, and close them together. It asks first.
+- **Windows and Tabs, your devices:** each window and workspace has its own row, and tab stacks stay together. Phones, tablets and laptops have their own icons.
+- **Windows and Tabs, Recently Closed:** apart from the devices. A closed window keeps its tabs together.
+- **Windows and Tabs in Full Screen:** the middle column keeps its width when a third one opens.
+
 ## 1.0.639 — Windows and Tabs
 
 - **Windows and Tabs:** all your windows in columns: desktops, windows, and the tabs of a window that has several. Click to open, × to close, type to search, or use the arrow keys. Recently Closed and your other devices are there too.

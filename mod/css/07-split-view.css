@@ -2957,7 +2957,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-pos^="r"][data-hide] { translate: calc(100% + 20px) 0; }
 #browser > .vos-org[data-moving] { transition: none; z-index: 90400; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24), 0 26px 70px rgba(0,0,0,.5); }
 #browser > .vos-org[data-moving] * { pointer-events: none; }
-#browser[data-vos-mission] > .vos-org:not([data-room]:not([data-pos="c-t"])), #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0; pointer-events: none !important; }
+#browser[data-vos-mission] > .vos-org, #browser[data-launchpad]:not([data-ft-home]) > .vos-org { opacity: 0; pointer-events: none !important; }
 #browser > .vos-org[data-full] { z-index: 90300; }
 /* 1.0.596: Vivaldi's panel on the Organizer's side: docked, the bar stands beside it (--al, --ar); floating, it opens over the bar */
 #browser#browser:not([data-vos-mission], [data-launchpad]) #panels-container.overlay.expanded { z-index: 1910 !important; }
@@ -3186,8 +3186,8 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* 1.0.628: Launchpad, Bento, Mission Control, Pages in one: beside each other; small, or lying down where there is room, two by two */
 .vos-org-wg[data-k="go"]:not(#_) { height: 52px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }   /* 1.0.629: the pages' glass */
-[data-size="normal"] .vos-org-wg[data-k="go"]:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"]):not(#_) { height: 88px; } [data-size="normal"] .vos-org-wg[data-k="go"]:is([data-n="9"], [data-n="10"]):not(#_) { height: 128px; }
-[data-size="wide"] .vos-org-wg[data-k="go"]:not(#_) { height: 58px; grid-column: 1 / -1; } [data-size="wide"] .vos-org-wg[data-k="go"]:is([data-n="8"], [data-n="9"], [data-n="10"]):not(#_) { height: 100px; }
+[data-size="normal"] .vos-org-wg[data-k="go"]:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"]):not(#_) { height: 88px; } [data-size="normal"] .vos-org-wg[data-k="go"]:is([data-n="9"], [data-n="10"], [data-n="11"]):not(#_) { height: 128px; }
+[data-size="wide"] .vos-org-wg[data-k="go"]:not(#_) { height: 58px; grid-column: 1 / -1; } [data-size="wide"] .vos-org-wg[data-k="go"]:is([data-n="8"], [data-n="9"], [data-n="10"], [data-n="11"]):not(#_) { height: 100px; }
 [data-size="thin"] .vos-org-wg[data-k="go"]:not(#_) { height: calc(var(--c, 2) * 34px + 8px); }
 #browser > [data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { height: var(--th); width: max(calc(var(--c, 2) * 38px), calc(var(--th) * var(--c, 2) / 2)); }
 #browser > .vos-org[data-low][data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { width: calc(var(--g, 3) * 36px + 8px); }

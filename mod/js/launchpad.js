@@ -1070,21 +1070,39 @@
   const WTW = 732, WTH = 400, CLOUD = '<svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M5 14.300a3.700 3.700 0 0 1-.500-7.360A4.700 4.700 0 0 1 13.400 7.500a3.420 3.420 0 0 1-.200 6.800z"/></svg>';
   let wtNext = false, wtMv = 0;
   const WS = 'fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"';
+  const WT_PHONE = `<svg viewBox="0 0 18 18" ${WS}><rect x="5" y="2" width="8" height="14" rx="2"/><path d="M8.200 13.700h1.600"/></svg>`, WT_PAD = `<svg viewBox="0 0 18 18" ${WS}><rect x="3" y="2" width="12" height="14" rx="1.800"/><path d="M8 13.700h2"/></svg>`;
+  const wtDev = d => { const k = /^(desktop|phone|tablet)$/.test(d.type) ? d.type : d.name; return /tablet|ipad/i.test(k) ? WT_PAD : /phone|mobile|android|pixel|galaxy/i.test(k) ? WT_PHONE : WT_DEV; };   // (what Vivaldi says it is, else its name)
   const WT_DEV = `<svg viewBox="0 0 18 18" ${WS}><rect x="3.500" y="4" width="11" height="7.500" rx="1.500"/><path d="M1.800 14.200h14.400"/></svg>`, WT_OLD = `<svg viewBox="0 0 18 18" ${WS}><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></svg>`;
+  const WT_CK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path class="a" d="M2.800 6.300l2.200 2.200 4.200-4.800"/><path class="p" d="M3 6h6"/></svg>';
   const WT_X = '<svg viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7"/></svg>', WT_CH = '<svg viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l4 4-4 4"/></svg>';
   const wtAsk = (f, ...a) => new Promise(r => { setTimeout(() => r([]), 1500); try { chrome.sessions[f](...a, v => { void chrome.runtime.lastError; r(v || []); }); } catch (e) { r([]); } });
   const wtWeb = u => /^https?:/.test(u || ""), wtPic = u => `chrome://favicon2/?size=32&scaleFactor=2x&pageUrl=${encodeURIComponent(u)}&allowGoogleServerFallback=0`;
   async function wtData(small) {
     const D = (await window.vosWins?.read()) || []; if (small) return D.slice(0, 1);
     const [dev, old] = await Promise.all([wtAsk("getDevices"), wtAsk("getRecentlyClosed", { maxResults: 25 })]), page = (t, k) => ({ k, url: t.url, t: t.title || t.url.replace(/^https?:\/\/(www\.)?/, ""), u: t.url, ids: [] });
-    for (const d of dev) { const wins = (d.sessions || []).flatMap(s => s.tab ? [s.tab] : s.window?.tabs || []).filter(t => wtWeb(t.url)).map((t, i) => page(t, "d" + (t.sessionId || i))); if (wins.length) D.push({ id: "dev:" + d.deviceName, name: d.deviceName, kind: "dev", wins }); }
-    const wins = old.flatMap(s => s.tab ? [[s.tab, s.tab.sessionId]] : (s.window?.tabs || []).map(t => [t, t.sessionId])).filter(([t, id]) => id && wtWeb(t.url)).map(([t, id]) => ({ ...page(t, "o" + id), sid: id }));
+    /* 1.0.640: another device as it is there: each of its windows its own row, a workspace its own row, tab stacks kept together (all of it
+       was one long list). One window only: its tabs at once, a stack as a row with its tabs */
+    const ext = t => { try { return JSON.parse(t.vivExtData || "{}") || {}; } catch (e) { return {}; } };
+    dev.forEach((d, di) => {
+      const G = [], names = new Map((d.vivaldiSpecific?.workspaces || []).map(w => [String(w.workspaceId), w.name])); let wn = 0;
+      for (const s of d.sessions || []) { const by = new Map(), wid = s.window?.sessionId || s.tab?.sessionId || "w" + G.length;
+        for (const t of s.tab ? [s.tab] : s.window?.tabs || []) { const e = ext(t); if (!wtWeb(t.url) || e.panelId != null) continue; const ws = e.workspaceId == null ? "" : String(e.workspaceId); by.has(ws) || by.set(ws, []); by.get(ws).push({ ...page(t, "d" + (t.sessionId || wid + ":" + by.get(ws).length)), g: e.group ? String(e.group) : "", gt: e.fixedGroupTitle || "", now: !!t.active }); }
+        if (by.size) wn++; for (const [ws, tabs] of by) G.push({ wn, ws, wid, tabs }); }
+      if (!G.length) return; let wins;
+      if (G.length === 1) { const m = new Map(); for (const t of G[0].tabs) { const k = t.g ? "g" + t.g : t.k; m.has(k) || m.set(k, []); m.get(k).push(t); } wins = [...m.values()].map(L => L.length < 2 ? L[0] : { k: "dg" + L[0].g, t: L[0].gt || L[0].t, u: "", url: L[0].url, ids: [], tabs: L.map(t => ({ ...t, g: "" })) }); }
+      else wins = G.map(g => ({ k: "dw" + g.wid + ":" + g.ws, t: [wn > 1 ? "Window " + g.wn : "", g.ws ? names.get(g.ws) || "Workspace" : wn > 1 ? "" : "Desktop"].filter(Boolean).join(" \u00b7 "), u: "", url: (g.tabs.find(t => t.now) || g.tabs[0]).url, ids: [], tabs: g.tabs }));
+      D.push({ id: "dev:" + d.deviceName + ":" + di, name: d.deviceName, type: d.deviceType, kind: "dev", wins });
+    });
+    const wins = old.map(s => { const L = (s.tab ? [s.tab] : s.window?.tabs || []).filter(t => t.sessionId && wtWeb(t.url)).map(t => ({ ...page(t, "o" + t.sessionId), sid: t.sessionId })); return L.length < 2 ? L[0] : { k: "ow" + s.window.sessionId, t: L[0].t, u: "", url: L[0].url, ids: [], tabs: L }; }).filter(Boolean);
     if (wins.length) D.push({ id: "old", name: "Recently Closed", kind: "old", wins });
     return D;
   }
   function wtMake(small, o) {
     const root = document.createElement("div"), col = (c, label) => { const e = document.createElement("div"); e.className = "lp-wt-col"; e.dataset.c = c; e.setAttribute("role", "listbox"); e.setAttribute("aria-label", label); return e; };
     const C = [col(0, "Desktops"), col(1, "Windows"), col(2, "Tabs"), col(3, "Results")]; root.className = "lp-wt"; root.toggleAttribute("data-small", small); root.append(...(small ? [C[1]] : [C[0], C[1]]));
+    let ed = false; const S = new Set();              // 1.0.640: Edit: the pages selected
+    const bar = document.createElement("div"), bt = (cls, act) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-wt-b " + cls; b.tabIndex = -1; b.addEventListener("click", ev => { ev.stopPropagation(); act(); }); bar.appendChild(b); return b; };
+    bar.className = "lp-wt-bar"; const bEd = bt("lp-wt-ed", () => edit(!ed)), bAll = bt("lp-wt-all", () => all()), bCl = bt("lp-wt-cl", () => askShut());
     let D = [], sel = [0, -1, -1, 0], depth = 0, q = "", seq = 0, tm = 0, last = [0, 0], down = [0, 0], hits = [];
     const desk = () => D[sel[0]], win = () => desk()?.wins[sel[1]];
     const icon = (ids, url) => { const e = document.createElement("span"), im = src => { const c = document.createElement("span"), i = document.createElement("img"); c.className = "lp-wt-ic"; i.alt = ""; i.draggable = false; if (src) i.src = src; c.appendChild(i); return c; };
@@ -1092,11 +1110,11 @@
       e.className = "lp-wt-pill"; for (const id of ids) { const c = im(); window.vosWins.icon(c, id); e.appendChild(c); } window.vosWins.pill(e, ids); return e; };
     function row(c, i, x) {                           // x: icon, t, n (how many inside), on, min, shut, side
       const e = document.createElement("div"), t = document.createElement("span"); e.className = "lp-wt-row"; e.dataset.i = i; e.setAttribute("role", "option"); e.id = `lp-wt-${c}-${i}`; if (small) { e.tabIndex = 0; e.removeAttribute("id"); } if (x.min) e.setAttribute("data-min", "");
-      t.className = "lp-wt-t"; t.textContent = x.t; e.append(x.icon, t); const add = (cls, h, text) => { const y = document.createElement(cls === "lp-wt-x" ? "button" : "span"); y.className = cls; if (text) y.textContent = h; else y.innerHTML = h; e.appendChild(y); return y; };
+      t.className = "lp-wt-t"; t.textContent = x.t; if (ed && x.pick) { const k = document.createElement("span"); k.className = "lp-wt-ck"; k.innerHTML = WT_CK; e.__ids = x.pick; e.append(k); } e.append(x.icon, t); const add = (cls, h, text) => { const y = document.createElement(cls === "lp-wt-x" ? "button" : "span"); y.className = cls; if (text) y.textContent = h; else y.innerHTML = h; e.appendChild(y); return y; };
       if (x.on) add("lp-wt-on", ""); if (x.side) add("lp-wt-n", x.side, true); if (x.n != null) { add("lp-wt-n", String(x.n), true); add("lp-wt-ch", WT_CH); } if (x.shut) { const b = add("lp-wt-x", WT_X); b.type = "button"; b.tabIndex = -1; b.title = "Close"; b.setAttribute("aria-label", "Close"); }
       return e; }
     function fill(e, L, key, none) {                  // a column drawn again only when what is in it changed (its place kept)
-      if (e.__key === key) return; e.__key = key; const y = e.scrollTop; if (L.length) e.replaceChildren(...L); else { const n = document.createElement("div"); n.className = "lp-wt-none"; n.textContent = none; e.replaceChildren(n); } e.scrollTop = y; }
+      key += ed; if (e.__key === key) return; e.__key = key; const y = e.scrollTop; if (L.length) e.replaceChildren(...L); else { const n = document.createElement("div"); n.className = "lp-wt-none"; n.textContent = none; e.replaceChildren(n); } e.scrollTop = y; }
     const picKey = w => w.ids.map(id => { const p = document.createElement("span"); p.innerHTML = "<img>"; window.vosWins.icon(p, id); return (p.firstChild.getAttribute("src") || "") + p.style.background; });
     const wkey = (w, d) => [w.k, w.t, w.on, w.min, w.tabs?.length, w.ids, w.url || picKey(w), d.kind];
     function paint(scroll) {
@@ -1104,23 +1122,46 @@
       if (found) {
         hits = []; D.forEach(d => d.wins.forEach(w => { const m = x => (x.t + " " + x.u).toLowerCase().includes(q); if (w.tabs) { const T = w.tabs.filter(m); if (T.length) for (const t of T) hits.push([d, w, t]); else if (m(w)) hits.push([d, w, null]); } else if (m(w)) hits.push([d, w, null]); }));
         sel[3] = Math.max(0, Math.min(sel[3], hits.length - 1)); depth = 3;
-        fill(C[3], hits.map(([d, w, t], i) => { const x = t || w; return row(3, i, { icon: icon(x.ids, x.url), t: x.t, side: d.name, shut: !d.kind, min: w.min && !t }); }), JSON.stringify(hits.map(([d, w, t]) => [d.name, wkey(w, d), t?.ids, t?.t])), "No windows or tabs"); L = [C[3]];
+        fill(C[3], hits.map(([d, w, t], i) => { const x = t || w; return row(3, i, { icon: icon(x.ids, x.url), t: x.t, side: d.name, shut: !d.kind, pick: !d.kind && (t ? t.ids : w.all), min: w.min && !t }); }), JSON.stringify(hits.map(([d, w, t]) => [d.name, wkey(w, d), t?.ids, t?.t])), "No windows or tabs"); L = [C[3]];
       } else {
         if (depth === 3) depth = 0;
-        if (!small) { fill(C[0], D.flatMap((d, i) => { const m = document.createElement("span"); m.className = "lp-wt-mk"; m.innerHTML = d.kind === "dev" ? WT_DEV : d.kind === "old" ? WT_OLD : `<i${d.now ? ' data-now=""' : ""}></i>`; const e = row(0, i, { icon: m, t: d.name, n: d.wins.length }); if (!d.kind || !i || D[i - 1].kind) return [e]; const s = document.createElement("div"); s.className = "lp-wt-sep"; return [s, e]; }), JSON.stringify(D.map(d => [d.name, d.now, d.kind, d.wins.length])), ""); L.push(C[0]); }
-        fill(C[1], (d?.wins || []).map((w, i) => row(1, i, { icon: icon(w.ids, w.url), t: w.t, on: w.on, min: w.min, n: w.tabs?.length, shut: !d.kind })), JSON.stringify([d?.id, (d?.wins || []).map(w => wkey(w, d))]), "No windows"); L.push(C[1]);
-        if (w?.tabs) { fill(C[2], w.tabs.map((t, i) => row(2, i, { icon: icon(t.ids), t: t.t, shut: true })), JSON.stringify([w.k, w.tabs.map(t => [t.ids, t.t, picKey(t)])]), ""); L.push(C[2]); }
+        if (!small) { fill(C[0], D.flatMap((d, i) => { const m = document.createElement("span"); m.className = "lp-wt-mk"; m.innerHTML = d.kind === "dev" ? wtDev(d) : d.kind === "old" ? WT_OLD : `<i${d.now ? ' data-now=""' : ""}></i>`; const e = row(0, i, { icon: m, t: d.name, n: d.wins.length }); if (!i || D[i - 1].kind === d.kind) return [e]; const s = document.createElement("div"); s.className = "lp-wt-sep"; return [s, e]; }), JSON.stringify(D.map(d => [d.name, d.now, d.kind, d.type, d.wins.length])), ""); L.push(C[0]); }
+        fill(C[1], (d?.wins || []).map((w, i) => row(1, i, { icon: icon(w.ids, w.url), t: w.t, on: w.on, min: w.min, n: w.tabs?.length, shut: !d.kind, pick: !d.kind && w.all })), JSON.stringify([d?.id, (d?.wins || []).map(w => wkey(w, d))]), "No windows"); L.push(C[1]);
+        if (w?.tabs) { fill(C[2], w.tabs.flatMap((t, i, T) => { const e = row(2, i, { icon: icon(t.ids, t.url), t: t.t, shut: !d.kind, pick: !d.kind && t.ids }), p = T[i - 1]; if ((t.g || "") === (p?.g || "")) return [e]; const h = document.createElement("div"); h.className = t.gt ? "lp-wt-hd" : "lp-wt-sep"; if (t.gt) h.textContent = t.gt; return i || t.gt ? [h, e] : [e]; }), JSON.stringify([w.k, w.tabs.map(t => [t.ids, t.t, t.url, t.g, picKey(t)])]), ""); L.push(C[2]); }
       }
+      if (!small) L.push(bar);
       const had = root.contains(C[2]), wide = L.includes(C[2]); if (L.length !== root.children.length || L.some((e, i) => root.children[i] !== e)) root.replaceChildren(...L);
       if (wide && !had && !calmNow()) C[2].animate([{ opacity: 0, translate: "-16px 0" }, { opacity: 1, translate: "0 0" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
       if (v.wide !== wide) { v.wide = wide; root.toggleAttribute("data-wide", wide); o.size?.(); }
+      if (!small) marks();
       for (const e of L) { const c = +e.dataset.c; for (const r of e.querySelectorAll(".lp-wt-row")) { const on = +r.dataset.i === sel[c], s = on && depth === c && (!small || c === depth); if (r.hasAttribute("data-sel") !== s) r.toggleAttribute("data-sel", s); if (r.hasAttribute("data-path") !== (on && !s)) r.toggleAttribute("data-path", on && !s); const a = String(on); if (r.getAttribute("aria-selected") !== a) r.setAttribute("aria-selected", a); if (s && scroll) r.scrollIntoView({ block: "nearest" }); if (s && !small) o.at?.(r.id); } }
+    }
+    /* 1.0.640: EDIT: a circle at each window and tab that is open here; what is chosen stays chosen on another desktop or in a search; closed
+       together, after a question */
+    const some = I => { const n = I.filter(i => S.has(i)).length; return n ? n === I.length ? "all" : "part" : ""; };
+    const mine = () => (q ? hits.filter(([d]) => !d.kind).map(([, w, t]) => t ? t.ids : w.all) : desk()?.kind ? [] : (desk()?.wins || []).map(w => w.all)).flat();
+    function plan() { const W = [], T = []; for (const d of D) if (!d.kind) for (const w of d.wins) { const a = some(w.all); if (a === "all") W.push(w); else if (a) for (const t of w.tabs || []) if (some(t.ids) === "all") T.push([w, t]); } return { W, T, n: W.length + T.length }; }
+    function marks() {
+      root.toggleAttribute("data-edit", ed); const n = ed ? plan().n : 0, M = ed ? mine() : [], set = (b, t) => { if (b.textContent !== t) b.textContent = t; };
+      set(bEd, ed ? "Done" : "Edit"); bAll.hidden = bCl.hidden = !ed; set(bAll, M.length && some(M) === "all" ? "Deselect All" : "Select All"); bAll.disabled = !M.length; set(bCl, n ? "Close " + n : "Close"); bCl.disabled = !n;
+      if (ed) for (const r of root.querySelectorAll(".lp-wt-row")) if (r.__ids) { const a = some(r.__ids), k = r.firstElementChild; if ((k.dataset.on || "") !== a) k.dataset.on = a; const c = a === "part" ? "mixed" : String(!!a); if (r.getAttribute("aria-checked") !== c) r.setAttribute("aria-checked", c); }
+    }
+    function edit(on) { if (ed === on) return; ed = on; S.clear(); clearTimeout(tm); paint(); lp?.search?.focus(); }
+    function flip(I) { if (!I?.length) return; const on = some(I) !== "all"; for (const i of I) on ? S.add(i) : S.delete(i); marks(); }
+    function all() { flip(mine()); lp?.search?.focus(); }
+    function askShut() {
+      const { W, T, n } = plan(); if (!n) return; const say = (n, x) => n ? `${n} ${x}${n > 1 ? "s" : ""}` : "", what = [say(W.length, "window"), say(T.length, "tab")].filter(Boolean).join(" and "), one = n === 1 ? (W[0] || T[0][1]).t : "";
+      iosAlert(one ? `Close "${one}"?` : `Close ${what}?`, "You can open " + (n > 1 ? "them" : "it") + " again from Recently Closed.", "Close", async () => {
+        seq++; T.sort((a, b) => a[1].ids.includes(a[0].ids[0]) - b[1].ids.includes(b[0].ids[0]));   // (the tab in view last: one that stays takes its place)
+        edit(false); for (const [, t] of T) { window.vosWins.close(t.ids); await new Promise(r => setTimeout(r, 160)); }
+        const I = W.flatMap(w => w.all); if (I.length) window.vosWins.close(I); setTimeout(v.load, 400); setTimeout(v.load, 1300);
+      });
     }
     function pick(c, i, scroll) { if (sel[c] === i && depth === c) return; if (sel[c] !== i) { if (c === 0) sel[1] = sel[2] = -1; if (c === 1) sel[2] = -1; } sel[c] = i; depth = c; paint(scroll); }
     const cur = () => depth === 3 ? hits[sel[3]] || [] : [desk(), win(), depth === 2 ? win()?.tabs?.[sel[2]] : null];
-    function go() {
-      const [d, w, t] = cur(); if (!w) return; o.done?.();
-      if (d.kind === "old") return void chrome.sessions.restore(w.sid, () => { void chrome.runtime.lastError; setTimeout(v.load, 300); }); if (d.kind) return openUrl(w.url, true);
+    function go(key) {
+      const [d, w, t] = cur(); if (!w) return; if (d.kind && w.tabs && !t) { if (key && depth === 1) pick(2, 0, true); return; } o.done?.();   // (a window of another device, or a closed one: its tabs are beside it)
+      if (d.kind === "old") return void chrome.sessions.restore((t || w).sid, () => { void chrome.runtime.lastError; setTimeout(v.load, 300); }); if (d.kind) return openUrl((t || w).url, true);
       window.vosWins.open((t || w).ids, d.id);
     }
     function shut() {                                 // gone from the list at once; what is open is read again after
@@ -1133,19 +1174,21 @@
       const c = +r.parentElement.dataset.c, i = +r.dataset.i; if (sel[c] === i && depth === c) return; tm = setTimeout(() => { if (r.isConnected) pick(c, i); }, c < 2 && sel[c] !== i ? 110 : 0); });   // (a moment, so that rows crossed on the way do not switch)
     root.addEventListener("pointerleave", () => { clearTimeout(tm); v.over = null; if (small && !root.contains(document.activeElement)) { sel = [0, -1, -1, 0]; depth = 0; paint(); } });
     root.addEventListener("pointerdown", ev => { down = [ev.clientX, ev.clientY]; if (!small) ev.preventDefault(); });   // (the search keeps the keyboard)
-    root.addEventListener("click", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.detail && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) || lp?.swallow || (small && lp?.editing)) return; ev.stopPropagation(); clearTimeout(tm); const c = +r.parentElement.dataset.c; pick(c, +r.dataset.i); if (ev.target.closest(".lp-wt-x")) shut(); else if (c) go(); });
-    if (small) root.addEventListener("keydown", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.key !== "Enter" && ev.key !== " ")) return; ev.preventDefault(); ev.stopPropagation(); pick(+r.parentElement.dataset.c, +r.dataset.i); go(); });
+    root.addEventListener("click", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.detail && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) || lp?.swallow || (small && lp?.editing)) return; ev.stopPropagation(); clearTimeout(tm); const c = +r.parentElement.dataset.c; pick(c, +r.dataset.i); if (ed) { flip(r.__ids); return; } if (ev.target.closest(".lp-wt-x")) shut(); else if (c) go(); });
+    if (small) root.addEventListener("keydown", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.key !== "Enter" && ev.key !== " ")) return; ev.preventDefault(); ev.stopPropagation(); pick(+r.parentElement.dataset.c, +r.dataset.i); go(true); });
     const v = root.__v = { root, wide: false, over: null,
-      async load() { const n = ++seq, d = await wtData(small); if (n !== seq) return; const k0 = desk()?.id, had = D.length, k1 = win()?.k, k2 = win()?.tabs?.[sel[2]]?.ids[0]; D = d;   // (what is chosen stays chosen)
-        const a = D.findIndex(x => x.id === k0); sel[0] = had && a >= 0 ? a : 0; sel[1] = k1 == null || (had && a < 0) ? -1 : D[sel[0]]?.wins.findIndex(w => w.k === k1) ?? -1; sel[2] = win()?.tabs && k2 != null ? win().tabs.findIndex(t => t.ids.includes(k2)) : -1;
+      async load() { const n = ++seq, d = await wtData(small); if (n !== seq) return; const k0 = desk()?.id, had = D.length, k1 = win()?.k, T2 = win()?.tabs?.[sel[2]], k2 = T2?.k ?? T2?.ids[0]; D = d; if (S.size) { const A = new Set(D.flatMap(d => d.kind ? [] : d.wins.flatMap(w => w.all))); for (const i of S) if (!A.has(i)) S.delete(i); }   // (what is chosen stays chosen)
+        const a = D.findIndex(x => x.id === k0); sel[0] = had && a >= 0 ? a : 0; sel[1] = k1 == null || (had && a < 0) ? -1 : D[sel[0]]?.wins.findIndex(w => w.k === k1) ?? -1; sel[2] = win()?.tabs && k2 != null ? win().tabs.findIndex(t => t.k === k2 || t.ids.includes(k2)) : -1;
         if (depth === 2 && sel[2] < 0) depth = 1; if (depth === 1 && sel[1] < 0) depth = 0; paint(); },
-      find(t) { const n = t.trim().toLowerCase(); if (n === q) return; q = n; sel = [0, -1, -1, 0]; depth = q ? 3 : 0; paint(true); },
+      find(t) { const n = t.trim().toLowerCase(); if (n === q) return; q = n; v.over = null; sel = [0, -1, -1, 0]; depth = q ? 3 : 0; paint(true); },
       key(ev) {                                       // as in Finder
         if (ev.isComposing || ev.metaKey || ev.ctrlKey || ev.altKey) return false; const n = depth === 3 ? hits.length : depth === 0 ? D.length : depth === 1 ? desk()?.wins.length || 0 : win()?.tabs?.length || 0;
         if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { if (n) pick(depth, Math.max(0, Math.min(n - 1, sel[depth] + (ev.key === "ArrowDown" ? 1 : -1))), true); return true; }
         if (ev.key === "ArrowRight" && !q) { if (depth === 0 && desk()?.wins.length) pick(1, 0, true); else if (depth === 1 && win()?.tabs) pick(2, 0, true); return true; }
         if (ev.key === "ArrowLeft" && !q) { if (depth > 0) { sel[depth] = -1; depth--; paint(true); } return true; }
-        if (ev.key === "Enter") { if (depth) go(); return true; } return false; } };
+        if (ev.key === "Enter") { if (!depth) return true; if (ed) { const [d, w, t] = cur(); if (w && !d.kind) flip(t ? t.ids : w.all); } else go(true); return true; }
+        if (ed && ev.key === "Backspace" && !lp?.search?.value && S.size) { askShut(); return true; } return false; },
+      esc() { if (!ed) return false; edit(false); return true; } };
     v.load(); return v;
   }
   if (window.vosWins) window.vosWins.on = () => { for (const e of document.querySelectorAll(".lp-wt")) if (e.checkVisibility({ visibilityProperty: true })) e.__v?.load(); };
@@ -1386,6 +1429,7 @@
     ev.preventDefault(); ev.stopPropagation();
     if (closeSheet() || closeMenu()) return;                             // Esc: an open menu or sheet first
     if (lp.wt && lp.search.value) { lp.search.value = ""; lp.wt.find(""); return; }
+    if (lp.wt?.esc()) return;                        // (Edit ends first)
     if (lp.search.value) { lp.search.value = ""; render(true); return; }   // Esc: the search, the folder, editing, then close (1.0.403 perf: the icons kept)
     if (lp.editing && lp.card) { exitEdit(); return; }               // (editing in a folder: editing ends first - the folder stays)
     if (closeFolder() || exitEdit()) return;
@@ -1402,7 +1446,8 @@
   function suggest(raw, apps) {
     clearTimeout(sugTimer);
     if (!lp) return;
-    if (!raw) { lp.sug.textContent = ""; lp.sug.hidden = true; lp.rows = []; lp.sel = -1; return; }
+    if (!raw) { sugSeq++; lp.sug.textContent = ""; lp.sug.hidden = true;   // (1.0.641: a search already asked, answered now: not drawn under the apps)
+      lp.rows = []; lp.sel = -1; return; }
     const seq = ++sugSeq;
     sugTimer = setTimeout(() => buildSuggest(raw, seq, (typeof apps === "function" ? apps() : apps) || []), 70);   // (1.0.404 perf: a list still to be matched - matched now)
   }
@@ -2310,6 +2355,7 @@
     "go-bento":     { name: "Bento", sub: "", sizes: ["s"], org: true },
     "go-mission":   { name: "Mission Control", sub: "", sizes: ["s"], org: true },
     "go-pages":     { name: "Pages", sub: "", sizes: ["s"], org: true },
+    ...Object.fromEntries([["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"], ["claude", "Claude"], ["gpt", "ChatGPT"]].map(([k, name]) => ["go-" + k, { name, sub: "", sizes: ["s"], org: true }])),   // 1.0.641: each control can stand alone
   };
   const CLOCKS = [["Numbers", "num"], ["Pills", "pill"], ["Square", "sq"], ["Digital", "dig"]];   // 1.0.547: every clock's types (its right-click menu)
   const DIG = '<div class="lp-dclock"><div class="lp-dtime"></div><div class="lp-dday"></div><div class="lp-ddate"></div></div>';
@@ -2376,7 +2422,7 @@
   const pad = n => String(n).padStart(2, "0");
   function buildWidget(card, w) {
     card.textContent = "";
-    card.__key = ""; card.toggleAttribute("data-nosec", !!w.ns); lookOf(card, isClock(w.k) && w.look);   // (its second hand put away, its own look: right-click)
+    card.__key = ""; card.toggleAttribute("data-nosec", !w.sec); lookOf(card, isClock(w.k) && w.look);   // (its second hand put away, its own look: right-click)
     if (w.k === "clockcal") {
       const f = faceOf(w); card.dataset.f = f;
       card.innerHTML = (f === "dig" ? DIG : f === "sq" ? clockSq(1, 46) : clockSvg(f === "pill")) + '<div class="lp-cal-mon"><div class="lp-cal-month"></div><div class="lp-cal-grid"></div></div><div class="lp-cc-day"><b></b><i></i></div>';
@@ -2408,8 +2454,7 @@
     const sec = face.cloneNode(false);                // same class and viewBox as the face
     sec.classList.add("lp-sec"); sec.setAttribute("aria-hidden", "true");
     for (const sel of [".lp-sh", ".lp-shub", ".lp-hub2"]) { const n = face.querySelector(sel); if (n) sec.appendChild(n); }
-    sec.style.animationDelay = secNow();
-    card.appendChild(sec);
+    card.appendChild(sec); secIn(sec);
     card.__secW = true; cardIn(card);               // 1.0.403 perf: one ResizeObserver for all clocks (was a new one per card, never let go)
     if (card.isConnected) fitSecond(card);          // (1.0.403 perf: a card not in the page yet has no size - the observer places it once it is shown, no layout forced here)
   }
@@ -2432,15 +2477,29 @@
     sec.style.setProperty("width", px(w), "important");
     sec.style.setProperty("height", px(h), "important");
   }
-  const secNow = () => { const n = new Date(); return -(n.getSeconds() + n.getMilliseconds() / 1000) + "s"; };
-  /* 1.0.403 perf: a second hand shown again (back in the page, out of a hidden grid, the desktop back from under the windows) starts
-     its sweep over: its start second set again, so it points at the right second */
-  function secSync(root) { const d = secNow(); for (const s of root.querySelectorAll("svg.lp-sec")) s.style.animationDelay = d; }
-  /* 1.0.405: a hand that was paused (not restarted): its sweep set back to its start, with the start second of now */
-  function secRestart(root) {
-    const d = secNow();
-    for (const s of root.querySelectorAll("svg.lp-sec")) { s.style.animationDelay = d; try { for (const a of s.getAnimations()) a.currentTime = 0; } catch (e) {} }
+  /* 1.0.642: THE SECOND HAND (put away until you ask for it: w.sec, right-click > Second Hand). An animation, even in steps,
+     made the graphics card draw a frame 60 or 120 times a second, all day, with the glass round it: most of what Bento cost at
+     rest. Now one timer moves every hand in sight, each time its tip has gone about 0.7 px (some 5 times a second on a small
+     clock): a sweep to the eye, a few frames. No hand in sight, or the window hidden: no timer */
+  const secHands = new Map();                         // hand -> { on: in sight, hz, out: looks it was not in the page }
+  let secT = 0, secLook = 0;
+  const secCalm = matchMedia("(prefers-reduced-motion: reduce)");
+  function secSeen(s) { return s.isConnected && s.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !s.closest(".lp-layer[data-lp-park]:not(.vos-lp-ghost)") && !s.closest(".lp-layer[data-folder] > .lp-grid"); }
+  function secIn(s, look = true) { if (!s || s.closest("[data-nosec]")) return; if (!secHands.has(s)) secHands.set(s, { on: false, hz: 5, out: 0 }); if (look) secLook = 0; if (!secT) secT = setTimeout(secBeat, 0); }
+  function secBeat() {
+    secT = 0; if (document.hidden || !secHands.size) return;
+    const now = Date.now(); let hz = 0;
+    if (now >= secLook) { secLook = now + 1000;       // once a second: which are in sight, how long they are
+      for (const [s, q] of secHands) {
+        if (s.isConnected ? s.closest("[data-nosec]") : ++q.out > 3) { secHands.delete(s); continue; }
+        if (s.isConnected) q.out = 0; q.on = secSeen(s); if (q.on) q.hz = secCalm.matches ? 1 : Math.max(4, Math.min(10, Math.ceil(Math.min(s.clientWidth, s.clientHeight) * .42 * Math.PI / 30 / .7))); } }
+    const v = `rotate(${(now % 60000 * .006).toFixed(2)}deg)`;
+    for (const [s, q] of secHands) if (q.on) { hz = Math.max(hz, q.hz); s.style.setProperty("transform", v, "important"); }
+    if (secHands.size) { const step = 1000 / (hz || 1); secT = setTimeout(secBeat, Math.max(20, step - now % step)); }
   }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !secT) { secLook = 0; secT = setTimeout(secBeat, 0); } });
+  function secSync(root) { for (const s of root.querySelectorAll("svg.lp-sec")) secIn(s); }   // (shown again: on the right second at once)
+  const secRestart = secSync;
   /* 1.0.403 perf: ONE ResizeObserver for every clock card - the second hand placed again (Square: measured again) when a card
      changes size. Cards are let go when their grid is drawn again, put aside, or (2 s after) when no longer in the page */
   let cardRO = null;
@@ -2451,7 +2510,7 @@
       for (const e of es) {
         const c = e.target;
         if (c.__sqW) c.__sized = false;
-        if (c.__secW) { const m = secBox(c); if (m) put.push(m); }
+        if (c.__secW) { const m = secBox(c); if (m) { put.push(m); secIn(m.sec); } }
       }
       put.forEach(secPut);
       for (const e of es) { const c = e.target, w = c.__sqW && c.isConnected && c.__get?.(); if (w) drawWidget(c, { k: w.k, f: w.f, s: c.__s || w.s }); }   // (Square: its face takes the new shape at once)
@@ -2629,7 +2688,7 @@
   }
 
   /* 1.0.628: Launchpad, Bento, Mission Control, Pages: what they show and do is the tab bar's (js/floating-tile.js: vosGo) */
-  const goName = g => WG["go-" + g]?.name || { gpt: "ChatGPT", claude: "Claude", dark: "Dark Mode", timer: "Timer", date: "Date", settings: "Settings" }[g];
+  const goName = g => WG["go-" + g]?.name;
   function buildGo(card, k) {
     const G = window.vosGo;
     card.innerHTML = (k === "go" ? G.list(card.__get?.()) : [k.slice(3)]).map(g => { const n = goName(g); return `<button type="button" class="lp-go" data-go="${g}" title="${n}" aria-label="${n}"><span class="lp-go-ic" aria-hidden="true"></span><span class="lp-go-t">${n}</span></button>`; }).join("");
@@ -2862,13 +2921,13 @@
   /* a click on the tab bar clock: the Clock & Calendar widget in a popup above it */
   let clkPop = null, clkAt = null, clkFace; vstore.get("vosClockFace").then(f => { if (CLOCKS.some(c => c[1] === f)) clkFace = f; });
   let clkLook = ""; vstore.get("vosClockLook").then(v => { clkLook = v || ""; });
-  let clkNs = false; vstore.get("vosClockNoSec").then(v => { clkNs = v === "1"; });
+  let clkSec = false; vstore.get("vosClockNoSec").then(v => { clkSec = v === "0"; });
   function openClkPop(btn) {
     if (clkPop) return;
     closeTmPop(); closeTmMenu();
     const pop = document.createElement("div");
     pop.className = "vos-tm-pop vos-clk-pop vos-vars";
-    const put = f => { const n = widgetEl({ id: "", k: "clockcal", s: "m", f, ns: clkNs, look: clkLook }, true), o = pop.firstElementChild; if (o) cardsOut(o); pop.replaceChildren(n); clkFace = f; };
+    const put = f => { const n = widgetEl({ id: "", k: "clockcal", s: "m", f, sec: clkSec, look: clkLook }, true), o = pop.firstElementChild; if (o) cardsOut(o); pop.replaceChildren(n); clkFace = f; };
     put(clkFace);
     pop.addEventListener("contextmenu", ev => {                      // 1.0.547: its clock's type
       ev.preventDefault(); ev.stopPropagation(); pop.__menu?.remove();
@@ -2877,7 +2936,7 @@
       for (const [l, f] of CLOCKS) menuItem(m, l, () => { put(f); vstore.set("vosClockFace", f); }, done, (clkFace || "pill") === f ? "lp-menu-on" : "");
       { const x = document.createElement("div"); x.className = "lp-menu-sep"; m.appendChild(x); }
       nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { clkLook = v; vstore.set("vosClockLook", v); put(clkFace); }, clkLook === v]), done);
-      if (clkFace !== "dig") { menuItem(m, "Second Hand", () => { clkNs = !clkNs; vstore.set("vosClockNoSec", clkNs ? "1" : "0"); put(clkFace); }, done, clkNs ? "" : "lp-menu-on"); }
+      if (clkFace !== "dig") { menuItem(m, "Second Hand", () => { clkSec = !clkSec; vstore.set("vosClockNoSec", clkSec ? "0" : "1"); put(clkFace); }, done, clkSec ? "lp-menu-on" : ""); }
       m.addEventListener("pointerdown", e => e.stopPropagation()); m.addEventListener("click", e => e.stopPropagation());
       pop.parentElement.appendChild(m); m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8) + "px";
       addEventListener("pointerdown", off, true);
@@ -3274,10 +3333,10 @@
     notes() { for (const root of new Set([document, parked?.layer, spare?.layer])) for (const c of root?.querySelectorAll(".lp-wk-note, .lp-wk-notes") || []) { const w = c.__get?.(); if (w) drawNote(c, w); } },
     items(m, card, done) {                            // what a widget's own menu has (Remove Widget is added by the one who shows it)
       const w = card?.__get?.(), N = window.vosNotebook; if (!w) return;
-      if (w.k === "go") { const G = window.vosGo, has = G.list(w); nestedItem(m, "Edit Controls", G.ALL.filter(g => g !== "claude" && g !== "gpt" || window.vosClaudeChat).map(g => [goName(g), () => G.set(w, g, !has.includes(g)), has.includes(g)]), done); }   // 1.0.629
+      if (w.k === "go") { const G = window.vosGo, has = g => G.list(G.of(w)).includes(g); nestedItem(m, "Edit Controls", G.can().map(g => [goName(g), () => G.set(G.of(w), g, !has(g)), has(g), () => has(g)]), done); }   // 1.0.629
       if (isClock(w.k) && card.__retype) nestedItem(m, "Clock Type", (w.s === "m" && w.k !== "clockcal" && !card.closest(".vos-org") ? [...CLOCKS, ["Wide", "wide"]] : CLOCKS).filter(([, f]) => f !== "dig" || w.k === "clockcal" || (w.s || "s") === "s").map(([l, f]) => [l, () => card.__retype(f), faceOf(w) === f]), done);
       if (isClock(w.k)) nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { if (v) w.look = v; else delete w.look; lookOf(card, v); card.__saved?.(); staleAside(); }, (w.look || "") === v]), done);
-      if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { if (w.ns) delete w.ns; else w.ns = 1; card.toggleAttribute("data-nosec", !!w.ns); card.__saved?.(); staleAside(); }, done, w.ns ? "" : "lp-menu-on");
+      if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { delete w.ns; if (w.sec) delete w.sec; else w.sec = 1; card.toggleAttribute("data-nosec", !w.sec); secSync(card); card.__saved?.(); staleAside(); }, done, w.sec ? "lp-menu-on" : "");
       if (w.k === "timer") { const st = tmState(), org = !!card.closest(".vos-org"); if (st !== "idle") menuItem(m, "Cancel Timer", () => tmDo("cancel", null, org), done); nestedItem(m, "Set Time", PRESETS.map(p => [presetLabel(p), () => tmChange(p, org), Math.round(tm.dur / 60000) === p]), done); }
       if (w.k === "note" || w.k === "notes") {
         const side = card.__two && card.__inList, id = w.k === "note" ? w.n : side ? undefined : card.__open?.id, one = w.k === "note" || !!card.__open && !side, sep = () => { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); };
@@ -3826,10 +3885,13 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       for (const item of items) {
         if (item === "-") { const sp = document.createElement("div"); sp.className = "lp-menu-sep"; sub.appendChild(sp); continue; }
         if (typeof item === "function") { sub.appendChild(item(() => { close(); done(); })); continue; }   // 1.0.551: something drawn, not words
-        const [l, fn, on] = item;
+        const [l, fn, on, live] = item;               // live: 1.0.641: one of several to choose: the menu stays, its check follows
         if (Array.isArray(fn)) { nestedItem(sub, l, fn, () => { close(); done(); }); continue; }   // 1.0.547: a submenu of its own
         const it = document.createElement("button"); it.type = "button"; it.className = "lp-menu-item" + (on ? " lp-menu-on" : ""); menuLabel(it, l);
-        it.addEventListener("click", e => { e.stopPropagation(); close(); done(); fn(); });
+        if (live) { const all = sub.__live ||= [], show = () => { for (const [x, f] of all) { const v = !!f(); x.classList.toggle("lp-menu-on", v); x.setAttribute("aria-checked", String(v)); } };
+          it.setAttribute("role", "menuitemcheckbox"); it.setAttribute("aria-checked", String(!!on)); all.push([it, live]);
+          it.addEventListener("click", e => { e.stopPropagation(); const v = !it.classList.contains("lp-menu-on"); fn(); it.classList.toggle("lp-menu-on", v); it.setAttribute("aria-checked", String(v)); clearTimeout(all.t); all.t = setTimeout(show, 340); }); }
+        else it.addEventListener("click", e => { e.stopPropagation(); close(); done(); fn(); });
         sub.appendChild(it);
       }
       sub.addEventListener("pointerdown", e => e.stopPropagation());
@@ -4001,7 +4063,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     nestedItem(m, "App Sleep", [["Never", () => window.vosSleepMin(0), cur === 0], "-",
       ...[5, 10, 30, 60].map(n => [`${n} min`, () => window.vosSleepMin(n), cur === n])], done);
   }
-  const backItems = () => [["Dim", () => wallToggle("dim"), wallFx.dim], ["Blur", () => wallToggle("blur"), wallFx.blur]];
+  const backItems = () => [["Dim", () => wallToggle("dim"), wallFx.dim, () => wallFx.dim], ["Blur", () => wallToggle("blur"), wallFx.blur, () => wallFx.blur]];
   const wallpaperItems = () => [["Light Mode…", () => changeWallpaper("light")], ["Dark Mode…", () => changeWallpaper("dark")],
                                 ["Both Modes…", () => changeWallpaper("both")], "-",
                                 ["Dim Wallpaper", () => wallToggle("dim"), wallFx.dim], ["Blur Wallpaper", () => wallToggle("blur"), wallFx.blur],

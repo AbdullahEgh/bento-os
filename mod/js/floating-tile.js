@@ -287,7 +287,8 @@ window.vosBeat = window.vosBeat || (() => {
     const slots = new Map();
     if (!mission || !list.length) return slots;
     const SHRINK = 0.88;                                             // 1.0.405: every window a little smaller than its cell (more air round each, as macOS)
-    const PAD = 24, GAP = 28, top = mission.oy, aw = s.width - 2 * PAD, ah = s.height - top - PAD;
+    const PAD = 24, GAP = 28, top = mission.oy, st = q => orgRoom.s === q ? orgRoom.d : 0,   // (1.0.641: a sticky Organizer is away in Mission Control: its strip is theirs too)
+      X0 = PAD - st("l"), aw = s.width + st("l") + st("r") - 2 * PAD, ah = s.height + st("b") - top - PAD;
     const all = list.map(({ id, r }) => ({ id, r: r || pxRect(id, s) }));
     // grouped by where they are: the pinned windows of the left side at the left, of the right side at the right
     // (each side one column, close together), every other window in the middle - none over another
@@ -303,10 +304,10 @@ window.vosBeat = window.vosBeat || (() => {
       let y = top + Math.max(0, (ah - total) / 2);
       items.forEach((it, i) => { const k = ks[i], w = it.r.w * k, h = it.r.h * k; slots.set(it.id, { k, r: it.r, x: x + (SW - w) / 2, y }); y += h + GAP; });
     };
-    column(L, PAD);
-    column(R, PAD + aw - SW);
+    column(L, X0);
+    column(R, X0 + aw - SW);
     if (!M.length) return slots;
-    const mx = PAD + (L.length ? SW + GAP : 0), mw = aw - (L.length ? SW + GAP : 0) - (R.length ? SW + GAP : 0);
+    const mx = X0 + (L.length ? SW + GAP : 0), mw = aw - (L.length ? SW + GAP : 0) - (R.length ? SW + GAP : 0);
     const items = M.sort((a, b) => (a.r.y + a.r.h / 2) - (b.r.y + b.r.h / 2) || a.r.x - b.r.x);
     const n = items.length;
     let best = null;
@@ -5050,7 +5051,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   /* (renderNow) the Organizer as it should be now */
   function orgAi(b) {                                 // 1.0.549: Claude / ChatGPT in the Organizer: their tab bar icon is not needed (css 08)
-    const v = floorsOn === false || !orgReady ? "" : [["ai-claude", "vosclaude"], ["ai-gpt", "vosgpt"]].filter(q => org.W.some(w => w.k === q[0] || w.k === "ai")).map(q => q[1]).concat(org.W.filter(w => w.k === "go").flatMap(w => window.vosGo.list(w)).flatMap(k => k === "claude" ? "vosclaude" : k === "gpt" ? "vosgpt" : []), org.W.some(w => w.k === "note" || w.k === "notes") ? "vosnotes" : []).join(" ");
+    const v = floorsOn === false || !orgReady ? "" : [["ai-claude", "vosclaude"], ["ai-gpt", "vosgpt"]].filter(q => org.W.some(w => w.k === q[0] || w.k === "ai")).map(q => q[1]).concat(org.W.flatMap(w => window.vosGo.in(w)).flatMap(k => k === "claude" ? "vosclaude" : k === "gpt" ? "vosgpt" : []), org.W.some(w => w.k === "note" || w.k === "notes") ? "vosnotes" : []).join(" ");
     if ((b.getAttribute("data-vos-org-ai") || "") !== v) { if (v) b.setAttribute("data-vos-org-ai", v); else b.removeAttribute("data-vos-org-ai"); }
   }
   function floorPanel() {
@@ -5613,8 +5614,8 @@ window.vosBeat = window.vosBeat || (() => {
     if ((b.height > a.height + 2 || b.width > a.width + 2)) u.animate([{ clipPath: `inset(${Math.max(0, a.top - b.top)}px ${Math.max(0, b.right - a.right)}px ${Math.max(0, b.bottom - a.bottom)}px ${Math.max(0, a.left - b.left)}px round ${orgGeo?.ro || 20}px)` }, { clipPath: `inset(0px round ${orgSticky() ? 0 : orgGeo?.ro || 20}px)` }], o);   // (the glass grows; it does not jump)
   }
   const orgRefit = () => { if (orgUi) orgUi.__key = ""; orgFit(); setTimeout(floorHide, 60); };
-  function orgAddWg(k, after) {                       // (after: beside that one, 1.0.548)
-    if (k === "pages" || !orgKit()?.kinds[k]) return; const w = { u: Date.now().toString(36) + Math.floor(Math.random() * 1e4), k };
+  function orgAddWg(k, after, more) {                       // (after: beside that one, 1.0.548)
+    if (k === "pages" || !orgKit()?.kinds[k]) return; const w = { u: Date.now().toString(36) + Math.floor(Math.random() * 1e4), k, ...more };
     if (k === "note") w.c = org.W.filter(x => x.k === "note").length % 4;
     const at = after ? org.W.findIndex(x => x.u === after) + 1 : 0;
     orgGlide(() => { if (at) org.W.splice(at, 0, w); else org.W.push(w); orgSave(); orgWidgets(); orgRefit(); }); if (!orgUi) queueRender(); orgPeek(1500);
@@ -5827,7 +5828,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     const live = !!orgUi && !orgUi.hasAttribute("data-hide") && !document.hidden && !lpOn() && org.W.some(w => /^clock(cal|-num|-pill|-sq)$/.test(w.k) || (w.k === "timer" && ["run", "over"].includes(window.vosOrgTimer?.get().state)));
     if (live === !!orgTick.on) return; orgTick.on = live; const kit = orgKit(); if (live && kit) { kit.sync(orgUi); orgDraw(); } kit?.live(live);
   }
-  window.vosOrgTimeUp = () => { const go = org.W.some(w => w.k === "go" && window.vosGo.list(w).includes("timer")); if (floorsOn === false || !orgUi || !go && !org.W.some(w => w.k === "timer")) return false; orgPeek(8000); return org.W.some(w => w.k === "timer") ? true : "go"; };   // (its timer is done: it shows itself)
+  window.vosOrgTimeUp = () => { const go = org.W.some(w => window.vosGo.in(w).includes("timer")); if (floorsOn === false || !orgUi || !go && !org.W.some(w => w.k === "timer")) return false; orgPeek(8000); return org.W.some(w => w.k === "timer") ? true : "go"; };   // (its timer is done: it shows itself)
   window.vosOrgBeat = () => { orgTick(); if (orgTick.on) orgDraw(); };
   (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (orgUi && org.W.length > 1 && !document.hidden) { orgTick(); if (!orgUi.hasAttribute("data-hide")) orgDraw(); } });
   function orgWgGrab(ev, e) {                         // a widget dragged (the pages too): the others make room
@@ -6088,7 +6089,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       ...(n < PAGES_MAX && !noPages() ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
       ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")],
         ["AI", [...(window.vosClaudeChat && window.vosGptChat ? [["Claude & ChatGPT", add("ai")]] : []), ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])]],
-        ["Controls", [["All Controls", add("go")], "-", ["Launchpad", add("go-launchpad")], ["Windows and Tabs", add("go-tabs")], ["Bento", add("go-bento")], ["Pages", add("go-pages")], ["Mission Control", add("go-mission")]]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
+        ["Controls", window.vosGo.menu()]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
       ["Location", [orgWhere]],
       ["Size", [["Small", 104, "thin"], ["Medium", ORG_W, "normal"], ["Large", 300, "wide"]].map(([l, v, z]) => [l, set({ w: v }), size ? size === z : Math.abs(org.w - v) < 40])], "-",
       ["Floating", set({ mode: "float" }), org.mode !== "sticky"], ["Bar", set({ mode: "sticky" }), org.mode === "sticky"], ["Auto-Hide", set({ auto: !org.auto }), !!org.auto],
@@ -6886,7 +6887,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     if (!stateLoad.done) return;
     const has = (await window.vosTabbarWidgets.get()).bento; let said = await vstore.get("vosBentoBtn");
     if (said == null && await vstore.get("vosBentoOff")) said = false;
-    const card = floorsOn !== false && org.W.some(w => (w.k === "go" && window.vosGo.list(w).includes("bento")) || w.k === "go-bento"); let want = said ?? !card;
+    const card = floorsOn !== false && org.W.some(w => window.vosGo.in(w).includes("bento")); let want = said ?? !card;
     if (has && said === true && !(await vstore.get("vosBentoMine"))) {   // 1.0.637 and before took any change of the tab bar for yours, Vivaldi Sync's too: such a button stands after Desktops (one of yours before it)
       const tb = (await prefGet("vivaldi.toolbars.tabbar_before")) || []; if (card && Array.isArray(tb) && tb.indexOf("COMMAND_vosmission") >= 0 && tb.indexOf(BENTO_CHAIN) === tb.indexOf("COMMAND_vosmission") + 1) { await vstore.set("vosBentoBtn", false); want = false; }
     }
@@ -6950,6 +6951,14 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
        Launchpad and Bento (1.0.631); the others can be added */
     ALL: ["launchpad", "bento", "tabs", "pages", "dark", "timer", "date", "settings", "claude", "gpt", "mission"], DEF: ["launchpad", "bento"],
     list(w) { const g = Array.isArray(w?.g) ? w.g : this.DEF, L = this.ALL.filter(k => g.includes(k)); return L.length ? L : this.DEF; },
+    in(w) { return w.k === "go" ? this.list(w) : /^go-/.test(w.k) ? [w.k.slice(3)] : []; },   // 1.0.641: the controls a widget shows (the card, or one alone)
+    of: w => org.W.find(x => x.u === w.u) || w,
+    can() { return this.ALL.filter(k => k === "claude" ? window.vosClaudeChat : k === "gpt" ? window.vosGptChat : true); },
+    menu() {                                          // Add Widget > Controls: all of them, checked when they are there; it stays open
+      const card = () => org.W.find(w => w.k === "go"), one = k => org.W.find(w => w.k === "go-" + k), full = () => { const c = card(); return !!c && this.can().every(k => this.list(c).includes(k)); };
+      const all = () => { const c = card(); if (full()) return orgRmWg(c); if (!c) return orgAddWg("go", null, { g: this.can() }); c.g = this.can(); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); orgPeek(1500); };
+      return [["All Controls", all, full(), full], "-", ...this.can().map(k => [orgKit().label("go-" + k), () => { const w = one(k); if (w) orgRmWg(w); else orgAddWg("go-" + k); }, !!one(k), () => !!one(k)])];
+    },
     set(w, k, on) { const g = this.list(w).filter(x => x !== k); if (on) g.push(k); if (!g.length) return; w.g = this.ALL.filter(x => g.includes(x)); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); },
     icon: k => k === "claude" ? CLAUDE_ICON : k === "gpt" ? GPT_ICON : k === "launchpad" ? LP_ICON : k === "tabs" ? CLOUD_ICON : k === "bento" ? bentoIcon(!!bento.on) : k === "mission" ? goDesks || MC_ICON : k === "dark" ? DARK_ICON : k === "settings" ? GEAR_ICON : k === "timer" ? GO_TIMER : k === "date" ? goDate() : PAGES_ICON(!noPages()),
     on: k => k === "bento" ? !!bento.on : k === "pages" ? !noPages() : k === "claude" ? !!window.vosClaudeChat?.isOpen?.() : k === "gpt" ? !!window.vosGptChat?.isOpen?.() : null,
@@ -9717,7 +9726,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   /* 1.0.632: THE DESKTOPS PANEL IS SLIM: the names in one line, no previews, and the windows have the room. The pointer on it (also with
      a window in hand): it opens to its previews and pushes the windows down, both in one move; slim again when the pointer leaves, and they take the room back */
   function missionRoom(bottom) {                       // where the windows may be: under the panel
-    const ss = stackRect(), oy = Math.max(0, bottom - ss.top) + (floorsOn === false ? 16 : 12), k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
+    const ss = stackRect(), oy = Math.max(orgRoom.s === "t" ? -orgRoom.d : 0, bottom - ss.top) + (floorsOn === false ? 16 : 12), k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
     return { k, ox: (ss.width - ss.width * k) / 2, oy };
   }
   function missionPush(bottom, on) {                       // the panel opens or closes: they go with its edge (css data-vos-mc-push)
@@ -9958,9 +9967,9 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     else if (wsStrip) return;                                        // opened meanwhile
     (browserEl() || document.body).appendChild(back);
     (browserEl() || document.body).appendChild(strip);
-    const top = ss.top;
+    const gap = q => orgRoom.s === q ? orgRoom.d : 0, top = ss.top - gap("t");   // (1.0.641: a sticky Organizer is away: the panel takes its strip too)
     strip.style.top = top + "px";
-    if (floorsOn !== false) { panel.setAttribute("data-wide", ""); panel.style.setProperty("width", Math.round(ss.width - 48) + "px", "important"); panel.style.setProperty("margin", "12px 0 0 " + Math.round(ss.left + 24) + "px", "important"); }   // 1.0.540: as wide as the floors' lanes, in line with them
+    if (floorsOn !== false) { panel.setAttribute("data-wide", ""); panel.style.setProperty("width", Math.round(ss.width + gap("l") + gap("r") - 48) + "px", "important"); panel.style.setProperty("margin", "12px 0 0 " + Math.round(ss.left - gap("l") + 24) + "px", "important"); }   // 1.0.540: as wide as the floors' lanes, in line with them
     // the frosted panel itself never moves (a moving blur flickers): it is revealed from the top,
     // and only its desktops slide down
     if (wide) { panel.removeAttribute("data-slim"); strip.__wide = strip.__want = true; } else strip.__wide = strip.__want = false;
