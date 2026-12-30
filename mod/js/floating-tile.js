@@ -4860,11 +4860,9 @@ window.vosBeat = window.vosBeat || (() => {
       for (const id of mine) if (!minimized.has(id)) { minimized.add(id); minKind.set(id, "float"); persist(id); }
       return pagesDrawn(); }
     const here = mine.filter(id => !minimized.has(id) && !awayWs(id)), full = !!fullGo || !!mission || !!sw || !!swiping;
-    // an app of a page, clicked in the tab bar meanwhile, traded places with the desktop's windows: it goes home, they come back
-    const room = []; for (const [w, t] of [...traded]) if (slotOf(floorOf.get(w) || fullHome.get(w) || 0) > 0) { traded.delete(w); if (!minimized.has(w) && !awayWs(w)) room.push(...t.ids.filter(o => minimized.has(o) && floating.has(o) && !awayWs(o) && pageSlotOf(o) === 0)); }
     fn(); if (noPages()) return pagesDrawn();
     const box = full ? new Map() : orgLeave(here);
-    for (const id of [...mine, ...room]) if (minimized.delete(id)) { minKind.delete(id); persist(id); }
+    for (const id of mine) if (minimized.delete(id)) { minKind.delete(id); persist(id); }
     for (const [m, f] of fullHome) { if (floorFull.has(m)) { floorFull.set(m, f); persist(m); } } fullHome.clear();
     if (cover && offFloor(cover)) cover = null;
     if (!full) stillFor(FLOOR_MS + 40); pagesDrawn();
@@ -4882,7 +4880,7 @@ window.vosBeat = window.vosBeat || (() => {
   var tabMoved = null, floorGatherAt = 0, floorGathers = [], tabPress = null, tabPressEnd = 0;
   function tabPressWatch() {                           // a tab clicked: its window comes; a tab dragged (reordered): it stays in its page
     addEventListener("pointerdown", ev => { const tp = ev.button === 0 && ev.target?.closest?.("#tabs-container .tab-position"); if (tp) tabPress = { x: ev.clientX, y: ev.clientY, moved: false, w: null, id: ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.target.closest(".close") ? null : tp.querySelector('[id^="tab-"]')?.id.slice(4) };
-      if (tabPress?.id && !focusSet.size) { const w = winOf(tabPress.id); if (tradeFront(tabPress.id)) tabPress.back = true; else if (w && minimized.has(w) && tradeOk()) tabPress.trade = true; } }, true);   // 1.0.563
+      if (tabPress?.id && !focusSet.size) { const w = winOf(tabPress.id); if (tradeFront(tabPress.id)) tabPress.back = true; else if (w && minimized.has(w) && tradeRoom()) tabPress.trade = true; } }, true);   // 1.0.563
     addEventListener("pointermove", ev => { if (tabPress && !tabPress.moved && Math.hypot(ev.clientX - tabPress.x, ev.clientY - tabPress.y) > 5) tabPress.moved = true; }, true);
     const up = () => { const t = tabPress; if (!t) return; tabPressEnd = Date.now();
       setTimeout(() => {
@@ -5173,7 +5171,7 @@ window.vosBeat = window.vosBeat || (() => {
     u.style.setProperty("--col", Math.round(col) + "px"); let run = [];
     const close = () => { run.forEach((e, i) => e.toggleAttribute("data-wide", d.size === "wide" && i === run.length - 1 && run.length % 2 === 1)); run = []; };   // (wide, two in a row: one left alone takes the whole row)
     for (const e of z.children) if (/^(pages|cal|notes|clockcal|ai)$/.test(e.dataset.k)) { e.removeAttribute("data-wide"); close(); } else run.push(e); close();
-    const past = () => { const e = z.lastElementChild; return !!e && (row ? e.offsetLeft + e.offsetWidth + 9 > z.clientWidth : e.offsetTop + e.offsetHeight + 9 > z.clientHeight); };
+    const past = () => { const e = z.lastElementChild; return !!e && (row ? e.offsetLeft + e.offsetWidth + d.pad - 1 > z.clientWidth : e.offsetTop + e.offsetHeight + d.pad - 1 > z.clientHeight); };
     u.style.left = "";
     const over = past(); if (over !== u.hasAttribute("data-scroll")) u.toggleAttribute("data-scroll", over);
     if (row && !st) u.style.left = Math.round(d.a.l + (d.a.w - u.offsetWidth) / 2) + "px";   // (in the middle of the desktop)
@@ -5508,7 +5506,8 @@ window.vosBeat = window.vosBeat || (() => {
   /* 1.0.563: A MINIMIZED APP CLICKED IN THE TAB BAR: it trades places with the desktop's apps (they go where it was: its page, or
      their tabs). Clicked again while it is in front: it goes back there and they come back. (A keyboard switch brings it alone) */
   const traded = new Map();                           // app -> { ids: who made room for it, back to front, from: its page (0: its tab) }
-  const tradeOk = () => !mission && !cover && !browserEl()?.hasAttribute("data-ft-maxpage") && !browserEl()?.hasAttribute("data-vos-fullsplit");
+  const tradeRoom = () => !mission && !cover && !browserEl()?.hasAttribute("data-ft-maxpage") && !browserEl()?.hasAttribute("data-vos-fullsplit");
+  const tradeOk = () => !noPages() && tradeRoom();   // 1.0.621: trading places is a part of Pages: off with it (the app only opens, the others stay)
   const shownHere = w => floating.has(w) && !awayWs(w) && !minimized.has(w) && !offFloor(w) && !pip.includes(w) && !!targetOf(pageOf(w));
   const faceOf = w => groupFloat.has(w) ? (splitFocus.get(w) || w) : w;
   async function tabsAway(L) {                         // windows into their tabs, together (as Minimize)
@@ -6701,9 +6700,9 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const chainButton = () => osChainButtons().vosbento || null;
   const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
-  const PAGES_ICON = on => on                                        // 1.0.616: two pages; like Bento's: filled on, thin and dim off
+  const PAGES_ICON = on => on                                        // 1.0.616: two pages; 1.0.621: off as Bento's is drawn: filled, a little smaller, dim
     ? `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="${rrect(2.5, 1.9, 13, 6.5, 1.9)}${rrect(2.5, 9.6, 13, 6.5, 1.9)}"/></svg>`
-    : `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.6"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;
+    : `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor" opacity="0.6"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;
   function pagesPaint() {                             // the button as Pages is now
     const btn = osChainButtons().vospages; if (!btn) return; const on = !noPages(), ic = btn.querySelector(":scope > .vos-chain-ic");
     if (ic && ic.__on !== on) { ic.__on = on; ic.innerHTML = PAGES_ICON(on); }

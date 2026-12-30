@@ -4,6 +4,18 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.622 — Pages fully off
+
+- Pages off: a minimized app only opens when you click it. The other windows stay where they are.
+- Pages off: its button is filled and dim, like Bento's.
+- A narrow Organizer has no gradient on its first and last widgets.
+
+## 1.0.621 (beta) — Pages fully off
+
+- Pages off: a minimized app only opens when you click it. The other windows stay where they are.
+- Pages off: its button is filled and dim, like Bento's.
+- A narrow Organizer has no gradient on its first and last widgets.
+
 ## 1.0.620 — Pages on or off
 
 - A Pages button in the tab bar turns Pages on or off. Also in Settings > Organizer and the Organizer's right-click menu.

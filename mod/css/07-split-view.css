@@ -3006,7 +3006,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-list { position: relative; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 #browser#browser#browser > .vos-org, #browser#browser#browser > .vos-org * { scrollbar-width: none !important; }   /* (no scroll bar, ever: Windows draws its own) */
 #browser#browser#browser > .vos-org ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-.vos-org[data-scroll] > .vos-org-list { overflow: hidden auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.vos-org[data-scroll] > .vos-org-list { overflow: hidden auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 var(--pd, 10px), #000 calc(100% - var(--pd, 10px)), transparent); }
 .vos-org-wg { position: relative; flex: none; border-radius: var(--ri, 18px); min-width: 0; }
 .vos-org-wg:not([data-k="pages"]) { height: calc(var(--bw) - 20px); }   /* (as high as wide) */
 .vos-org-wg[data-k="cal"] { height: calc((var(--bw) - 20px) * 1.03); }
@@ -3047,7 +3047,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org[data-pos^="c-"] { top: auto; bottom: calc(var(--ab) + 12px); right: auto; width: max-content; max-width: calc(100vw - var(--al) - var(--ar) - 24px); height: var(--bh); max-height: none; flex-direction: row; }
 #browser > .vos-org[data-pos^="c-"][data-hide] { translate: 0 calc(100% + 20px); }
 [data-pos^="c-"] > .vos-org-list { flex-direction: row; min-width: 0; padding: var(--pd, 10px); } [data-pos^="c-"] .vos-org-pgs { flex-direction: row; } .vos-org[data-pos^="c-"] .vos-org-new { width: 48px; }
-.vos-org[data-pos^="c-"][data-scroll] > .vos-org-list { overflow: auto hidden; padding: var(--pd, 10px); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+.vos-org[data-pos^="c-"][data-scroll] > .vos-org-list { overflow: auto hidden; padding: var(--pd, 10px); mask-image: linear-gradient(90deg, transparent, #000 var(--pd, 10px), #000 calc(100% - var(--pd, 10px)), transparent); }
 #browser > [data-pos^="c-"] .vos-org-wg:not([data-k="pages"]) { width: var(--th); height: var(--th); } #browser > [data-pos^="c-"] .vos-org-wg[data-k="clock-dig"] { width: 132px; }
 #browser > [data-pos^="c-"] .vos-org-wg:is([data-k="timer"], [data-k="clockcal"]) { width: calc(var(--th) * 1.9); } #browser > [data-pos^="c-"] .vos-org-wg:is([data-k="note"], [data-k="notes"]) { width: 180px; }
 /* Sticky */
