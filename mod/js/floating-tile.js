@@ -175,6 +175,7 @@ window.vosBeat = window.vosBeat || (() => {
   const pageLook = new Map();       // window -> its place on the desktop when it went into a page (parts of the desktop)
   const org = { mode: "float", pos: "l-c", w: 188, W: [] };   // the Organizer: Floating or Sticky, where, how wide, its widgets
   const floorFull = new Map();      // a full-screen page -> its floor
+  const fullHome = new Map();       // 1.0.616: Pages off: a full-screen app on the desktop meanwhile -> the set it belongs to
   const floorLast = new Map();      // desktop + floor -> what filled its screen when you left it: { full, under, cover }
   let onDesktop = false;            // was the desktop the last space shown?
   let myWindowId = null;            // only this window's tabs matter
@@ -191,7 +192,7 @@ window.vosBeat = window.vosBeat || (() => {
      and order, full screen, pinned, minimized, splits, Bento. Only plain data (Sets, Maps, objects) */
   const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, bareWins, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
     pipCorner, pipW, pipH, focusSet, zoomOf, titles, siteReady, sawStart, inSplit, groupFloat, groupMemory, splitFocus, lastGroup, startBorn, handStart, deskShown, raisedAt, splitOfTab, tileMeta,
-    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, floorLast, pageSlots, pageN, pageLook, pageHome, pageGuest, org });
+    wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, fullHome, floorLast, pageSlots, pageN, pageLook, pageHome, pageGuest, org });
   function takeOver() {
     const k = window.__vosLive?.kept?.windows; if (!k) return false;
     delete window.__vosLive.kept.windows;
@@ -886,7 +887,7 @@ window.vosBeat = window.vosBeat || (() => {
                                           bare: bareWins.has(id) ? 1 : undefined, wa: keepAwake.has(id) ? 1 : undefined,   // 1.0.405: no title bar / never sleeps
                                           fl: floorOf.get(id) || undefined,   // its floor (G: none)
                                           ph: pageHome.get(id) || undefined,   // 1.0.595: its page
- } : floorFull.has(String(id)) && !panelTabs.has(String(id)) ? { fs: 1, r: frac[id], fl: floorFull.get(String(id)) || undefined } : undefined;   // 1.0.568: a full-screen app: only which page it is in
+ } : floorFull.has(String(id)) && !panelTabs.has(String(id)) ? { fs: 1, r: frac[id], fl: (fullHome.get(String(id)) ?? floorFull.get(String(id))) || undefined } : undefined;   // 1.0.568: a full-screen app: only which page it is in
         const lk = lookWins.get(id) || undefined;                       // 1.0.347: its app's own look, on its own tab (a split's apps: each its own)
         if (JSON.stringify(ext[EXT_KEY] ?? undefined) === JSON.stringify(want) && (ext[LOOK_KEY] ?? undefined) === lk) return;
         ext[EXT_KEY] = want ?? null; ext[LOOK_KEY] = lk ?? null;        // 1.0.568: null, not left out: Vivaldi adds what it is given to what is there, so an old mark stayed for good - and after a restart an app that was no window any more came back as one, in its old page
@@ -2369,7 +2370,7 @@ window.vosBeat = window.vosBeat || (() => {
   /* ---------------- state → DOM (only what changed) ---------------- */
   function forget(id) {
     const was = floating.has(id);
-    if (was && floorsOn !== false) { const f = floorOfW(id), p = pageOf(id); for (const m of groupFloat.has(id) && p ? membersOf(p) : [String(id)]) floorFull.set(String(m), f); }   // (beta) full screen: on the floor it was on
+    if (was) { const f = floorOfW(id), p = pageOf(id), own = floorOf.get(String(id)) || 0; for (const m of groupFloat.has(id) && p ? membersOf(p) : [String(id)]) { floorFull.set(String(m), f); if (noPages() && own !== f) fullHome.set(String(m), own); } }   // (beta) full screen: on the floor it was on
     if (was) appPlaceSave(id);                                      // 1.0.413: its app opens here next time
     if (zoomOf[id]) { webviewsOf(id).forEach(wv => setWebZoom(wv, 1)); delete zoomOf[id]; }
     floating.delete(id); minimized.delete(id); minKind.delete(id); origin.delete(id); titles.delete(id);
@@ -2383,7 +2384,8 @@ window.vosBeat = window.vosBeat || (() => {
     noTitle.add(id);                                              // floating windows never show a title bar
     if (!floorOf.has(String(id))) { floorEarly?.add(String(id)); const f = wsOfTab.has(String(id)) ? floorOfDesk(wsOfTab.get(String(id))) : curFloor(); if (f) floorOf.set(String(id), f); }   // a new window: on the floor you are on
     floating.add(id); minimized.delete(id); raise(id);
-    floorFull.delete(String(id)); for (const m of groupFloat.has(id) && page ? membersOf(page) : []) floorFull.delete(m);
+    { const h = fullHome.get(String(id)); if (h != null) { if (h) floorOf.set(String(id), h); else floorOf.delete(String(id)); } }   // 1.0.616
+    for (const m of [String(id), ...(groupFloat.has(id) && page ? membersOf(page) : [])]) { floorFull.delete(m); fullHome.delete(m); }
     persist(id);
   }
 
@@ -2974,7 +2976,8 @@ window.vosBeat = window.vosBeat || (() => {
     // is chosen from the tab bar (the desktop / Home / its own desktop gone: not any more)
     {
       const a0 = pendingActive ?? activePage()?.dataset.id, ap = pageOf(a0);
-      if (stateLoad.done && floorsOn !== false && a0 != null && isFullPage(a0) && !awayWs(a0) && fullFloorOf(a0) == null) {   /* 1.0.598: (not before the pages are read: a link that starts Vivaldi was noted in the wrong one, and opened out of sight) */ floorFull.set(String(a0), curFloor()); persist(String(a0)); }   // (beta) its floor: the one it is first seen on
+      if (stateLoad.done && a0 != null && isFullPage(a0) && !awayWs(a0) && fullFloorOf(a0) == null) {   /* 1.0.598: (not before the pages are read: a link that starts Vivaldi was noted in the wrong one, and opened out of sight) */ floorFull.set(String(a0), curFloor()); persist(String(a0)); }   // (beta) its floor: the one it is first seen on
+      if (stateLoad.done && noPages() && a0 != null && isFullPage(a0) && !awayWs(a0) && fullFloorOf(a0) !== curFloor()) for (const m of fullMem(a0)) { if (!fullHome.has(m)) fullHome.set(m, floorFull.get(m) ?? fullFloorOf(a0) ?? 0); floorFull.set(m, curFloor()); }   // 1.0.616: Pages off, an app of a page chosen: here meanwhile
       if (underId && offFloorFull(underId)) underId = null;
       if (ap && !winOf(a0) && !isStart(ap)) { if (!offFloorFull(a0)) { underId = String(a0); if (isFullPage(a0)) fullNote(a0); } }
       else if (ap && isStart(ap)) underId = null;
@@ -3464,7 +3467,7 @@ window.vosBeat = window.vosBeat || (() => {
       return;
     }
 
-    if (action === "minimize" && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !mission) {   // 1.0.547: minimize into the pages
+    if (action === "minimize" && org.min !== "tab" && !noPages() && orgReady && orgUi && !mission) {   // 1.0.547: minimize into the pages
       const w = winOf(id); if (w && floating.has(w) && !pip.includes(w) && !awayWs(w) && !offFloor(w)) return void pageSend(w, homePage(w)); }   // (1.0.595: its own page)
     { const w = winOf(id);                                           // minimized or closed: no longer full view / in the corner
       if (w && action === "minimize" && pip.includes(w)) return holdAct("minimize", w);   // in the corner: back to normal
@@ -3766,7 +3769,7 @@ window.vosBeat = window.vosBeat || (() => {
   function pipOff(id) {
     const i = pip.indexOf(id);
     if (i < 0) return false;
-    try { const f = curFloor(); if (f) floorOf.set(id, f); else floorOf.delete(id); } catch (e) {}   // (beta) a pin made a window again: on the floor you are on
+    if (!noPages()) try { const f = curFloor(); if (f) floorOf.set(id, f); else floorOf.delete(id); } catch (e) {}   // (beta) a pin made a window again: on the floor you are on
     { const c = pipCorner.get(id) || "bl"; pinMem.set(id, { c, w: Math.round(pipW.get(id) || 0) || undefined, h: Math.round(pipH.get(id) || 0) || undefined,
         o: pip.filter(p => (pipCorner.get(p) || "bl") === c).indexOf(id) }); }   // its place, for the next time
     pip.splice(i, 1); pipZoom(id, false); pipH.delete(id); pipW.delete(id); pipAspect.delete(id); pipCorner.delete(id);
@@ -4224,7 +4227,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (what === "close") return [["Close", click], ...(own && !pinned ? [[focusSet.has(win) ? "Exit Focus Mode" : "Focus Mode", () => holdAct("close", win)]] : [])];
     if (what === "unpin") return [["Back to the Desktop", click]];
     if (what === "minimize") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Minimize", click],
-      ...(own && !pinned && !big && org.min !== "tab" && floorsOn !== false && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < PAGES_MAX ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
+      ...(own && !pinned && !big && org.min !== "tab" && !noPages() && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < PAGES_MAX ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
       ...(!pinP.on ? [] : own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
     if (what === "zoom") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Full Screen", click],
       ...(own && !pinned ? [["Full Screen on a New Desktop", () => holdAct("zoom", win)]] : [])];
@@ -4729,18 +4732,22 @@ window.vosBeat = window.vosBeat || (() => {
   };
   const FLOOR_KEY = "vivaldiOsFloors";
   var floorsOn = true;                                 // the Organizer on or off (Bento OS Settings)
-  function curFloor() { if (floorsOn === false) return 0; try { return floorNow[deskKey()] || 0; } catch (e) { return 0; } }
+  /* 1.0.616: PAGES ON OR OFF (the tab bar's Pages button; org.pg). Off: the Organizer keeps its other widgets, every window is on the
+     desktop's side, and floorOf still says which page each belongs to - so they go home when Pages is on again */
+  function noPages() { try { return floorsOn === false || org.pg === false; } catch (e) { return false; } }
+  function orgGone() { return floorsOn === false || (org.pg === false && !org.W.some(w => w.k !== "pages")); }   // (nothing left in it: no empty bar)
+  function curFloor() { try { return floorNow[deskKey()] || 0; } catch (e) { return 0; } }
   function floorKey() { const k = deskKey(), f = curFloor(); return f ? k + "|f" + f : k; }   // a desktop's floor: its own Bento, focus, pins (G: the desktop's own key)   // (functions: safe from any line, before this one has run)
-  function floorOfW(id) { if (floorsOn === false) return 0; id = String(id); if (!floating.has(id)) { const w = winOf(id); if (w) id = w; else { const f = fullFloorOf(id); if (f != null) return f; } } return pip.includes(id) ? curFloor() : (floorOf.get(id) || 0); }   // (a split's pane: its window's floor)   // (a pinned app: on every floor - the one you are on)
+  function floorOfW(id) { id = String(id); if (noPages()) return floorBase(floating.has(id) ? id : winOf(id) || id); if (!floating.has(id)) { const w = winOf(id); if (w) id = w; else { const f = fullFloorOf(id); if (f != null) return f; } } return pip.includes(id) ? curFloor() : (floorOf.get(id) || 0); }   // (a split's pane: its window's floor)   // (a pinned app: on every floor - the one you are on)
   function floorFocus() { return false; }               // 1.0.542: floor 3 is a floor like the others (it was a focus mode: all behind it blurred away)
-  const floorOfDesk = k => (floorsOn === false ? 0 : floorNow[k == null ? "default" : String(k)] || 0);   // each desktop: its own floor
+  const floorOfDesk = k => floorNow[k == null ? "default" : String(k)] || 0;   // each desktop: its own floor
   function floorBase(id) { try { return awayWs(id) ? floorOfDesk(wsOfTab.get(String(id))) : curFloor(); } catch (e) { return 0; } }   // the floor its desktop is on
-  function floorRel(id) { return mission || floorsOn === false || pip.includes(id) || floorBase(id) === floorOfW(id) ? 0 : -1; }   // -1: in a page (out of sight)
+  function floorRel(id) { return mission || noPages() || pip.includes(id) || floorBase(id) === floorOfW(id) ? 0 : -1; }   // -1: in a page (out of sight)
   function offFloor(id) { try { return !mission && floorOfW(id) !== curFloor(); } catch (e) { return false; } }
   /* (beta) A FULL-SCREEN APP STAYS ON ITS FLOOR: another floor shows its own windows; back on its floor, it fills the screen again */
   function isFullPage(id) { const p = id != null && pageOf(id); return !!p && !isStart(p) && !/startpage|^chrome:\/\/newtab/i.test(tabUrl.get(String(id)) || p.querySelector("webview")?.getAttribute("src") || "startpage") && !winOf(id) && !minimized.has(String(id)) && !panelTabs.has(String(id)); }
   function fullFloorOf(id) { id = String(id); if (floorFull.has(id)) return floorFull.get(id); const p = pageOf(id); if (p && isTiled(p)) for (const m of membersOf(p)) if (floorFull.has(m)) return floorFull.get(m); return null; }
-  function offFloorFull(id) { if (floorsOn === false || !isFullPage(id)) return false; const f = fullFloorOf(id); return f != null && f !== curFloor(); }
+  function offFloorFull(id) { if (noPages() || !isFullPage(id)) return false; const f = fullFloorOf(id); return f != null && f !== curFloor(); }
   function floorShow(st) {                            // this floor's front: its full-screen app, else its front window, else the desktop itself
     const ok = id => id && isFullPage(id) && !awayWs(id) && !offFloorFull(id);
     if (ok(st?.full)) return activate(st.full);
@@ -4804,7 +4811,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function setFloor(n, opts) {                        // set n comes to the desktop; the one that was there goes into its page 
     n = Math.max(0, Math.min(PAGES_MAX, n | 0));
-    if (floorsOn === false || n === curFloor()) return;
+    if (noPages() || n === curFloor()) return;
     pageBring(slotOf(n));
     const k = deskKey(), s = slotsFor(k), i = s.indexOf(n), hurry = fullGo?.st && fullGo.key === floorKey() ? fullGo.st : null, fullOut = opts?.keepActive ? null : (hurry && fullGo.inn) || fullSeen(), now = fullNow();
     if (fullOut) fullOut.__low = !hurry && !!browserEl()?.hasAttribute("data-ft-desktop");
@@ -4839,10 +4846,37 @@ window.vosBeat = window.vosBeat || (() => {
     persist(id); queueRender(); setTimeout(markPills, 80);
   }
   function floorsEnable(on) {
-    floorsOn = !!on; vstore.set("vosFloorsOn", on ? "1" : "0");
-    stackMoved(); queueRender(); setTimeout(markPills, 80);
+    pagesShift(() => { floorsOn = !!on; vstore.set("vosFloorsOn", on ? "1" : "0"); });
   }
-  window.vosFloors = { strip: () => ({ s: orgRoom.s, d: orgRoom.d, t: stackRect().top, b: innerHeight - stackRect().bottom }), under: () => { floorHideLive(); clearTimeout(floorHideLive.end); floorHideLive.end = setTimeout(floorHide, 110); }, get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, get enabled() { return floorsOn !== false; }, enable: floorsEnable,
+  function pagesSet(on) {                             // the Pages button, its switch in Settings, the Organizer's menu
+    if (!orgReady || !!on === !noPages()) return;
+    pagesShift(() => { org.pg = !!on; if (on && floorsOn === false) { floorsOn = true; vstore.set("vosFloorsOn", "1"); } orgSave(); });
+  }
+  /* off: what is in the pages waits in the tab bar, the desktop stays as it is. On: every window goes to the page it belongs to */
+  function pagesShift(fn) {
+    const was = noPages(), mine = [...floating].filter(id => !pip.includes(id) && pageSlotOf(id) > 0);
+    if (!was) { fn(); if (!noPages()) return pagesDrawn();
+      orgPickOff(); pageLook.clear(); traded.clear();
+      for (const id of mine) if (!minimized.has(id)) { minimized.add(id); minKind.set(id, "float"); persist(id); }
+      return pagesDrawn(); }
+    const here = mine.filter(id => !minimized.has(id) && !awayWs(id)), full = !!fullGo || !!mission || !!sw || !!swiping;
+    // an app of a page, clicked in the tab bar meanwhile, traded places with the desktop's windows: it goes home, they come back
+    const room = []; for (const [w, t] of [...traded]) if (slotOf(floorOf.get(w) || fullHome.get(w) || 0) > 0) { traded.delete(w); if (!minimized.has(w) && !awayWs(w)) room.push(...t.ids.filter(o => minimized.has(o) && floating.has(o) && !awayWs(o) && pageSlotOf(o) === 0)); }
+    fn(); if (noPages()) return pagesDrawn();
+    const box = full ? new Map() : orgLeave(here);
+    for (const id of [...mine, ...room]) if (minimized.delete(id)) { minKind.delete(id); persist(id); }
+    for (const [m, f] of fullHome) { if (floorFull.has(m)) { floorFull.set(m, f); persist(m); } } fullHome.clear();
+    if (cover && offFloor(cover)) cover = null;
+    if (!full) stillFor(FLOOR_MS + 40); pagesDrawn();
+    if (!full && orgUi) { const to = new Map(); for (const id of here) { const i = slotOf(floorOf.get(id) || 0); to.set(i, [...(to.get(i) || []), id]); } for (const [i, ids] of to) orgFlyOut(ids, box, i); }
+    const a = pendingActive ?? activePage()?.dataset.id, w = a != null && winOf(a);
+    if (a != null && !mission && (w ? offFloor(w) && !pip.includes(w) : offFloorFull(a))) floorShow({});   // (the app in front went home: the next one gets the keys)
+  }
+  function pagesDrawn() {
+    stackMoved(); if (orgUi && !orgGone()) orgGlide(() => { orgWidgets(); floorPanel(); orgRefit(); });
+    render(); pagesPaint(); setTimeout(markPills, 80); if (orgUi) orgPeek(1300);
+  }
+  window.vosFloors = { strip: () => ({ s: orgRoom.s, d: orgRoom.d, t: stackRect().top, b: innerHeight - stackRect().bottom }), under: () => { floorHideLive(); clearTimeout(floorHideLive.end); floorHideLive.end = setTimeout(floorHide, 110); }, get: () => curFloor(), set: setFloor, of: id => floorOfW(id), move: toFloor, get enabled() { return floorsOn !== false; }, enable: floorsEnable, get pagesOn() { return !noPages(); }, setPages: pagesSet,
     pages: () => pageCount(), slots: () => [...slotsFor(deskKey())], swap: i => orgSwap(i), add: () => pageAdd(), remove: i => pageRemove(i), widget: k => orgAddWg(k), get org() { return org; }, setOrg: o => orgSet(o), get pick() { return pickHow; }, setPick: v => { if (v !== "off" && !PICK_SPEED[v]) return; pickHow = v; vstore.set("vosPagePick", v); if (v === "off") orgPickOff(); }, notes: () => orgNotes, get shared() { return orgShared(); }, setShared: v => orgSet({ share: !!v }), get sticky() { return org.mode === "sticky"; }, get auto() { return !!org.auto; }, at: el => orgAt(el), menu: () => orgItems(), peek: ms => orgPeek(ms), settle() { if (!orgUi) return; floorPeek = true; floorPeekEnd(700); }, setSticky: v => orgSet({ mode: v ? "sticky" : "float" }) };
   var tabOutBusy = false, tabLeaving = null;           // an icon leaving its split (its drag: tabOutMark)
   var tabMoved = null, floorGatherAt = 0, floorGathers = [], tabPress = null, tabPressEnd = 0;
@@ -4902,7 +4936,7 @@ window.vosBeat = window.vosBeat || (() => {
   const orgSave = () => orgReady && vstore.set(ORG_KEY, JSON.stringify({ ...org, hide: undefined }));
   const pagesSave = () => orgReady && vstore.set(PAGES_KEY, JSON.stringify({ slots: pageSlots, n: pageN, three: true }));
   function orgLoad(o, pos) {
-    if (o && typeof o === "object") for (const k of ["mode", "pos", "w", "W", "min", "share", "auto"]) if (o[k] != null) org[k] = o[k];
+    if (o && typeof o === "object") for (const k of ["mode", "pos", "w", "W", "min", "share", "auto", "pg"]) if (o[k] != null) org[k] = o[k];
     if (!o && ORG_POS.test(pos || "")) org.pos = pos;   // (where the floors panel was)
     if (!ORG_POS.test(org.pos)) org.pos = "l-c";
     if (org.mode !== "sticky") org.mode = "float";
@@ -5003,11 +5037,12 @@ window.vosBeat = window.vosBeat || (() => {
   function floorPanel() {
     const b = browserEl(); if (!b) return;
     orgAi(b);
-    if (floorsOn === false) { if (orgUi) { orgUi.remove(); orgUi = null; orgTiles.clear(); floorEdge?.remove(); floorEdge = null; } orgStrip(); return; }
+    if (orgGone()) { if (orgUi) { orgUi.remove(); orgUi = null; orgTiles.clear(); floorEdge?.remove(); floorEdge = null; } orgStrip(); return; }
     if (!orgReady) return;
     if (!orgUi || !orgUi.isConnected) { orgTiles.clear(); orgMake(b); }
     orgStrip();
     const k = deskKey(), n = pageCount(k), ss = stackRect(), keep = new Set(), box = orgUi.__pgs, add = box.querySelector(".vos-org-new");
+    if (noPages()) { for (const t of orgTiles.values()) t.remove(); orgTiles.clear(); orgFit(); floorPanelEnd(b); return; }
     const pages = () => {
     for (const e of box.querySelectorAll(".vos-org-pg")) if (+e.dataset.p > n) e.remove();
     for (let i = 1; i <= n; i++) if (!box.querySelector(`.vos-org-pg[data-p="${i}"]`)) {
@@ -5031,6 +5066,9 @@ window.vosBeat = window.vosBeat || (() => {
     }
     for (const t of put.map(f => f())) if (t) orgPics(t);
     for (const [id, t] of orgTiles) if (!keep.has(id)) { orgTiles.delete(id); if (!t.__fly) t.remove(); }
+    floorPanelEnd(b);
+  }
+  function floorPanelEnd(b) {
     orgUi.__seen = true;
     if (b.getAttribute("data-vos-floor") !== String(curFloor())) b.setAttribute("data-vos-floor", String(curFloor()));
     if (!floorPanel.q) floorPanel.q = requestAnimationFrame(() => { floorPanel.q = 0; floorHide(); });
@@ -5120,7 +5158,7 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function orgFit() {
     if (!orgUi) return;
-    const d = orgGeo = orgDims(), u = orgUi, row = orgRow(), st = orgSticky(), key = [d.a.l, d.a.t, d.a.r, d.a.b, innerWidth, innerHeight, d.w, d.size, d.cols, d.tw, d.th, d.K, orgPos(), org.mode, org.auto, st, u.querySelectorAll(".vos-org-pg").length, u.hasAttribute("data-drag"), org.W.map(w => w.k).join()].join("|");
+    const d = orgGeo = orgDims(), u = orgUi, row = orgRow(), st = orgSticky(), key = [d.a.l, d.a.t, d.a.r, d.a.b, innerWidth, innerHeight, d.w, d.size, d.cols, d.tw, d.th, d.K, orgPos(), org.mode, org.auto, org.pg, st, u.querySelectorAll(".vos-org-pg").length, u.hasAttribute("data-drag"), org.W.map(w => w.k).join()].join("|");
     if (u.__key === key) return; u.__key = key;
     u.dataset.pos = orgPos(); u.dataset.mode = st ? "sticky" : "float"; u.toggleAttribute("data-room", orgRoomy()); u.toggleAttribute("data-as", st && org.mode !== "sticky");   // (data-as: Floating as a Bar - the same places in it, another container)
     u.dataset.size = d.size; if (floorEdge) { floorEdge.dataset.pos = orgPos(); floorEdge.style.setProperty("--at", d.a.t + "px"); }
@@ -5224,7 +5262,7 @@ window.vosBeat = window.vosBeat || (() => {
     return was;
   }
   function orgSwap(i) {                               // page i <-> the desktop
-    const k = deskKey(), s = slotsFor(k); if (floorsOn === false || i < 1 || i > pageCount(k)) return;
+    const k = deskKey(), s = slotsFor(k); if (noPages() || i < 1 || i > pageCount(k)) return;
     orgPeek(1300); setFloor(s[i]);
   }
   function orgPeek(ms) { if (!orgUi) return; floorPeek = true; floorHide(); if (orgUi.matches(":hover")) clearTimeout(peekT); else floorPeekEnd(ms); }
@@ -5430,10 +5468,10 @@ window.vosBeat = window.vosBeat || (() => {
   /* A WINDOW DRAGGED ONTO A PAGE: let go, it shrinks into it - you stay here. Held there, nothing happens (1.0.559).
      While you drag, there is room for a new page (up to 3) */
   var floorDrag = null, floorDropAt = 0;
-  function floorOverUi(x, y) { if (!orgUi || mission || floorsOn === false || orgUi.hasAttribute("data-hide")) return false; const r = orgUi.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
+  function floorOverUi(x, y) { if (!orgUi || mission || noPages() || orgUi.hasAttribute("data-hide")) return false; const r = orgUi.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; }
   function floorDragOver(id, x, y) {
     floorDragOver.x = x; floorDragOver.y = y;
-    if (!orgUi || mission || floorsOn === false || pip.includes(id)) { if (mission && floorDrag) { floorDrag.bt?.removeAttribute("data-drop"); floorDrag = null; } return; }
+    if (!orgUi || mission || noPages() || pip.includes(id)) { if (mission && floorDrag) { floorDrag.bt?.removeAttribute("data-drop"); floorDrag = null; } return; }
     clearTimeout(peekT); if (!orgUi.hasAttribute("data-hide")) floorPeek = true;   // (shown while you drag: it does not leave under your hand)
     if (!orgUi.hasAttribute("data-drag")) { orgDragOn(); }
     const q = orgArea(), near = orgRow() ? (orgTop() ? y < q.t + 70 : y > q.b - 70) && x > q.l + q.w * .2 && x < q.r - q.w * .2 : orgPos()[0] === "r" ? x > q.r - 70 : x < q.l + 70;
@@ -5487,7 +5525,7 @@ window.vosBeat = window.vosBeat || (() => {
     const was = i && go.length ? orgLeave(go) : null, fly = [...from].map(([p, ids]) => [ids, orgFrom(ids, p)]);
     if (i) for (const w of go) { const h = pageHome.get(w); toFloor(w, slotsFor(k)[i]); if (h) homeSet(w, h); else { pageHome.delete(w); pageGuest.add(w); persist(w); } }   // (1.0.595: making room is not moving house)
     for (const w of tb) { minimized.delete(w); minKind.delete(w); }
-    for (const w of come) { if ((floorOf.get(w) || 0) !== slotsFor(k)[0]) toFloor(w, slotsFor(k)[0]); else persist(w); raise(w); }   // (after a swap the desktop's own set is not 0)
+    for (const w of come) { if (!noPages() && (floorOf.get(w) || 0) !== slotsFor(k)[0]) toFloor(w, slotsFor(k)[0]); else persist(w); raise(w); }   // (after a swap the desktop's own set is not 0)
     render();
     if (was) orgFlyOut(go, was, i);
     for (const [ids, f] of fly) orgFlyIn(ids, f);
@@ -5504,7 +5542,7 @@ window.vosBeat = window.vosBeat || (() => {
   const tradeFront = id => { const w = winOf(id); return !!w && traded.has(w) && tradeOk() && shownHere(w) && topWindow(null) === w && activePage()?.dataset.id === String(id); };
   function tradeBack(id) {
     const w = winOf(id), r = traded.get(w); traded.delete(w); if (!r || !shownHere(w)) return;
-    const n = pageCount(), i = r.from && floorsOn !== false ? (r.from <= n ? r.from : pageAdd() || n) : 0;
+    const n = pageCount(), i = r.from && !noPages() ? (r.from <= n ? r.from : pageAdd() || n) : 0;
     trade(r.ids.filter(o => floating.has(o) && !awayWs(o) && !pip.includes(o) && pageOf(o) && (minimized.has(o) || offFloor(o))), [w], i);
   }
   function floorDropOn(id, el, home, slot) {   // (slot: its place in Bento, as its page shows it)
@@ -5551,7 +5589,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (k === "pages" || !orgKit()?.kinds[k]) return; const w = { u: Date.now().toString(36) + Math.floor(Math.random() * 1e4), k };
     if (k === "note") w.c = org.W.filter(x => x.k === "note").length % 4;
     const at = after ? org.W.findIndex(x => x.u === after) + 1 : 0;
-    orgGlide(() => { if (at) org.W.splice(at, 0, w); else org.W.push(w); orgSave(); orgWidgets(); orgRefit(); }); orgPeek(1500);
+    orgGlide(() => { if (at) org.W.splice(at, 0, w); else org.W.push(w); orgSave(); orgWidgets(); orgRefit(); }); if (!orgUi) queueRender(); orgPeek(1500);
     const e = orgUi?.querySelector(`.vos-org-wg[data-u="${w.u}"]`); if (!e) return; e.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!calm.matches) e.animate([{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
     if (k === "note") e.querySelector("textarea")?.focus({ preventScroll: true });
@@ -5564,8 +5602,9 @@ window.vosBeat = window.vosBeat || (() => {
   }
   function orgWidgets() {
     const u = orgUi, z = orgList(); if (!z) return; orgNorm(); const kit = orgKit();
+    if (noPages() && u.__pgs.parentNode) { const e = u.__pgs.parentNode; u.__pgs.remove(); e.remove(); }   // 1.0.616: (its place in the list is kept)
     if (!kit && org.W.length > 1) { clearTimeout(orgWidgets.t); orgWidgets.t = setTimeout(() => { orgWidgets(); orgRefit(); }, 300); }   // (the desktop's widgets are still loading)
-    const show = org.W.filter(w => w.k === "pages" || kit?.kinds[w.k]), old = new Map([...z.children].map(e => [e.dataset.u, e]));
+    const show = org.W.filter(w => w.k === "pages" ? !noPages() : kit?.kinds[w.k]), old = new Map([...z.children].map(e => [e.dataset.u, e]));
     for (const [k, e] of old) if (!show.some(w => w.u === k && w.k === e.dataset.k && (w.f || "") === (e.__f || ""))) { kit?.out(e); e.remove(); old.delete(k); }
     let at = z.firstChild;
     for (const w of show) {
@@ -5839,14 +5878,15 @@ window.vosBeat = window.vosBeat || (() => {
   function orgItems() {                               // 1.0.553: one list, in the Organizer's menu and in the desktop's
     const kit = orgKit(), n = pageCount(), add = k => () => { orgAddWg(k); orgPeek(1500); }, set = o => () => orgSet(o), size = orgGeo?.size === "row" ? null : orgGeo?.size;
     return [
-      ...(n < PAGES_MAX ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
+      ["Pages", () => pagesSet(noPages()), !noPages()],   // 1.0.616
+      ...(n < PAGES_MAX && !noPages() ? [["New Page", () => { pageAdd(); render(); orgPeek(1500); }]] : []),
       ["Add Widget", [["Clock", kit.clocks.map(([l, f]) => [l, add("clock-" + f)])], ["Clock & Calendar", add("clockcal")], ["Calendar", add("cal")], ["Timer", add("timer")], ["Notes", add("notes")], ["Sticky Note", add("note")],
         ["AI", [...(window.vosClaudeChat && window.vosGptChat ? [["Claude & ChatGPT", add("ai")]] : []), ...(window.vosClaudeChat ? [["Claude", add("ai-claude")]] : []), ...(window.vosGptChat ? [["ChatGPT", add("ai-gpt")]] : [])]]].filter(q => !Array.isArray(q[1]) || q[1].length)], "-",
       ["Location", [orgWhere]],
       ["Size", [["Small", 104, "thin"], ["Medium", ORG_W, "normal"], ["Large", 300, "wide"]].map(([l, v, z]) => [l, set({ w: v }), size ? size === z : Math.abs(org.w - v) < 40])], "-",
-      ["Floating", set({ mode: "float" }), org.mode !== "sticky"], ["Bar", set({ mode: "sticky" }), org.mode === "sticky"], ["Auto-Hide", set({ auto: !org.auto }), !!org.auto], "-",
+      ["Floating", set({ mode: "float" }), org.mode !== "sticky"], ["Bar", set({ mode: "sticky" }), org.mode === "sticky"], ["Auto-Hide", set({ auto: !org.auto }), !!org.auto], ...(noPages() ? [] : ["-",
       ["Pages Across Desktops", [["Shared Pages", set({ share: true }), orgShared()], ["Isolated Pages", set({ share: false }), !orgShared()]]],
-      ["Minimize Into", [["Tab Bar", set({ min: "tab" }), org.min === "tab"], ["Pages", set({ min: "page" }), org.min !== "tab"]]]];
+      ["Minimize Into", [["Tab Bar", set({ min: "tab" }), org.min === "tab"], ["Pages", set({ min: "page" }), org.min !== "tab"]]]])];
   }
   function orgMenu(x, y, wg, pg) {
     closeWsMenu(); const m = document.createElement("div"), kit = orgKit(); m.className = "lp-menu vos-vars vos-ws-menu"; m.__org = true; if (!kit) return;
@@ -6546,6 +6586,7 @@ window.vosBeat = window.vosBeat || (() => {
   const OS_CHAINS = [
     { key: "vosbento", label: "OS · Bento", old: ["Bento"] },
     { key: "vosmission", label: "OS · Desktops" },
+    { key: "vospages", label: "OS · Pages" },                          // 1.0.616: Pages on or off
     { key: "vostimer", label: "OS · Timer" },
     { key: "vosdate", label: "OS · Date" },
     { key: "vosdark", label: "OS · Dark Mode" },
@@ -6623,8 +6664,31 @@ window.vosBeat = window.vosBeat || (() => {
       }
       vstore.set("vosBentoChain2", true);
       chainReady = true;
+      pagesKeep();
     } catch (e) { LOG("bento chain", e); }
   }, 1200);
+  /* 1.0.616: THE PAGES BUTTON IS THERE UNLESS YOU TOOK IT OFF. An update sets the packaged tab bar again (without it) a moment after
+     the start: your choice (vosPagesBtn) is put back then. 1.0.617: known by the update itself (vosSettingsBusy), not only by the time:
+     in the background every timer is late. Any other change is yours, and is the choice */
+  const pagesBorn = performance.now();
+  const pagesUpd = () => performance.now() - pagesBorn < 15000 || (window.vosSettingsBusy || 0) > Date.now();
+  async function pagesKeep() {
+    if (!chainReady || document.querySelector("#browser.popup")) return;
+    if (pagesKeep.busy) { setTimeout(pagesKeep, 250); return; }
+    const upd = pagesKeep.upd || pagesUpd(); pagesKeep.upd = false;
+    pagesKeep.busy = true;
+    try {
+      const has = (await window.vosTabbarWidgets.get()).pages, said = await vstore.get("vosPagesBtn"), want = said !== false;
+      if (has && !(await vstore.get("vosPagesRight1"))) {           // 1.0.618: once: with the other widgets, on the right (1.0.616 had put it on the left)
+        const tb = await prefGet("vivaldi.toolbars.tabbar_before");
+        if (Array.isArray(tb) && tb.includes(TB_WIDGETS.pages) && await prefSet("vivaldi.toolbars.tabbar_before", tb.filter(x => x !== TB_WIDGETS.pages))) await window.vosTabbarWidgets.set("pages", true);
+      }
+      vstore.set("vosPagesRight1", true);
+      if (has !== want) { if (upd || said == null) await window.vosTabbarWidgets.set("pages", want); else vstore.set("vosPagesBtn", has); }
+    } catch (e) { LOG("pages button", e); } finally { pagesKeep.busy = false; }
+  }
+  for (const t of [3500, 5500, 9000, 14000]) setTimeout(pagesKeep, t);
+  (window.vosBeat || (f => setInterval(f, 2500)))(() => { if (!editingToolbar() && performance.now() - pagesBorn > 16000 && !!osChainButtons().vospages !== pagesKeep.on) { pagesKeep.on = !!osChainButtons().vospages; pagesKeep(); } });
   function osChainButtons() {                       // Vivaldi's buttons for the OS chains, wherever they are
     const out = {};
     for (const b of document.querySelectorAll("#browser .toolbar button")) {
@@ -6637,6 +6701,14 @@ window.vosBeat = window.vosBeat || (() => {
   }
   const chainButton = () => osChainButtons().vosbento || null;
   const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
+  const PAGES_ICON = on => on                                        // 1.0.616: two pages; like Bento's: filled on, thin and dim off
+    ? `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="${rrect(2.5, 1.9, 13, 6.5, 1.9)}${rrect(2.5, 9.6, 13, 6.5, 1.9)}"/></svg>`
+    : `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.6"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;
+  function pagesPaint() {                             // the button as Pages is now
+    const btn = osChainButtons().vospages; if (!btn) return; const on = !noPages(), ic = btn.querySelector(":scope > .vos-chain-ic");
+    if (ic && ic.__on !== on) { ic.__on = on; ic.innerHTML = PAGES_ICON(on); }
+    if (btn.getAttribute("aria-pressed") !== String(on)) btn.setAttribute("aria-pressed", String(on));
+  }
   const TIMER_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke="currentColor" opacity="0.3"/><path d="M10 2.5a7.5 7.5 0 1 1-7.13 5.18" stroke="#ff9f0a"/></svg>';   // only the ring
   const DARK_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M9 1.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 0 1 0-15zM9 3.8a5.2 5.2 0 0 1 0 10.4z"/></svg>';   // Ubuntu style: solid - a thick ring, its left half filled
   const CLAUDE_ICON = '<span class="vos-claude-ic" aria-hidden="true"></span>';
@@ -6703,7 +6775,7 @@ window.vosBeat = window.vosBeat || (() => {
     return prefSet("vivaldi.chained_commands.command_list", [...list, { category: "CATEGORY_COMMAND_CHAIN", chain: [], key: o.key, label: o.label, name }]);
   }
   /* THE TAB BAR WIDGETS - Desktops, Bento, Timer - on or off from the Launchpad's widget gallery */
-  const TB_WIDGETS = { desktops: "COMMAND_vosmission", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
+  const TB_WIDGETS = { desktops: "COMMAND_vosmission", pages: "COMMAND_vospages", bento: BENTO_CHAIN, timer: "COMMAND_vostimer", date: "COMMAND_vosdate", dark: "COMMAND_vosdark", settings: "COMMAND_vossettings", claude: "COMMAND_vosclaude", chatgpt: "COMMAND_vosgpt" };
   const TB_BARS = ["navigation", "panel", "status", "tabbar_after", "tabbar_before"];
   const TB_RIGHT = ["chatgpt", "claude", "settings", "dark", "date"].map(k => TB_WIDGETS[k]);   // the widgets right of the Timer
   /* 1.0.489: once, the Timer moves to the left of the other widgets (it had been put right of AI / Settings / Dark) */
@@ -6717,7 +6789,7 @@ window.vosBeat = window.vosBeat || (() => {
   }).catch(() => {});
   const tbBars = async () => Object.fromEntries(await Promise.all(TB_BARS.map(async b => [b, await prefGet("vivaldi.toolbars." + b)])));
   window.vosTabbarWidgets = {
-    icons: { desktops: MC_ICON, bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
+    icons: { desktops: MC_ICON, pages: PAGES_ICON(true), bento: bentoIcon(true), timer: TIMER_ICON, date: DATE_ICON, dark: DARK_ICON, settings: GEAR_ICON, claude: CLAUDE_ICON, chatgpt: GPT_ICON },
     dateFmt: () => dateFmt,
     dateText: f => dateText(f),
     setDateFmt(f) { if (!["d", "dd", "ddm"].includes(f)) return; dateFmt = f; vstore.set("vosDateFmt", f); paintDate(); },
@@ -6730,6 +6802,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (!name) return false;
       const bars = await tbBars();
       if (key === "bento") vstore.set("vosBentoOff", !on);
+      if (key === "pages") await vstore.set("vosPagesBtn", !!on);   // 1.0.616
       if (!on) {                                       // off every toolbar it is on
         for (const [b, v] of Object.entries(bars)) if (Array.isArray(v) && v.includes(name)) await prefSet("vivaldi.toolbars." + b, v.filter(x => x !== name));
         if (key === "timer") window.vosTimer?.hide?.();
@@ -6737,7 +6810,7 @@ window.vosBeat = window.vosBeat || (() => {
       }
       if (Object.values(bars).some(v => Array.isArray(v) && v.includes(name))) return true;
       if (!(await ensureChain(name))) return false;
-      if (key === "timer" || key === "date" || key === "dark" || key === "settings" || key === "claude" || key === "chatgpt") {   // by the clock, at its left (the date right next to it; Dark Mode first)
+      if (key === "timer" || key === "date" || key === "dark" || key === "settings" || key === "claude" || key === "chatgpt" || key === "pages") {   // by the clock, at its left (the date right next to it; Dark Mode first)
         const ta = Array.isArray(bars.tabbar_after) ? [...bars.tabbar_after] : [];
         const first = n => ta.indexOf(n) >= 0 ? ta.indexOf(n) : null;
         // 1.0.489: the Timer is the leftmost widget by default (the rest go right of it; your own order in Vivaldi's toolbar editor stays)
@@ -6746,7 +6819,7 @@ window.vosBeat = window.vosBeat || (() => {
                  : key === "claude" ? (first(TB_WIDGETS.settings) ?? first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "settings" ? (first(TB_WIDGETS.dark) ?? first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
                  : key === "dark" ? (first(TB_WIDGETS.date) ?? ta.indexOf("Clock"))
-                 : key === "timer" ? (leftmost() ?? ta.indexOf("Clock")) : ta.indexOf("Clock");
+                 : key === "timer" || key === "pages" ? (leftmost() ?? ta.indexOf("Clock")) : ta.indexOf("Clock");
         ta.splice(at >= 0 ? at : ta.length, 0, name);
         const ok = await prefSet("vivaldi.toolbars.tabbar_after", ta);
         setTimeout(() => { osWidgets(); paintDate(); }, 400);
@@ -6765,7 +6838,7 @@ window.vosBeat = window.vosBeat || (() => {
     }
     const found = osChainButtons();
     // (1.0.405: Desktops - open, its layer over the button took the press and closed it; the click after it opened it again)
-    for (const [key, icon, act] of [["vosmission", MC_ICON, () => { if (!wsStrip && Date.now() - wsClosedAt < 450) return; openWsStrip(); }], ["vostimer", TIMER_ICON, b => window.vosTimer?.toggle(b)],
+    for (const [key, icon, act] of [["vosmission", MC_ICON, () => { if (!wsStrip && Date.now() - wsClosedAt < 450) return; openWsStrip(); }], ["vospages", PAGES_ICON(!noPages()), () => pagesSet(noPages())], ["vostimer", TIMER_ICON, b => window.vosTimer?.toggle(b)],
                                     ["vosdate", '<span class="vos-date-tx"></span>', b => window.vosClockPop?.(b)],
                                     ["vosdark", DARK_ICON, () => window.vosAppearance?.toggle()],
                                     ["vossettings", GEAR_ICON, () => window.vosSettings?.()],
@@ -6782,6 +6855,7 @@ window.vosBeat = window.vosBeat || (() => {
       }
       if (key === "vosmission") { if (!btn.querySelector(":scope > .vos-desks-ic")) setTimeout(() => { try { deskIndicatorNow(); } catch (e) {} }); }   // the Desktops widget: the dots (this desktop a line)
       else if (!btn.querySelector(":scope > .vos-chain-ic")) { const ic = document.createElement("span"); ic.className = "vos-chain-ic"; ic.innerHTML = icon; btn.appendChild(ic); if (key === "vosdate") paintDate(); }
+      if (key === "vospages") pagesPaint();
       if (key === "vosclaude") window.vosClaudeChat?.mark?.();
       if (key === "vosgpt") window.vosGptChat?.mark?.();       // (its open / put-away mark, on a button made anew)
       if (key === "vostimer" && !wrap.previousElementSibling?.classList?.contains("vos-tm-mini")) window.vosTimer?.paint?.();   // the ring takes its place
@@ -7442,7 +7516,7 @@ window.vosBeat = window.vosBeat || (() => {
     { const q = perf.shakes[perf.shakes.length - 1]; if (q) q.did = out.length ? "min" : back.length ? "back" : ""; }
     if (out.length) {
       for (const w of out) shaken.add(w);
-      if (org.min !== "tab" && floorsOn !== false && orgReady && orgUi) {
+      if (org.min !== "tab" && !noPages() && orgReady && orgUi) {
         orgPeek(1300); render(); const was = orgLeave(out);
         const to = new Map(); for (const w of out) { const i = homePage(w); to.set(i, [...(to.get(i) || []), w]); toFloor(w, slotsFor(k)[i]); }   // 1.0.595: each to its page
         raise(id); render(); for (const [i, ids] of to) orgFlyOut(ids, was, i); return;
@@ -8199,7 +8273,7 @@ window.vosBeat = window.vosBeat || (() => {
     add("Keep Awake", SUN, () => { awake ? keepAwake.delete(id) : keepAwake.add(id); persist(id); }, awake);
     add(bare ? (pinned ? "Show App Icon" : "Show Title Bar") : (pinned ? "Hide App Icon" : "Hide Title Bar"), bare ? BAR : BARE,
         () => { bare ? bareWins.delete(id) : bareWins.add(id); persist(id); render(); });
-    if (!pinned && floorsOn !== false) {                              // its page
+    if (!pinned && !noPages()) {                              // its page
       const k = deskKey(), at = slotOf(floorOf.get(id) || 0), n = pageCount(k), go = i => { if (i === at || !i && !at) return; if (mission) { missionGlide(); toFloor(id, slotsFor(k)[i]); } else pageSend(id, i); };
       window.vosNested?.(m, "Move to Page", [["Desktop", () => go(0), !at], ...Array.from({ length: n }, (_, x) => ["Page " + (x + 1), () => go(x + 1), at === x + 1]), ...(n < PAGES_MAX ? ["-", ["New Page", () => { const i = pageAdd(k); if (i) go(i); }]] : [])], closeWsMenu);
     }
@@ -9314,7 +9388,7 @@ window.vosBeat = window.vosBeat || (() => {
       const m = cs.transform === "none" ? null : new DOMMatrixReadOnly(cs.transform), sc = parseFloat(cs.scale) || 1, [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
       const k = m ? m.a : 1, tx = m ? m.e : 0, ty = m ? m.f : 0;
       // 1.0.566: a page's window comes out of its place in the page, and goes back into it (home: its own box on the desktop, as it is out of sight)
-      const home = on ? w.r : l, id = wid(e), pg = on !== w.on && id && home.width > 1 && floorsOn !== false ? slotOf(floorOf.get(id) || 0) : 0; if (pg && !ways.has(pg)) ways.set(pg, orgTo(pg));
+      const home = on ? w.r : l, id = wid(e), pg = on !== w.on && id && home.width > 1 && !noPages() ? slotOf(floorOf.get(id) || 0) : 0; if (pg && !ways.has(pg)) ways.set(pg, orgTo(pg));
       const way = pg ? ways.get(pg) : null, from = way ? { left: way.x(home.left), top: way.y(home.top), width: home.width * way.k, height: home.height * way.k } : null;
       now.push({ e, w, l, on, from, ox, oy, sc, bx: l.left - (ox + sc * tx - sc * k * ox), by: l.top - (oy + sc * ty - sc * k * oy), W: e.offsetWidth || l.width, H: e.offsetHeight || l.height });
     }
@@ -9467,7 +9541,7 @@ window.vosBeat = window.vosBeat || (() => {
         mini.appendChild(w);
       }
       const wins = onlyFull ? [] : [...zOrder].filter(id => floating.has(id) && !minimized.has(id) && wsOfTab.has(String(id)) && same(wsOfTab.get(String(id)), sp.id));
-      const deskFloor = floorsOn === false ? 0 : floorNow[sp.id == null ? "default" : String(sp.id)] || 0;
+      const deskFloor = floorNow[sp.id == null ? "default" : String(sp.id)] || 0;
       mini.dataset.floor = deskFloor;
       for (const id of wins) {
         const seen = same(sp.id, cur) ? null : deskLook?.get(sp.id == null ? "default" : String(sp.id)), was = seen?.map.get(id);
@@ -9477,7 +9551,7 @@ window.vosBeat = window.vosBeat || (() => {
         if (!r) continue;
         const w = document.createElement("div");
         w.className = "vos-ws-win"; w.dataset.tab = String(id);
-        if (floorsOn !== false && !pip.includes(id) && (floorOf.get(id) || 0) !== deskFloor) w.setAttribute("data-off-floor", "");   // (beta) only the floor you are on there (and the pinned apps)
+        if (!noPages() && !pip.includes(id) && (floorOf.get(id) || 0) !== deskFloor) w.setAttribute("data-off-floor", "");   // (beta) only the floor you are on there (and the pinned apps)
         Object.assign(w.style, { left: (r.x / ss.width * 100) + "%", top: (r.y / ss.height * 100) + "%", width: (r.w / ss.width * 100) + "%", height: (r.h / ss.height * 100) + "%" });
         const t = info.get(String(id));
         if (t?.url) { const im = document.createElement("img"); im.src = favicon(t.url); im.alt = ""; w.appendChild(im); }
@@ -11079,7 +11153,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (w && minimized.has(w)) { restore(w); await new Promise(r => setTimeout(r, 60)); }
     if (minimized.delete(src)) { minKind.delete(src); persist(src); }
     pageOut(dst);                                                  // (in a page: it comes to the desktop alone, the split is made there)
-    { const f = (full ? fullFloorOf(dst) : floorOfW(w)) || 0;       // the split is where the app it was dropped on is
+    { const f = (full ? fullHome.get(dst) ?? fullFloorOf(dst) : noPages() ? floorOf.get(w) : floorOfW(w)) || 0;       // the split is where the app it was dropped on is
       if (f) floorOf.set(src, f); else floorOf.delete(src); persist(src); }
     if (splitId(dst) && !isTiled(pageOf(dst))) { activate(dst, { quiet: true }); await untilOk(() => isTiled(pageOf(dst)), 1500); }   // (a split Vivaldi has not drawn yet)
     const pane = isTiled(pageOf(dst)) ? dst : null;
@@ -11437,7 +11511,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (w && pip.includes(w)) { activate(id); return; }              // (a pinned app stays in its place)
     const hidden = !w || minimized.has(w) || offFloor(w);            // 1.0.565: minimized or in a page: it opens here, alone
     setPx(top, r);
-    if (f) floorOf.set(top, f); else floorOf.delete(top);
+    if (noPages()) {} else if (f) floorOf.set(top, f); else floorOf.delete(top);
     if (w) { if (minimized.delete(w)) minKind.delete(w); raise(w); persist(w); }
     else {
       if (isTiled(page)) groupFloat.add(id);                        // the whole split
@@ -11625,7 +11699,8 @@ window.vosBeat = window.vosBeat || (() => {
   try { for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached"]) chrome.tabs[ev].addListener(dotsSoon); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, info) => { if (info.vivExtData != null) dotsSoon(); }); } catch (e) {}
   try { chrome.tabs.onUpdated.addListener((id, info) => { if (info.favIconUrl && pip.some(p => p === String(id) || splitFocus.get(p) === String(id))) queueRender(); }); } catch (e) {}   // 1.0.245: a pinned app's icon arrived: its circle shows it
-  try { vivaldi.prefs.onChanged.addListener(p => { const k = String(p?.path ?? p ?? ""); if (/workspaces/.test(k)) dotsSoon(); if (/panels/.test(k)) panelSide(); }); } catch (e) {}
+  try { vivaldi.prefs.onChanged.addListener(p => { const k = String(p?.path ?? p ?? ""); if (/workspaces/.test(k)) dotsSoon(); if (/panels/.test(k)) panelSide(); if (/toolbars/.test(k)) { if (pagesUpd()) pagesKeep.upd = true; clearTimeout(pagesKeep.t); pagesKeep.t = setTimeout(pagesKeep, 30); } });   // (1.0.616: an update's tab bar: the Pages button again, at once)
+  } catch (e) {}
   setTimeout(panelSide, 1200); setInterval(() => { if (!document.hidden) panelSide(); }, 15000);
   setInterval(() => { if (!document.hidden) deskIndicatorNow(); }, 15000);
   setTimeout(deskIndicatorNow, 1500);
@@ -11901,7 +11976,7 @@ window.vosBeat = window.vosBeat || (() => {
       pagePics.delete(Number(id)); picAt.delete(Number(id)); paneShots.delete(id); shotAsked.delete(id);   // 1.0.403 perf: a closed tab's pictures (data URLs) let go - they were kept for good
       vsSince.delete(id); vsFixAt.delete(id); wsPending.delete(id);                // (1.0.403 perf: and its small bookkeeping)
       startBorn.delete(id); raisedAt.delete(id); handStart.delete(id); parked.delete(id);   // (1.0.405 perf: these were kept for every tab ever closed)
-      bareWins.delete(id); keepAwake.delete(id); floorOf.delete(id); pageHome.delete(id); pageGuest.delete(id);
+      bareWins.delete(id); keepAwake.delete(id); floorOf.delete(id); fullHome.delete(id); pageHome.delete(id); pageGuest.delete(id);
       const wasFull = fullPast.includes(id) && !awayWs(id);
       forget(id); floorFull.delete(id); fullPast = fullPast.filter(x => x !== id);
       queueRender();
@@ -11937,7 +12012,7 @@ window.vosBeat = window.vosBeat || (() => {
       { const i = pip.indexOf(r); if (i >= 0) { pip[i] = a; for (const m of [pipCorner, pipW, pipH, pipAspect]) if (m.has(r)) m.set(a, m.get(r)); } }
       if (wsOfTab.has(r)) wsOfTab.set(a, wsOfTab.get(r));
       if (bareWins.has(r)) bareWins.add(a); if (keepAwake.has(r)) keepAwake.add(a);
-      if (floorOf.has(r)) floorOf.set(a, floorOf.get(r)); if (pageHome.has(r)) pageHome.set(a, pageHome.get(r)); if (floorFull.has(r)) floorFull.set(a, floorFull.get(r));
+      if (floorOf.has(r)) floorOf.set(a, floorOf.get(r)); if (pageHome.has(r)) pageHome.set(a, pageHome.get(r)); if (floorFull.has(r)) floorFull.set(a, floorFull.get(r)); if (fullHome.has(r)) fullHome.set(a, fullHome.get(r));
       gone(r); persist(a); queueRender();
     }); } catch (e) {}
     chrome.tabs.onAttached.addListener(arrived);                    // came from another window: it floats
@@ -11975,7 +12050,7 @@ window.vosBeat = window.vosBeat || (() => {
       if (bentoHistory(ev.shiftKey)) { ev.preventDefault(); ev.stopPropagation(); }
     }, true);
     document.addEventListener("keydown", ev => {                     // the pages: Ctrl+Option+1, 2, 3 - swap it with the desktop; with Shift: the front window goes into it
-      const i = /^Digit([123])$/.exec(ev.code)?.[1] | 0; if (!i || lpOn() || mission || floorsOn === false || !ev.ctrlKey || !ev.altKey || ev.metaKey) return;
+      const i = /^Digit([123])$/.exec(ev.code)?.[1] | 0; if (!i || lpOn() || mission || noPages() || !ev.ctrlKey || !ev.altKey || ev.metaKey) return;
       if (ev.target?.closest?.("input, textarea, [contenteditable]")) return;
       if (i > pageCount() + (ev.shiftKey ? 1 : 0)) return;
       ev.preventDefault(); ev.stopPropagation();
@@ -12722,36 +12797,6 @@ function vosChatPopup(K) {
 }
 vosChatPopup({ id: "fcoeoabgfenejglbffodgkkbkcdhcgfn", page: "sidepanel.html", key: "vosclaude", api: "vosClaudeChat", pre: "vosChat", name: "Claude",
   perTab: true, desks: true, storeNote: true, look: true, once: "vosClaudeWidget1", wkey: "claude" });
-// 1.0.477: ChatGPT's logo, solid - made at run time from the ChatGPT extension's own icon (a dark knot on a white disc):
-// its dark band becomes the shape (a mask in --vos-gpt-logo), so the widget and Settings show the logo, not its outline
-function vosGptLogo() {
-  const ID = "hehggadaopoacecdllhhajmbjkdcmajg", br = document.getElementById("browser");
-  if (!br) return setTimeout(vosGptLogo, 1000);
-  chrome.management.get(ID, x => {
-    void chrome.runtime.lastError; if (!x) return;
-    const im = new Image(); im.onload = () => { try {
-      const n = 96, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d");
-      g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n), p = d.data;
-      for (let i = 0; i < p.length; i += 4) {
-        const lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
-        const a = Math.round(p[i + 3] * Math.min(1, Math.max(0, (215 - lum) / 150)));   // dark: the logo; white disc / clear: nothing
-        p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = a;
-      }
-      g.putImageData(d, 0, 0);
-      // cropped to the knot (its normal weight: 1.0.478 took out 1.0.477's bolder band)
-      let x0 = n, y0 = n, x1 = 0, y1 = 0;
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (p[(y * n + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-      if (x1 <= x0) return;
-      const w = Math.max(x1 - x0, y1 - y0) + 1, pad = 1, o = document.createElement("canvas"); o.width = o.height = w + 2 * pad;
-      const og = o.getContext("2d"), cx = x0 - pad + (w - (x1 - x0 + 1)) / -2, cy = y0 - pad + (w - (y1 - y0 + 1)) / -2;
-      og.drawImage(c, -cx, -cy);
-      br.style.setProperty("--vos-gpt-logo", `url("${o.toDataURL("image/png")}")`); br.setAttribute("data-gpt-logo", "");
-    } catch (e) {} };
-    im.src = `chrome://extension-icon/${ID}/128/1`;
-  });
-}
-vosGptLogo();
-try { chrome.management.onInstalled.addListener(x => { if (x?.id === "hehggadaopoacecdllhhajmbjkdcmajg") vosGptLogo(); }); } catch (e) {}
 // 1.0.476: ChatGPT (OpenAI's extension, from the Chrome Web Store): its side panel page in the same popup
 vosChatPopup({ id: "hehggadaopoacecdllhhajmbjkdcmajg", page: "codex-work-sidepanel.html", key: "vosgpt", api: "vosGptChat", pre: "vosGptChat", name: "ChatGPT",
   perTab: false, desks: false, storeNote: false, look: true, lookPage: true, once: "vosGptWidget1", wkey: "chatgpt" });

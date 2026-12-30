@@ -4,6 +4,35 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.620 — Pages on or off
+
+- A Pages button in the tab bar turns Pages on or off. Also in Settings > Organizer and the Organizer's right-click menu.
+- Off: the pages leave the Organizer, and its other widgets stay. Apps in a page wait in the tab bar.
+- On: the pages come back in the same place, and every window returns to its page, also after a restart.
+- The Pages button is on the right of the tab bar, with the other widgets.
+- The official Claude and ChatGPT icons everywhere, also offline.
+- Claude and ChatGPT always show an icon, never an empty square, also without their extensions.
+- The Pages button stays in the tab bar after an update in the background.
+
+## 1.0.619 (beta) — Official AI icons
+
+- The official Claude and ChatGPT icons everywhere, also offline.
+
+## 1.0.618 (beta) — Real AI icons
+
+- Claude and ChatGPT always show an icon, never an empty square, also without their extensions.
+- The Pages button is on the right of the tab bar, with the other widgets.
+
+## 1.0.617 (beta) — Pages button
+
+- The Pages button stays in the tab bar after an update in the background.
+
+## 1.0.616 (beta) — Pages on or off
+
+- A Pages button in the tab bar turns Pages on or off. Also in Settings > Organizer and the Organizer's right-click menu.
+- Off: the pages leave the Organizer, and its other widgets stay. Apps in a page wait in the tab bar.
+- On: the pages come back in the same place, and every window returns to its page, also after a restart.
+
 ## 1.0.615 — Better split view
 
 - **Links:** Open them in Split View or in a New Window: Settings > Windows > Links Open In.
