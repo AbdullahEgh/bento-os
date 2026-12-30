@@ -1434,6 +1434,7 @@
     [/^desktops$|^move to desktop/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
     [/^organizer$|^move to page|^swap with page|^new page$|^page \d$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 5v14M5.7 8.5h1.2M5.7 11.500h1.2"/>')],   // 1.0.545
     // 1.0.553: no item without its icon
+    [/^app icons$/i, MI('<circle cx="7.500" cy="7.500" r="3"/><circle cx="16.500" cy="7.500" r="3"/><circle cx="7.500" cy="16.500" r="3"/><circle cx="16.500" cy="16.500" r="3"/>')],
     [/^tab bar$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17M7 7.500h4"/>')],
     [/^small$/i, MI('<rect x="9.500" y="7" width="5" height="10" rx="1.800"/>')],
     [/^medium$/i, MI('<rect x="7.500" y="5.500" width="9" height="13" rx="2.200"/>')],
@@ -1443,7 +1444,13 @@
     [/^turn (on|off) organizer$/i, MI('<path d="M12 4v7M7.500 6.500a7 7 0 1 0 9 0"/>')],
     [/^select( all| note)?$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M8.500 12.300l2.400 2.400 4.800-5"/>')],   // 1.0.605
     [/^done selecting$/i, MI('<path d="M5 12.500l4.500 4.500L19 7.500"/>')],
-    [/^notes sync/i, MI('<path d="M5 9.500A7.500 7.500 0 0 1 19 9M19 5v4h-4M19 14.500A7.500 7.500 0 0 1 5 15M5 19v-4h4"/>')],
+    [/^(launchpad|all controls)$/i, MI('<rect x="4" y="4" width="6" height="6" rx="1.6"/><rect x="14" y="4" width="6" height="6" rx="1.6"/><rect x="4" y="14" width="6" height="6" rx="1.6"/><rect x="14" y="14" width="6" height="6" rx="1.6"/>')],   // 1.0.628
+    [/^controls$/i, MI('<rect x="3.500" y="5" width="17" height="6" rx="3"/><circle cx="17" cy="8" r="1"/><rect x="3.500" y="13" width="17" height="6" rx="3"/><circle cx="7" cy="16" r="1"/>')],
+    [/^bento$/i, MI('<rect x="4" y="4" width="7" height="16" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="7" rx="1.800"/><rect x="13.500" y="13" width="6.500" height="7" rx="1.800"/>')],
+    [/^mission control$/i, MI('<rect x="3" y="9.500" width="9" height="5" rx="2.500"/><circle cx="15.500" cy="12" r="1.500"/><circle cx="20" cy="12" r="1.300"/>')],
+    [/^open notes$/i, MI('<rect x="4" y="4.500" width="16" height="15" rx="3"/><path d="M8 9.500h8M8 13h8M8 16.200h4"/>')],
+    [/^repair sync$/i, MI('<path d="M14.500 6.500a4 4 0 0 1 5-1l-2.600 2.600 1.500 1.500L21 7a4 4 0 0 1-5.500 5L8 19.500a2 2 0 0 1-3-3l7.500-7a4 4 0 0 1 2-3z"/>')],
+    [/^(notes sync|sync now|sync notes)/i, MI('<path d="M5 9.500A7.500 7.500 0 0 1 19 9M19 5v4h-4M19 14.500A7.500 7.500 0 0 1 5 15M5 19v-4h4"/>')],
     [/^close$/i, MI('<path d="M7 7l10 10M17 7L7 17"/>')],             // 1.0.544: a window's buttons' menus
     [/^ai$/i, MI('<path d="M11 5l1.6 4.400L17 11l-4.400 1.600L11 17l-1.600-4.400L5 11l4.400-1.600zM18 15.500v4M16 17.500h4"/>')],   // 1.0.560
     [/^claude & chatgpt$/i, MI('<path d="M4 5h11v7H9l-3 2.500V12H4z"/><path d="M18 9h2v7.500h-2V19l-3-2.500H9.500"/>')],
@@ -2104,6 +2111,11 @@
     "ai-gpt":     { name: "ChatGPT", sub: "", sizes: ["s"], org: true },
     "note":       { name: "Sticky Note", sub: "" },
     "notes":      { name: "Notes", sub: "" },
+    "go":           { name: "Controls", sub: "", sizes: ["s"], org: true },     // 1.0.628: the tab bar's buttons, for the Organizer: all, or one
+    "go-launchpad": { name: "Launchpad", sub: "", sizes: ["s"], org: true },
+    "go-bento":     { name: "Bento", sub: "", sizes: ["s"], org: true },
+    "go-mission":   { name: "Mission Control", sub: "", sizes: ["s"], org: true },
+    "go-pages":     { name: "Pages", sub: "", sizes: ["s"], org: true },
   };
   const CLOCKS = [["Numbers", "num"], ["Pills", "pill"], ["Square", "sq"], ["Digital", "dig"]];   // 1.0.547: every clock's types (its right-click menu)
   const DIG = '<div class="lp-dclock"><div class="lp-dtime"></div><div class="lp-dday"></div><div class="lp-ddate"></div></div>';
@@ -2189,6 +2201,7 @@
     else if (w.k === "ai" || w.k === "ai-claude" || w.k === "ai-gpt") buildAi(card, w.k);
     else if (w.k === "note" || w.k === "notes") buildNote(card, w.k === "notes");
     else if (w.k === "timer") buildTimer(card, w);
+    else if (/^go(-|$)/.test(w.k)) buildGo(card, w.k);
     drawWidget(card, w);
   }
   /* the second hand on a layer of its own: the same hand and hub, drawn over the face and
@@ -2410,6 +2423,7 @@
       if (w.k === "clockcal") { setText(card.querySelector(".lp-cc-day > b"), now.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase()); setText(card.querySelector(".lp-cc-day > i"), String(today)); }
       if (w.s === "m" && w.k === "cal") {
         card.querySelector(".lp-cal-wd").textContent = now.toLocaleDateString(undefined, { weekday: "long" }).toUpperCase();
+        card.querySelector(".lp-cal-wd").dataset.s = now.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase();   // (in a small one)
         card.querySelector(".lp-cal-big").textContent = today;
         card.querySelector(".lp-cal-my").textContent = now.toLocaleDateString(undefined, { month: "long", year: "numeric" });
       }
@@ -2418,6 +2432,14 @@
     if (w.k === "note" || w.k === "notes") drawNote(card, w);
   }
 
+  /* 1.0.628: Launchpad, Bento, Mission Control, Pages: what they show and do is the tab bar's (js/floating-tile.js: vosGo) */
+  function buildGo(card, k) {
+    card.innerHTML = ["launchpad", "bento", "mission", "pages"].filter(g => k === "go" || k === "go-" + g).map(g => { const n = WG["go-" + g].name; return `<button type="button" class="lp-go" data-go="${g}" title="${n}" aria-label="${n}"><span class="lp-go-ic" aria-hidden="true"></span><span class="lp-go-t">${n}</span></button>`; }).join("");
+    const G = window.vosGo; let x = 0, y = 0; card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
+    const b = card.querySelector('[data-go="bento"]'); if (b) G?.hold(b);
+    card.addEventListener("click", ev => { const e = ev.target.closest(".lp-go"); if (!e || (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5)) return; ev.stopPropagation(); if (e === b && G.held(b)) return; G?.run(e.dataset.go); });
+    G?.paint(card);
+  }
   /* 1.0.547: Claude and ChatGPT: a click opens their chat (the tab bar's popup) */
   function buildAi(card, k) {
     const one = (gpt, cls) => { const name = gpt ? "ChatGPT" : "Claude"; return `<button type="button" class="lp-ai${cls}" data-ai="${gpt ? "vosgpt" : "vosclaude"}" title="Open ${name}"><span class="${gpt ? "vos-gpt-ic" : "vos-claude-ic"}" aria-hidden="true"></span><span class="lp-ai-t"><i>Ask </i><b>${name}</b></span></button>`; };
@@ -2922,13 +2944,42 @@
       ...(F.length ? [["Rename Folder", F.map(f => folderItem(f, false, () => folderRename(f)))],
         ["Delete Folder", F.map(f => folderItem(f, false, () => folderDelete(f)))]] : [])];
   }
+  const noteSmall = card => { const many = card.classList.contains("lp-wk-notes"); return card.offsetHeight <= 60 || card.offsetWidth <= (many ? 120 : 80); };
+  /* 1.0.628: THE NOTES APP: the same Notes, in the popup Claude and ChatGPT use (js/floating-tile.js: vosChatPopup). Its list; a click
+     opens a note in its place; wide, the list stays beside the note. A sticky note opened here is one of them */
+  window.vosNotesApp = {
+    w: { k: "notes" }, card: null,
+    fill(body, win) {
+      const box = document.createElement("div"), A = this; box.className = "vos-nt-app";
+      const card = this.card = window.vosWidgets.make(this.w, { get: () => A.w, saved: () => vstore.set("vosNotesApp", A.w.fo || ""), size: "s" }); card.__app = true; box.appendChild(card); body.appendChild(box);
+      vstore.get("vosNotesApp").then(f => { if (f && !A.w.fo) { A.w.fo = f; drawNote(card, A.w); } }).catch(() => {});
+      card.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); A.menu(ev.clientX, ev.clientY); });
+      new ResizeObserver(() => A.fit()).observe(box); drawNote(card, this.w); this.fit(); this.tone(win);
+    },
+    fit() { const c = this.card; if (!c?.isConnected) return; const two = c.offsetWidth >= 480; if (two === !!c.__two) return; c.__two = two; c.toggleAttribute("data-two", two); c.__key = "";
+      if (two && !c.__open) { const n = noteShown(c)[0]; if (n) return void c.__show(n.id); } drawNote(c, this.w); },
+    tone(win) { clearTimeout(this.t); win ||= this.card?.closest(".vos-chatwin"); const go = () => { if (win?.isConnected && this.card) win.style.setProperty("--vos-bub-bg", getComputedStyle(this.card).getPropertyValue("--nt").trim() || "#fff"); }; go(); this.t = setTimeout(go, 60); },   // (its arrow in the note's own colour)
+    async open(from, id, el) {                       // id: that note ("": a new one; none: as it was)
+      const P = window.vosNotesPop; if (!P) return; await from?.__flush?.(); if (!P.isOpen() || id === undefined) await P.toggle(from); if (!P.isOpen()) return;
+      const c = this.card; if (!c || id === undefined) return; if (id && this.w.fo && window.vosNotebook?.list.find(n => n.id === id)?.f !== this.w.fo) delete this.w.fo;
+      await c.__show(id); if (!id) c.querySelector("textarea").focus({ preventScroll: true });
+      if (el && !id) c.__made = i => { const w = el.__get?.(); if (w && w.k === "note" && !w.n) { w.n = i; window.vosNotebook.color(i, w.c ?? 0); el.__saved?.(); drawNote(el, w); } }; else c.__made = null;   // (an empty sticky note: what you write here is its own)
+    },
+    menu(x, y) {
+      document.querySelector("#browser > .vos-nt-menu")?.remove(); const m = document.createElement("div"); m.className = "lp-menu vos-vars vos-nt-menu"; const off = () => { (m.__vosSides || []).forEach(s => s.__close?.()); m.remove(); for (const t of ["pointerdown", "keydown", "blur"]) removeEventListener(t, out, true); };
+      const out = ev => { if (ev.type === "blur" && ev.target !== window) return; if (ev.type === "keydown" ? ev.key !== "Escape" : ev.target instanceof Node && m.contains(ev.target)) return; if (ev.type === "keydown") { ev.preventDefault(); ev.stopPropagation(); } off(); };
+      window.vosWidgets.items(m, this.card, off); for (const t of ["pointerdown", "click"]) m.addEventListener(t, ev => ev.stopPropagation()); m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
+      (document.getElementById("browser") || document.body).appendChild(m); m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px";
+      setTimeout(() => { for (const t of ["pointerdown", "keydown", "blur"]) addEventListener(t, out, true); });
+    },
+  };
   function buildNote(card, many) {
     card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button>' +
       '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
     const save = () => { clearTimeout(t); t = 0; const r = ref(), v = noteOut(card); if (!r) return Promise.resolve();   // (one after the other: a new note is made once)
-      card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v, many ? noteFolder(card) : ""); card.toggleAttribute("data-err", !id); if (id && id !== r.id) r.id = id; }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
+      card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v, many ? noteFolder(card) : ""); card.toggleAttribute("data-err", !id); if (id && id !== r.id) { r.id = id; if (card.__made) { card.__made(id); card.__made = null; } } }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
       return card.__q; };
     card.__flush = () => t ? save() : (card.__q || Promise.resolve());
     card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; noteIn(card, ""); drawNote(card, card.__get());
@@ -2950,6 +3001,9 @@
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
       if (row?.classList.contains("lp-nt-fo")) return noteFolderShow(card, "");   // (the row on top of an open folder: back to all notes)
       if (row && card.__sel) { const s = card.__sel, n = row.dataset.n; if (!s.delete(n)) s.add(n); return notePick(card, s); }
+      const app = () => window.vosNotesApp.open(card, row ? row.dataset.n : many ? undefined : card.__get().n);   // 1.0.628: too small to write in: in the Notes popup. The list's empty part opens it too
+      if (!card.__app && !b && many && !card.__open && (!row || noteSmall(card)) && !row?.classList.contains("lp-nt-fo") && card.closest(".vos-org")) return ev.stopPropagation(), app();
+      if (!card.__app && !b && !many && noteSmall(card) && card.closest(".vos-org")) return ev.stopPropagation(), card.__get().n ? app() : card.__show("").then(() => window.vosNotesApp.open(card, "", card));
       if (row) return card.__show(row.dataset.n);
       if (b) { if (b.classList.contains("lp-nt-clr")) return ev.pointerType === "touch" && +getComputedStyle(b).opacity < .5 ? void 0 : clearDone(card);   /* (1.0.577: by finger the first tap shows it, the second clears) */
         if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
@@ -2962,11 +3016,12 @@
     { const r = w.k === "notes" ? "id" : "n", o = w.k === "notes" ? card.__open : card.__get?.(), to = o?.[r] && N?.ok && !list.some(n => n.id === o[r]) && N.aka?.[o[r]]; if (to) { o[r] = to; w = { ...w, n: to }; if (r === "n") card.__saved?.(); } }   // (made again by the notes' sync)
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
-      card.toggleAttribute("data-open", !!card.__open);
-      if (!card.__open) { const fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) return; card.__key = key; box.textContent = "";
+      card.toggleAttribute("data-open", !!card.__open); if (!card.__open) delete card.dataset.c;
+      if (card.__app) { const h = card.querySelector(".lp-nt-head"), t = card.__open && !card.__two ? "" : noteFolder(card) || "Notes"; if (h.dataset.t !== t) h.dataset.t = t; window.vosNotesApp.tone(); }
+      if (!card.__open || card.__two) { const now = card.__open?.id || "", fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + now + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) { if (!card.__open) return; } else { card.__key = key; box.textContent = "";
         if (fo) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-fo"; b.setAttribute("aria-label", "Back to all notes"); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6l-6 6 6 6"/></svg>'; const t = document.createElement("span"); t.textContent = fo; b.appendChild(t); box.appendChild(b); }
-        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
-        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = fo ? "No notes" : "No notes yet"; box.appendChild(e); } return; } }
+        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; if (n.id === now) b.setAttribute("data-now", ""); const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
+        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = fo ? "No notes" : "No notes yet"; box.appendChild(e); } } if (!card.__open) return; } }
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;
@@ -2974,6 +3029,16 @@
   }
   /* the widgets, for the Organizer (js/floating-tile.js) and for their right-click menu on the desktop */
   const menuItem = (m, label, fn, done, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-menu-item" + (cls ? " " + cls : ""); menuLabel(b, label); b.addEventListener("click", ev => { ev.stopPropagation(); done(); fn(); }); m.appendChild(b); return b; };
+  /* 1.0.628: Notes Sync in its own small menu: how it is, now, on or off, and Repair when it is stuck. Nothing opens */
+  const syncLine = i => i.why === "off" ? "Off" : i.why ? "Sign in to Vivaldi Sync first" : i.on === undefined ? "Checking\u2026" : i.stuck ? "Stuck: notes can take 10 minutes" : i.err ? "Not saved. Bento tries again" : i.others?.length ? "On, with your " + [...new Set(i.others.map(o => o.name))].join(" and ") : "On";
+  function syncMenu() {
+    const S = window.vosNoteSync; let line = null; const paint = () => { if (line?.isConnected !== false) S.info().then(i => { if (line) line.textContent = syncLine(i); }); };
+    const stay = (label, busy, fn) => () => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-menu-item"; menuLabel(b, label); const t = b.querySelector(".lp-mi-text"); let on = false;   // (the menu stays: it says when it is done)
+      b.addEventListener("click", async ev => { ev.stopPropagation(); if (on) return; on = true; t.textContent = busy; const said = await fn().catch(() => "Not possible now"); t.textContent = said; paint(); setTimeout(() => { on = false; t.textContent = label; }, 2200); }); return b; };
+    return [() => { line = document.createElement("div"); line.className = "lp-menu-say"; line.setAttribute("role", "status"); line.textContent = syncLine({ on: S.on, why: S.why, err: S.err, others: S.others, stuck: S.stuck }); paint(); return line; }, "-",
+      ...(S.why ? [] : [stay("Sync Now", "Syncing\u2026", async () => { await S.now(); return S.err ? "Not saved" : "Done"; })]), ["Sync Notes", () => S.turn(S.why === "off"), S.why !== "off"],
+      ...(S.on && S.stuck ? [stay("Repair Sync", "Repairing\u2026", async () => await S.fix() ? "Repaired" : "Turn on Notes in Vivaldi Sync")] : [])];
+  }
   window.vosWidgets = {
     kinds: WG, clocks: CLOCKS, label: k => WG[k].name, nested: nestedItem, item: menuItem,
     make(w, o) { const card = document.createElement("div"); card.className = "lp-wcard lp-wk-" + w.k; card.__get = o.get; card.__saved = o.saved; card.__s = o.size || "s"; buildWidget(card, { ...w, s: card.__s }); return card; },
@@ -3007,7 +3072,8 @@
         const rest = (N?.list || []).filter(n => n.id !== id); if (rest.length && w.k === "note") nestedItem(m, "Show Note", rest.slice(0, 12).map(n => [noteTitle(n.content), () => card.__show(n.id)]), done);
         if (N?.ok && id && has(id)) nestedItem(m, "Move to Folder", folderMove(card, [id]), done);
         if (N?.ok && !one) nestedItem(m, "Folders", folderMenu(card), done);
-        menuItem(m, "Notes Sync\u2026", () => { settingsSheet.open = "notes"; settingsWindow(); }, done);
+        if (!card.__app) menuItem(m, "Open Notes", () => window.vosNotesApp.open(card, w.k === "note" ? w.n || undefined : card.__open?.id || undefined), done);
+        if (window.vosNoteSync) nestedItem(m, "Notes Sync", syncMenu(), done);
         if (id) menuItem(m, "Delete Note", async () => { await card.__flush(); card.__dirty = false; if (await N.bin(id)) card.__show(w.k === "notes" ? null : ""); }, done, "lp-danger");
       }
     },
@@ -4100,6 +4166,10 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         const S = [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]];
         const draw = v => { sp.querySelector(".lp-set-chips")?.remove(); choice(sp, "lp-set-chips", S, v, x => F.setPick(x)); }; sp.__set = draw; draw(F.pick === "off" ? "slow" : F.pick);
       }
+      if ("icons" in F) {                             // 1.0.625
+        const box = el("div"), draw = () => { if (box.dataset.v === F.icons) return; box.dataset.v = F.icons; box.replaceChildren(); choice(box, "lp-set-chips", [["org", "Organizer"], ["tab", "Tab Bar"]], F.icons, v => { box.dataset.v = v; F.setIcons(v); }); };
+        more.append(el("p", "lp-set-sub lp-set-sub2", "App Icons"), box); draw(); live.push(draw);
+      }
       more.append(el("p", "lp-set-sub lp-set-sub2", "Size"));
       const W = [[104, "Small"], [188, "Medium"], [300, "Large"]]; choice(more, "lp-set-chips", W, W.reduce((a, b) => Math.abs(b[0] - F.org.w) < Math.abs(a[0] - F.org.w) ? b : a)[0], v => F.setOrg({ w: v }));
       more.append(el("p", "lp-set-sub lp-set-sub2", "Location")); const at = el("div", "lp-set-where"); more.append(at); c.append(more);
@@ -4312,7 +4382,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     if (window.vosVersion) {
       const c = card(0, "Bento OS", "", "update"), line = el("p", "lp-set-ver"), b = el("button", "lp-set-btn");
       let tag = tagFor && newer(tagFor, window.vosVersion) ? tagFor : "";
-      const say = text => { line.textContent = text; b.textContent = tag ? "Update…" : "Check for Updates"; b.toggleAttribute("data-main", !!tag); };
+      const say = text => { line.textContent = text; b.textContent = tag ? "Update…" : "Check for Updates"; b.toggleAttribute("data-main", !!tag); b.toggleAttribute("data-beta", isBetaTag(tag)); };
       say(tag ? `Version ${tag} is available. You have ${window.vosVersion}.` : "Version " + window.vosVersion);
       tap(b, async () => {
         if (b.disabled) return;
@@ -4933,7 +5003,11 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const b = document.getElementById("browser"); if (!b) return setTimeout(watchLook, 1000);
     new MutationObserver(() => { clearTimeout(lookNoteT); lookNoteT = setTimeout(noteLook, 900); }).observe(b, { attributes: true, attributeFilter: ["class"] });
   })();
-  const chanRepo = async () => ((await updOpts()).beta ? BETA_REPO : window.vosRepo);
+  /* 1.0.627: A BETA UPDATE IS ORANGE (a public one blue): its release says "beta" in its name; not known (GitHub's list not
+     answering): a beta where updates come from the beta channel */
+  const relBeta = new Map(); let chanBeta = false;
+  const chanRepo = async () => { const r = (await updOpts()).beta ? BETA_REPO : window.vosRepo; chanBeta = r === BETA_REPO; return r; };
+  const isBetaTag = t => !!t && (relBeta.has(t) ? relBeta.get(t) : chanBeta);
   async function latestTag(repo) {
     repo = repo || (await chanRepo());
     const got = [];
@@ -4941,7 +5015,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       fetch(`https://github.com/${repo}/releases/latest?t=${Date.now()}`, { method: "HEAD", cache: "no-store" })
         .then(r => { const t = (/\/tag\/v?([\d.]+)/.exec(r.url) || [])[1]; if (t) got.push(t); }).catch(() => {}),
       fetch(`https://api.github.com/repos/${repo}/releases?per_page=10&t=${Date.now()}`, { cache: "no-store" })
-        .then(r => r.ok ? r.json() : []).then(l => { for (const x of Array.isArray(l) ? l : []) if (!x.draft && !x.prerelease) { const t = String(x.tag_name || "").replace(/^v/, ""); if (/^[\d.]+$/.test(t)) got.push(t); } }).catch(() => {})
+        .then(r => r.ok ? r.json() : []).then(l => { for (const x of Array.isArray(l) ? l : []) if (!x.draft && !x.prerelease) { const t = String(x.tag_name || "").replace(/^v/, ""); if (/^[\d.]+$/.test(t)) { got.push(t); relBeta.set(t, /beta/i.test(x.name || "")); } } }).catch(() => {})
     ]);
     return got.reduce((m, t) => (!m || newer(t, m) ? t : m), "");
   }
@@ -5064,7 +5138,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   async function winUpdate(b, msg, tag) {
     b.textContent = "Checking…"; b.disabled = true;
     const fail = text => { b.textContent = "Update Now"; b.disabled = false; msg.textContent = text; };
-    const t = await latestTag(); if (t && (!tag || newer(t, tag))) { tag = t; updTag(t); const h = b.closest(".vos-upd")?.querySelector(".vos-upd-title"); if (h) h.textContent = `Bento OS ${t} is available`; }   // 1.0.394: the newest at this moment
+    const t = await latestTag(); if (t && (!tag || newer(t, tag))) { tag = t; updTag(t); const h = b.closest(".vos-upd")?.querySelector(".vos-upd-title"); if (h) h.textContent = `Bento OS ${t} is available`; b.closest(".vos-upd")?.toggleAttribute("data-beta", isBetaTag(t)); }   // 1.0.394: the newest at this moment
     b.textContent = "Downloading…";
     let data, sig;
     try {
@@ -5151,7 +5225,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   function updateNotice(tag, title, sub, install, steps, act) {        // (1.0.454: steps - a list, and it stays until closed)
     updEl?.remove();
     const n = document.createElement("div");
-    n.className = "vos-upd vos-vars";
+    n.className = "vos-upd vos-vars"; n.toggleAttribute("data-beta", isBetaTag(tag));
     const head = document.createElement("div"); head.className = "vos-upd-title";
     head.textContent = title || `Bento OS ${tag} is available`;
     const p = document.createElement("div"); p.className = "vos-upd-sub";
@@ -5404,7 +5478,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         } else { updTag(tagFor); if (tagFor && newer(tagFor, window.vosVersion)) updateNotice(tagFor, null, null, false); else updateNotice(null, "Couldn't reach GitHub", "Try again later."); }
       });
     }
-    tagEl.textContent = "New Update";
+    tagEl.textContent = "New Update"; tagEl.toggleAttribute("data-beta", isBetaTag(tag));
     tagEl.title = `Bento OS ${tag} is ready (you have ${window.vosVersion}) - click to see it`;
     lookLikeField();
     const after = spot;

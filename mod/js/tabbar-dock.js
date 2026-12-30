@@ -39,7 +39,7 @@
 
   function dockItems(tc) {
     const before = $(":scope > .toolbar-tabbar-before", tc);
-    const strip = $(":scope > .resize", tc);
+    const strip = tc.closest("#browser")?.hasAttribute("data-vos-oa") ? null : $(":scope > .resize", tc);   // (1.0.625: the icons are in the Organizer)
     const after = $(":scope > .toolbar-tabbar-after", tc);
     const kids = el => (el ? [...el.children] : []);
     const bk = kids(before), ak = kids(after);

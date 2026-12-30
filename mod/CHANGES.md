@@ -4,6 +4,46 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.628 — App icons in the Organizer
+
+- The app icons move from the tab bar into the Organizer, on its glass. Back, the address and + stay in the tab bar.
+- Pinned apps come first. The app in front has a line under it. Minimized apps are dim.
+- Everything works as in the tab bar: click, right-click, drag to reorder, drag onto another icon to split.
+- Organizer off: the icons go back to the tab bar by themselves.
+- To choose: Settings > Organizer > App Icons, or right-click the Organizer.
+- The app icons in the Organizer have their own glass card. Drag the card to move it among the widgets.
+- Joined apps look the same in the Organizer and in the tab bar.
+- Tab bar: minimized apps are dim, and the active app has a line under it, white or black like the app.
+- Calendar in the Organizer fits its size: small shows the day, medium the month, large both.
+- A beta update shows in orange: its notice, the Update button and the New Update dot. Public updates stay blue.
+- New Organizer widgets: Launchpad, Bento, Mission Control and Pages, one by one or all in one card. Right-click > Add Widget > Controls.
+- New: Notes opens in its own small floating window. Right-click a note > Open Notes, or click a small Notes widget.
+- Notes and Sticky Note fit small sizes.
+- Notes Sync opens in the right-click menu, not in Settings. It also clears old deleted notes that slowed Vivaldi Sync.
+- Claude and ChatGPT open from where you click: the Organizer or the tab bar. Their widget fits small sizes.
+- Dragging an app icon over a window places the app there. Hold still for a moment to split.
+- Fixed: clicking another app no longer breaks a split.
+- Fixed: the icons card keeps its shape while you drag it.
+
+## 1.0.627 (beta) — Beta updates are orange
+
+- A beta update shows in orange: its notice, the Update button and the New Update dot. Public updates stay blue.
+
+## 1.0.626 (beta) — The app icons are a widget
+
+- The app icons in the Organizer have their own glass card. Drag the card to move it among the widgets.
+- Joined apps look the same in the Organizer and in the tab bar.
+- Tab bar: minimized apps are dim, and the active app has a line under it, white or black like the app.
+- Calendar in the Organizer fits its size: small shows the day, medium the month, large both.
+
+## 1.0.625 (beta) — App icons in the Organizer
+
+- The app icons move from the tab bar into the Organizer, on its glass. Back, the address and + stay in the tab bar.
+- Pinned apps come first. The app in front has a line under it. Minimized apps are dim.
+- Everything works as in the tab bar: click, right-click, drag to reorder, drag onto another icon to split.
+- Organizer off: the icons go back to the tab bar by themselves.
+- To choose: Settings > Organizer > App Icons, or right-click the Organizer.
+
 ## 1.0.624 — No more ghost windows
 
 - Fixed: after an update, switching desktops could show ghost windows and a second Organizer.

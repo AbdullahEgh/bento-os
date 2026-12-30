@@ -1684,6 +1684,11 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.22) !important; }
 #browser .vos-upd > .vos-note-ico[data-k="new"] { background: linear-gradient(180deg, #4cd964, #28b44a) !important; }
 #browser .vos-upd > .vos-note-ico[data-k="upd"] { background: linear-gradient(180deg, #3d9bff, #0a6fe8) !important; }
+/* 1.0.627: a beta update: orange (a public one: blue) */
+#browser .vos-upd[data-beta] > .vos-note-ico[data-k="upd"] { background: linear-gradient(180deg, #ffa733, #f07800) !important; }
+#browser .vos-upd[data-beta] .vos-upd-btn.vos-upd-main, #browser .lp-set-card .lp-set-btn[data-main][data-beta] { background: #f07800 !important; }
+#browser .vos-upd[data-beta] > .vos-upd-prog > i { background: #f07800 !important; }
+#browser .vos-upd-tag[data-beta]::before { background: #ff9500 !important; }
 #browser .vos-upd > .vos-note-ico svg { width: 20px !important; height: 20px !important; display: block !important; }
 #browser .vos-upd > .vos-note-x { top: max(-8px, calc(2px - var(--vos-note-top, 6px))) !important; }
 
@@ -2144,11 +2149,11 @@
 #browser .lp-menu-cols > button:hover { scale: 1.12; }
 #browser .lp-menu-cols > button[aria-pressed="true"] { outline: 2px solid var(--lp-blue, #0a84ff) !important; outline-offset: 2px !important; }
 /* ---------- in the Organizer ---------- */
-#browser .vos-org-wg {
+#browser :is(.vos-org-wg, .vos-nt-app) {
   --lp-wg: #fff; --lp-wg-text: #000; --lp-wg-sub: rgba(60,60,67,.66); --lp-face: #fff; --lp-hand: #000; --lp-chip: rgba(118,118,128,.14); --lp-orange: #ff9500; --lp-red: #ff3b30; --lp-green: #34c759;
   --lp-tile-shadow: 0 1px 4px rgba(0,0,0,.16); --lp-tile-ring: rgba(0,0,0,.06); --lp-round-widget: var(--ri, 18px);
 }
-#browser.theme-dark .vos-org-wg { --lp-wg: #121214; --lp-wg-text: #fff; --lp-wg-sub: rgba(235,235,245,.66); --lp-face: #000; --lp-hand: #fff; --lp-chip: rgba(118,118,128,.28); --lp-orange: #ff9f0a; --lp-red: #ff453a; --lp-green: #30d158; --lp-tile-ring: rgba(255,255,255,.12); }
+#browser.theme-dark :is(.vos-org-wg, .vos-nt-app) { --lp-wg: #121214; --lp-wg-text: #fff; --lp-wg-sub: rgba(235,235,245,.66); --lp-face: #000; --lp-hand: #fff; --lp-chip: rgba(118,118,128,.28); --lp-orange: #ff9f0a; --lp-red: #ff453a; --lp-green: #30d158; --lp-tile-ring: rgba(255,255,255,.12); }
 #browser .vos-org-wg > .lp-wcard { width: 100% !important; height: 100% !important; padding: 10px !important; }
 #browser .vos-org-wg > .lp-wk-clock-sq, #browser .vos-org-wg > :is(.lp-wk-note, .lp-wk-notes) { padding: 0 !important; }
 #browser .vos-org-wg .lp-nt { font-size: calc(13px * var(--nt-k, 1)) !important; padding: 13px 14px !important; }
@@ -2157,11 +2162,6 @@
 #browser .vos-org-wg .lp-nt-none { padding: 4px 15px !important; }
 /* the calendar: its month; only today where the bar is thin or lies down; both where it is wide */
 #browser .vos-org-wg > .lp-wk-cal .lp-cal-left { display: none !important; align-items: center !important; justify-content: center !important; padding: 0 !important; text-align: center !important; }
-#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg > .lp-wk-cal { container-type: size; padding: 6px 4px !important; }
-#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg > .lp-wk-cal .lp-cal-left { display: flex !important; }
-#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg > .lp-wk-cal :is(.lp-cal-mon, .lp-cal-my) { display: none !important; }
-#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg .lp-cal-wd { font-size: 10px !important; letter-spacing: 0 !important; white-space: nowrap !important; max-width: 100% !important; overflow: hidden !important; text-overflow: clip !important; }
-#browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg .lp-cal-big { margin-top: 2px !important; font-size: min(50cqi, 56cqb) !important; letter-spacing: -1px !important; }
 /* 1.0.547: the timer is always a ring, as large as its card; its buttons come on hover */
 #browser .vos-org-wg > .lp-wk-timer { container-type: size; display: grid !important; place-items: center !important; gap: 0 !important; padding: 0 !important; }
 #browser .vos-org-wg .lp-tm-ringbox { grid-area: 1 / 1; flex: none !important; width: calc(min(100cqw, 100cqh) - 16px) !important; height: auto !important; }
@@ -2262,6 +2262,12 @@
 #browser .vos-org-wg .lp-cal-mon .lp-cal-grid > span { width: calc(11.4 * var(--u)) !important; height: calc(11.4 * var(--u)) !important; }
 #browser .vos-org-wg .lp-cal-mon .lp-cal-wh { font-size: calc(5.8 * var(--u)) !important; }
 #browser .vos-org-wg .lp-cal-mon .lp-cal-grid > .lp-today { box-shadow: none !important; }
+/* 1.0.626: small: the day alone, as Clock & Calendar shows it - WED over a big 30, both by the card's size */
+#browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-mon, #browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-my { display: none !important; }
+#browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-left { display: flex !important; flex: 1 1 0 !important; gap: 2cqh !important; }
+#browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-wd { font-size: 0 !important; line-height: 1 !important; }
+#browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-wd::after { content: attr(data-s); font-size: max(9px, min(15cqh, 17cqw)); letter-spacing: .04em; }
+#browser .vos-org-wg[data-day] > .lp-wk-cal .lp-cal-big { flex: none !important; margin: 0 !important; font-size: min(56cqh, 60cqw) !important; font-weight: 400 !important; line-height: 1 !important; letter-spacing: -.03em !important; font-variant-numeric: lining-nums !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-cal .lp-cal-left { display: flex !important; flex: 1 1 0 !important; padding: 0 0 0 4cqh !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-cal .lp-cal-wd { font-size: 7.5cqh !important; }
 #browser [data-size="wide"] .vos-org-wg > .lp-wk-cal .lp-cal-big { flex: none !important; margin: 4cqh 0 5cqh !important; font-size: 44cqh !important; letter-spacing: -.03em !important; }
@@ -2339,3 +2345,67 @@
 #browser[data-vos-homebar="l"] .lp-layer.lp-desktop > .lp-edge-l { left: var(--vos-homebar) !important; }
 #browser[data-vos-homebar="r"] .lp-layer.lp-desktop > .lp-edge-r { right: var(--vos-homebar) !important; }
 #browser[data-vos-homebar="t"] .lp-layer.lp-desktop > .lp-edge { top: var(--vos-homebar) !important; }
+
+/* 1.0.628: Claude and ChatGPT at every size: the logo follows the card; "Ask" only where the whole of it fits, never "Ask" alone */
+#browser [data-size="row"] .vos-org-wg .lp-ai > :is(.vos-claude-ic, .vos-gpt-ic) { width: clamp(22px, 42cqmin, 34px) !important; height: clamp(22px, 42cqmin, 34px) !important; }
+#browser [data-size="row"] .vos-org-wg .lp-ai.lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: clamp(20px, 27cqw, 40px) !important; height: clamp(20px, 27cqw, 40px) !important; }
+#browser [data-size="thin"] .vos-org-wg .lp-ai:not(.lp-ai-h) > :is(.vos-claude-ic, .vos-gpt-ic) { width: 24px !important; height: 24px !important; }
+#browser .vos-org-wg .lp-ai { min-width: 0 !important; }
+#browser .vos-org[data-low] .vos-org-wg > .lp-wcard.lp-wk-ai { padding: 4px 6px !important; gap: 2px !important; }
+@container wg (max-width: 162px) { #browser .vos-org-wg .lp-ai-t > i { display: none; } #browser .vos-org-wg .lp-ai:not(.lp-ai-h) { gap: 8px; padding-inline: 12px; } }
+/* 1.0.628: Launchpad, Bento, Mission Control, Pages: the tab bar's icons, full when on, dim when off */
+#browser .vos-org-wg > .lp-wk-go { display: flex !important; flex-direction: row !important; align-items: stretch !important; justify-content: stretch !important; gap: 0 !important; padding: 4px !important; }
+#browser .vos-org-wg > [class*="lp-wk-go-"] { display: flex !important; padding: 0 !important; }
+#browser .lp-go { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: default; color: var(--lp-wg-text); overflow: hidden; border-radius: max(6px, calc(var(--ri, 18px) - 4px)); font: 500 13.5px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+#browser .lp-go:focus-visible { outline: 2px solid var(--lp-blue, #0a84ff); outline-offset: -3px; }
+#browser .lp-go:active { scale: .95; }
+#browser .lp-go-ic { flex: none; width: var(--gi, 22px); height: var(--gi, 22px); display: grid; place-items: center; } #browser .lp-go-ic > svg { display: block; width: 100% !important; height: 100% !important; }
+#browser .lp-go-t { display: none; }
+#browser [class*="lp-wk-go-"] > .lp-go { justify-content: flex-start; gap: 10px; padding: 0 14px; } #browser [class*="lp-wk-go-"] .lp-go-t { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--lp-wg-sub); }
+#browser :is([data-size="thin"], [data-size="row"]) [class*="lp-wk-go-"] > .lp-go { justify-content: center; padding: 0; --gi: 24px; } #browser :is([data-size="thin"], [data-size="row"]) [class*="lp-wk-go-"] .lp-go-t { display: none; }
+#browser [data-size="row"] .vos-org-wg .lp-go { --gi: clamp(20px, 42cqmin, 30px) !important; }
+@container wg (max-width: 162px) { #browser [class*="lp-wk-go-"] > .lp-go { gap: 7px; padding-inline: 10px 6px; } #browser [class*="lp-wk-go-"] .lp-go-t { font-size: 12px; } }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-go, #browser .vos-org[data-size="row"]:not([data-low]) .vos-org-wg > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / 1fr 1fr; }
+#browser .vos-org[data-size="row"]:not([data-low]) .vos-org-wg > .lp-wk-go > .lp-go { --gi: clamp(20px, 26cqmin, 36px) !important; }
+/* 1.0.628: Notes, small: a title takes two lines instead of a few letters; lying down: whole rows, never a cut one */
+#browser .vos-org-wg > .lp-wk-notes .lp-nt-list { flex: none !important; box-sizing: border-box !important; padding: 4px 6px 4px 7px !important; height: calc(round(down, 100cqh - 10px, 26px) + 8px) !important; margin: auto 0 !important; }
+#browser .vos-org-wg > .lp-wk-notes .lp-nt-row { min-height: 26px !important; }
+#browser .vos-org[data-low] .vos-org-wg > .lp-wk-notes .lp-nt-list { padding: 1px 4px !important; height: calc(round(down, 100cqh - 4px, 18px) + 2px) !important; }
+#browser .vos-org[data-low] .vos-org-wg > .lp-wk-notes .lp-nt-row { min-height: 18px !important; height: 18px !important; }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-list { height: 100% !important; margin: 0 !important; padding: 7px 5px !important; }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row { min-height: 0 !important; padding: 3px 3px 3px 13px !important; line-height: 14px !important; }
+#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row::before { left: 3px !important; width: 5px; height: 5px; top: 7.500px; margin-top: 0; }
+@container wg (max-width: 122px) {
+  #browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row > span { white-space: normal !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  #browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row { font-size: 11px !important; line-height: 13px !important; }
+}
+@container wg (max-width: 80px) { #browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-list { padding: 7px 2px 7px 3px !important; } #browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row { padding: 3px 1px 3px 10px !important; } #browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row::before { left: 2px !important; width: 4px; height: 4px; } }
+@container wg (max-width: 80px) { #browser [data-size="thin"] .vos-org-wg .lp-nt { font-size: calc(11px * var(--nt-k, 1)) !important; padding: 7px 7px !important; } }
+#browser .lp-menu-say { padding: 5px 12px 4px !important; font: 400 12px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif !important; color: var(--lp-text) !important; opacity: .6; max-width: 230px; }
+/* 1.0.628: THE NOTES APP, in Claude's and ChatGPT's popup: no glow */
+#browser > .vos-chatwin[data-ai="vosnotes"] { --vos-ai-glow: 0 0 0; --vos-bub-l: #fff; --vos-bub-d: #121214; }
+#browser > .vos-chatwin[data-ai="vosnotes"] > .vos-chat-box::after, #browser > .vos-chatwin[data-ai="vosnotes"] > .vos-chat-glow .g-on, #browser > .vos-chatwin[data-ai="vosnotes"] > .vos-chat-lights > [data-l="gray"] { display: none !important; }
+#browser .vos-nt-app { position: absolute; inset: 0; }
+#browser .vos-nt-app > .lp-wcard { position: relative !important; width: 100% !important; height: 100% !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden !important; scale: none !important; }
+#browser .vos-nt-app .lp-nt-head { flex: none !important; position: relative; display: flex !important; align-items: center; justify-content: space-between; height: 44px; padding: 6px 8px 0; box-sizing: border-box; }
+#browser .vos-nt-app .lp-nt-head::before { content: attr(data-t); position: absolute; left: 50px; right: 50px; top: 15px; text-align: center; font: 600 14px/20px -apple-system, "Segoe UI", system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+#browser .vos-nt-app .lp-nt-head > .lp-nt-b { --z: 32px; position: relative !important; inset: auto; opacity: .62; } #browser .vos-nt-app .lp-nt-head > .lp-nt-b:is(:hover, :focus-visible) { opacity: 1; }
+#browser .vos-nt-app .lp-nt-head > .lp-nt-b::before { inset: 2px; background: none; } #browser .vos-nt-app .lp-nt-head > .lp-nt-b:hover::before { background: color-mix(in srgb, currentColor 10%, transparent); }
+#browser .vos-nt-app .lp-nt-head > .lp-nt-b svg { width: 14px !important; height: 14px !important; }
+#browser .vos-nt-app .lp-nt-head > .lp-nt-add { display: grid !important; margin-left: auto !important; }
+#browser .vos-nt-app .lp-nt-clr { top: auto; bottom: 0; }
+#browser .vos-nt-app .lp-nt { font-size: calc(14px * var(--nt-k, 1)) !important; line-height: 1.45 !important; padding: 6px 18px 18px !important; }
+#browser .vos-nt-app .lp-nt.lp-nt-view { inset: 44px 0 0 0 !important; }
+#browser .vos-nt-app .lp-nt-list { padding: 2px 10px 12px !important; }
+#browser .vos-nt-app .lp-nt-row { font-size: 14px !important; line-height: 20px !important; padding: 7px 10px 7px 24px !important; } #browser .vos-nt-app .lp-nt-row::before { left: 9px; }
+#browser .vos-nt-app .lp-nt-row[data-now] { background: var(--lp-chip) !important; }
+/* wide: the list beside the note */
+#browser .vos-nt-app > .lp-wcard[data-two] { padding-left: 200px !important; }
+#browser .vos-nt-app > [data-two] .lp-nt-list { display: block !important; position: absolute; left: 0; top: 0; bottom: 0; width: 200px; padding-top: 46px !important; background: var(--lp-wg); color: var(--lp-wg-text); box-shadow: inset -.5px 0 0 color-mix(in srgb, currentColor 18%, transparent); }
+#browser .vos-nt-app > [data-two] .lp-nt-head { position: static; } #browser .vos-nt-app > [data-two] .lp-nt-head::before { left: 20px; right: auto; width: 160px; text-align: left; z-index: 1; color: var(--lp-wg-text); }
+#browser .vos-nt-app > [data-two] .lp-nt-back { display: none !important; }
+#browser .vos-nt-app > [data-two] .lp-nt.lp-nt-view { left: 200px !important; }
+/* choosing notes in a thin bar: room for the ring, on the first line */
+#browser#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row[aria-pressed] { padding-left: 17px !important; }
+#browser#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row[aria-pressed]::before { left: 2px !important; top: 5px; width: 9px; height: 9px; margin-top: 0; }
+#browser#browser [data-size="thin"] .vos-org-wg > .lp-wk-notes .lp-nt-row[aria-pressed="true"]::after { left: 6.500px; top: 7px; margin-top: 0; }

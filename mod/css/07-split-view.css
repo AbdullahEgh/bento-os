@@ -2189,6 +2189,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser#browser#browser#browser#browser #tabs-container .tab-position[data-ft-pill][data-vos-pill-tone][data-vos-look="light"] .tab:not([data-vos-tint]):not([data-vos-plate]) { background-color: #ffffff !important; }
 /* (a joined pill's pieces overlap by 1px: no hairline seam between its circles - it showed once a pill could be white) */
 #browser#browser#browser#browser #tabs-container .tab-position[data-ft-pill="first"]::before, #browser#browser#browser#browser #tabs-container .tab-position[data-ft-pill="mid"]::before { right: -7px !important; }
+#browser#browser#browser#browser #tabs-container .tab-position[data-ft-pill][data-vos-min]:not([data-ft-pill="last"])::before { right: -6px !important; }   /* 1.0.626: dim (see-through): no overlap - it showed as a darker line */
 
 /* 1.0.349: FROM THE TOP-RIGHT CORNER - the same controls, mirrored: the app's circle at the window's right end, its pill
    growing out of it to the left, the buttons in mirrored order (red next to the circle) */
@@ -3009,20 +3010,48 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-wg:not([data-k="pages"]) { height: calc(var(--bw) - 20px); }   /* (as high as wide) */
 .vos-org-wg[data-k="cal"] { height: calc((var(--bw) - 20px) * 1.03); }
 .vos-org-wg[data-k="clockcal"] { height: calc((var(--bw) - 20px) * .58); }
-.vos-org-wg[data-k^="ai-"] { height: 42px; }
+[data-size="normal"] .vos-org-wg[data-k="cal"][data-day] { height: calc((var(--bw) - 20px) * .8); }   /* 1.0.626 */
+.vos-org-wg:is([data-k^="ai-"], [data-k^="go-"]) { height: 42px; }
 .vos-org-wg[data-k="ai"]:not(#_) { height: 100px; }   /* 1.0.560: Claude and ChatGPT, one above the other */
 [data-size="wide"] .vos-org-wg[data-k="ai"]:not(#_) { height: 58px; grid-column: 1 / -1; }
 [data-size="thin"] .vos-org-wg[data-k="ai"]:not(#_) { height: 58px; }   /* 1.0.568: only their logos: left and right */
-#browser > [data-pos^="c-"] .vos-org-wg[data-k="ai"]:not(#_) { height: var(--th); width: calc(var(--th) * 1.25); }
+#browser > [data-pos^="c-"] .vos-org-wg[data-k="ai"]:not(#_) { height: var(--th); width: max(66px, calc(var(--th) * 1.25)); }
 .vos-org-wg[data-k="clock-dig"] { height: 104px; }
 .vos-org-wg[data-k="note"], .vos-org-wg[data-k="notes"] { height: 140px; }
 .vos-org-wg[data-hole] { opacity: 0; }
+/* the app icons, a widget on the pages' glass; no scroll of their own (1.0.626) */
+#browser > .vos-org .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { height: auto; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 13px 0; padding: 10px 8px 13px; place-items: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
+#browser > .vos-org .vos-org-apps[hidden] { display: none !important; }
+#browser > .vos-org[data-size="thin"] .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { padding: 8px 5px 12px; }
+#browser > .vos-org[data-size="wide"] .vos-org-apps { grid-column: 1 / -1; }
+#browser .vos-oa { position: relative; width: var(--oi, 30px); height: var(--oi, 30px); flex: none; border-radius: 50%; display: grid; place-items: center; cursor: default; touch-action: none; }
+#browser .vos-oa > img { width: 60%; height: 60%; object-fit: contain; pointer-events: none; transition: opacity .2s; }
+#browser .vos-oa, .vos-oa-pill { transition: opacity .2s; }
+#browser .vos-oa[data-min]:not(.vos-oa-ghost), .vos-oa-pill[data-min] { opacity: .4; }
+#browser .vos-oa-pill[data-min] > .vos-oa[data-min]:not([data-hole]) { opacity: 1; }
+#browser .vos-oa:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#browser .vos-oa[data-vos-dim] > img { filter: brightness(1.45) saturate(1.15); }
+#browser .vos-oa[data-vos-ink] > img { filter: invert(1); }
+/* in front: the line, in the app's own look (its circle's white or black) */
+#browser .vos-oa[data-front]::after { content: ""; position: absolute; left: 50%; bottom: calc(-4px - var(--in, 0px)); width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: inherit; }
+#browser .vos-oa[data-hole] { opacity: 0; }
+#browser .vos-oa[data-join] { outline: 2px solid #fff; outline-offset: 2px; }
+#browser > .vos-oa-ghost { position: fixed; z-index: 90450; pointer-events: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.34)); }
+/* joined apps: the tab bar's pill - white or black by its apps, each circle 3px inside it */
+.vos-oa-pill { position: relative; width: 100%; display: grid; grid-template-columns: repeat(var(--k, 2), minmax(0, 1fr)); gap: 13px 0; place-items: center; }
+.vos-oa-pill::before { content: ""; position: absolute; inset: 0 calc(50% / var(--k, 2) - var(--oi, 30px) / 2); border-radius: 15px; background: #000; transition: background-color .33s ease; }
+.vos-oa-pill[data-vos-pill-tone="light"]::before { background: #fff; }
+#browser .vos-oa-pill > .vos-oa { --in: 3px; width: calc(var(--oi, 30px) - 6px); height: calc(var(--oi, 30px) - 6px); margin: 3px 0; }
+#browser .vos-oa-pill > .vos-oa > img { width: 66%; height: 66%; }
+/* lying down: one row or two, as high as the pages */
+#browser > .vos-org[data-size="row"] .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { width: auto; height: var(--th); padding: 0 6px; gap: 9px 0; align-content: center; grid-template-columns: repeat(var(--n, 4), 36px); }
+#browser > .vos-org[data-size="row"] .vos-oa-pill { gap: 9px 0; }
 .vos-org-lift { position: absolute !important; z-index: 80; margin: 0; pointer-events: none; scale: 1.03; will-change: translate; filter: drop-shadow(0 10px 18px rgba(0,0,0,.34)); }
 /* wide: two in a row */
 [data-size="wide"] > .vos-org-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 [data-size="wide"] .vos-org-wg:is([data-k="pages"], [data-k="cal"], [data-k="notes"], [data-k="clockcal"], [data-wide]) { grid-column: 1 / -1; }
 [data-size="wide"] .vos-org-pgs { display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); }
-[data-size="wide"] .vos-org-wg:not([data-k="pages"], [data-k="cal"], [data-k="notes"], [data-k="clockcal"], [data-k^="ai-"]) { height: var(--col); }
+[data-size="wide"] .vos-org-wg:not([data-k="pages"], [data-k="cal"], [data-k="notes"], [data-k="clockcal"], :is([data-k^="ai-"], [data-k^="go-"])) { height: var(--col); }
 [data-size="wide"] .vos-org-wg:is([data-k="clockcal"], [data-k="cal"]) { height: calc((var(--bw) - 20px) * .56); }
 .vos-org[data-size="wide"] .vos-org-new { grid-column: 1 / -1; width: 100%; height: 44px; }
 /* thin */
@@ -3031,7 +3060,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 [data-size="thin"] .vos-org-wg[data-k="clock-dig"] { height: 68px; }
 [data-size="thin"] .vos-org-wg[data-k="timer"] { height: calc(var(--bw) + 8px); }
 [data-size="thin"] .vos-org-wg[data-k="clockcal"] { height: calc(var(--bw) + 10px); }
-[data-size="thin"] .vos-org-wg[data-k^="ai-"] { height: 42px; }
+[data-size="thin"] .vos-org-wg:is([data-k^="ai-"], [data-k^="go-"]) { height: 42px; }
 [data-size="thin"] .vos-org-wg:is([data-k="note"], [data-k="notes"]) { height: 112px; }
 #browser :is([data-size="thin"], [data-size="row"]) .vos-org-wg > .lp-wk-clock-dig { padding: 4px !important; }
 #browser [data-size="thin"] .vos-org-wg > .lp-wk-clock-dig .lp-ddate, #browser [data-size="row"] .vos-org-wg > .lp-wk-clock-dig .lp-ddate { display: none !important; }
@@ -3076,7 +3105,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org[data-pos="c-t"] > .vos-org-rz { top: auto; bottom: -6px; }
 [data-pos^="c-"] > .vos-org-rz { left: 0; right: 0; width: auto; height: 12px; cursor: ns-resize; } [data-pos="c-b"] > .vos-org-rz { top: -6px; bottom: auto; }
 /* 1.0.549: lying down: Claude and ChatGPT are narrow; and the bar can be as thin as the column (data-low) */
-#browser > [data-pos^="c-"] .vos-org-wg[data-k^="ai-"] { width: min(var(--th), 46px); }
+#browser > [data-pos^="c-"] .vos-org-wg:is([data-k^="ai-"], [data-k^="go-"]) { width: clamp(41px, var(--th), 64px); }   /* 1.0.628: (a tall bar: no slivers) */
 .vos-org[data-low] .vos-org-ics { --is: 18px; }
 #browser > .vos-org[data-low] .vos-org-wg[data-k="clock-dig"] { width: 104px; }
 #browser > .vos-org[data-low] .vos-org-wg:is([data-k="note"], [data-k="notes"]) { width: 150px; }
@@ -3091,10 +3120,6 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-org[data-low] .vos-org-wg .lp-tm-btns { width: calc(100cqh - 10px) !important; margin-left: 5px; scale: .6; }
 #browser .vos-org[data-low] .vos-org-wg .lp-tm-time { font-size: 15px !important; left: calc(100% + 2px) !important; width: calc(100cqw - 100cqh) !important; }
 #browser > .vos-org[data-low] .vos-org-wg[data-k="timer"] { width: calc(var(--th) * 2.1); }
-#browser > .vos-org[data-low] .vos-org-wg[data-k="cal"] { width: max(var(--th), 70px); }
-#browser .vos-org[data-low] .vos-org-wg .lp-cal-wd { font-size: 9px !important; }
-#browser .vos-org[data-size="thin"] .vos-org-wg .lp-cal-wd { font-size: min(10px, 12.8cqw) !important; }
-#browser .vos-org[data-low] .vos-org-wg .lp-cal-big { margin-top: 0 !important; font-size: min(46cqi, 54cqb) !important; }
 #browser .vos-org[data-low] .vos-org-wg .lp-tm-time:is([data-len="7"], [data-len="8"], [data-len="9"]) { font-size: 12px !important; }
 
 /* 1.0.551: the Organizer's Location: a small screen to click (js: orgWhere) */
@@ -3142,3 +3167,12 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* while it is out, the edge is the whole desktop under it: the pointer beside it is seen */
 #browser > .vos-org-edge[data-wide] { left: 0; right: 0; top: var(--at, 0); bottom: 0; width: auto; height: auto; }
 #browser > .vos-org-edge[data-pass] { pointer-events: none; }
+
+/* 1.0.628: Launchpad, Bento, Mission Control, Pages in one: beside each other; small, or lying down where there is room, two by two */
+.vos-org-wg[data-k="go"]:not(#_) { height: 52px; }
+[data-size="wide"] .vos-org-wg[data-k="go"]:not(#_) { height: 58px; grid-column: 1 / -1; }
+[data-size="thin"] .vos-org-wg[data-k="go"]:not(#_) { height: 76px; }
+#browser > [data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { height: var(--th); width: max(76px, var(--th)); }
+#browser > .vos-org[data-low][data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { width: 148px; }
+/* 1.0.628: the small sizes: Notes and Sticky Note follow their own box */
+.vos-org-wg:is([data-k="note"], [data-k="notes"], [data-k^="ai"], [data-k^="go"]) { container: wg / size; }
