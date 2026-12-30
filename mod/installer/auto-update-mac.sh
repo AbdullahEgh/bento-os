@@ -27,7 +27,6 @@ icon_check() {
   local i; for i in $(seq 40); do sleep 0.5; cmp -s "$C" "$A/Contents/Resources/Assets.car" && { "$VO/look-watch" --nudge 2>/dev/null; break; }; done
 }
 if [[ "${1:-}" == icon ]]; then icon_check "${2:-}"; exit 0; fi
-[[ "$(flag bento-os-auto-update)" == false ]] && { icon_check; exit 0; }
 [[ -d "$UPD" ]] || exit 0
 # 1.0.459: no Bento OS in Vivaldi (Vivaldi updated itself): put it back now (at most every 30 minutes), so the next start has
 # it. 1.0.462: also while Vivaldi is open (you start Vivaldi from its own icon now) - then, once it is back, one question:
@@ -64,6 +63,8 @@ if [[ -f "$VO/repaired-while-open" ]]; then
   exit 0
 fi
 icon_check
+# (1.0.634: Automatic Updates off stops only the updates below - never Bento OS going back into an updated Vivaldi, above)
+[[ "$(flag bento-os-auto-update)" == false ]] && exit 0
 # 1.0.469: GitHub is asked at most every 30 minutes (the check above, for a missing Bento OS, stays every 2 minutes).
 # Update Now does not wait: it starts Vivaldi OS Updater itself
 C="$VO/auto-update.checked"; (( $(date +%s) - $(cat "$C" 2>/dev/null || echo 0) < 1800 )) && exit 0

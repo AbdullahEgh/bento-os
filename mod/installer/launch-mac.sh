@@ -54,11 +54,19 @@ if ! has_bento && [[ -d "$UPD" ]]; then
   # 1.0.568: the updater may be busy with Vivaldi's icon just now (opening it again does nothing then): asked again once it
   # is done, up to 3 times - and Vivaldi opens only after it has finished its last steps
   busy() { pgrep -f "$UPD/Contents/MacOS/" >/dev/null; }
-  tries=0; idle=9
-  for i in $(seq 300); do
+  # 1.0.634: no internet for a moment: asked again for up to a minute, not 3 times in a row. macOS does not let the updater
+  # change Vivaldi (App Management): said at once, with the way to allow it - and tried again while you do
+  denied() { grep -q "NO ACCESS" "$VO/auto-update.log" 2>/dev/null && (( $(stat -f %m "$VO/auto-update.log") >= t0 )); }
+  tries=0; idle=9; t0=$(date +%s); until=$((t0 + ${BENTO_WAIT:-60})); asked=""
+  for i in $(seq 900); do
     has_bento && break
+    if ! busy && denied && [[ -z "$asked" ]]; then
+      asked=1; a="$(osascript -e 'display dialog "macOS did not let Bento OS back into the new Vivaldi. In App Management, turn on Vivaldi OS Updater. Bento OS then goes in by itself." with title "Bento OS" buttons {"Later", "Open Settings"} default button "Open Settings" giving up after 300' 2>/dev/null)"
+      [[ "$a" == *"Open Settings"* ]] || break
+      open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles"; until=$(( $(date +%s) + 240 ))
+    fi
     if busy; then idle=0; else idle=$((idle + 1)); fi
-    if (( idle > 8 )); then (( tries >= 3 )) && break; tries=$((tries + 1)); idle=0; : > "$VO/auto-update.go"; open -g -j "$UPD"; fi
+    if (( idle > (tries < 3 ? 8 : 16) )); then (( tries >= 3 && $(date +%s) >= until )) && break; tries=$((tries + 1)); idle=0; : > "$VO/auto-update.go"; open -g -j "$UPD"; fi
     sleep 0.5
   done
   for i in $(seq 60); do busy || break; sleep 0.5; done; rm -f "$VO/auto-update.go"; sleep 1

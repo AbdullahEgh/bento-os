@@ -1242,9 +1242,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
   animation: vos-mc-in 320ms linear(0 0%, 0 53.12%, 0.0948 57.81%, 0.2952 62.50%, 0.5133 67.19%, 0.6825 71.88%, 0.8024 76.56%, 0.8852 81.25%, 0.9408 85.94%, 0.9756 90.62%, 0.9943 95.31%, 1.0000 100.00%) both !important; }   /* once the windows have shrunk */
 #browser .vos-mc-icons[data-out] { animation: vos-mc-out 280ms linear(0 0%, 0 17.86%, 0.0948 22.14%, 0.2952 26.43%, 0.5133 30.71%, 0.6825 35.00%, 0.8024 39.29%, 0.8852 43.57%, 0.9408 47.86%, 0.9756 52.14%, 0.9943 56.43%, 1.0000 60.71%, 1 100%) both !important; }
 #browser .vos-mc-icon { position: absolute !important; left: 0 !important; top: 0 !important; width: 44px !important; height: 44px !important;
-  border-radius: 11px !important; background: var(--colorBg, #fff) !important; display: grid !important; place-items: center !important;
+  border-radius: 50% !important; background: var(--colorBg, #fff) !important; display: grid !important; place-items: center !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px rgba(127, 127, 127, 0.35) !important; transition: opacity 0.12s ease !important; }
-#browser .vos-mc-icon img { width: 30px !important; height: 30px !important; object-fit: contain !important; }
+#browser .vos-mc-icon img { width: 27px !important; height: 27px !important; object-fit: contain !important; }
 #browser .vos-mc-icon[data-held] { opacity: 0 !important; }
 @keyframes vos-mc-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vos-mc-out { to { opacity: 0; } }
@@ -1385,6 +1385,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser #webpage-stack > .ft-snap-preview.vos-split-preview { border-radius: 12px !important; transition: left 0.13s cubic-bezier(0.2, 0.9, 0.25, 1), top 0.13s cubic-bezier(0.2, 0.9, 0.25, 1), width 0.13s cubic-bezier(0.2, 0.9, 0.25, 1), height 0.13s cubic-bezier(0.2, 0.9, 0.25, 1) !important; }
 #browser #webpage-stack [data-ft-float][data-vos-split-armed], #browser .ft-frame[data-vos-split-armed] { opacity: 0.55 !important; transition: opacity 0.12s ease !important; }
 
+/* 1.0.635 perf: the window outline under a dragged app icon moves with the pointer: no glide */
+#browser#browser #webpage-stack > .ft-snap-preview.vos-drop-box { transition: none !important; will-change: translate !important; }
+
 /* 1.0.120 */
 /* swiping: the next desktop's full-screen app comes in as it is */
 #browser#browser#browser[data-vos-dragdesk] #webpage-stack :is(.webpageview, .tiled)[data-vos-swmax-in] { visibility: visible !important; opacity: 1 !important; z-index: 2 !important; pointer-events: none !important; filter: none !important; transform: none !important; will-change: translate; }
@@ -1441,9 +1444,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser[data-vos-swipe] .ft-frame[data-vos-incoming] { visibility: visible !important; }
 #browser#browser#browser[data-vos-swipe]:not([data-ft-desktop]) #webpage-stack [data-ft-float][data-vos-incoming] { filter: none !important; transform: none !important; }
 /* 1.0.135: a window dragged in from another Vivaldi window: a full app icon (its tile, like the Launchpad and Mission Control), not a bare site icon */
-#browser .vos-drag-ghost.vos-drag-icon { width: 64px !important; height: 64px !important; border-radius: 15px !important; overflow: hidden !important;
+#browser .vos-drag-ghost.vos-drag-icon { width: 64px !important; height: 64px !important; border-radius: 50% !important; overflow: hidden !important;
   background: var(--colorBg, #fff) !important; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(127, 127, 127, 0.35) !important; display: grid !important; place-items: center !important; }
-#browser .vos-drag-ghost.vos-drag-icon img { width: 42px !important; height: 42px !important; border-radius: 0 !important; filter: none !important; object-fit: contain !important; }
+#browser .vos-drag-ghost.vos-drag-icon img { width: 39px !important; height: 39px !important; border-radius: 0 !important; filter: none !important; object-fit: contain !important; }
 
 /* 1.0.136: a window's rounded corners are clean in light and dark: no white ring around it, and no window
    colour showing past the page's own curve (a lone page: nothing behind it) */
@@ -2887,12 +2890,25 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 
 /* ===== 1.0.540: MISSION CONTROL'S AND THE FLOOR MANAGER'S CONTAINERS in the plots' glass (.bento-preview): blurred, see-through,
    a faint edge, a soft shadow. One look for the desktops panel and every floor's lane ===== */
-#browser { --vos-gl: rgba(255,255,255,.14); --vos-gl-on: rgba(255,255,255,.27); --vos-gl-over: rgba(255,255,255,.42); --vos-gl-e: rgba(255,255,255,.2); --vos-gl-top: rgba(255,255,255,.6); --vos-gl-ink: rgba(0,0,0,.82); --vos-gl-soft: rgba(0,0,0,.58); --vos-gl-f: blur(24px) saturate(1.5); }
-#browser.theme-dark { --vos-gl: rgba(20,20,24,.34); --vos-gl-on: rgba(66,66,74,.4); --vos-gl-over: rgba(110,110,120,.46); --vos-gl-e: rgba(255,255,255,.09); --vos-gl-top: rgba(104,104,114,.56); }
 #browser.theme-dark, #browser[data-ft-clock-tone="light"] { --vos-gl-ink: rgba(255,255,255,.94); --vos-gl-soft: rgba(255,255,255,.66); }   /* (a dark wallpaper under clear glass: light letters) */
-#browser#browser .vos-ws-panel { background: var(--vos-gl-top) !important; backdrop-filter: var(--vos-gl-f) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 10px 32px rgba(0,0,0,.16) !important; }   /* (the desktops: the one in front - the floors are quieter) */
-#browser#browser.theme-dark .vos-ws-panel { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 10px 32px rgba(0,0,0,.3) !important; }
+/* 1.0.632: the Organizer's glass (the same line as #browser > .vos-org), light letters */
+#browser#browser .vos-ws-panel { background: rgba(0,0,0,.05) !important; backdrop-filter: blur(46px) saturate(1.45) !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24), 0 14px 40px rgba(0,0,0,.26) !important; color: #fff !important; }
+#browser#browser.theme-dark .vos-ws-panel { background: rgba(0,0,0,.2) !important; }
+/* the panel opens: the windows and their icons are pushed down with its edge (js missionPush) */
+#browser#browser[data-vos-mc-push] :is([data-ft-float], .ft-frame, .vos-vsplit-shell, .webpageview[data-vos-mc-max]):not([data-ft-mc-held], [data-vos-mc-held]) { transition: transform .26s cubic-bezier(.2,.9,.3,1) !important; }
+#browser#browser[data-vos-mc-push] .vos-mc-icon { transition: translate .26s cubic-bezier(.2,.9,.3,1), opacity .12s !important; }
 #browser#browser .vos-ws-panel[data-wide] { box-sizing: border-box !important; max-width: none !important; border-radius: 20px !important; }
+/* 1.0.632: the desktops panel is slim (the names in one line) until the pointer is on it: js panelWide */
+#browser .vos-ws-card { flex: 0 0 var(--cw, 220px) !important; width: var(--cw, 220px) !important; }
+#browser#browser .vos-ws-panel[data-slim] { padding: 6px 18px !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-row { gap: 4px !important; margin: 0 !important; padding: 0 !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-card { flex: 0 0 auto !important; width: auto !important; }
+#browser .vos-ws-panel[data-slim] :is(.vos-ws-mini, .vos-ws-close) { display: none !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-label { padding: 5px 12px !important; border-radius: 14px !important; white-space: nowrap !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-name { pointer-events: none !important; padding: 0 !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-card[data-current] .vos-ws-label { background: rgba(127, 127, 127, .28) !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-card:focus-visible .vos-ws-label { box-shadow: 0 0 0 2px var(--colorHighlightBg, #0a84ff) !important; }
+#browser .vos-ws-panel[data-slim] .vos-ws-more .vos-ws-label::before { content: "+"; }
 
    
 
@@ -2991,11 +3007,11 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-body { flex: 1; min-height: 0; display: flex; gap: calc(1px / var(--k)); } .vos-org-body[data-col] { flex-direction: column; }
 .vos-org-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; background: center top / cover no-repeat; }
 .vos-org-clip { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: inherit; }
-/* its apps' icons, each in its square, on the window's lower edge - as in Mission Control (--rest: what is free under it) */
+/* its apps' icons, each in its circle, on the window's lower edge - as in Mission Control (--rest: what is free under it) */
 .vos-org-ics { --is: 24px; position: absolute; left: 50%; bottom: calc(-1 * min(var(--is) / 2 / var(--k), var(--rest, 0px) - 3px / var(--k))); translate: -50% 0; display: flex; gap: calc(3px / var(--k)); pointer-events: none; }
-.vos-org-ic { flex: none; width: calc(var(--is) / var(--k)); height: calc(var(--is) / var(--k)); display: grid; place-items: center; border-radius: 25%; background: var(--colorBg, #fff); box-shadow: 0 calc(2px / var(--k)) calc(6px / var(--k)) rgba(0,0,0,.28), inset 0 0 0 calc(.5px / var(--k)) rgba(127,127,127,.35); }
+.vos-org-ic { flex: none; width: calc(var(--is) / var(--k)); height: calc(var(--is) / var(--k)); display: grid; place-items: center; border-radius: 50%; background: var(--colorBg, #fff); box-shadow: 0 calc(2px / var(--k)) calc(6px / var(--k)) rgba(0,0,0,.28), inset 0 0 0 calc(.5px / var(--k)) rgba(127,127,127,.35); }
 [data-size="thin"] .vos-org-ics { --is: 20px; }
-.vos-org-ic img { width: 68%; height: 68%; object-fit: contain; }
+.vos-org-ic img { width: 60%; height: 60%; object-fit: contain; }
 #browser > .vos-org-ghost { position: fixed; z-index: 90500; pointer-events: none; border-radius: 12px; box-shadow: 0 0 0 .5px rgba(0,0,0,.3), 0 26px 60px rgba(0,0,0,.42); transition: scale .24s cubic-bezier(.2,.9,.3,1); --k: 1; will-change: translate, scale; }
 #browser > .vos-org-ghost .vos-org-ics { --is: 44px; --rest: 99px; }
 /* its inner edge: drag to resize */
@@ -3030,13 +3046,13 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-oa[data-min]:not(.vos-oa-ghost), .vos-oa-pill[data-min] { opacity: .4; }
 #browser .vos-oa-pill[data-min] > .vos-oa[data-min]:not([data-hole]) { opacity: 1; }
 #browser .vos-oa:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-#browser .vos-oa[data-vos-dim] > img { filter: brightness(1.45) saturate(1.15); }
-#browser .vos-oa[data-vos-ink] > img { filter: invert(1); }
+#browser :is(.vos-oa, .vos-mc-icon, .vos-org-ic)[data-vos-dim] > img { filter: brightness(1.45) saturate(1.15); }
+#browser :is(.vos-oa, .vos-mc-icon, .vos-org-ic)[data-vos-ink] > img { filter: invert(1); }
 /* in front: the line, in the app's own look (its circle's white or black) */
-#browser .vos-oa[data-front]::after { content: ""; position: absolute; left: 50%; bottom: calc(-4px - var(--in, 0px)); width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: inherit; }
 #browser .vos-oa[data-hole] { opacity: 0; }
 #browser .vos-oa[data-join] { outline: 2px solid #fff; outline-offset: 2px; }
-#browser > .vos-oa-ghost { position: fixed; z-index: 90450; pointer-events: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.34)); }
+#browser > .vos-oa-fly { position: fixed; z-index: 90450; margin: 0; pointer-events: none; will-change: translate, scale; }
+#browser > .vos-oa-ghost { position: fixed; z-index: 90450; pointer-events: none; will-change: translate; filter: drop-shadow(0 6px 12px rgba(0,0,0,.34)); }
 /* joined apps: the tab bar's pill - white or black by its apps, each circle 3px inside it */
 .vos-oa-pill { position: relative; width: 100%; display: grid; grid-template-columns: repeat(var(--k, 2), minmax(0, 1fr)); gap: 13px 0; place-items: center; }
 .vos-oa-pill::before { content: ""; position: absolute; inset: 0 calc(50% / var(--k, 2) - var(--oi, 30px) / 2); border-radius: 15px; background: #000; transition: background-color .33s ease; }
@@ -3157,11 +3173,11 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="l"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { left: var(--vos-fullbar) !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="r"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { right: var(--vos-fullbar) !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser[data-vos-fullbar="t"][data-ft-maxpage]:not([data-ft-desktop]) #webpage-stack > .ft-max-grab { top: var(--vos-fullbar) !important; }
-/* 1.0.562: Floating as a Bar: what is in it stays where Floating has it, the glass alone reaches the edges */
-#browser > .vos-org[data-as] { width: calc(var(--bw) + 20px); border: 0 !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24); padding: 10px; justify-content: center; }
+/* 1.0.562: Floating as a Bar: what is in it stays where Floating has it, the glass alone reaches the edges. 1.0.631: as thick as the Bar itself */
+#browser > .vos-org[data-as] { width: var(--bw); border: 0 !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24); padding: 10px 0; justify-content: center; }
 #browser > .vos-org[data-as][data-pos$="-t"] { justify-content: flex-start; }
-#browser > .vos-org[data-as]:is([data-pos="l-b"], [data-pos="r-b"]) { justify-content: flex-end; padding: 2px 10px 18px; }
-#browser > .vos-org[data-mode="sticky"][data-as][data-pos^="c-"] { width: auto; height: calc(var(--bh) + 24px); padding: 12px; }
+#browser > .vos-org[data-as]:is([data-pos="l-b"], [data-pos="r-b"]) { justify-content: flex-end; padding: 2px 0 18px; }
+#browser > .vos-org[data-mode="sticky"][data-as][data-pos^="c-"] { width: auto; height: var(--bh); padding: 0 12px; }
 #browser > .vos-org-glass { position: fixed; z-index: 1899; pointer-events: none; background: rgba(0,0,0,.05); backdrop-filter: blur(46px) saturate(1.45); }
 #browser.theme-dark > .vos-org-glass { background: rgba(0,0,0,.2); }
 /* while it is out, the edge is the whole desktop under it: the pointer beside it is seen */
@@ -3169,10 +3185,26 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser > .vos-org-edge[data-pass] { pointer-events: none; }
 
 /* 1.0.628: Launchpad, Bento, Mission Control, Pages in one: beside each other; small, or lying down where there is room, two by two */
-.vos-org-wg[data-k="go"]:not(#_) { height: 52px; }
+.vos-org-wg[data-k="go"]:not(#_) { height: 52px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }   /* 1.0.629: the pages' glass */
+[data-size="normal"] .vos-org-wg[data-k="go"]:is([data-n="5"], [data-n="6"]):not(#_) { height: 88px; }
 [data-size="wide"] .vos-org-wg[data-k="go"]:not(#_) { height: 58px; grid-column: 1 / -1; }
-[data-size="thin"] .vos-org-wg[data-k="go"]:not(#_) { height: 76px; }
-#browser > [data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { height: var(--th); width: max(76px, var(--th)); }
-#browser > .vos-org[data-low][data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { width: 148px; }
+[data-size="thin"] .vos-org-wg[data-k="go"]:not(#_) { height: calc(var(--c, 2) * 34px + 8px); }
+#browser > [data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { height: var(--th); width: max(calc(var(--c, 2) * 38px), calc(var(--th) * var(--c, 2) / 2)); }
+#browser > .vos-org[data-low][data-pos^="c-"] .vos-org-wg[data-k="go"]:not(#_) { width: calc(var(--g, 3) * 36px + 8px); }
 /* 1.0.628: the small sizes: Notes and Sticky Note follow their own box */
 .vos-org-wg:is([data-k="note"], [data-k="notes"], [data-k^="ai"], [data-k^="go"]) { container: wg / size; }
+
+/* 1.0.633: INNER TABS - every tab's icon and name in the middle of the title bar; a split's pages closer together. In use: full, the
+   rest of what is in view a little dimmer, waiting ones the dimmest */
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] > .vos-st-row > .vos-st-tabs, #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar .vos-fsbar-row > .vos-st-tabs { left: 92px !important; right: 36px !important; width: auto !important; gap: min(30px, 4%) !important; overflow: hidden !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar .vos-fsbar-row > .vos-st-tabs { left: 110px !important; right: 40px !important; position: absolute !important; display: flex !important; justify-content: center !important; align-items: center !important; top: 0 !important; bottom: 0 !important; }
+#browser .vos-st-g { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app, #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app { min-width: 15px !important; height: 24px !important; flex-wrap: wrap !important; align-content: flex-start !important; overflow: hidden !important; transition: opacity .18s ease !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app > i, #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app > i { margin: 4.5px 0 !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app > b, #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app > b { flex: 1 1 26px !important; min-width: 26px !important; line-height: 24px !important; }   /* no room for its name: only the icon (the name drops to a line that is not seen) */
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="on"], #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app[data-st="on"] { min-width: 60px !important; }
+#browser #webpage-stack [data-ft-pip] > .ft-titlebar > .vos-st-row { display: none !important; }   /* pinned: the page alone */
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="vis"], #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app[data-st="vis"] { opacity: .62 !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="wait"], #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app[data-st="wait"] { opacity: .35 !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]):not([data-ft-front]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="vis"] { opacity: .4 !important; }
+#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]):not([data-ft-front]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="wait"] { opacity: .25 !important; }

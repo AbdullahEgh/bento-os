@@ -167,7 +167,6 @@
       "PanelToggle"
     ],
     "vivaldi.toolbars.tabbar_before": [
-      "COMMAND_vosbento",
       "COMMAND_vosmission",
       "FlexibleSpacer",
       "Back",
@@ -737,7 +736,7 @@
     }
   ],
   "setOnce": {
-    "vivaldi.themes.current": "Vivaldi1",
+    "vivaldi.themes.current": "Vivaldi2",
     "vivaldi.toolbars.panel": [
       "PanelMail",
       "PanelContacts",

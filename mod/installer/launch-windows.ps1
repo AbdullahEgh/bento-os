@@ -23,7 +23,27 @@ $ver = Get-ChildItem $app -Directory -ErrorAction SilentlyContinue | Where-Objec
   Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
 if ($ver -and -not (Test-Path (Join-Path $ver.FullName 'resources\vivaldi\custom-version.js')) -and (Test-Path (Join-Path $vo 'auto-update-windows.ps1'))) {
   Say 'no Bento OS in Vivaldi (a Vivaldi update): the updater puts it back'
-  try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $vo 'auto-update-windows.ps1') -Now } catch { Say $_.Exception.Message }
+  # 1.0.635 (as on the Mac): no internet for a moment - tried again for up to a minute; Windows does not let Bento OS change
+  # Vivaldi (installed for all users) - said at once, and Windows itself asks for your OK
+  $au = Join-Path $vo 'auto-update-windows.ps1'; $vjs = Join-Path $ver.FullName 'resources\vivaldi\custom-version.js'; $den = Join-Path $vo 'repair.denied'
+  $wait = 60; if ($env:BENTO_WAIT) { $wait = [int]$env:BENTO_WAIT }
+  $until = (Get-Date).AddSeconds($wait); $asked = $false
+  Remove-Item $den -Force -ErrorAction SilentlyContinue
+  while (-not (Test-Path $vjs)) {
+    try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $au -Now } catch { Say $_.Exception.Message }
+    if (Test-Path $vjs) { break }
+    if ((Test-Path $den) -and -not $asked) {
+      $asked = $true; Say 'Windows did not let Bento OS change Vivaldi: asked'
+      Add-Type -AssemblyName System.Windows.Forms
+      $a = [System.Windows.Forms.MessageBox]::Show('Windows did not let Bento OS back into the new Vivaldi, because Vivaldi is installed for all users. Allow it now? Windows asks for your OK next.', 'Bento OS', 'YesNo', 'Information')
+      if ($a -ne 'Yes') { break }
+      try { Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$au`" -Now" -Verb RunAs -Wait } catch { Say "not allowed: $($_.Exception.Message)"; break }
+      if (Test-Path $vjs) { break }
+    }
+    if ((Get-Date) -ge $until) { break }
+    Start-Sleep -Seconds 5
+  }
+  if (Test-Path $vjs) { Say 'Bento OS back' } else { Say 'Bento OS not back (see auto-update.log)' }
 }
 # 1.0.610: only until Vivaldi keeps Claude for Vivaldi by itself (claude-start.ps1 says why)
 $kept = $false; try { . (Join-Path $vo 'claude-start.ps1'); $kept = Test-ClaudeKept $userData } catch {}

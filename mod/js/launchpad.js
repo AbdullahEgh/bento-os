@@ -1445,7 +1445,7 @@
     [/^select( all| note)?$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M8.500 12.300l2.400 2.400 4.800-5"/>')],   // 1.0.605
     [/^done selecting$/i, MI('<path d="M5 12.500l4.500 4.500L19 7.500"/>')],
     [/^(launchpad|all controls)$/i, MI('<rect x="4" y="4" width="6" height="6" rx="1.6"/><rect x="14" y="4" width="6" height="6" rx="1.6"/><rect x="4" y="14" width="6" height="6" rx="1.6"/><rect x="14" y="14" width="6" height="6" rx="1.6"/>')],   // 1.0.628
-    [/^controls$/i, MI('<rect x="3.500" y="5" width="17" height="6" rx="3"/><circle cx="17" cy="8" r="1"/><rect x="3.500" y="13" width="17" height="6" rx="3"/><circle cx="7" cy="16" r="1"/>')],
+    [/^(edit )?controls$/i, MI('<rect x="3.500" y="5" width="17" height="6" rx="3"/><circle cx="17" cy="8" r="1"/><rect x="3.500" y="13" width="17" height="6" rx="3"/><circle cx="7" cy="16" r="1"/>')],
     [/^bento$/i, MI('<rect x="4" y="4" width="7" height="16" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="7" rx="1.800"/><rect x="13.500" y="13" width="6.500" height="7" rx="1.800"/>')],
     [/^mission control$/i, MI('<rect x="3" y="9.500" width="9" height="5" rx="2.500"/><circle cx="15.500" cy="12" r="1.500"/><circle cx="20" cy="12" r="1.300"/>')],
     [/^open notes$/i, MI('<rect x="4" y="4.500" width="16" height="15" rx="3"/><path d="M8 9.500h8M8 13h8M8 16.200h4"/>')],
@@ -2433,11 +2433,13 @@
   }
 
   /* 1.0.628: Launchpad, Bento, Mission Control, Pages: what they show and do is the tab bar's (js/floating-tile.js: vosGo) */
+  const goName = g => WG["go-" + g]?.name || (g === "gpt" ? "ChatGPT" : "Claude");
   function buildGo(card, k) {
-    card.innerHTML = ["launchpad", "bento", "mission", "pages"].filter(g => k === "go" || k === "go-" + g).map(g => { const n = WG["go-" + g].name; return `<button type="button" class="lp-go" data-go="${g}" title="${n}" aria-label="${n}"><span class="lp-go-ic" aria-hidden="true"></span><span class="lp-go-t">${n}</span></button>`; }).join("");
-    const G = window.vosGo; let x = 0, y = 0; card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
+    const G = window.vosGo;
+    card.innerHTML = (k === "go" ? G.list(card.__get?.()) : [k.slice(3)]).map(g => { const n = goName(g); return `<button type="button" class="lp-go" data-go="${g}" title="${n}" aria-label="${n}"><span class="lp-go-ic" aria-hidden="true"></span><span class="lp-go-t">${n}</span></button>`; }).join("");
+    let x = 0, y = 0; card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; });
     const b = card.querySelector('[data-go="bento"]'); if (b) G?.hold(b);
-    card.addEventListener("click", ev => { const e = ev.target.closest(".lp-go"); if (!e || (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5)) return; ev.stopPropagation(); if (e === b && G.held(b)) return; G?.run(e.dataset.go); });
+    card.addEventListener("click", ev => { const e = ev.target.closest(".lp-go"); if (!e || (ev.detail && Math.hypot(ev.clientX - x, ev.clientY - y) > 5)) return; ev.stopPropagation(); if (e === b && G.held(b)) return; G?.run(e.dataset.go, e); });
     G?.paint(card);
   }
   /* 1.0.547: Claude and ChatGPT: a click opens their chat (the tab bar's popup) */
@@ -2925,8 +2927,8 @@
   /* 1.0.605: FOLDERS, all from the right-click menu. The Notes widget shows all notes or one folder (kept with the widget: fo); a note
      goes to a folder by its menu, several after Select. The folders are Vivaldi's own (js/floating-tile.js: vosNotebook) */
   const noteFolder = card => { const N = window.vosNotebook, w = card.__get?.(); let f = w?.fo; for (let i = 0; f && i < 9 && !N?.folders.includes(f); i++) f = N?.fwas[f]; return f && N.folders.includes(f) ? f : ""; };
-  const noteShown = card => { const f = noteFolder(card); return (window.vosNotebook?.list || []).filter(n => !f || n.f === f); };   // 1.0.608: the list is only notes; the folders are in the menu
-  const noteFolderShow = (card, f) => { const w = card.__get(); if (f) w.fo = f; else delete w.fo; card.__saved?.(); notePick(card, null); };
+  const noteShown = card => { const f = noteFolder(card); const q = card.__app && card.__find; return (window.vosNotebook?.list || []).filter(n => (!f || n.f === f) && (!q || noteTitle(n.content).toLowerCase().includes(q) || n.content.toLowerCase().includes(q))); };   // 1.0.608: the list is only notes; the folders are in the menu
+  const noteFolderShow = (card, f) => { const w = card.__get(); if (card.__app) noteLevel(card, false); if (f) w.fo = f; else delete w.fo; card.__saved?.(); notePick(card, null); };
   function notePick(card, ids) {                      // the chosen notes (null: not choosing)
     card.__sel = ids ? new Set(ids) : null; card.toggleAttribute("data-pick", !!ids); const w = card.__get?.(); if (w) drawNote(card, w);
     if (card.__selOff) { removeEventListener("pointerdown", card.__selOff, true); card.__selOff = null; }
@@ -2947,21 +2949,43 @@
   const noteSmall = card => { const many = card.classList.contains("lp-wk-notes"); return card.offsetHeight <= 60 || card.offsetWidth <= (many ? 120 : 80); };
   /* 1.0.628: THE NOTES APP: the same Notes, in the popup Claude and ChatGPT use (js/floating-tile.js: vosChatPopup). Its list; a click
      opens a note in its place; wide, the list stays beside the note. A sticky note opened here is one of them */
+  /* 1.0.631: AS AN APP, three steps: the folders < the notes < a note. Back goes one up (wide: in the list beside the note). Search over
+     the list; the line beside it is dragged, a double-click puts it back */
+  function noteLevel(card, dirs) { if (!!card.__dirs === dirs && !card.__find) return; card.__dirs = dirs; card.toggleAttribute("data-dirs", dirs); card.__find = ""; const i = card.querySelector(".lp-nt-find"); if (i) i.value = ""; card.__key = "";
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) card.querySelector(".lp-nt-list").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" }); }
+  function noteDirs(card, box) {                      // the folders' page
+    const N = window.vosNotebook, row = (name, n, d, f) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-dir"; b.innerHTML = `<svg viewBox="0 0 16 16"><path d="${d}"/></svg><span></span><i></i>`; b.children[1].textContent = name; b.lastChild.textContent = n; if (f != null) b.dataset.f = f; box.appendChild(b); return b; };
+    const F = "M2 4.600c0-.8.600-1.400 1.400-1.400h2.700l1.500 1.600h5c.8 0 1.400.600 1.400 1.400v5.200c0 .8-.600 1.400-1.400 1.400H3.400c-.8 0-1.400-.600-1.400-1.400z";
+    row("All Notes", N.list.length, "M4.200 2.500h7.600c.7 0 1.200.5 1.200 1.200v8.600c0 .7-.5 1.200-1.200 1.200H4.200c-.7 0-1.200-.5-1.200-1.200V3.700c0-.7.5-1.200 1.200-1.200zM5.700 6h4.600M5.700 8.500h3", ""); for (const f of N.folders) row(f, N.list.filter(n => n.f === f).length, F, f);
+    row("New Folder", "", "M8 3v10M3 8h10").classList.add("lp-nt-new");
+  }
+  function noteAppParts(card) {                       // the search and the line, once
+    const i = document.createElement("input"), h = document.createElement("div"), A = window.vosNotesApp, list = card.querySelector(".lp-nt-list"); i.type = "text"; i.className = "lp-nt-find"; i.placeholder = "Search"; i.spellcheck = false; i.setAttribute("aria-label", "Search notes"); list.before(i); h.className = "lp-nt-size"; card.appendChild(h);
+    i.addEventListener("input", () => { card.__find = i.value.trim().toLowerCase(); drawNote(card, card.__get()); });
+    for (const n of ["keydown", "keyup", "keypress"]) i.addEventListener(n, ev => { ev.stopPropagation(); if (n !== "keydown") return; const r = card.querySelector(".lp-nt-row[data-n]");
+      if (ev.key === "Escape") { ev.preventDefault(); if (i.value) { i.value = ""; i.dispatchEvent(new Event("input")); } else i.blur(); } else if (ev.key === "ArrowDown") { ev.preventDefault(); r?.focus(); } else if (ev.key === "Enter") r?.click(); });
+    list.addEventListener("keydown", ev => { const d = ev.key === "ArrowDown" ? "nextElementSibling" : ev.key === "ArrowUp" ? "previousElementSibling" : 0, r = d && document.activeElement?.closest?.(".lp-nt-row"); if (!r) return; ev.preventDefault(); ev.stopPropagation(); (r[d] || (d[0] === "p" && !card.__dirs ? i : r)).focus(); });
+    let d = null; h.addEventListener("pointerdown", ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); d = { x: ev.clientX, w: card.querySelector(".lp-nt-list").offsetWidth }; h.setPointerCapture(ev.pointerId); });
+    h.addEventListener("pointermove", ev => { if (d) A.side(d.w + ev.clientX - d.x); }); const end = () => { if (d) { d = null; vstore.set("vosNotesSide", String(A.sw)); } }; h.addEventListener("pointerup", end); h.addEventListener("lostpointercapture", end);
+    h.addEventListener("dblclick", ev => { ev.stopPropagation(); A.side(200); vstore.set("vosNotesSide", "200"); });
+  }
   window.vosNotesApp = {
+    sw: 200, side(w) { const c = this.card; if (w) this.sw = Math.round(Math.max(130, Math.min(420, c.offsetWidth - 220, w))); c.style.setProperty("--side", Math.max(130, Math.min(this.sw, c.offsetWidth - 220)) + "px"); },   // (a narrower popup: narrower too, its own width kept)
     w: { k: "notes" }, card: null,
     fill(body, win) {
       const box = document.createElement("div"), A = this; box.className = "vos-nt-app";
-      const card = this.card = window.vosWidgets.make(this.w, { get: () => A.w, saved: () => vstore.set("vosNotesApp", A.w.fo || ""), size: "s" }); card.__app = true; box.appendChild(card); body.appendChild(box);
+      const card = this.card = window.vosWidgets.make(this.w, { get: () => A.w, saved: () => vstore.set("vosNotesApp", A.w.fo || ""), size: "s" }); card.__app = true; noteAppParts(card); box.appendChild(card); body.appendChild(box);
       vstore.get("vosNotesApp").then(f => { if (f && !A.w.fo) { A.w.fo = f; drawNote(card, A.w); } }).catch(() => {});
       card.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); A.menu(ev.clientX, ev.clientY); });
+      vstore.get("vosNotesSide").then(v => { if (+v) A.sw = +v; A.side(); }).catch(() => {});
       new ResizeObserver(() => A.fit()).observe(box); drawNote(card, this.w); this.fit(); this.tone(win);
     },
-    fit() { const c = this.card; if (!c?.isConnected) return; const two = c.offsetWidth >= 480; if (two === !!c.__two) return; c.__two = two; c.toggleAttribute("data-two", two); c.__key = "";
+    fit() { const c = this.card; if (!c?.isConnected) return; this.side(); const two = c.offsetWidth >= 480; if (two === !!c.__two) return; c.__two = two; c.toggleAttribute("data-two", two); c.__key = "";
       if (two && !c.__open) { const n = noteShown(c)[0]; if (n) return void c.__show(n.id); } drawNote(c, this.w); },
     tone(win) { clearTimeout(this.t); win ||= this.card?.closest(".vos-chatwin"); const go = () => { if (win?.isConnected && this.card) win.style.setProperty("--vos-bub-bg", getComputedStyle(this.card).getPropertyValue("--nt").trim() || "#fff"); }; go(); this.t = setTimeout(go, 60); },   // (its arrow in the note's own colour)
     async open(from, id, el) {                       // id: that note ("": a new one; none: as it was)
       const P = window.vosNotesPop; if (!P) return; await from?.__flush?.(); if (!P.isOpen() || id === undefined) await P.toggle(from); if (!P.isOpen()) return;
-      const c = this.card; if (!c || id === undefined) return; if (id && this.w.fo && window.vosNotebook?.list.find(n => n.id === id)?.f !== this.w.fo) delete this.w.fo;
+      const c = this.card; if (!c || id === undefined) return; if (id && this.w.fo && window.vosNotebook?.list.find(n => n.id === id)?.f !== this.w.fo) delete this.w.fo; noteLevel(c, false);
       await c.__show(id); if (!id) c.querySelector("textarea").focus({ preventScroll: true });
       if (el && !id) c.__made = i => { const w = el.__get?.(); if (w && w.k === "note" && !w.n) { w.n = i; window.vosNotebook.color(i, w.c ?? 0); el.__saved?.(); drawNote(el, w); } }; else c.__made = null;   // (an empty sticky note: what you write here is its own)
     },
@@ -2991,7 +3015,7 @@
     ta.addEventListener("input", () => { noteTyped(card); paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
     ta.addEventListener("blur", () => { if (t) save(); });
     for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev) && !styleKey(card, ev)) { if (/^(Arrow|Home|End|Page)/.test(ev.key)) card.__pen = null; bulletKey(ta, ev); } } });
-    card.addEventListener("contextmenu", ev => { card.querySelector(".lp-nt-row[data-at]")?.removeAttribute("data-at"); const row = ev.target.closest?.(".lp-nt-row"); card.__row = row?.dataset.n || null; if (row && !card.__sel) { row.setAttribute("data-at", ""); addEventListener("pointerdown", () => row.removeAttribute("data-at"), { once: true, capture: true }); }   /* (the note the menu is for) */
+    card.addEventListener("contextmenu", ev => { card.querySelector(".lp-nt-row[data-at]")?.removeAttribute("data-at"); const row = ev.target.closest?.(".lp-nt-row"); card.__row = row?.dataset.n || null; card.__dir = row?.dataset.f || null; card.__inList = !!ev.target.closest?.(".lp-nt-list"); if (row && !card.__sel) { row.setAttribute("data-at", ""); addEventListener("pointerdown", () => row.removeAttribute("data-at"), { once: true, capture: true }); }   /* (the note the menu is for) */
       const c = ev.target === ta ? document.caretPositionFromPoint?.(ev.clientX, ev.clientY) : null; card.__at = c?.offsetNode === ta ? c.offset : ta.value.length; }, true);
     ta.addEventListener("wheel", ev => { if (ta.scrollHeight > ta.clientHeight + 1) ev.stopPropagation(); }, { passive: true });
     card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; card.__pen = null; });
@@ -2999,6 +3023,7 @@
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
+      if (row?.classList.contains("lp-nt-new")) return newFolder(f => noteFolderShow(card, f)); if (row?.dataset.f != null) return noteFolderShow(card, row.dataset.f);
       if (row?.classList.contains("lp-nt-fo")) return noteFolderShow(card, "");   // (the row on top of an open folder: back to all notes)
       if (row && card.__sel) { const s = card.__sel, n = row.dataset.n; if (!s.delete(n)) s.add(n); return notePick(card, s); }
       const app = () => window.vosNotesApp.open(card, row ? row.dataset.n : many ? undefined : card.__get().n);   // 1.0.628: too small to write in: in the Notes popup. The list's empty part opens it too
@@ -3006,7 +3031,7 @@
       if (!card.__app && !b && !many && noteSmall(card) && card.closest(".vos-org")) return ev.stopPropagation(), card.__get().n ? app() : card.__show("").then(() => window.vosNotesApp.open(card, "", card));
       if (row) return card.__show(row.dataset.n);
       if (b) { if (b.classList.contains("lp-nt-clr")) return ev.pointerType === "touch" && +getComputedStyle(b).opacity < .5 ? void 0 : clearDone(card);   /* (1.0.577: by finger the first tap shows it, the second clears) */
-        if (b.classList.contains("lp-nt-back")) { ta.blur(); return card.__show(null); } return card.__show("").then(() => ta.focus({ preventScroll: true })); }
+        if (b.classList.contains("lp-nt-back")) { ta.blur(); if (card.__app && (card.__two || !card.__open)) { noteLevel(card, true); return notePick(card, null); } { const f = window.vosNotebook?.list.find(n => n.id === card.__open?.id)?.f, w = card.__get(); if (f && noteFolder(card) !== f) { w.fo = f; card.__saved?.(); } } /* 1.0.637: back to the list of the folder it is in, never to every folder's notes */ return card.__show(null); } if (card.__dirs) { delete card.__get().fo; card.__saved?.(); } if (card.__app) noteLevel(card, false); return card.__show("").then(() => ta.focus({ preventScroll: true })); }
       if (ev.target === ta) { const i = bulletAt(card, ev.clientX, ev.clientY); if (i >= 0) { ev.stopPropagation(); return bulletDone(card, i); } }
       if (ev.target === ta && document.activeElement !== ta) { ta.focus({ preventScroll: true }); const c = document.caretPositionFromPoint?.(ev.clientX, ev.clientY); const at = c?.offsetNode === ta ? c.offset : ta.value.length; ta.setSelectionRange(at, at); }
     });
@@ -3017,11 +3042,12 @@
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
       card.toggleAttribute("data-open", !!card.__open); if (!card.__open) delete card.dataset.c;
-      if (card.__app) { const h = card.querySelector(".lp-nt-head"), t = card.__open && !card.__two ? "" : noteFolder(card) || "Notes"; if (h.dataset.t !== t) h.dataset.t = t; window.vosNotesApp.tone(); }
-      if (!card.__open || card.__two) { const now = card.__open?.id || "", fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + fo + "|" + now + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) { if (!card.__open) return; } else { card.__key = key; box.textContent = "";
-        if (fo) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-fo"; b.setAttribute("aria-label", "Back to all notes"); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6l-6 6 6 6"/></svg>'; const t = document.createElement("span"); t.textContent = fo; b.appendChild(t); box.appendChild(b); }
+      if (card.__app) { const h = card.querySelector(".lp-nt-head"), t = card.__open && !card.__two ? "" : card.__dirs ? "Folders" : noteFolder(card) || "Notes"; if (h.dataset.t !== t) h.dataset.t = t; window.vosNotesApp.tone(); }
+      if (!card.__open || card.__two) { const now = card.__open?.id || "", fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + (card.__dirs ? "d" + N.folders + "|" : "") + (card.__find || "") + "|" + fo + "|" + now + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) { if (!card.__open) return; } else { card.__key = key; box.textContent = "";
+        if (card.__dirs) noteDirs(card, box); else {
+        if (fo && !card.__app) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-fo"; b.setAttribute("aria-label", "Back to all notes"); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6l-6 6 6 6"/></svg>'; const t = document.createElement("span"); t.textContent = fo; b.appendChild(t); box.appendChild(b); }
         for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; if (n.id === now) b.setAttribute("data-now", ""); const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
-        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = fo ? "No notes" : "No notes yet"; box.appendChild(e); } } if (!card.__open) return; } }
+        if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = card.__find ? "Not found" : fo ? "No notes" : "No notes yet"; box.appendChild(e); } } } if (!card.__open) { if (card.__two && !card.__dirs && !card.__find && !sel && show.length) queueMicrotask(() => { if (!card.__open && card.__two) card.__show(show[0].id); }); return; } } }
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
     if (card.dataset.c !== c) card.dataset.c = c;
@@ -3047,13 +3073,17 @@
     notes() { for (const root of new Set([document, parked?.layer, spare?.layer])) for (const c of root?.querySelectorAll(".lp-wk-note, .lp-wk-notes") || []) { const w = c.__get?.(); if (w) drawNote(c, w); } },
     items(m, card, done) {                            // what a widget's own menu has (Remove Widget is added by the one who shows it)
       const w = card?.__get?.(), N = window.vosNotebook; if (!w) return;
+      if (w.k === "go") { const G = window.vosGo, has = G.list(w); nestedItem(m, "Edit Controls", G.ALL.filter(g => g !== "claude" && g !== "gpt" || window.vosClaudeChat).map(g => [goName(g), () => G.set(w, g, !has.includes(g)), has.includes(g)]), done); }   // 1.0.629
       if (isClock(w.k) && card.__retype) nestedItem(m, "Clock Type", (w.s === "m" && w.k !== "clockcal" && !card.closest(".vos-org") ? [...CLOCKS, ["Wide", "wide"]] : CLOCKS).filter(([, f]) => f !== "dig" || w.k === "clockcal" || (w.s || "s") === "s").map(([l, f]) => [l, () => card.__retype(f), faceOf(w) === f]), done);
       if (isClock(w.k)) nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { if (v) w.look = v; else delete w.look; lookOf(card, v); card.__saved?.(); staleAside(); }, (w.look || "") === v]), done);
       if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { if (w.ns) delete w.ns; else w.ns = 1; card.toggleAttribute("data-nosec", !!w.ns); card.__saved?.(); staleAside(); }, done, w.ns ? "" : "lp-menu-on");
       if (w.k === "timer") { const st = tmState(), org = !!card.closest(".vos-org"); if (st !== "idle") menuItem(m, "Cancel Timer", () => tmDo("cancel", null, org), done); nestedItem(m, "Set Time", PRESETS.map(p => [presetLabel(p), () => tmChange(p, org), Math.round(tm.dur / 60000) === p]), done); }
       if (w.k === "note" || w.k === "notes") {
-        const id = w.k === "note" ? w.n : card.__open?.id, one = w.k === "note" || !!card.__open, sep = () => { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); };
+        const side = card.__two && card.__inList, id = w.k === "note" ? w.n : side ? undefined : card.__open?.id, one = w.k === "note" || !!card.__open && !side, sep = () => { const s = document.createElement("div"); s.className = "lp-menu-sep"; m.appendChild(s); };
         const bin = async ids => { for (const i of ids) await N.bin(i); notePick(card, null); }, has = i => N?.list.some(n => n.id === i);
+        if (!one && card.__dirs && N) {               // 1.0.631: on the folders' page: that folder
+          const f = card.__dir; card.__dir = null; if (f) { menuItem(m, "Rename Folder", () => folderRename(f), done); menuItem(m, "Delete Folder", () => folderDelete(f), done, "lp-danger"); sep(); } menuItem(m, "New Folder", () => newFolder(f => noteFolderShow(card, f)), done); return;
+        }
         if (!one && card.__sel && N) {                // choosing: what to do with them
           const ids = [...card.__sel].filter(has), k = ids.length; if (k) nestedItem(m, k === 1 ? "Move to Folder" : `Move ${k} Notes to Folder`, folderMove(card, ids), done);
           if (k < noteShown(card).length) menuItem(m, "Select All", () => notePick(card, noteShown(card).map(n => n.id)), done);
@@ -4114,6 +4144,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       if (window.vosLinks) {                         // 1.0.613: a link opened from an app: in its window, or a window of its own
         const box = (x, y, w, h, o) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="currentColor" opacity="${o}"/>`;
         const pl = choice(card(1, "Links Open In", "When you open a new website from an app.", "links"), "lp-set-tiles", [
+          ["tab", "Inner Tab", win('<rect x="17" y="8" width="13" height="4" rx="2" fill="currentColor" opacity="0.35"/><rect x="34" y="8" width="13" height="4" rx="2" fill="currentColor" opacity="0.9"/>' + box(8, 15, 48, 20, .8))],
           ["split", "Split View", win(box(8, 9, 23, 26, .4) + box(33, 9, 23, 26, .8))],
           ["window", "New Window", win(box(8, 7, 32, 21, .4) + box(24, 16, 32, 21, .8))]],
           window.vosLinks.how, v => window.vosLinks.set(v));
@@ -4896,7 +4927,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     for (const x of vers) { x.html = await mcall("readFileToText", x.page).catch(() => ""); x.has = /src="custom-[^"]+\.js"/.test(x.html || ""); if (x.has) withB.push(x.v); }
     const top = withB.sort((a, b) => verKey(b) < verKey(a) ? -1 : 1)[0] || "0";
     const todo = vers.filter(x => !x.has && x.html && verKey(x.v) > verKey(top));
-    if (!todo.length) return { done: 0, why: "nothing new" };
+    if (!todo.length) return { done: 0, why: "nothing new", top };
     // Bento OS's files, as this Vivaldi has them now (live updates included)
     const names = [...document.querySelectorAll('script[src^="custom-"]')].map(s => s.getAttribute("src"));
     if (!names.length) return { done: 0, why: "this Vivaldi has no Bento OS" };
@@ -5222,7 +5253,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     if (m) { const b = document.createElement("b"); b.textContent = m[1]; li.append(b, " " + m[2]); } else li.textContent = it;
     return li;
   }
-  function updateNotice(tag, title, sub, install, steps, act) {        // (1.0.454: steps - a list, and it stays until closed)
+  function updateNotice(tag, title, sub, install, steps, act, ico) {        // (1.0.454: steps - a list, and it stays until closed)
     updEl?.remove();
     const n = document.createElement("div");
     n.className = "vos-upd vos-vars"; n.toggleAttribute("data-beta", isBetaTag(tag));
@@ -5232,7 +5263,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     p.textContent = sub || (isMac || window.vosWinUpdater
       ? `You have ${window.vosVersion}. Update installs it here, in the background - Vivaldi stays open, unless the update needs a restart.`
       : `You have ${window.vosVersion}. Update Now downloads the installer and opens it (if Windows asks: More info → Run anyway). Vivaldi stays open, unless the update needs a restart.`);
-    n.append(head, p); noteIcon(n, tag ? "upd" : "note");
+    n.append(head, p); noteIcon(n, ico || (tag ? "upd" : "note"));
     if (steps) { const ol = document.createElement("ol"); ol.className = "vos-upd-steps"; for (const t of steps) { const li = document.createElement("li"); li.textContent = t; ol.append(li); } n.append(ol); }
     const row = document.createElement("div"); row.className = "vos-upd-btns";
     const btn = (label, fn, cls) => {
@@ -5273,7 +5304,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         man.addEventListener("click", ev => { ev.stopPropagation(); copyRow.hidden = !copyRow.hidden; man.toggleAttribute("data-on", !copyRow.hidden); });
         n.appendChild(man);
       }
-    } else if (!steps) n.__later = 8000;                            // (a message: it goes by itself)
+    } else if (!steps && !ico) n.__later = 8000;                            // (a message: it goes by itself)
     if (act) btn(act[0], () => { close(); act[1](); }, "vos-upd-main");   // 1.0.469: one action (Undo)
     if (row.childElementCount) n.appendChild(row);
     if (n.__copy) n.appendChild(n.__copy);                          // copying: the last row, apart from Update Now
@@ -5298,15 +5329,31 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
      through the Bento OS app - Vivaldi quits, its update goes in, Bento OS is put into it, then Vivaldi opens (its own way
      opened a Vivaldi without Bento OS, which then restarted again). Windows: Bento OS goes into the waiting update first, then
      Vivaldi's own restart. Pressed again while Vivaldi is still here (the link was not allowed, a page kept it): its own way */
-  { let at = 0;
+  /* 1.0.634: before it closes, Bento OS makes sure it can come back: Mac - the repair downloads Bento OS, so GitHub must answer;
+     Windows - Bento OS goes into the waiting update now. If not, nothing closes and Bento OS says why. -> "" (it restarts) or why not */
+  let vivAt = 0;
+  async function vivRestart(update, anyway) {
+    const n = Date.now(), again = !!vivAt && n - vivAt > 8000; if (vivAt && !again) return ""; vivAt = n;
+    const stop = why => { vivAt = 0; return why; };
+    if (!again && isMac && window.vosLauncher) {
+      if (update && !anyway && !(await Promise.race([latestTag().catch(() => null), new Promise(r => setTimeout(r, 12000))]))) return stop("Bento OS needs the internet to go back into the new Vivaldi. Nothing was closed: try again when you are online.");
+      window.vosBentoRestart(); return "";
+    }
+    if (!again && !isMac && update) {
+      const r = await Promise.race([Promise.resolve(window.vosKeepBento?.()).catch(() => null), new Promise(r => setTimeout(r, 15000))]);
+      // (with the background updater, Bento OS is put back after the restart too; the one-line install has only this)
+      const v = viv?.v || "", late = /^\d+(\.\d+)+$/.test(v) && r?.why === "nothing new" && verKey(v) > verKey(r.top || "0");
+      if (!anyway && !window.vosWinUpdater && (late || !(r?.done || r?.why === "nothing new"))) return stop("Bento OS could not go into the new Vivaldi yet. Nothing was closed: try again in a minute.");
+    }
+    vivaldi.autoUpdate.installUpdateAndRestart(); return "";                                   // (still here after 8 s and pressed again: Vivaldi's own way)
+  }
+  {
     const press = async ev => {                                    // (the click itself: Vivaldi's button keeps its own copy of the command)
-      const b = ev.target?.closest?.(".UpdatePopup .danger, .about-page .danger"); if (!b) return;
-      const n = Date.now(), again = !!at; if (again && n - at > 8000) { at = n; return; }      // (its own way)
-      ev.preventDefault(); ev.stopImmediatePropagation(); if (again) return; at = n;
-      if (b.tagName === "INPUT") b.value = "Restarting…"; else if (!b.firstElementChild) b.textContent = "Restarting…";
-      if (isMac && window.vosLauncher) return window.vosBentoRestart();
-      if (!isMac) await Promise.race([Promise.resolve(window.vosKeepBento?.()).catch(() => {}), new Promise(r => setTimeout(r, 15000))]);
-      vivaldi.autoUpdate.installUpdateAndRestart();
+      const b = ev.target?.closest?.(".UpdatePopup .danger, .about-page .danger"); if (!b || (vivAt && Date.now() - vivAt > 8000)) return;
+      ev.preventDefault(); ev.stopImmediatePropagation(); if (vivAt) return;
+      const say = t => { if (b.tagName === "INPUT") b.value = t; else if (!b.firstElementChild) b.textContent = t; }, was = b.value || b.textContent;
+      say("Restarting…"); const why = await vivRestart(true);
+      if (why) { say(was); vivNotice(why); }
     };
     window.removeEventListener("click", window.__vosVivRestart, true); window.__vosVivRestart = press;   // (a live update: the old one goes)
     window.addEventListener("click", press, true); }
@@ -5480,7 +5527,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     }
     tagEl.textContent = "New Update"; tagEl.toggleAttribute("data-beta", isBetaTag(tag));
     tagEl.title = `Bento OS ${tag} is ready (you have ${window.vosVersion}) - click to see it`;
-    lookLikeField();
+    lookLikeField(tagEl);
     const after = spot;
     if (after ? after.nextSibling !== tagEl : bar.firstChild !== tagEl) bar.insertBefore(tagEl, after ? after.nextSibling : bar.firstChild);
   }
@@ -5490,14 +5537,62 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const bento = document.querySelector("#browser .bento-toggle");
     const bar = bento?.closest(".toolbar-tabbar-before") || document.querySelector("#browser .toolbar-tabbar-before");
     if (!bar) return { bar: null, after: null };
-    const kids = [...bar.children].filter(c => c !== tagEl);
+    const kids = [...bar.children].filter(c => c !== tagEl && c !== vivEl);
     const gap = kids.findIndex(c => /spacer/i.test(c.className) || c.matches?.(".UrlBar-AddressField, .toolbar-spacer, .toolbar-spacer-flexible"));
     const icons = (gap >= 0 ? kids.slice(0, gap) : kids).filter(c => c.matches?.(".button-toolbar, .bento-toggle, .toolbar-group"));
     return { bar, after: icons[icons.length - 1] || null };
   }
+  /* 1.0.634: VIVALDI'S "RESTART REQUIRED" IN BENTO OS'S LOOK - beside where New Update goes, the same button and notice.
+     Vivaldi says when its update waits for a restart; its own button is hidden while this one shows */
+  let viv = null, vivEl = null;                                      // { v: the new version ("" unknown), update: false = only its codecs }
+  const vivKind = s => /willInstallUpdateOnQuit/i.test(s || "") ? "update" : /needRestartToReloadCodecs/i.test(s || "") ? "codecs" : "";
+  function vivNotice(why) {
+    const up = viv?.update !== false, v = viv?.v || "";
+    updateNotice(null, why ? "Vivaldi did not restart" : up ? (v ? `Vivaldi ${v} is ready` : "A Vivaldi update is ready") : "Vivaldi needs a restart",
+      why || (up ? "Vivaldi restarts once and opens with Bento OS in it. Your tabs come back." : "To play all videos and music. Your tabs come back."), null, null, null, "upd");
+    const n = updEl, p = n.querySelector(".vos-upd-sub"), row = document.createElement("div"); row.className = "vos-upd-btns"; n.classList.add("vos-viv-note");
+    const go = async (b, anyway) => {
+      if (row.dataset.busy) return; row.dataset.busy = "1"; const was = b.textContent; b.textContent = "Restarting…";
+      const no = await vivRestart(up, anyway);
+      delete row.dataset.busy;
+      if (no) { if (n.isConnected) vivNotice(no); return; }
+      setTimeout(() => { if (n.isConnected) { b.textContent = was; p.textContent = "Vivaldi is still open. A page may be asking to stay: answer it, or press Restart again."; } }, 12000);
+    };
+    const mk = (t, anyway, main) => { const b = document.createElement("button"); b.type = "button"; b.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); b.textContent = t;
+      b.addEventListener("click", ev => { ev.stopPropagation(); go(b, anyway); }); row.append(b); };
+    if (why) mk("Restart Anyway", true, false);
+    mk(why ? "Try Again" : "Restart", false, true); n.append(row);
+  }
+  function vivTag() {
+    const br = document.getElementById("browser"), { bar, after } = tagSpot();
+    if (!viv || !bar) { vivEl?.remove(); br?.removeAttribute("data-vos-viv"); return; }
+    if (!vivEl) {
+      vivEl = document.createElement("button"); vivEl.type = "button"; vivEl.className = "vos-upd-tag vos-viv-tag"; vivEl.textContent = "Restart Required";
+      vivEl.addEventListener("pointerdown", ev => ev.stopPropagation());
+      vivEl.addEventListener("click", ev => { ev.stopPropagation(); vivNotice(); });
+    }
+    vivEl.title = viv.update ? `Vivaldi ${viv.v || "update"} is ready - restart with Bento OS` : "Vivaldi needs a restart";
+    const prev = tagEl?.isConnected ? tagEl : after;                 // (New Update first, then this one)
+    if (prev ? prev.nextSibling !== vivEl : bar.firstChild !== vivEl) bar.insertBefore(vivEl, prev ? prev.nextSibling : bar.firstChild);
+    if (!br.hasAttribute("data-vos-viv")) br.setAttribute("data-vos-viv", "");
+    lookLikeField(vivEl);
+  }
+  {
+    const au = window.vivaldi?.autoUpdate, mine = [], set = (k, v) => { viv = k ? { v: v || "", update: k === "update" } : null; vivTag(); };
+    const on = (e, f) => { try { e.addListener(f); mine.push(() => e.removeListener(f)); } catch (x) {} };
+    window.__vosVivOff?.(); document.querySelectorAll(".vos-viv-tag").forEach(e => e.remove());   // (a live update: the old one goes)
+    window.__vosVivOff = () => { for (const f of mine) try { f(); } catch (e) {} viv = null; };
+    if (au && document.getElementById("browser")) {
+      on(au.onWillInstallUpdateOnQuit, v => set("update", typeof v === "string" ? v : v?.version));
+      on(au.onNeedRestartToReloadCodecs, () => { if (!viv) set("codecs"); });
+      const ask = async () => { try { const s = await au.getUpdateStatus(), k = vivKind(s?.status); if (k) set(k, s.version); else if (viv?.update === false && !s?.status) set(""); } catch (e) {} };
+      ask(); setTimeout(ask, 15000);                                 // (a new window, or an update that was ready before Bento OS listened)
+    }
+    try { Object.defineProperty(window, "__vosViv", { configurable: true, value: { set, tag: vivTag, state: () => viv } }); } catch (e) {}
+  }
   /* the button looks exactly like the address field beside it: its own colours, border,
      roundness, height and type, read from it (so it follows every theme) */
-  function lookLikeField() {
+  function lookLikeField(tagEl) {
     const f = document.querySelector("#browser .UrlBar-AddressField");
     if (!f || !tagEl) return;
     const cs = getComputedStyle(f);
@@ -5510,7 +5605,8 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     }
   }
   (window.vosBeat || (f => setInterval(() => { if (!document.hidden) f(); }, 2500)))(() => {                                // a re-drawn tab bar (or a late Bento button) gets it back in place
-    if (tagEl?.isConnected) lookLikeField();
+    if (tagEl?.isConnected) lookLikeField(tagEl);
+    if (viv) vivTag();
     if (!tagFor) return;
     const { after } = tagSpot();
     if (!tagEl?.isConnected || (after ? after.nextSibling !== tagEl : tagEl.previousSibling)) updTag(tagFor);

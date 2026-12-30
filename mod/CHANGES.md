@@ -4,6 +4,89 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.637 — Inner tabs
+
+- A link you open from an app fills that app's window. The page before it waits behind, its name dim in the title bar. Click a name to switch.
+- Drag a name: hold it still over a page for a split, drop it on a window's title bar for a tab there, drop it anywhere else for its own window.
+- Right-click a name: Split View, Unsplit, Open as App, Close.
+- A split is one tab: it waits and comes back whole.
+- Red closes only the page in use. You go back to the one before it.
+- Settings: Links Open In has Inner Tab (new default), Split View and New Window.
+- App icons: no line under the app in front.
+- Right-click menus on windows no longer close before your click counts.
+- **Vivaldi updates:** Restart Required is Bento OS's own button now, in the tab bar, with the look of New Update. Vivaldi restarts once and opens with Bento OS in it.
+- It checks first. If Bento OS could not come back, nothing closes and it says why.
+- **Mac:** after a Vivaldi update, Bento OS keeps trying for a minute if the internet is slow to answer, and goes back in with Automatic Updates off too.
+- **Mac:** if macOS doesn't let Bento OS back in, it says so and opens the right setting.
+- **Dragging an app icon to the desktop is smooth:** its window stays right under the pointer. It was always a little behind.
+- **App icons are circles** in Mission Control and the Organizer's pages, as in the tab bar.
+- **Windows, after a Vivaldi update:** Bento OS goes back in within seconds, keeps trying for a minute if the internet is slow to answer, and asks once if Windows needs your permission. Vivaldi never restarts in a loop.
+- Mission Control: the desktops are a slim line of names. Point at it for the previews: the windows move down to make room.
+- The desktops panel has the Organizer's glass.
+- New defaults: a slim Organizer at the left, 2 pages, Pages first in the tab bar, and no Bento button there (it is in the Controls card). What you changed yourself stays.
+- App icons fly both ways between the tab bar and the Organizer, with less work for your computer.
+- New setups: the Claude and ChatGPT buttons always show in the tab bar.
+- Notes popup: back goes to your folders. Search your notes. In a wide popup, drag the line to size the list.
+- Right-click a folder to rename or delete it.
+- The Controls card starts with Launchpad and Bento. Add the others in Edit Controls.
+- Over a full-screen app, the Floating Organizer is as thick as the Bar.
+- The Controls card is at the top of the Organizer. Drag it to move it.
+- The Controls card is on glass, like the pages, and is in the Organizer by default.
+- Choose what is in it: right-click the card > Edit Controls.
+- **Notes widget:** Back goes to the list of the note's folder. Its arrow shows when you point at the corner.
+- A split with inner tabs: a page you minimize comes back with a click on its name, and closing one page keeps the rest.
+
+## 1.0.636 (beta)
+
+- **App icons are circles** in Mission Control and the Organizer's pages, as in the tab bar.
+- **Windows, after a Vivaldi update:** Bento OS goes back in within seconds, keeps trying for a minute if the internet is slow to answer, and asks once if Windows needs your permission. Vivaldi never restarts in a loop.
+
+## 1.0.635 (beta)
+
+- **Dragging an app icon to the desktop is smooth:** its window stays right under the pointer. It was always a little behind.
+
+## 1.0.634 (beta) — Restart Required, the Bento OS way
+
+- **Vivaldi updates:** Restart Required is Bento OS's own button now, in the tab bar, with the look of New Update. Vivaldi restarts once and opens with Bento OS in it.
+- It checks first. If Bento OS could not come back, nothing closes and it says why.
+- **Mac:** after a Vivaldi update, Bento OS keeps trying for a minute if the internet is slow to answer, and goes back in with Automatic Updates off too.
+- **Mac:** if macOS doesn't let Bento OS back in, it says so and opens the right setting.
+
+## 1.0.633 (beta) — Inner tabs
+
+- A link you open from an app fills that app's window. The page before it waits behind, its name dim in the title bar. Click a name to switch.
+- Drag a name: hold it still over a page for a split, drop it on a window's title bar for a tab there, drop it anywhere else for its own window.
+- Right-click a name: Split View, Unsplit, Open as App, Close.
+- A split is one tab: it waits and comes back whole.
+- Red closes only the page in use. You go back to the one before it.
+- Settings: Links Open In has Inner Tab (new default), Split View and New Window.
+- App icons: no line under the app in front.
+- Right-click menus on windows no longer close before your click counts.
+
+## 1.0.632 (beta) — More room
+
+- Mission Control: the desktops are a slim line of names. Point at it for the previews: the windows move down to make room.
+- The desktops panel has the Organizer's glass.
+- New defaults: a slim Organizer at the left, 2 pages, Pages first in the tab bar, and no Bento button there (it is in the Controls card). What you changed yourself stays.
+- App icons fly both ways between the tab bar and the Organizer, with less work for your computer.
+- New setups: the Claude and ChatGPT buttons always show in the tab bar.
+
+## 1.0.631 (beta) — Notes as an app
+
+- Notes popup: back goes to your folders. Search your notes. In a wide popup, drag the line to size the list.
+- Right-click a folder to rename or delete it.
+- The Controls card starts with Launchpad and Bento. Add the others in Edit Controls.
+- Over a full-screen app, the Floating Organizer is as thick as the Bar.
+
+## 1.0.630 (beta) — Controls at the top
+
+- The Controls card is at the top of the Organizer. Drag it to move it.
+
+## 1.0.629 (beta) — Controls on glass
+
+- The Controls card is on glass, like the pages, and is in the Organizer by default.
+- Choose what is in it: right-click the card > Edit Controls.
+
 ## 1.0.628 — App icons in the Organizer
 
 - The app icons move from the tab bar into the Organizer, on its glass. Back, the address and + stay in the tab bar.
@@ -19,7 +102,7 @@
 - New Organizer widgets: Launchpad, Bento, Mission Control and Pages, one by one or all in one card. Right-click > Add Widget > Controls.
 - New: Notes opens in its own small floating window. Right-click a note > Open Notes, or click a small Notes widget.
 - Notes and Sticky Note fit small sizes.
-- Notes Sync opens in the right-click menu, not in Settings. It also clears old deleted notes that slowed Vivaldi Sync.
+- Notes Sync opens in the right-click menu, not in Settings.
 - Claude and ChatGPT open from where you click: the Organizer or the tab bar. Their widget fits small sizes.
 - Dragging an app icon over a window places the app there. Hold still for a moment to split.
 - Fixed: clicking another app no longer breaks a split.

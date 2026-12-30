@@ -64,6 +64,13 @@ try {
   # started without Bento OS restarts at once if its update just started it (under 3 minutes), else you are asked
   $resN = Join-Path $ver.FullName 'resources\vivaldi'; $kept = Join-Path $vo 'kept'
   $mine = { param($d) Get-ChildItem $d -File -Filter 'custom-*' | Where-Object { $_.Name -ne 'custom-settings.json' } }
+  # 1.0.635: one repair at a time (the task, the watch and Update Now can meet): the later one waits, then finds it done
+  $mx = $null; try { $mx = New-Object Threading.Mutex($false, 'Local\BentoOSRepair'); [void]$mx.WaitOne(60000) } catch {}
+  $free = { if ($mx) { try { $mx.ReleaseMutex() } catch {} } }
+  # a Vivaldi without Bento OS is restarted by itself once for each Vivaldi version (a repair that cannot work must not loop)
+  $rf = Join-Path $vo 'repair.restarted'
+  $once = { $o = ''; try { $o = (Get-Content $rf -Raw).Trim() } catch {}; if ($o -eq $ver.Name) { $false } else { Set-Content -Path $rf -Value $ver.Name; $true } }
+  $deniedF = Join-Path $vo 'repair.denied'
   $tags = { param($f) [regex]::Matches([IO.File]::ReadAllText($f), '<script src="(custom-[^"]+)"></script>') | ForEach-Object { $_.Groups[1].Value } }
   if (Test-Path $vjs) {
     try {
@@ -79,6 +86,7 @@ try {
         }
       }
     } catch { Say "kept copy: $($_.Exception.Message)" }
+    Remove-Item $deniedF -Force -ErrorAction SilentlyContinue
   } else {
     try {
       $prev = Get-ChildItem $app -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and $_.FullName -ne $ver.FullName -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\custom-version.js')) } |
@@ -96,18 +104,24 @@ try {
         [IO.File]::WriteAllText($win, $html, (New-Object System.Text.UTF8Encoding $false))
         Copy-Item -LiteralPath (Join-Path $src 'custom-version.js') $vjs -Force   # (last: what Vivaldi's windows look for)
         Say "Vivaldi $($ver.Name) came without Bento OS: put back (from $src)"
+        Remove-Item $deniedF -Force -ErrorAction SilentlyContinue; & $free
         $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
         $lw = Join-Path $vo 'launch-windows.ps1'
         if ($first -and $first.StartTime -gt $ver.CreationTime -and (Test-Path $lw)) {
-          if (((Get-Date) - $first.StartTime).TotalSeconds -lt 180) { Say 'restarted it now (its update just started it)'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart; exit 0 }
+          if (((Get-Date) - $first.StartTime).TotalSeconds -lt 180 -and (& $once)) { Say 'restarted it now (its update just started it)'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart; exit 0 }
           Add-Type -AssemblyName System.Windows.Forms
           $a = [System.Windows.Forms.MessageBox]::Show('Vivaldi updated itself. Bento OS is back in it - restart Vivaldi now to see it? Your windows and tabs come back.', 'Bento OS', 'YesNo', 'Information')
           if ($a -eq 'Yes') { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw -Restart }
         }
         exit 0
       }
-    } catch { Say "put back: $($_.Exception.Message)" }
+    } catch {
+      Say "put back: $($_.Exception.Message)"
+      # Windows does not let your account change Vivaldi (installed for all users): launch-windows.ps1 asks you
+      if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception.InnerException -is [UnauthorizedAccessException]) { try { Set-Content -Path $deniedF -Value $ver.Name } catch {} }
+    }
   }
+  & $free
   if (-not $Now -and (& $flag 'bento-os-auto-update') -eq $false) { exit 0 }
   # 1.0.459: no Bento OS in this Vivaldi (Vivaldi updated itself): with Vivaldi closed, the newest Bento OS goes back in now
   $missing = -not (Test-Path $vjs)
@@ -117,7 +131,7 @@ try {
   if ($missing) {
     $first = Get-Process vivaldi -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
     $lw0 = Join-Path $vo 'launch-windows.ps1'
-    if ($first -and ((Get-Date) - $first.StartTime).TotalSeconds -lt 180 -and (Test-Path $lw0)) {
+    if ($first -and ((Get-Date) - $first.StartTime).TotalSeconds -lt 180 -and (Test-Path $lw0) -and (& $once)) {
       Say 'Vivaldi just updated without Bento OS: restarted with it'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lw0 -Restart; exit 0
     }
   }
