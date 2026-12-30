@@ -4,6 +4,18 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.624 — No more ghost windows
+
+- Fixed: after an update, switching desktops could show ghost windows and a second Organizer.
+- Vivaldi's side panel keeps its own space beside the page. Floating is off by default.
+- Tab bar icons: one shape, full when on, much dimmer when off.
+
+## 1.0.623 (beta) — No more ghost windows
+
+- Fixed: after an update, switching desktops could show ghost windows and a second Organizer.
+- Vivaldi's side panel keeps its own space beside the page. Floating is off by default.
+- Tab bar icons: one shape, full when on, much dimmer when off.
+
 ## 1.0.622 — Pages fully off
 
 - Pages off: a minimized app only opens when you click it. The other windows stay where they are.

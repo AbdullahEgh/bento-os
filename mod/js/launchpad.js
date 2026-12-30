@@ -5543,9 +5543,9 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
   /* 1.0.446: Vivaldi's side panel is Vivaldi's: Bento OS no longer makes it float over the page. Once, on each computer, it is
      set back beside the page (Vivaldi's own default); turned on again in Vivaldi's settings, it stays as you set it */
   setTimeout(async () => {
-    if (await vstore.get("vosPanelsDocked1")) return;
+    if (await vstore.get("vosPanelsDocked2")) return;               // 1.0.623: once more (it could come back floating, from another computer)
     if (await pref("vivaldi.panels.as_overlay.enabled") === true) await prefPut("vivaldi.panels.as_overlay.enabled", false);
-    vstore.set("vosPanelsDocked1", true);
+    vstore.set("vosPanelsDocked2", true);
   }, 4000);
   /* 1.0.449: CLAUDE FOR VIVALDI keeps itself up to date. The installer makes it from the newest Claude (window.vosClaudeBuilt);
      when Vivaldi still has an older one loaded, turning it off and on again loads the new one from its folder (once a version) */

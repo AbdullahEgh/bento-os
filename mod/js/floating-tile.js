@@ -205,6 +205,10 @@ window.vosBeat = window.vosBeat || (() => {
   }
   if (window.__vosLive) window.__vosLive.keep.windows = () => ({ sets: KEEP(), bento: { ...bento },
     one: { cover, zOrder, onDesktop, myWindowId, selected, tileTrees, tilingRead, pipPrio, underId, bUid, bLayoutSaved, bSaved, focusDesk, fullPast } });
+  /* 1.0.623: a live update can't unhook everything (Vivaldi's desktop store, link events): an old version kept hearing them and
+     drew its own Organizer and window frames at each desktop switch. What hooks into those goes through here: silent once replaced */
+  const myKeep = window.__vosLive?.keep.windows, inUse = () => !myKeep || window.__vosLive.keep.windows === myKeep;
+  const whileInUse = (o, f) => { const g = (...a) => { if (inUse()) return f(...a); try { o.removeListener(g); } catch (e) {} }; return g; };
 
   /* ---------------- DOM helpers ---------------- */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -6543,9 +6547,8 @@ window.vosBeat = window.vosBeat || (() => {
   const BENTO_SLOTS = [[1.5, 1.5, 6.6, 15], [9.6, 1.5, 6.9, 6.75], [9.6, 9.75, 6.9, 6.75]];   // Bento's mark: one tall, two stacked
   const rrect = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}` +
     `h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-  const bentoIcon = on => on                                         // on: solid tiles (and the button lit); off (disabled): thin outlines, dimmed
-    ? `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="` + BENTO_SLOTS.map(([x, y, w, h]) => rrect(x, y, w, h, 1.9)).join("") + `"/></svg>`
-    : `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.6"><path d="` + BENTO_SLOTS.map(([x, y, w, h]) => rrect(x + 0.6, y + 0.6, w - 1.2, h - 1.2, 1.5)).join("") + `"/></svg>`;
+  const OFF_DIM = 0.35;                              // 1.0.623: every tab bar icon: one shape, on = full, off = this (as Claude's and ChatGPT's in 09)
+  const bentoIcon = on => `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor" opacity="${on ? 1 : OFF_DIM}"><path d="` + BENTO_SLOTS.map(([x, y, w, h]) => rrect(x + 0.6, y + 0.6, w - 1.2, h - 1.2, 1.5)).join("") + `"/></svg>`;
   /* THE BENTO BUTTON IN THE TOOLBAR EDITOR: a Command Chain named "Bento" (made once, put
      after the Workspaces button) is Vivaldi's own toolbar button - so View > Customize
      Toolbar moves it, removes it, adds it back. The mod gives it the Bento drawing and click. */
@@ -6699,10 +6702,8 @@ window.vosBeat = window.vosBeat || (() => {
     return out;
   }
   const chainButton = () => osChainButtons().vosbento || null;
-  const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>';   // Ubuntu: this desktop a line, the others dots
-  const PAGES_ICON = on => on                                        // 1.0.616: two pages; 1.0.621: off as Bento's is drawn: filled, a little smaller, dim
-    ? `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="${rrect(2.5, 1.9, 13, 6.5, 1.9)}${rrect(2.5, 9.6, 13, 6.5, 1.9)}"/></svg>`
-    : `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor" opacity="0.6"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;
+  const MC_ICON = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2" opacity="0.35"/><circle cx="16" cy="9" r="1.6" opacity="0.35"/></svg>';   // Ubuntu: this desktop a line, the others dots
+  const PAGES_ICON = on => `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor" opacity="${on ? 1 : OFF_DIM}"><path d="${rrect(3.1, 2.5, 11.8, 5.3, 1.5)}${rrect(3.1, 10.2, 11.8, 5.3, 1.5)}"/></svg>`;   // 1.0.616: two pages
   function pagesPaint() {                             // the button as Pages is now
     const btn = osChainButtons().vospages; if (!btn) return; const on = !noPages(), ic = btn.querySelector(":scope > .vos-chain-ic");
     if (ic && ic.__on !== on) { ic.__on = on; ic.innerHTML = PAGES_ICON(on); }
@@ -11637,7 +11638,9 @@ window.vosBeat = window.vosBeat || (() => {
      a check every 2s stays as the safety net (and finds the store once it is there) */
   let wsHeard = false, wsSoon = 0;
   const wsCheck = () => {
-    if (!wsHeard) { const st = vivWsStore(); if (st?.addListener) { try { st.addListener(() => { if (!wsSoon) wsSoon = setTimeout(() => { wsSoon = 0; wsCheck(); }, 0); }); wsHeard = true; } catch (e) {} } }
+    if (!wsHeard) { const st = vivWsStore(); if (st?.addListener) { try {
+      for (const f of [...(st._listeners || [])]) if (f instanceof Function) st.removeListener(f);   // (Bento OS's own, left by a version before 1.0.623; Vivaldi's are of another realm)
+      st.addListener(whileInUse(st, () => { if (!wsSoon) wsSoon = setTimeout(() => { wsSoon = 0; wsCheck(); }, 0); })); wsHeard = true; } catch (e) {} } }
     if (document.hidden) return;
     let v; try { v = vivActiveWs(); } catch (e) { return; }
     if (v === undefined || (wsShownSeen !== undefined && sameWs(v, wsShownSeen))) return;
@@ -11675,7 +11678,7 @@ window.vosBeat = window.vosBeat || (() => {
     let x = 1; const parts = [];
     for (let j = 0; j < n; j++) {
       if (j === i) { parts.push(`<rect x="${x}" y="6.4" width="14" height="5.2" rx="2.6"/>`); x += 14 + 3.5; }
-      else { parts.push(`<circle cx="${x + 2.6}" cy="9" r="2.6" opacity="0.5"/>`); x += 5.2 + 3.5; }
+      else { parts.push(`<circle cx="${x + 2.6}" cy="9" r="2.6" opacity="${OFF_DIM}"/>`); x += 5.2 + 3.5; }
     }
     const w = Math.ceil(x - 3.5 + 1);
     document.querySelectorAll(":is(.workspace-popup, .tabbar-workspace-button) .vos-desks-ic").forEach(x => x.remove());   // Vivaldi's Workspaces button: its own icon
@@ -11900,10 +11903,11 @@ window.vosBeat = window.vosBeat || (() => {
       joinShow(id);
     }
     // 1.0.425: Vivaldi gives a new tab no "opened from" - the browser's own navigation event names the page a link came from
-    chrome.webNavigation?.onCreatedNavigationTarget?.addListener(d => {
+    const navs = chrome.webNavigation?.onCreatedNavigationTarget;
+    navs?.addListener(whileInUse(navs, d => {
       if (d?.sourceTabId == null || d.tabId == null || d.sourceTabId === d.tabId) return;
       chrome.tabs.get(d.tabId, t => { if (chrome.runtime.lastError || !t || !mine(t.windowId) || t.pinned) return; linkSplit(String(d.tabId), String(d.sourceTabId)); });
-    });
+    }));
     let linkQ = Promise.resolve();                                    // 1.0.613: several links at once join one after the other (each sees the room the last one left)
     function linkSplit(id, op) {
       if (linkDone.has(id)) return; linkDone.add(id); setTimeout(() => linkDone.delete(id), 10000);
@@ -12337,7 +12341,7 @@ function vosChatPopup(K) {
       try { chrome.runtime.sendMessage(CID, { __vosDesks: map, names }, ok => { if (!chrome.runtime.lastError && ok) deskSent = j; }); } catch (e) {} });
   }); } catch (e) {} }, 400); };
   for (const ev of ["onCreated", "onRemoved", "onAttached", "onDetached", "onReplaced"]) try { chrome.tabs[ev].addListener(sendDesks); } catch (e) {}
-  try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } }); } catch (e) {}
+  try { chrome.tabs.onUpdated.addListener((id, ch) => { if (ch && "vivExtData" in ch) sendDesks(); }); chrome.management.onEnabled?.addListener(whileInUse(chrome.management.onEnabled, x => { if (x?.id === CID) { deskSent = ""; sendDesks(); } })); } catch (e) {}
   setTimeout(sendDesks, 3000);
   }
   // 1.0.483: CLAUDE RELOADED (updated, or turned off and on): its page in the popup ended, and the new one was made while
