@@ -2352,7 +2352,7 @@
 @container wg (max-width: 162px) { #browser .vos-org-wg .lp-ai-t > i { display: none; } #browser .vos-org-wg .lp-ai:not(.lp-ai-h) { gap: 8px; padding-inline: 12px; } }
 /* 1.0.628: Launchpad, Bento, Mission Control, Pages: the tab bar's icons, full when on, dim when off */
 #browser .vos-org-wg > .lp-wk-go { display: flex !important; flex-direction: row !important; align-items: stretch !important; justify-content: stretch !important; gap: 0 !important; padding: 4px !important; background: none !important; box-shadow: none !important; }
-#browser .vos-org-wg > [class*="lp-wk-go-"] { display: flex !important; padding: 0 !important; }
+#browser .vos-org-wg > [class*="lp-wk-go-"] { display: flex !important; padding: 0 !important; background: none !important; box-shadow: none !important; }   /* 1.0.643: one alone: glass too */
 #browser .lp-go { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: default; color: var(--lp-wg-text); overflow: hidden; border-radius: max(6px, calc(var(--ri, 18px) - 4px)); font: 500 13.5px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
 #browser .lp-go:focus-visible { outline: 2px solid var(--lp-blue, #0a84ff); outline-offset: -3px; }
 #browser .lp-go:active { scale: .95; }
@@ -2369,8 +2369,8 @@
 #browser [data-size="wide"] .vos-org-wg:is([data-n="8"], [data-n="9"], [data-n="10"]) > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(5, 1fr); } #browser [data-size="wide"] .vos-org-wg[data-n="11"] > .lp-wk-go { display: grid !important; grid-template: 1fr 1fr / repeat(6, 1fr); }
 #browser .lp-go-tm .lp-go-tm1 { opacity: 0; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm1 { opacity: 1; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm0 { opacity: 0; } #browser .lp-go-tm[data-st="pause"] { opacity: .6; }
 #browser .lp-go-tm[data-over] .lp-go-tm1 { stroke: #8e8e93; } #browser .lp-go-tm[data-late] .lp-go-tm1 { stroke: #ff453a; } #browser .lp-go-tm[data-short] .lp-go-tm1 { stroke: #30d158; }
-#browser .vos-org-wg > .lp-wk-go > .lp-go { color: #fff; }   /* 1.0.629: on the glass, as the bar's own words */
-#browser .vos-org-wg > .lp-wk-go > .lp-go:hover { background: rgba(255,255,255,.1); }
+#browser .vos-org-wg > :is(.lp-wk-go, [class*="lp-wk-go-"]) > .lp-go, #browser .vos-org-wg > [class*="lp-wk-go-"] .lp-go-t { color: #fff; }   /* 1.0.629: on the glass, as the bar's own words */
+#browser .vos-org-wg > :is(.lp-wk-go, [class*="lp-wk-go-"]) > .lp-go:hover { background: rgba(255,255,255,.1); }
 #browser .lp-go-ic > :is(.vos-claude-ic, .vos-gpt-ic) { display: block; width: 100% !important; height: 100% !important; margin: 0 !important; }
 #browser .lp-go[aria-pressed="false"] .lp-go-ic > :is(.vos-claude-ic, .vos-gpt-ic) { opacity: .35; }
 #browser .vos-org[data-size="row"]:not([data-low]) .vos-org-wg > .lp-wk-go > .lp-go { --gi: clamp(20px, 26cqmin, 36px) !important; }

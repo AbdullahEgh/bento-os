@@ -4,6 +4,18 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.644 — Mission Control and Controls
+
+- **Mission Control keeps the Organizer**, floating or as a Bar, with the windows beside it. Only Auto-Hide puts it away. The windows leave its pages while they are spread out.
+- **Controls are all glass**, also one alone.
+- **All Controls** adds a new widget. The Controls card you have stays as it is.
+
+## 1.0.643 (beta)
+
+- **Mission Control keeps the Organizer**, floating or as a Bar, with the windows beside it. Only Auto-Hide puts it away. The windows leave its pages while they are spread out.
+- **Controls are all glass**, also one alone.
+- **All Controls** adds a new widget. The Controls card you have stays as it is.
+
 ## 1.0.642 — Lighter at rest
 
 - **Lighter at rest:** with nothing happening, Bento uses far less of your computer: about 2% of one processor core, from about 21%.

@@ -287,8 +287,8 @@ window.vosBeat = window.vosBeat || (() => {
     const slots = new Map();
     if (!mission || !list.length) return slots;
     const SHRINK = 0.88;                                             // 1.0.405: every window a little smaller than its cell (more air round each, as macOS)
-    const PAD = 24, GAP = 28, top = mission.oy, st = q => orgRoom.s === q ? orgRoom.d : 0,   // (1.0.641: a sticky Organizer is away in Mission Control: its strip is theirs too)
-      X0 = PAD - st("l"), aw = s.width + st("l") + st("r") - 2 * PAD, ah = s.height + st("b") - top - PAD;
+    const PAD = 24, GAP = 28, top = mission.oy, by = mission.by ||= orgBeside(),   // (1.0.643: the Organizer stays: the windows are beside it)
+      X0 = PAD + by.l, aw = s.width - by.l - by.r - 2 * PAD, ah = s.height - by.b - top - PAD;
     const all = list.map(({ id, r }) => ({ id, r: r || pxRect(id, s) }));
     // grouped by where they are: the pinned windows of the left side at the left, of the right side at the right
     // (each side one column, close together), every other window in the middle - none over another
@@ -6955,8 +6955,8 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     of: w => org.W.find(x => x.u === w.u) || w,
     can() { return this.ALL.filter(k => k === "claude" ? window.vosClaudeChat : k === "gpt" ? window.vosGptChat : true); },
     menu() {                                          // Add Widget > Controls: all of them, checked when they are there; it stays open
-      const card = () => org.W.find(w => w.k === "go"), one = k => org.W.find(w => w.k === "go-" + k), full = () => { const c = card(); return !!c && this.can().every(k => this.list(c).includes(k)); };
-      const all = () => { const c = card(); if (full()) return orgRmWg(c); if (!c) return orgAddWg("go", null, { g: this.can() }); c.g = this.can(); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); orgPeek(1500); };
+      const card = () => org.W.find(w => w.k === "go" && w.all), one = k => org.W.find(w => w.k === "go-" + k), full = () => !!card();   // (1.0.643: All Controls is a widget of its own: the card you have stays as it is)
+      const all = () => { const c = card(); if (c) orgRmWg(c); else orgAddWg("go", null, { g: this.can(), all: 1 }); };
       return [["All Controls", all, full(), full], "-", ...this.can().map(k => [orgKit().label("go-" + k), () => { const w = one(k); if (w) orgRmWg(w); else orgAddWg("go-" + k); }, !!one(k), () => !!one(k)])];
     },
     set(w, k, on) { const g = this.list(w).filter(x => x !== k); if (on) g.push(k); if (!g.length) return; w.g = this.ALL.filter(x => g.includes(x)); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); },
@@ -9701,9 +9701,17 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     const gone = now.find(x => !x.on); if (gone) void getComputedStyle(gone.e).visibility;   // (shown while it fades: settled before the transitions are back)
     b.removeAttribute("data-vos-mc-still"); T(4);
   }
+  /* 1.0.643: the Organizer stays in Mission Control, only Auto-Hide puts it away. As a Bar it has its strip already; floating, the
+     windows and the desktops panel leave its side to it */
+  function orgBeside() {
+    const o = { l: 0, r: 0, t: 0, b: 0 }; if (!orgUi || orgAuto() || orgGone() || orgRoom.d) return o;
+    const r = orgUi.getBoundingClientRect(), s = stackRect(), p = orgPos(); if (!r.width) return o;
+    if (p[0] === "l") o.l = r.right - s.left; else if (p[0] === "r") o.r = s.right - r.left; else if (p === "c-t") o.t = r.bottom - s.top; else o.b = s.bottom - r.top;
+    for (const k in o) o[k] = Math.max(0, Math.round(o[k])); return o;
+  }
   function missionMode(m, instant) {
     if (!m && !mission) return;
-    const b = browserEl(), turn = !!m !== !!mission, go = () => { mission = m; b?.toggleAttribute("data-vos-mission", !!m); if (orgUi) orgUi.inert = !!m; render(); };
+    const b = browserEl(), turn = !!m !== !!mission, go = () => { mission = m; b?.toggleAttribute("data-vos-mission", !!m); b?.toggleAttribute("data-vos-org-stay", !!m && !!orgUi && !orgAuto()); if (orgUi) orgUi.inert = !!m; render(); };
     if (instant || !b) return go();
     if (!turn) { missionGlide(); return go(); }
     b.setAttribute("data-vos-mission-anim", ""); clearTimeout(missionMode.t); missionMode.t = setTimeout(() => b.removeAttribute("data-vos-mission-anim"), 310);   // (light shadows while they move)
@@ -9726,7 +9734,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   /* 1.0.632: THE DESKTOPS PANEL IS SLIM: the names in one line, no previews, and the windows have the room. The pointer on it (also with
      a window in hand): it opens to its previews and pushes the windows down, both in one move; slim again when the pointer leaves, and they take the room back */
   function missionRoom(bottom) {                       // where the windows may be: under the panel
-    const ss = stackRect(), oy = Math.max(orgRoom.s === "t" ? -orgRoom.d : 0, bottom - ss.top) + (floorsOn === false ? 16 : 12), k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
+    const ss = stackRect(), oy = Math.max(0, bottom - ss.top) + (floorsOn === false ? 16 : 12), k = Math.max(0.3, Math.min(0.8, (ss.height - oy - 16) / Math.max(1, ss.height)));
     return { k, ox: (ss.width - ss.width * k) / 2, oy };
   }
   function missionPush(bottom, on) {                       // the panel opens or closes: they go with its edge (css data-vos-mc-push)
@@ -9967,9 +9975,9 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     else if (wsStrip) return;                                        // opened meanwhile
     (browserEl() || document.body).appendChild(back);
     (browserEl() || document.body).appendChild(strip);
-    const gap = q => orgRoom.s === q ? orgRoom.d : 0, top = ss.top - gap("t");   // (1.0.641: a sticky Organizer is away: the panel takes its strip too)
+    const by = orgBeside(), top = ss.top + by.t;   // (1.0.643: beside a floating Organizer, as the windows)
     strip.style.top = top + "px";
-    if (floorsOn !== false) { panel.setAttribute("data-wide", ""); panel.style.setProperty("width", Math.round(ss.width + gap("l") + gap("r") - 48) + "px", "important"); panel.style.setProperty("margin", "12px 0 0 " + Math.round(ss.left - gap("l") + 24) + "px", "important"); }   // 1.0.540: as wide as the floors' lanes, in line with them
+    if (floorsOn !== false) { panel.setAttribute("data-wide", ""); panel.style.setProperty("width", Math.round(ss.width - by.l - by.r - 48) + "px", "important"); panel.style.setProperty("margin", "12px 0 0 " + Math.round(ss.left + by.l + 24) + "px", "important"); }   // 1.0.540: as wide as the floors' lanes, in line with them
     // the frosted panel itself never moves (a moving blur flickers): it is revealed from the top,
     // and only its desktops slide down
     if (wide) { panel.removeAttribute("data-slim"); strip.__wide = strip.__want = true; } else strip.__wide = strip.__want = false;
@@ -12464,7 +12472,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       orgLoad(J(o), pos); if (fresh && !org.W.some(w => w.k === "clockcal")) { org.W.splice(org.W[0]?.k === "apps" ? 1 : 0, 0, { u: "clockcal1", k: "clockcal" }); orgNorm();   /* (at the top) */ } if (fresh) setTimeout(() => window.vosOnboarding?.first?.(), 1800);   // 1.0.583: the onboarding, once
       if (!org.slim1) { if (o && org.w === ORG_W && org.pos === "l-c" && org.mode === "float") org.w = ORG_DEF; org.slim1 = 1; setTimeout(() => orgSave(), 4000); }   // 1.0.632: slim at the left (once, and only where its size and place were still the old default)
       if (!org.go2) {                                  // 1.0.629: everyone has the Controls card (once: taken away, it stays away). 1.0.630: at the top (once: moved, it stays where you put it)
-        const g = org.W.find(w => w.k === "go") || (org.go1 ? null : { u: "go1", k: "go" }); if (g) org.W = [g, ...org.W.filter(w => w !== g)]; org.go1 = org.go2 = 1; setTimeout(() => orgSave(), 4000); }
+        const g = org.W.find(w => w.k === "go" && !w.all) || (org.go1 ? null : { u: "go1", k: "go" }); if (g) org.W = [g, ...org.W.filter(w => w !== g)]; org.go1 = org.go2 = 1; setTimeout(() => orgSave(), 4000); }
       if (all) for (const id of floorEarly || []) { const n = floorOfDesk(wsOfTab.get(id) ?? null); if (n && !floorOf.get(id) && (floating.has(id) || pageOf(id))) { floorOf.set(id, n); persist(id); } }
       floorEarly = null; stateLoad.done = true; if (!all || start.go) { orgReady = true; queueRender(); } });
   }
