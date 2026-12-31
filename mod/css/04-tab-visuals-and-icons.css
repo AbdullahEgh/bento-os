@@ -257,6 +257,7 @@
 /* 1.0.626: a minimized app is dim (1.0.631: no line under the app in front) */
 #browser #tabs-container .tab-position { transition: opacity .2s; }
 #browser #tabs-container .tab-position[data-vos-min] { opacity: .4 !important; }
+#browser #tabs-container .tab-position[data-vos-min]:hover { opacity: .9 !important; transition-duration: .45s; }   /* 1.0.659: slowly, under the pointer */
 
 /* 1.0.279: a window switched to its own look (grey held): its circle in the tab bar is that look too */
 #browser#browser #tabs-container .tab-position[data-vos-look="light"] .tab,

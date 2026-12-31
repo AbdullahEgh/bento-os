@@ -2063,6 +2063,8 @@
 #browser #vos-ai-say::before { content: "" !important; position: absolute !important; left: var(--vos-caret, 50%) !important; width: 12px !important; height: 12px !important; margin-left: -6px !important; background: inherit !important; border-radius: 2px !important; transform: rotate(45deg) !important; }
 #browser #vos-ai-say[data-side="below"]::before { top: -5px !important; }
 #browser #vos-ai-say[data-side="above"]::before { bottom: -5px !important; }
+#browser #vos-ai-say[data-side="right"] { transform-origin: -8px var(--vos-caret, 50%) !important; } #browser #vos-ai-say[data-side="left"] { transform-origin: calc(100% + 8px) var(--vos-caret, 50%) !important; }
+#browser #vos-ai-say:is([data-side="right"], [data-side="left"])::before { top: var(--vos-caret, 50%) !important; left: -5px !important; margin: -6px 0 0 !important; } #browser #vos-ai-say[data-side="left"]::before { left: auto !important; right: -5px !important; }
 
 /* 1.0.523: the update's percentage, at the end of its title line */
 #browser .vos-upd .vos-upd-title[data-pct]::after { content: attr(data-pct); float: right; margin-left: 10px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
@@ -2102,6 +2104,8 @@
 #browser .lp-nt.lp-nt-view { position: absolute !important; inset: 0 !important; overflow: hidden !important; pointer-events: none !important; user-select: none !important; -webkit-user-select: none !important; white-space: pre-wrap !important; overflow-wrap: break-word !important; text-align: left !important; }
 #browser .lp-nt-view > div[data-done] { opacity: .5; } #browser .lp-nt-view > div[data-done] > .lp-nt-bl + span { text-decoration: line-through; }
 /* 1.0.566: bold and highlight, drawn without making a letter wider */
+#browser .lp-nt-view > div[data-hr] { position: relative; } #browser#browser .lp-nt-view > div[data-hr], #browser#browser .lp-nt-view > div[data-hr] * { -webkit-text-fill-color: transparent !important; -webkit-text-stroke: 0 !important; background: none !important; box-shadow: none !important; }   /* 1.0.661: a divider */
+#browser .lp-nt-view > div[data-hr]::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; border-radius: 1px; background: currentColor; opacity: .28; }
 #browser .lp-nt-view [data-b] { -webkit-text-stroke: .055em currentColor; }
 #browser .lp-nt-view [data-h] { --hl: rgba(255, 214, 10, .55); background: var(--hl); border-radius: 3px; box-shadow: 0 0 0 1px var(--hl); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #browser [data-c="0"] .lp-nt-view [data-h] { --hl: rgba(255, 159, 10, .46); } #browser.theme-dark [data-c="4"] .lp-nt-view [data-h] { --hl: rgba(255, 204, 0, .42); }
@@ -2115,6 +2119,15 @@
 #browser .lp-nt-b:is(:hover, :focus-visible) { opacity: 1; }
 #browser .lp-nt-b:active::before { background: color-mix(in srgb, currentColor 24%, var(--nt)); }
 #browser .lp-nt-b svg { position: relative; }
+/* 1.0.658: a handle at the top, in the middle, while the pointer is at the top of the note (1.0.661: data-top): a click opens the Notes app */
+#browser .lp-nt-hd { position: absolute !important; z-index: 3; left: 50%; top: 0; translate: -50% 0; width: min(56px, 50%) !important; height: 13px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important; color: inherit !important; cursor: pointer !important; opacity: 0; pointer-events: none; transition: opacity .16s ease; }
+#browser .lp-nt-hd::before { content: ""; position: absolute; left: 50%; top: 4px; width: min(30px, 70%); height: 4px; border-radius: 2px; background: currentColor; opacity: .32; translate: -50% 0; transition: opacity .16s ease, scale .2s cubic-bezier(.2,.9,.3,1); }
+#browser .lp-wcard[data-top]:hover > .lp-nt-hd, #browser .lp-nt-hd:focus-visible { opacity: 1; pointer-events: auto; } #browser .lp-nt-hd:is(:hover, :focus-visible)::before { opacity: .4; scale: 1.15 1; }
+#browser#browser .lp-nt-hd:is(*, :hover, :active, :focus, :focus-visible) { appearance: none !important; background: none !important; box-shadow: none !important; outline: 0 !important; border: 0 !important; border-radius: 0 !important; filter: none !important; backdrop-filter: none !important; }   /* 1.0.659: the line alone: nothing a theme gives a button */
+#browser .vos-org[data-low] .lp-nt-hd { height: 6px !important; } #browser .vos-org[data-low] .lp-nt-hd::before { top: 2px; height: 3px; }   /* (little room: the first note stays in reach) */
+#browser .vos-nt-app .lp-nt-hd, #browser .lp-layer[data-editing] .lp-nt-hd { display: none !important; }
+/* nested points: a ring, then a small square (drawn over the bullet's own place: the text under it breaks its lines at the same points) */
+#browser .lp-nt-bl[data-l] { position: relative; -webkit-text-fill-color: transparent; } #browser .lp-nt-bl[data-l]::before { content: ""; position: absolute; left: 50%; top: 52%; width: .34em; height: .34em; box-sizing: border-box; translate: -50% -50%; border: max(1px, .08em) solid currentColor; border-radius: 50%; } #browser .lp-nt-bl[data-l="2"]::before { width: .27em; height: .27em; border-radius: 1px; background: currentColor; }
 #browser .lp-nt-add { --z: 28px; left: auto; right: 3px; top: 3px; }
 #browser .lp-nt-add::before { inset: 2px; }
 #browser .vos-org[data-size="thin"] .lp-nt-add, #browser .vos-org[data-low] .lp-nt-add { display: none !important; }   /* (little room: it would lie over the notes. Right-click has New Note) */
@@ -2151,7 +2164,7 @@
 /* ---------- in the Organizer ---------- */
 #browser :is(.vos-org-wg, .vos-nt-app) {
   --lp-wg: #fff; --lp-wg-text: #000; --lp-wg-sub: rgba(60,60,67,.66); --lp-face: #fff; --lp-hand: #000; --lp-chip: rgba(118,118,128,.14); --lp-orange: #ff9500; --lp-red: #ff3b30; --lp-green: #34c759;
-  --lp-tile-shadow: 0 1px 4px rgba(0,0,0,.16); --lp-tile-ring: rgba(0,0,0,.06); --lp-round-widget: var(--ri, 18px);
+  --lp-tile-shadow: 0 1px 4px rgba(0,0,0,.16); --lp-tile-ring: rgba(0,0,0,.06); --lp-round-widget: var(--ri, 22px);
 }
 #browser.theme-dark :is(.vos-org-wg, .vos-nt-app) { --lp-wg: #121214; --lp-wg-text: #fff; --lp-wg-sub: rgba(235,235,245,.66); --lp-face: #000; --lp-hand: #fff; --lp-chip: rgba(118,118,128,.28); --lp-orange: #ff9f0a; --lp-red: #ff453a; --lp-green: #30d158; --lp-tile-ring: rgba(255,255,255,.12); }
 #browser .vos-org-wg > .lp-wcard { width: 100% !important; height: 100% !important; padding: 10px !important; }
@@ -2245,7 +2258,7 @@
 #browser .lp-w-m .lp-ai.lp-ai-h { flex-direction: column; justify-content: center; gap: 14px; padding: 0; } #browser .lp-w-m .lp-ai-h > .lp-ai-t { flex: none; }
 #browser .lp-w-m .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 56px !important; height: 56px !important; }
 #browser .vos-org-wg > .lp-wcard.lp-wk-ai { padding: 6px !important; gap: 5px !important; }
-#browser .vos-org-wg .lp-ai.lp-ai-h { font-size: 13.5px; gap: 10px; padding: 0 12px; border-radius: max(6px, calc(var(--ri, 18px) - 6px)); }
+#browser .vos-org-wg .lp-ai.lp-ai-h { font-size: 13.5px; gap: 10px; padding: 0 12px; border-radius: max(6px, calc(var(--ri, 22px) - 6px)); }
 #browser .vos-org-wg .lp-ai-h > :is(.vos-claude-ic, .vos-gpt-ic) { width: 22px !important; height: 22px !important; }
 #browser :is([data-size="thin"], [data-size="wide"], [data-size="row"]) .vos-org-wg > .lp-wcard.lp-wk-ai { flex-direction: row !important; }
 #browser [data-size="wide"] .vos-org-wg .lp-ai-h { justify-content: center; } #browser [data-size="wide"] .vos-org-wg .lp-ai-h > .lp-ai-t { flex: none; }
@@ -2356,7 +2369,7 @@
 /* 1.0.628: Launchpad, Bento, Mission Control, Pages: the tab bar's icons, full when on, dim when off */
 #browser .vos-org-wg > .lp-wk-go { display: flex !important; flex-direction: row !important; align-items: stretch !important; justify-content: stretch !important; gap: 0 !important; padding: 4px !important; background: none !important; box-shadow: none !important; }
 #browser .vos-org-wg > [class*="lp-wk-go-"] { display: flex !important; padding: 0 !important; background: none !important; box-shadow: none !important; }   /* 1.0.643: one alone: glass too */
-#browser .lp-go { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: default; color: var(--lp-wg-text); overflow: hidden; border-radius: max(6px, calc(var(--ri, 18px) - 4px)); font: 500 13.5px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+#browser .lp-go { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: default; color: var(--lp-wg-text); overflow: hidden; border-radius: max(6px, calc(var(--ri, 22px) - 4px)); font: 500 13.5px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
 #browser .lp-go:focus-visible { outline: 2px solid var(--lp-blue, #0a84ff); outline-offset: -3px; }
 #browser .lp-go:active { scale: .95; }
 #browser .lp-go-ic { flex: none; width: var(--gi, 22px); height: var(--gi, 22px); display: grid; place-items: center; } #browser .lp-go-ic > svg { display: block; width: 100% !important; height: 100% !important; }
@@ -2407,7 +2420,7 @@
 #browser .vos-nt-app .lp-nt.lp-nt-view { inset: 44px 0 0 0 !important; }
 #browser .vos-nt-app .lp-nt-list { padding: 2px 10px 12px !important; }
 #browser .vos-nt-app .lp-nt-row { font-size: 14px !important; line-height: 20px !important; padding: 7px 10px 7px 24px !important; } #browser .vos-nt-app .lp-nt-row::before { left: 9px; }
-#browser .vos-nt-app .lp-nt-row[data-now] { background: var(--lp-chip) !important; }
+#browser#browser .lp-nt-row[data-now] { background: color-mix(in srgb, currentColor 13%, transparent) !important; }   /* 1.0.662: the chosen note stays marked, stronger than a hover */
 /* wide: the list beside the note */
 #browser .vos-nt-app > .lp-wcard[data-two] { padding-left: var(--side, 200px) !important; }
 #browser .vos-nt-app > [data-two] .lp-nt-list { display: block !important; position: absolute; left: 0; top: 0; bottom: 0; width: var(--side, 200px); padding-top: 82px !important; background: var(--lp-wg); color: var(--lp-wg-text); box-shadow: inset -.5px 0 0 color-mix(in srgb, currentColor 18%, transparent); }
@@ -2440,7 +2453,9 @@
 #browser .lp-pop > .lp-grid { position: fixed !important; box-sizing: border-box !important; left: calc(var(--px) + 8px) !important; top: calc(var(--py) + 62px) !important; width: calc(var(--pw) - 16px) !important; height: calc(var(--ph) - 70px) !important; padding: 10px 4px 6px !important;
   grid-template-columns: repeat(5, 1fr) !important; grid-auto-rows: 78px !important; gap: 12px 0 !important; overflow: hidden auto !important; scrollbar-width: none; }
 #browser .lp-pop > .lp-grid::-webkit-scrollbar { display: none; }
-#browser .lp-pop > .lp-grid > .lp-widget { display: none !important; }
+/* 1.0.656: widgets in the popup: 2 or 4 of its 5 columns, two rows, their edges on the icons' edges; drawn as anywhere else, only smaller */
+#browser .lp-pop > .lp-grid > .lp-widget > .lp-wcard, #browser .lp-pop > .lp-wghost > .lp-wcard { zoom: .727; } #browser .lp-pop > .lp-grid > .lp-widget > .lp-wcard { width: calc(50% + 74px) !important; } #browser .lp-pop > .lp-grid > .lp-w-m > .lp-wcard { width: calc(75% + 74px) !important; }
+#browser .lp-pop > .lp-grid > .lp-widget { gap: 6px !important; } #browser .lp-pop > .lp-grid > .lp-widget > .lp-del { left: calc(25% - 36px) !important; } #browser .lp-pop > .lp-grid > .lp-widget.lp-w-m > .lp-del { left: calc(12.5% - 36px) !important; }
 #browser .lp-pop .lp-app { width: 90px !important; gap: 6px !important; }
 #browser .lp-pop :is(.lp-grid, .lp-card-grid, .lp-ghost) .lp-tile:not(.lp-folder) { width: 54px !important; height: 54px !important; border-radius: 13px !important; }
 #browser .lp-pop :is(.lp-grid, .lp-card-grid, .lp-ghost) .lp-tile:not(.lp-folder) .lp-favicon:not(.lp-own) { width: 34px !important; height: 34px !important; }   /* (1.0.639: your own icon fills its tile, as in Full Screen) */
@@ -2513,11 +2528,12 @@
 #browser .lp-wt-ck:is([data-on="all"], [data-on="part"]) { color: #fff; background: #0a84ff; box-shadow: none; } #browser .lp-wt-ck[data-on="part"] .a, #browser .lp-wt-ck:not([data-on="part"]) .p { display: none; }
 #browser .lp-wt[data-edit] .lp-wt-x { display: none !important; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-n { display: block; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-ch { display: grid; }
 /* 1.0.647: Edit / Done: at the right of the search, as the Launchpad's own Done; the cloud stays where it is */
-#browser .lp-searchbar > .lp-wt-ed { position: absolute; right: -78px; top: 0; width: 70px; height: 34px; padding: 0; border-radius: 17px; line-height: 34px; font-size: 13px; text-align: center; background: var(--lp-field); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--lp-field-ring); }
-#browser .lp-pop[data-wt="only"] > .lp-searchbar { width: calc(var(--pw) - 110px) !important; }
-#browser .lp-pop[data-wt=""] > .lp-searchbar { width: calc(var(--pw) - 154px) !important; }
-#browser .lp-layer[data-wt=""] .lp-wt-btn { right: -122px; }
-#browser .lp-layer:not(.lp-pop)[data-wt=""] > .lp-searchbar { width: calc(min(340px, 80vw) - 78px) !important; margin-right: 78px !important; }
+#browser .lp-searchbar > .lp-wt-ed { position: absolute; right: -44px; top: 0; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--lp-field); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--lp-field-ring); }
+#browser .lp-pop[data-wt="only"] > .lp-searchbar { width: calc(var(--pw) - 76px) !important; }
+#browser .lp-wt-ed > svg { width: 17px !important; height: 17px !important; display: block; } #browser .lp-searchbar > .lp-wt-ed[data-on] { background: var(--lp-text); color: #fff; box-shadow: none; } #browser.theme-dark .lp-searchbar > .lp-wt-ed[data-on] { color: #1b1b1d; }
+#browser .lp-pop[data-wt=""] > .lp-searchbar { width: calc(var(--pw) - 118px) !important; }
+#browser .lp-layer[data-wt=""] .lp-wt-btn { right: -86px; }
+#browser .lp-layer:not(.lp-pop)[data-wt=""] > .lp-searchbar { width: calc(min(340px, 80vw) - 44px) !important; margin-right: 44px !important; } #browser .lp-layer:not(.lp-pop)[data-wt=""] .lp-wt-btn { right: -88px; }
 /* Full Screen: a third column comes at the right, the two others keep their place and width (the middle one was squeezed) */
 @media (min-width: 960px) { #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-col[data-c="1"] { flex-shrink: 0; } #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-bar { right: -216px; } }
 #browser .lp-wt-hd { padding: 9px 8px 4px; font-size: 11px; line-height: 14px; font-weight: 600; opacity: .6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2528,3 +2544,13 @@
 
 /* 1.0.639: a menu is open: a press on a website is the window's, not the page's, so the menu closes (the page never told Bento of it) */
 #browser:has(> .lp-menu) webview { pointer-events: none !important; }
+
+/* 1.0.656: a notification (What's New, New Update) is put aside while Mission Control is open: it lay under the desktops panel */
+#browser[data-vos-mission] .vos-upd { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+/* 1.0.656: notes in a widget: more above or below fades out there (nothing showed that the list scrolls) */
+@property --nt-a { syntax: "<length>"; inherits: false; initial-value: 0px; } @property --nt-z { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes vos-nt-a { from { --nt-a: 0px; } to { --nt-a: 6px; } } @keyframes vos-nt-z { from { --nt-z: 6px; } to { --nt-z: 0px; } }
+#browser :is(.lp-widget, .vos-org-wg) > .lp-wk-notes .lp-nt-list { mask-image: linear-gradient(transparent, #000 var(--nt-a), #000 calc(100% - var(--nt-z)), transparent); animation: vos-nt-a linear both, vos-nt-z linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0px 8px, calc(100% - 8px) 100%; }   /* 1.0.660: a thin edge (was 22px) */
+/* 1.0.656: a note dragged to another place in the Notes app */
+#browser .lp-nt-list[data-sorting] { cursor: grabbing !important; } #browser .lp-nt-list[data-sorting] .lp-nt-row { cursor: grabbing !important; background: none !important; } #browser .lp-nt-list[data-sorting] .lp-nt-row:not([data-lift]) { transition: translate .17s cubic-bezier(.2,.8,.2,1) !important; }
+#browser#browser .lp-nt-row[data-lift] { z-index: 2; background: var(--lp-wg) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, currentColor 16%, transparent), 0 6px 18px rgba(0,0,0,.24) !important; }

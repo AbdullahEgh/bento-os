@@ -592,13 +592,13 @@
     if (false) lp.grid.appendChild(special(raw.replace(/^https?:\/\//i, "").replace(/\/$/, ""), "Open " + toUrl(raw), "lp-go", () => goTo(raw)));
     const kids = q ? [] : list.map(n => app(n, launch));            // searching: the matching apps are rows of the list (Spotlight), no grid
     if (!raw)                                       // the widgets at their places among the icons
-      widgets.map((w, i) => ({ w, at: w.pos ?? i })).sort((x, y) => x.at - y.at)
+      widgets.map((w, i) => ({ w, at: w.pos ?? i })).filter(x => hereW(x.w)).sort((x, y) => x.at - y.at)
         .forEach(({ w, at }) => kids.splice(Math.max(0, Math.min(at, kids.length)), 0, widgetEl(w)));
     lp.grid.append(...kids);
     if (false) lp.grid.appendChild(special("Search the web", `Search for "${raw}"`, "lp-web", () => webSearch(raw)));
     lp.layer.toggleAttribute("data-searching", !!q);
     if (q) lp.grid.style.setProperty("display", "none", "important"); else lp.grid.style.removeProperty("display");   // searching: the list only, never the grid
-    if (!list.length && !raw && !widgets.length) {
+    if (!list.length && !raw && !widgets.some(hereW)) {
       const e = document.createElement("div");
       e.className = "lp-empty";
       e.textContent = chosen ? "This folder is empty" : "Your Bookmark Bar is empty";
@@ -921,6 +921,7 @@
   function orgMenuItem(m, add, done) {              // 1.0.553: the Organizer's own menu, whole, in the desktop's
     const F = window.vosFloors; if (!F?.menu) return;
     if (F.enabled) nestedItem(m, "Organizer", [...F.menu(), "-", ["Turn Off Organizer", () => F.enable(false)]], done); else add("Turn On Organizer", () => F.enable(true));
+    if (window.vosMinTo) nestedItem(m, "Shake & Minimize To", window.vosMinTo.items, done);   // 1.0.662
   }
   function spaceMenu(x, y) {                       // the empty space: like the iOS / macOS desktop
     closeMenu();
@@ -934,7 +935,7 @@
     };
     add(lp.editing ? "Done Editing" : "Edit Home Screen", () => (lp.editing ? exitEdit() : enterEdit()));
     add("Add Website…", () => { if (!lp.desktop) enterEdit(); siteGallery(); });   // the desktop: just the sheet, no editing
-    if (!lp.pop) add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
+    add("Add Widget…", () => { if (!lp.desktop) enterEdit(); widgetGallery(); });
     add("Bookmarks…", () => folderPicker());   // just the Bookmarks sheet (no editing)
     const sep = () => { const d = document.createElement("div"); d.className = "lp-menu-sep"; m.appendChild(d); };
     sep();
@@ -1034,7 +1035,7 @@
   /* 1.0.638: THE LAUNCHPAD AS A POPUP (the default; Bento OS Settings: Full Screen): out of what was clicked - the + of the tab bar, or
      the Launchpad button of the Organizer, whatever its place. Its layer is as big as the window but clear: a click beside it closes it, and
      menus, sheets, folders and dragging are the Launchpad's own. The desktop and the windows stay as they are behind it (its data-launchpad
-     is never set). Only the apps: the widgets are the desktop's */
+     is never set). 1.0.656: widgets too, its own */
   let padHow = "popup", padAt = null;
   vstore.get("vosLaunchpadHow").then(v => { if (v === "full") padHow = v; });
   function padOpen(at) {
@@ -1044,7 +1045,7 @@
   const POPW = 508, POPROW = 90;
   function popPlace(L = lp) {                        // its size (as many rows as it has apps, then it scrolls), and its place beside the button
     if (!L?.pop || !L.layer.isConnected) return "translateY(0px)";
-    const at = padAt?.isConnected ? padAt : null, w = Math.min(L.wt?.wide ? WTW : POPW, innerWidth - 16), rows = Math.ceil(L.grid.querySelectorAll(":scope > .lp-app").length / 5) || 1;
+    const at = padAt?.isConnected ? padAt : null, w = Math.min(L.wt?.wide ? WTW : POPW, innerWidth - 16), rows = (L.grid.querySelector(":scope > .lp-widget") && getComputedStyle(L.grid).gridTemplateRows.split(" ").filter(v => parseFloat(v) > 0).length) || Math.ceil(L.grid.querySelectorAll(":scope > .lp-app").length / 5) || 1;
     const h = Math.min(L.wt ? WTH : Math.max(300, rows * POPROW + 92) + (L.editing ? 44 : 0), 542, innerHeight - 16), p = L.pane, w0 = Math.min(POPW, innerWidth - 16);
     p.style.width = w + "px"; p.style.height = h + "px"; let way = "translateY(0px)";
     if (at && shown(at)) way = placeNear(p, at, 10, [w0, h]); else { p.style.left = Math.round((innerWidth - w0) / 2) + "px"; p.style.top = Math.round((innerHeight - h) / 2) + "px"; }
@@ -1143,7 +1144,7 @@
     function plan() { const W = [], T = []; for (const d of D) if (!d.kind) for (const w of d.wins) { const a = some(w.all); if (a === "all") W.push(w); else if (a) for (const t of w.tabs || []) if (some(t.ids) === "all") T.push([w, t]); } return { W, T, n: W.length + T.length }; }
     function marks() {
       root.toggleAttribute("data-edit", ed); const n = ed ? plan().n : 0, M = ed ? mine() : [], set = (b, t) => { if (b.textContent !== t) b.textContent = t; };
-      set(bEd, ed ? "Done" : "Edit"); bAll.hidden = bCl.hidden = !ed; set(bAll, M.length && some(M) === "all" ? "Deselect All" : "Select All"); bAll.disabled = !M.length; set(bCl, n ? "Close " + n : "Close"); bCl.disabled = !n;
+      { const t = ed ? "Done" : "Edit"; if (bEd.getAttribute("aria-label") !== t) { bEd.setAttribute("aria-label", t); bEd.toggleAttribute("data-on", ed); bEd.innerHTML = ed ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.500 4.500 9-10"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 19.500l1-4.200L15.800 5a2.100 2.100 0 0 1 3 0l.2.200a2.100 2.100 0 0 1 0 3L8.700 18.500z"/><path d="M13.800 7l3.200 3.200"/></svg>'; } } bAll.hidden = bCl.hidden = !ed; set(bAll, M.length && some(M) === "all" ? "Deselect All" : "Select All"); bAll.disabled = !M.length; set(bCl, n ? "Close " + n : "Close"); bCl.disabled = !n;
       if (ed) for (const r of root.querySelectorAll(".lp-wt-row")) if (r.__ids) { const a = some(r.__ids), k = r.firstElementChild; if ((k.dataset.on || "") !== a) k.dataset.on = a; const c = a === "part" ? "mixed" : String(!!a); if (r.getAttribute("aria-checked") !== c) r.setAttribute("aria-checked", c); }
     }
     function edit(on) { if (ed === on) return; ed = on; S.clear(); clearTimeout(tm); paint(); lp?.search?.focus(); }
@@ -1673,6 +1674,10 @@
     [/^desktops$|^move to desktop/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
     [/^organizer$|^move to page|^swap with page|^new page$|^page \d$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 5v14M5.7 8.5h1.2M5.7 11.500h1.2"/>')],   // 1.0.545
     // 1.0.553: no item without its icon
+    [/^shake & minimize to$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 8.500v6M9.300 12l2.700 2.700 2.700-2.700"/>')],   // 1.0.662
+    [/^pin corners$/i, MI('<rect x="3.5" y="4.5" width="6" height="5" rx="1.5"/><rect x="14.5" y="4.5" width="6" height="5" rx="1.5"/><rect x="3.5" y="14.5" width="6" height="5" rx="1.5"/><rect x="14.5" y="14.5" width="6" height="5" rx="1.5"/>')],
+    [/^divider/i, MI('<path d="M4 12h16"/><path d="M7 6.500h10M7 17.500h10" opacity=".4"/>')],
+    [/^page size$/i, MI('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l4.500 4.500M8 10.500h5M10.500 8v5"/>')],   // 1.0.661
     [/^app icons$/i, MI('<circle cx="7.500" cy="7.500" r="3"/><circle cx="16.500" cy="7.500" r="3"/><circle cx="7.500" cy="16.500" r="3"/><circle cx="16.500" cy="16.500" r="3"/>')],
     [/^tab bar$/i, MI('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17M7 7.500h4"/>')],
     [/^small$/i, MI('<rect x="9.500" y="7" width="5" height="10" rx="1.800"/>')],
@@ -1722,6 +1727,14 @@
     [/^chatgpt$/i, MI('<path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>', true)],
     [/^(claude|chatgpt)$/i, MI('<path d="M5 6h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 17h-6l-4 3.500V17H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 6z"/>')],
     [/^location$/i, MI('<path d="M12 20.500s6.500-5.700 6.500-10.500a6.500 6.500 0 0 0-13 0c0 4.800 6.500 10.500 6.500 10.500z"/><circle cx="12" cy="10" r="2.300"/>')],
+    [/^clear completed$/i, MI('<path d="M4 6.500l1.700 1.700L8.800 5M4 14.500l1.700 1.700 3.100-3.200M12.500 7H20M14 13l5.500 5.500M19.500 13L14 18.500"/>')],   // 1.0.658: every line of the notes' menus
+    [/^indent \(/i, MI('<path d="M4 5.500h16M11 12h9M11 18.500h9M4 9.500l3.500 3L4 15.500"/>')],
+    [/^outdent \(/i, MI('<path d="M4 5.500h16M11 12h9M11 18.500h9M7.500 9.500L4 12.500l3.500 3"/>')],
+    [/^bigger \(/i, MI('<path d="M3 18.500L8.500 5 14 18.500M4.900 14h7.200M18.500 6v6M15.500 9h6"/>')],
+    [/^smaller \(/i, MI('<path d="M3 18.500L8.500 5 14 18.500M4.900 14h7.200M15.500 9h6"/>')],
+    [/^default \(/i, MI('<path d="M5.500 18.500L12 4.500l6.500 14M7.800 13.500h8.400"/>')],
+    [/^(select note|select all|done selecting)$/i, MI('<circle cx="12" cy="12" r="8"/><path d="M8.500 12.200l2.500 2.500 4.700-5"/>')],
+    [/^all notes$/i, MI('<path d="M9 7h11M9 12h11M9 17h11M4.500 7v.1M4.500 12v.1M4.500 17v.1"/>')],
     [/^text size$/i, MI('<path d="M3 18.500L8 6l5 12.500M4.700 14.500h6.600M14.500 18.500l3-8 3 8M15.600 15.800h3.800"/>')],   // 1.0.556
     [/^bigger/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M12 8.300v7.400M8.300 12h7.400"/>')],
     [/^smaller/i, MI('<circle cx="12" cy="12" r="8.5"/><path d="M8.300 12h7.400"/>')],
@@ -2369,6 +2382,7 @@
   const lookOf = (card, v) => { if (v === "light" || v === "dark") card.dataset.look = v; else card.removeAttribute("data-look"); };
   let widgets = [];                                 // [{ id, k, s: "s" | "m" }], saved
   const saveWidgets = () => vstore.set(WG_KEY, widgets);
+  const inPop = w => w?.in === "pop", hereW = w => inPop(w) === !!lp?.pop;   // 1.0.656: the popup Launchpad has widgets of its own (in: "pop"); the others are the desktop's and Full Screen's
   function widgetEl(w, preview) {
     const box = document.createElement("div");
     box.className = "lp-widget lp-w-" + w.s;
@@ -2389,7 +2403,7 @@
     if (!preview) card.__retype = f => { const q = card.__get(); if (q.k === "clockcal") q.f = f; else q.k = "clock-" + f; saveWidgets(); staleAside(); const n = widgetEl(q); cardsOut(box); box.replaceWith(n); };
     if (!preview && w.k === "note") card.__more = async () => {        // 1.0.548: one more sticky note, beside this one
       await card.__flush?.(); const i = widgets.findIndex(x => x.id === w.id); if (i < 0) return; const me = widgets[i], p = me.pos ?? i, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      widgets = [...widgets.map((x, j) => { const q = x.pos ?? j; return { ...x, pos: q > p ? q + 1 : q }; }), { id, k: "note", s: me.s, c: widgets.filter(x => x.k === "note").length % 4, pos: p + 1 }];
+      widgets = [...widgets.map((x, j) => { const q = x.pos ?? j; return { ...x, pos: q > p && inPop(x) === inPop(me) ? q + 1 : q }; }), { id, k: "note", s: me.s, ...(me.in ? { in: me.in } : {}), c: widgets.filter(x => x.k === "note").length % 4, pos: p + 1 }];
       saveWidgets(); render(); ensureTick(); const el = lp && [...lp.grid.querySelectorAll(".lp-widget")].find(e => e.__w?.id === id); if (!el) return;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ scale: .9, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
       el.querySelector("textarea")?.focus({ preventScroll: true });
@@ -2402,14 +2416,14 @@
      flow around it); one elsewhere flows with the icons */
   const edgeOfW = w => w.edge === undefined ? "l" : w.edge;
   function edgeRow(w) {                             // its row at its edge: where it was put, under the ones above it
-    const same = widgets.filter(x => edgeOfW(x) === edgeOfW(w))
+    const same = widgets.filter(x => !inPop(x) && edgeOfW(x) === edgeOfW(w))
       .map((x, i) => ({ x, k: x.row ?? 0, p: x.pos ?? i })).sort((a, b) => a.k - b.k || a.p - b.p);
     let end = 1;
     for (const { x } of same) { const st = Math.max(x.row ?? 1, end); if (x.id === w.id) return st; end = st + 2; }
     return 1;
   }
   function pinEdge(box, w) {
-    const span = w.s === "m" ? 4 : 2, edge = edgeOfW(w);
+    const span = w.s === "m" ? 4 : 2, edge = !inPop(w) && edgeOfW(w);   // (the popup: they flow with the icons)
     if (!edge) { box.style.removeProperty("grid-column"); box.style.removeProperty("grid-row"); return; }
     box.style.setProperty("grid-column", edge === "l" ? `1 / span ${span}` : `${-span - 1} / -1`, "important");
     box.style.setProperty("grid-row", `${edgeRow(w)} / span 2`, "important");
@@ -2965,6 +2979,10 @@
       .finished.catch(() => {}).then(() => { p.remove(); cardsOut(p); }) && setTimeout(() => p.remove(), 2500);   // (1.0.403 perf: its clock no longer watched)
     ensureTick();
   }
+  /* 1.0.662: a click on a calendar widget (Organizer, desktop, Launchpads): the month, in the tab bar date's popup */
+  let calAt = null; const calOf = ev => { const c = ev.button === 0 && ev.target?.closest?.(":is(.vos-org-wg, .lp-widget) .lp-wcard:is(.lp-wk-cal, .lp-wk-clockcal)"); return c && !(lp?.editing && c.closest(".lp-layer")) && !c.closest(".vos-clk-pop, .lp-gallery, .vos-setwin, [data-editing]") ? c : null; };
+  addEventListener("pointerdown", ev => { const c = calOf(ev); calAt = c && { c, x: ev.clientX, y: ev.clientY }; }, true);
+  addEventListener("click", ev => { const c = calOf(ev), a = calAt; calAt = null; if (!c || a?.c !== c || Math.hypot(ev.clientX - a.x, ev.clientY - a.y) > 5) return; ev.stopPropagation(); window.vosClockPop(c); }, true);
   // Vivaldi's own clock popup is replaced: a left click never reaches it (right-click still does)
   const clockOf = ev => ev.button === 0 && ev.target?.closest?.("#browser .ClockButton");
   for (const type of ["pointerdown", "mousedown", "mouseup", "pointerup"])
@@ -3074,22 +3092,48 @@
      them all; a click opens one in its place. The text is Vivaldi's (js/floating-tile.js: vosNotebook). A click writes, a drag moves
      the widget; colours, another note and Delete are in the right-click menu ---- */
   const NOTE_COLS = ["Yellow", "Pink", "Blue", "Green", "Plain"];
-  const noteTitle = v => (v.split("\n").map(l => noteLine(l)[0]).join("\n").trim().replace(/^[•✓] */, "").split("\n")[0] || "New Note").slice(0, 80);
+  /* 1.0.661: A DIVIDER: three dashes on a line of their own ("---" in the note's text) are drawn as a thin line across. The third dash goes on
+     to the next line; Backspace right under it takes it away */
+  const isRule = l => /^\s*-{3,}\s*$/.test(l);
+  function ruleAdd(ta, at) {                          // from the menu: under the line there
+    const v = ta.value, z = v.indexOf("\n", at), e = z < 0 ? v.length : z, b = at ? v.lastIndexOf("\n", at - 1) + 1 : 0, empty = !v.slice(b, e).trim();
+    ta.focus({ preventScroll: true }); typeIn(ta, empty ? b : e, e, (empty ? "" : "\n") + "---" + (z < 0 ? "\n" : "")); if (z >= 0) { const c = ta.selectionStart + 1; ta.setSelectionRange(c, c); }
+  }
+  function ruleKey(ta, ev, at, from, line) {
+    if (ev.key === "-" && /^\s*(--|[\u2013\u2014])$/.test(line) && (ta.value[at] ?? "\n") === "\n") { ev.preventDefault(); const end = at === ta.value.length; line.endsWith("--") ? typeIn(ta, at, at, "-" + (end ? "\n" : "")) : typeIn(ta, from, at, "---" + (end ? "\n" : "")); if (!end) { const c = ta.selectionStart + 1; ta.setSelectionRange(c, c); } return true; }
+    if (ev.key === "Backspace" && at === from && at) { const b = ta.value.lastIndexOf("\n", at - 2) + 1; if (at > 1 && isRule(ta.value.slice(b, at - 1))) { ev.preventDefault(); typeIn(ta, b, at, ""); return true; } }
+    return false;
+  }
+  const noteTitle = v => (v.split("\n").filter(l => !isRule(l)).map(l => noteLine(l)[0]).join("\n").trim().replace(/^[•✓] */, "").split("\n")[0] || "New Note").slice(0, 80);
   /* 1.0.547: BULLET POINTS: "- " or "* " at the start of a line makes one, Enter goes on with the next, Enter on an empty one ends
      the list. In the right-click menu: the chosen lines (or the whole note) as a list, and back */
   const typeIn = (ta, a, b, v) => { ta.setSelectionRange(a, b); if (!document.execCommand(v ? "insertText" : "delete", false, v)) { ta.setRangeText(v, a, b, "end"); ta.dispatchEvent(new Event("input")); } };   // (undo still works)
+  /* 1.0.658: NESTED POINTS: Tab puts a point (and the ones under it) a level in, Shift+Tab a level out - four spaces before its bullet,
+     never more than one level under the point above. Enter goes on in the same level; Enter or Backspace on an empty one: a level out */
+  const NEST = "    ", nestOf = l => { const m = /^(\s*)[•✓]/.exec(l); return m ? Math.round(m[1].replace(/\t/g, NEST).length / 4) : -1; };
+  function bulletNest(ta, d, at, dry) {               // at: the line there, when no words are chosen; dry: only whether it would do something
+    const V = ta.value.split("\n"), one = ta.selectionStart === ta.selectionEnd, p = one && at != null ? at : ta.selectionStart, q = one ? p : ta.selectionEnd;
+    const where = x => { let i = 0; while (i < V.length - 1 && x > V[i].length) x -= V[i++].length + 1; return [i, x]; }, off = (L, i, c) => L.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + c;
+    const [a, ca] = where(p), [e, ce] = where(q); let b = e; if (!one && b > a && !ce) b--; const lb = nestOf(V[b]); if (lb >= 0) while (b + 1 < V.length && nestOf(V[b + 1]) > lb) b++;   // (the points under it go with it)
+    const N = [...V]; for (let i = a; i <= b; i++) { const l = nestOf(V[i]); if (l < 0) continue; const to = d < 0 ? Math.max(0, l - 1) : Math.max(l, Math.min(4, l + 1, i ? nestOf(N[i - 1]) + 1 : 0)); N[i] = NEST.repeat(to) + V[i].trimStart(); }
+    if (N.every((l, i) => l === V[i])) return false; if (dry) return true;
+    ta.focus({ preventScroll: true }); typeIn(ta, off(V, a, 0), off(V, b, V[b].length), N.slice(a, b + 1).join("\n"));
+    const to = (i, c) => off(N, i, Math.max(0, c + N[i].length - V[i].length)); ta.setSelectionRange(to(a, ca), to(e, ce)); return true;
+  }
   function bulletKey(ta, ev) {
+    if (ev.key === "Tab" && !ev.isComposing && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { const v = ta.value, a = ta.selectionStart, z = v.indexOf("\n", ta.selectionEnd); if (!v.slice(a ? v.lastIndexOf("\n", a - 1) + 1 : 0, z < 0 ? v.length : z).split("\n").some(l => nestOf(l) >= 0)) return; ev.preventDefault(); return void bulletNest(ta, ev.shiftKey ? -1 : 1); }
     if (ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey || ta.selectionStart !== ta.selectionEnd) return;
     const at = ta.selectionStart, from = ta.value.lastIndexOf("\n", at - 1) + 1, line = ta.value.slice(from, at);
+    if (ruleKey(ta, ev, at, from, line)) return;
     if (ev.key === " " && /^\s*[-*]$/.test(line)) { ev.preventDefault(); typeIn(ta, at - 1, at, "• "); }
-    else if (ev.key === "Enter" && !ev.shiftKey) { const m = /^(\s*[•✓] ?)(.*)$/.exec(line); if (!m) return; ev.preventDefault(); if (m[2].trim() || (ta.value[at] ?? "\n") !== "\n") typeIn(ta, at, at, "\n" + m[1].replace("✓", "•").replace(/ ?$/, " ")); else typeIn(ta, from, at, ""); }
-    else if (ev.key === "Backspace" && /^\s*[•✓] $/.test(line)) { ev.preventDefault(); typeIn(ta, from, at, ""); }
+    else if (ev.key === "Enter" && !ev.shiftKey) { const m = /^(\s*[•✓] ?)(.*)$/.exec(line); if (!m) return; ev.preventDefault(); if (m[2].trim() || (ta.value[at] ?? "\n") !== "\n") typeIn(ta, at, at, "\n" + m[1].replace("✓", "•").replace(/ ?$/, " ")); else if (nestOf(line) < 1 || !bulletNest(ta, -1)) typeIn(ta, from, at, ""); }
+    else if (ev.key === "Backspace" && /^\s*[•✓] $/.test(line)) { ev.preventDefault(); if (nestOf(line) < 1 || !bulletNest(ta, -1)) typeIn(ta, from, at, ""); }
   }
   function bulletLines(ta) {
     const v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd; if (a === b) { a = 0; b = v.length; }
     a = v.lastIndexOf("\n", a - 1) + 1; { const e = v.indexOf("\n", Math.max(a, b - 1)); b = e < 0 ? v.length : e; }
-    const L = v.slice(a, b).split("\n"), on = L.some(l => l.trim()) && L.every(l => !l.trim() || /^\s*[•✓] /.test(l));
-    const out = L.map(l => on ? l.replace(/^(\s*)[•✓] /, "$1") : !l.trim() && L.length > 1 || /^\s*[•✓] /.test(l) ? l : "• " + l).join("\n");
+    const L = v.slice(a, b).split("\n"), on = L.some(l => l.trim() && !isRule(l)) && L.every(l => !l.trim() || isRule(l) || /^\s*[•✓] /.test(l));
+    const out = L.map(l => on ? l.replace(/^(\s*)[•✓] /, "$1") : !l.trim() && L.length > 1 || isRule(l) || /^\s*[•✓] /.test(l) ? l : "• " + l).join("\n");
     ta.focus({ preventScroll: true }); typeIn(ta, a, b, out);
   }
   /* 1.0.556: THE TEXT SIZE of the notes: Cmd (Ctrl) with + - 0 while writing in one, or the right-click menu. One for all of them */
@@ -3161,8 +3205,8 @@
     const ta = card.querySelector("textarea"), z = noteView(card); if (!ta || !z) return; const L = ta.value.split("\n"), F = card.__f || ""; let pos = 0;
     while (z.childElementCount > L.length) z.lastElementChild.remove();
     L.forEach((t, i) => { const f = F.slice(pos, pos + t.length).padEnd(t.length, "0"), key = t + "\n" + f; pos += t.length + 1; let e = z.children[i]; if (e?.__t === key) return; if (!e) { e = document.createElement("div"); z.appendChild(e); } e.__t = key; e.textContent = "";
-      const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); if (!m) { if (t) noteRuns(e, t, f); else e.textContent = "\u200b"; return; }
-      const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; const g = /^ */.exec(m[3])[0]; const n = t.length - m[3].length + g.length; noteRuns(s, t.slice(n), f.slice(n)); e.append(m[1], b, g, s); });
+      const m = /^(\s*)([•✓])(.*)$/.exec(t); e.toggleAttribute("data-done", m?.[2] === "✓"); e.toggleAttribute("data-hr", isRule(t)); if (!m) { if (t) noteRuns(e, t, f); else e.textContent = "\u200b"; return; }
+      const b = document.createElement("span"), s = document.createElement("span"); b.className = "lp-nt-bl"; b.textContent = m[2]; { const v = nestOf(t); if (v > 0 && m[2] === "•") b.dataset.l = v % 2 ? 1 : 2; } const g = /^ */.exec(m[3])[0]; const n = t.length - m[3].length + g.length; noteRuns(s, t.slice(n), f.slice(n)); e.append(m[1], b, g, s); });
     card.toggleAttribute("data-dn", noteDone(ta));
     if (z.scrollTop !== ta.scrollTop) z.scrollTop = ta.scrollTop;
   }
@@ -3222,8 +3266,28 @@
     row("All Notes", N.list.length, "M4.200 2.500h7.600c.7 0 1.200.5 1.200 1.200v8.600c0 .7-.5 1.200-1.200 1.200H4.200c-.7 0-1.200-.5-1.200-1.200V3.700c0-.7.5-1.200 1.200-1.200zM5.700 6h4.600M5.700 8.500h3", ""); for (const f of N.folders) row(f, N.list.filter(n => n.f === f).length, F, f);
     row("New Folder", "", "M8 3v10M3 8h10").classList.add("lp-nt-new");
   }
+  /* 1.0.656: the notes in the Notes app dragged into another order (not while searching or choosing; by finger the list scrolls) */
+  function noteSort(card, list) {
+    let done = 0; list.addEventListener("click", ev => { if (Date.now() - done < 80) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+    list.addEventListener("pointerdown", ev => {
+      const row = ev.target.closest(".lp-nt-row[data-n]"); if (!row || ev.button || ev.pointerType === "touch" || card.__sel || card.__find || card.__dirs) return;
+      const y0 = ev.clientY, x0 = ev.clientX, s0 = list.scrollTop; let on = false, R, T, i0, i, h, at = y0, raf = 0;
+      const place = () => { const lo = T[0] - T[i0], hi = T[R.length - 1] - T[i0], d = Math.max(lo - 6, Math.min(hi + 6, at - y0 + list.scrollTop - s0)), c = T[i0] + d + h / 2; row.style.translate = `0 ${d}px`;
+        i = R.reduce((n, e, k) => n + (k !== i0 && T[k] + h / 2 + (k < i0 ? h / 2 : -h / 2) < c ? 1 : 0), 0); R.forEach((e, k) => { if (k === i0) return; const v = k > i0 && k <= i ? `0 ${-h}px` : k < i0 && k >= i ? `0 ${h}px` : ""; if (e.style.translate !== v) e.style.translate = v; }); };
+      const run = () => { raf = 0; const b = list.getBoundingClientRect(), p = parseFloat(getComputedStyle(list).paddingTop) || 0, v = at < b.top + p + 18 ? -7 : at > b.bottom - 22 ? 7 : 0, w = list.scrollTop; if (v) { list.scrollTop += v; if (list.scrollTop !== w) place(); } if (on) raf = requestAnimationFrame(run); };   // (held at an end: it scrolls on)
+      const mv = e => { if (e.pointerId !== ev.pointerId) return; if (!e.buttons) return end(e); at = e.clientY;
+        if (!on) { if (Math.hypot(at - y0, e.clientX - x0) < 5) return; on = card.__drag = true; R = [...list.querySelectorAll(".lp-nt-row[data-n]")]; T = R.map(q => q.offsetTop); i = i0 = R.indexOf(row); h = R.length > 1 ? Math.abs(T[1] - T[0]) : row.offsetHeight; try { list.setPointerCapture(ev.pointerId); } catch (x) {} list.setAttribute("data-sorting", ""); row.setAttribute("data-lift", ""); raf = requestAnimationFrame(run); }
+        place(); };
+      const end = e => { if (e.pointerId != null && e.pointerId !== ev.pointerId) return; for (const [n, f] of [["pointermove", mv], ["pointerup", end], ["pointercancel", end], ["keydown", key]]) removeEventListener(n, f, true); if (!on) return; on = false; cancelAnimationFrame(raf); done = Date.now();
+        const ok = e.type === "pointerup" || e.type === "pointermove", d = parseFloat(row.style.translate.split(" ")[1]) || 0, go = ok && i !== i0, rest = R.filter(q => q !== row); list.removeAttribute("data-sorting"); for (const q of R) q.style.removeProperty("translate"); if (go) list.insertBefore(row, rest[i] || rest.at(-1).nextSibling);
+        const from = T[i0] + d - row.offsetTop, off = () => row.removeAttribute("data-lift"); if (matchMedia("(prefers-reduced-motion: reduce)").matches) off(); else { row.animate([{ translate: `0 ${from}px` }, { translate: "0 0" }], { duration: 170, easing: "cubic-bezier(.2,.9,.3,1)" }).onfinish = off; setTimeout(off, 260); }
+        setTimeout(() => { card.__drag = false; if (go) window.vosNotebook.order(row.dataset.n, rest[i - 1]?.dataset.n, rest[i]?.dataset.n); drawNote(card, card.__get()); }, 180); };
+      const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end({ type: "cancel" }); } };
+      for (const [n, f] of [["pointermove", mv], ["pointerup", end], ["pointercancel", end], ["keydown", key]]) addEventListener(n, f, true);
+    });
+  }
   function noteAppParts(card) {                       // the search and the line, once
-    const i = document.createElement("input"), h = document.createElement("div"), A = window.vosNotesApp, list = card.querySelector(".lp-nt-list"); i.type = "text"; i.className = "lp-nt-find"; i.placeholder = "Search"; i.spellcheck = false; i.setAttribute("aria-label", "Search notes"); list.before(i); h.className = "lp-nt-size"; card.appendChild(h);
+    const i = document.createElement("input"), h = document.createElement("div"), A = window.vosNotesApp, list = card.querySelector(".lp-nt-list"); i.type = "text"; i.className = "lp-nt-find"; i.placeholder = "Search"; i.spellcheck = false; i.setAttribute("aria-label", "Search notes"); list.before(i); h.className = "lp-nt-size"; card.appendChild(h); noteSort(card, list);
     i.addEventListener("input", () => { card.__find = i.value.trim().toLowerCase(); drawNote(card, card.__get()); });
     for (const n of ["keydown", "keyup", "keypress"]) i.addEventListener(n, ev => { ev.stopPropagation(); if (n !== "keydown") return; const r = card.querySelector(".lp-nt-row[data-n]");
       if (ev.key === "Escape") { ev.preventDefault(); if (i.value) { i.value = ""; i.dispatchEvent(new Event("input")); } else i.blur(); } else if (ev.key === "ArrowDown") { ev.preventDefault(); r?.focus(); } else if (ev.key === "Enter") r?.click(); });
@@ -3261,7 +3325,7 @@
     },
   };
   function buildNote(card, many) {
-    card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button>' +
+    card.innerHTML = (many ? '<div class="lp-nt-head"><button type="button" class="lp-nt-b lp-nt-back" aria-label="All notes"><svg viewBox="0 0 12 12"><path d="M7.5 2L3.500 6l4 4"/></svg></button><button type="button" class="lp-nt-b lp-nt-add" aria-label="New note"><svg viewBox="0 0 12 12"><path d="M6 1.500v9M1.500 6h9"/></svg></button></div><div class="lp-nt-list"></div>' : "") + '<button type="button" class="lp-nt-b lp-nt-clr" aria-label="Clear completed" title="Clear Completed"><svg viewBox="0 0 16 16"><path d="M2.500 4.300h11M6 4.300V2.600h4v1.700M3.900 4.300l.6 9.100h7l.6-9.100M6.700 7v3.700M9.300 7v3.700"/></svg></button><button type="button" class="lp-nt-hd" aria-label="Open Notes"></button>' +
       '<textarea class="lp-nt" aria-label="Note" spellcheck="false" placeholder="Write a note"></textarea><div class="lp-nt lp-nt-view" aria-hidden="true"></div>';
     const ta = card.querySelector("textarea"); let t = 0, x = 0, y = 0;
     const ref = () => many ? card.__open : { get id() { return card.__get().n; }, set id(v) { const w = card.__get(); w.n = v; window.vosNotebook?.color(v, w.c ?? 0); card.__saved?.(); } };
@@ -3269,7 +3333,7 @@
       card.__q = (card.__q || Promise.resolve()).then(async () => { const N = window.vosNotebook; if (!N || (!r.id && !v.trim())) return; const id = await N.put(r.id, v, many ? noteFolder(card) : ""); card.toggleAttribute("data-err", !id); if (id && id !== r.id) { r.id = id; if (card.__made) { card.__made(id); card.__made = null; } } }).catch(() => card.setAttribute("data-err", "")).then(() => { if (!t) card.__dirty = false; });
       return card.__q; };
     card.__flush = () => t ? save() : (card.__q || Promise.resolve());
-    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; noteIn(card, ""); drawNote(card, card.__get());
+    card.__show = async id => { await card.__flush(); if (many) { card.__open = id === null ? null : { id }; if (id) noteChosen(id); } else { const w = card.__get(); w.n = id || undefined; card.__saved?.(); } card.__dirty = false; noteIn(card, ""); drawNote(card, card.__get());
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) (many && !card.__open ? card.querySelector(".lp-nt-list") : ta).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" }); };
     const away = ev => { if (!card.contains(ev.target) && !ev.target?.closest?.(".lp-menu")) ta.blur(); };   // 1.0.560: a click anywhere else: done writing
     ta.addEventListener("focus", () => addEventListener("pointerdown", away, true)); ta.addEventListener("blur", () => removeEventListener("pointerdown", away, true));
@@ -3278,13 +3342,16 @@
     ta.addEventListener("input", () => { noteTyped(card); paintNote(card); card.__dirty = true; clearTimeout(t); t = setTimeout(save, 500); });
     ta.addEventListener("blur", () => { if (t) save(); });
     for (const n of ["keydown", "keyup", "keypress"]) ta.addEventListener(n, ev => { ev.stopPropagation(); if (n === "keydown") { if (ev.key === "Escape") ta.blur(); else if (!sizeKey(ev) && !styleKey(card, ev)) { if (/^(Arrow|Home|End|Page)/.test(ev.key)) card.__pen = null; bulletKey(ta, ev); } } });
-    card.addEventListener("contextmenu", ev => { card.querySelector(".lp-nt-row[data-at]")?.removeAttribute("data-at"); const row = ev.target.closest?.(".lp-nt-row"); card.__row = row?.dataset.n || null; card.__dir = row?.dataset.f || null; card.__inList = !!ev.target.closest?.(".lp-nt-list"); if (row && !card.__sel) { row.setAttribute("data-at", ""); addEventListener("pointerdown", () => row.removeAttribute("data-at"), { once: true, capture: true }); }   /* (the note the menu is for) */
+    card.addEventListener("contextmenu", ev => { card.querySelector(".lp-nt-row[data-at]")?.removeAttribute("data-at"); const row = ev.target.closest?.(".lp-nt-hd") ? document.elementsFromPoint(ev.clientX, ev.clientY).find(e => e.classList.contains("lp-nt-row") && card.contains(e)) : ev.target.closest?.(".lp-nt-row");   /* (1.0.658: through the handle: the note under it) */ card.__row = row?.dataset.n || null; card.__dir = row?.dataset.f || null; card.__inList = !!(row || ev.target.closest?.(".lp-nt-list")); if (row && !card.__sel) { row.setAttribute("data-at", ""); addEventListener("pointerdown", () => row.removeAttribute("data-at"), { once: true, capture: true }); }   /* (the note the menu is for) */
       const c = ev.target === ta ? document.caretPositionFromPoint?.(ev.clientX, ev.clientY) : null; card.__at = c?.offsetNode === ta ? c.offset : ta.value.length; }, true);
     ta.addEventListener("wheel", ev => { if (ta.scrollHeight > ta.clientHeight + 1) ev.stopPropagation(); }, { passive: true });
     card.addEventListener("pointerdown", ev => { x = ev.clientX; y = ev.clientY; card.__pen = null; });
+    card.addEventListener("pointermove", ev => { const r = card.getBoundingClientRect(), on = ev.clientY - r.top < Math.min(26, r.height * .3); if (on !== card.hasAttribute("data-top")) card.toggleAttribute("data-top", on); });   // 1.0.661: the handle only with the pointer at the top
+    card.addEventListener("pointerleave", () => card.removeAttribute("data-top"));
     ta.addEventListener("mousedown", ev => { if (document.activeElement !== ta || bulletAt(card, ev.clientX, ev.clientY) >= 0) ev.preventDefault(); });   // (not being written in: a press may be the start of a drag)
     card.addEventListener("click", ev => {
       if (lp?.editing && card.closest(".lp-layer")) return; if (Math.hypot(ev.clientX - x, ev.clientY - y) > 5 && ev.detail) return;
+      if (ev.target.closest(".lp-nt-hd")) return ev.stopPropagation(), void card.__flush().then(() => window.vosNotesApp.open(card, many ? card.__open?.id || undefined : card.__get().n || undefined));   // 1.0.658: the handle at the top: the Notes app
       const row = ev.target.closest(".lp-nt-row"), b = ev.target.closest(".lp-nt-b"); if (row || b) ev.stopPropagation();
       if (row?.classList.contains("lp-nt-new")) return newFolder(f => noteFolderShow(card, f)); if (row?.dataset.f != null) return noteFolderShow(card, row.dataset.f);
       if (row?.classList.contains("lp-nt-fo")) return noteFolderShow(card, "");   // (the row on top of an open folder: back to all notes)
@@ -3299,17 +3366,20 @@
       if (ev.target === ta && document.activeElement !== ta) { ta.focus({ preventScroll: true }); const c = document.caretPositionFromPoint?.(ev.clientX, ev.clientY); const at = c?.offsetNode === ta ? c.offset : ta.value.length; ta.setSelectionRange(at, at); }
     });
   }
+  /* 1.0.662: the note you chose stays marked, in every list of notes (the app's and the widgets') */
+  let noteNow = "";
+  function noteChosen(id) { noteNow = id; for (const r of document.querySelectorAll(".lp-wk-notes .lp-nt-row[data-n]")) r.toggleAttribute("data-now", r.dataset.n === id && !r.hasAttribute("aria-pressed")); }
   function drawNote(card, w) {
-    const N = window.vosNotebook, ta = card.querySelector("textarea"); if (!ta) return; if (N && !N.ok && Date.now() - (N.asked || 0) > 5000) { N.asked = Date.now(); N.load(); } const list = N?.list || [];
+    const N = window.vosNotebook, ta = card.querySelector("textarea"); if (!ta || card.__drag) return; if (N && !N.ok && Date.now() - (N.asked || 0) > 5000) { N.asked = Date.now(); N.load(); } const list = N?.list || [];
     { const r = w.k === "notes" ? "id" : "n", o = w.k === "notes" ? card.__open : card.__get?.(), to = o?.[r] && N?.ok && !list.some(n => n.id === o[r]) && N.aka?.[o[r]]; if (to) { o[r] = to; w = { ...w, n: to }; if (r === "n") card.__saved?.(); } }   // (made again by the notes' sync)
     if (w.k === "notes") {
       if (card.__open?.id && N?.ok && !card.__dirty && !list.some(n => n.id === card.__open.id)) card.__open = null;   // (deleted meanwhile)
       card.toggleAttribute("data-open", !!card.__open); if (!card.__open) delete card.dataset.c;
       if (card.__app) { const h = card.querySelector(".lp-nt-head"), t = card.__open && !card.__two ? "" : card.__dirs ? "Folders" : noteFolder(card) || "Notes"; if (h.dataset.t !== t) h.dataset.t = t; window.vosNotesApp.tone(); }
-      if (!card.__open || card.__two) { const now = card.__open?.id || "", fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + (card.__dirs ? "d" + N.folders + "|" : "") + (card.__find || "") + "|" + fo + "|" + now + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) { if (!card.__open) return; } else { card.__key = key; box.textContent = "";
+      if (!card.__open || card.__two) { if (card.__open?.id) noteNow = card.__open.id; const now = noteNow, fo = noteFolder(card), show = noteShown(card), sel = card.__sel; { const list = show, key = N?.ok ? "k" + (card.__dirs ? "d" + N.folders + "|" : "") + (card.__find || "") + "|" + fo + "|" + now + "|" + [...(sel || [])] + "|" + list.map(n => n.id + noteTitle(n.content) + (N.color(n.id) ?? "")).join("|") : "", box = card.querySelector(".lp-nt-list"); if (card.__key === key && box.childElementCount) { if (!card.__open) return; } else { card.__key = key; box.textContent = "";
         if (card.__dirs) noteDirs(card, box); else {
         if (fo && !card.__app) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row lp-nt-fo"; b.setAttribute("aria-label", "Back to all notes"); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6l-6 6 6 6"/></svg>'; const t = document.createElement("span"); t.textContent = fo; b.appendChild(t); box.appendChild(b); }
-        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; if (n.id === now) b.setAttribute("data-now", ""); const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
+        for (const n of list) { const b = document.createElement("button"); b.type = "button"; b.className = "lp-nt-row"; b.dataset.n = n.id; b.dataset.c = N.color(n.id) ?? 4; if (n.id === now && !sel) b.setAttribute("data-now", ""); const s = document.createElement("span"); s.textContent = noteTitle(n.content); b.appendChild(s); if (sel) b.setAttribute("aria-pressed", String(sel.has(n.id))); box.appendChild(b); }
         if (!list.length) { const e = document.createElement("div"); e.className = "lp-nt-none"; e.textContent = card.__find ? "Not found" : fo ? "No notes" : "No notes yet"; box.appendChild(e); } } } if (!card.__open) { if (card.__two && !card.__dirs && !card.__find && !sel && show.length) queueMicrotask(() => { if (!card.__open && card.__two) card.__show(show[0].id); }); return; } } }
     }
     const id = w.k === "notes" ? card.__open.id : w.n, n = list.find(q => q.id === id), c = String(w.k === "notes" ? (id && N?.color(id)) ?? 4 : (id && N?.color(id)) ?? w.c ?? 0);
@@ -3358,7 +3428,7 @@
         if (one) { const row = document.createElement("div"); row.className = "lp-menu-cols"; const now = (id && N?.color(id)) ?? (w.k === "note" ? w.c ?? 0 : 4);
           NOTE_COLS.forEach((name, c) => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(c === +now)); b.addEventListener("click", ev => { ev.stopPropagation(); done(); if (w.k === "note") { w.c = c; card.__saved?.(); } if (id) N?.color(id, c); drawNote(card, w); }); row.appendChild(b); }); m.appendChild(row); }
         if (one) { const at = card.__at ?? 0, q = isMac ? "\u2318" : "Ctrl+", [a, b] = noteRange(card, at); for (const [l, k, bit] of [["Bold", "B", 1], ["Highlight", "U", 2]]) menuItem(m, `${l} (${q}${k})`, () => { noteStyle(card, bit, at); card.querySelector("textarea").focus({ preventScroll: true }); }, done, noteHas(card, a, b, bit) ? "lp-menu-on" : ""); }
-        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); if (noteDone(ta)) menuItem(m, "Clear Completed", () => clearDone(card), done); }
+        if (one) { const ta = card.querySelector("textarea"); menuItem(m, "Bullet Points", () => bulletLines(ta), done, /^\s*[•✓] /.test(ta.value) ? "lp-menu-on" : ""); menuItem(m, "Divider (---)", () => ruleAdd(ta, card.__at ?? ta.selectionEnd), done); const at = card.__at ?? null, tab = isMac ? "\u21e7Tab" : "Shift+Tab"; if (bulletNest(ta, 1, at, true)) menuItem(m, "Indent (Tab)", () => bulletNest(ta, 1, at), done); if (bulletNest(ta, -1, at, true)) menuItem(m, `Outdent (${tab})`, () => bulletNest(ta, -1, at), done); if (noteDone(ta)) menuItem(m, "Clear Completed", () => clearDone(card), done); }
         { const q = isMac ? "\u2318" : "Ctrl "; nestedItem(m, "Text Size", [[`Bigger (${q}+)`, () => noteSize(1)], [`Smaller (${q}\u2212)`, () => noteSize(-1)], [`Default (${q}0)`, () => noteSize(0), noteK === 1]], done); }
         if (w.k === "note" && card.__more) menuItem(m, "New Note", card.__more, done);   // 1.0.548: one more beside it, this one stays
         else menuItem(m, "New Note", () => card.__show("").then(() => card.querySelector("textarea").focus({ preventScroll: true })), done);
@@ -3394,7 +3464,7 @@
         const ghost = document.createElement("div");
         ghost.className = "lp-ghost lp-wghost";
         const copy = card.cloneNode(true);
-        copy.style.setProperty("width", r.width + "px", "important");
+        copy.style.setProperty("width", r.width / (card.currentCSSZoom || 1) + "px", "important");
         ghost.appendChild(copy); freeze(card, copy);
         ghost.style.left = r.left + "px"; ghost.style.top = r.top + "px";
         lp.layer.appendChild(ghost);
@@ -3433,7 +3503,7 @@
       widgets = widgets.map(w => {                  // each widget keeps its place among the icons
         const i = order.findIndex(c => c.__w?.id === w.id);
         const nw = i >= 0 ? { ...w, pos: i } : w;
-        if (w.id === el.__w?.id) { nw.edge = at.edge; nw.row = at.row; }
+        if (w.id === el.__w?.id && !inPop(w)) { nw.edge = at.edge; nw.row = at.row; }
         return nw;
       });
       el.__w = widgets.find(w => w.id === el.__w?.id) || el.__w;
@@ -3540,7 +3610,7 @@
         cell.addEventListener("click", ev => {
           ev.stopPropagation();
           const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-          widgets = [...widgets.map((x, i) => ({ ...x, pos: (x.pos ?? i) + 1 })), { id, k, s: size, pos: 0 }];
+          widgets = [...widgets.map((x, i) => ({ ...x, pos: (x.pos ?? i) + (hereW(x) ? 1 : 0) })), { id, k, s: size, pos: 0, ...(lp?.pop ? { in: "pop" } : {}) }];
           saveWidgets(); closeSheet(); render(); ensureTick();
           const el = lp && [...lp.grid.querySelectorAll(".lp-widget")].find(e => e.__w?.id === id);
           el?.animate([{ transform: "scale(0.6)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 270, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.1)" });   /* 1.0.401 perf: 360 -> 270 */
@@ -4269,6 +4339,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       org: [ic("^organizer$|^move to page|^swap with page|^new page$"), "#16a394"], popup: [ic("^(claude|chatgpt)$"), "#8e5cd9"],
       bartint: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.500c3.500 4 6 7 6 10.200a6 6 0 0 1-12 0C6 10.500 8.500 7.500 12 3.500z"/></svg>', "#e5484d"],
       tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
+      bars: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M9 14h6"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       min: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9M8.500 9.800L12 13.300l3.500-3.500"/><rect x="5" y="16.500" width="14" height="4" rx="1.800" fill="currentColor" stroke="none"/></svg>', "#0a84ff"],
       pad: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="4" height="4" rx="1.200"/><rect x="10" y="4" width="4" height="4" rx="1.200"/><rect x="16" y="4" width="4" height="4" rx="1.200"/><rect x="4" y="10" width="4" height="4" rx="1.200"/><rect x="10" y="10" width="4" height="4" rx="1.200"/><rect x="16" y="10" width="4" height="4" rx="1.200"/><rect x="4" y="16" width="4" height="4" rx="1.200"/><rect x="10" y="16" width="4" height="4" rx="1.200"/><rect x="16" y="16" width="4" height="4" rx="1.200"/></svg>', "#ff375f"],
@@ -4298,7 +4369,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       st.append(i); } return st; };
     /* 1.0.557: the pictures show your own arrangement: the tab bar on its side, the Organizer at its place. Drawn again when that changes */
     const live = [], place = () => { const b = document.getElementById("browser")?.classList, o = window.vosFloors;
-      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", bar: !!o?.sticky, min: o?.pagesOn && o.org.min !== "tab" ? "page" : "tab", pg: !!o?.pagesOn }; };
+      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", bar: !!o?.sticky, min: window.vosMinTo?.value || "tab", pg: !!o?.pagesOn, tb: window.vosTitleBars?.on }; };
     let placeKey = JSON.stringify(place());
     const replace = () => { const p = place(), k = JSON.stringify(p); if (k === placeKey) return; placeKey = k; for (const f of live) f(p); };
     { const mo = new MutationObserver(() => body.isConnected ? replace() : off()), on = () => setTimeout(() => body.isConnected ? replace() : off(), 350), off = () => { mo.disconnect(); removeEventListener("click", on, true); };
@@ -4419,10 +4490,15 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     group(1, "Windows", "Hold a window's red button for focus mode.", null, () => {
     {
       const win = inner => `<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="1" y="1" width="62" height="42" rx="7" fill="currentColor" opacity="0.13"/>${inner}</svg>`;
+      if (window.vosTitleBars) {                     // 1.0.661: every window's title bar
+        const T = window.vosTitleBars, bx = (y, o) => `<rect x="9" y="${y}" width="46" height="${37 - y}" rx="4" fill="currentColor" opacity="${o}"/>`, dots = [14, 19, 24].map(x => `<circle cx="${x}" cy="11" r="1.6" fill="currentColor"/>`).join("");
+        const pt = choice(card(1, "Title Bar", "Hidden: right-click the top of an app for its buttons.", "bars"), "lp-set-tiles", [["on", "Show", win(bx(7, .28) + bx(15, .6) + dots)], ["off", "Hide", win(bx(7, .7))]], T.on ? "on" : "off", v => T.set(v === "on"));
+        live.push(() => pt(T.on ? "on" : "off"));
+      }
       const c = card(1, "Double Click a Title Bar", "", "title");
       const paint = choice(c, "lp-set-tiles", [
         ["zoom", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.75"/>')],
-        ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : toTab(p))]],
+        ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : p.min === "pin" ? '<rect x="7" y="27" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>' : toTab(p))]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
       {                                              // 1.0.638: the Launchpad: a popup out of its button, or the whole window
@@ -4442,11 +4518,12 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         live.push(() => pl(window.vosLinks.how));
       }
       if (window.vosFloors) {                        // 1.0.547: where a minimized window goes
-        const mc = card(1, "Minimize Windows Into", "", "min"), pm = choice(mc, "lp-set-tiles", [
-          ["tab", "Tab Bar", p => win(toTab(p))],
-          ["page", "Pages", p => win(toPage(p))]],
-          "page", v => window.vosFloors.setOrg({ min: v }));
-        const now = () => { mc.hidden = !window.vosFloors.pagesOn; pm(window.vosFloors.org.min === "tab" ? "tab" : "page"); };   // (1.0.616: Pages off: only the tab bar)
+        const M = window.vosMinTo, mc = card(1, "Shake & Minimize To", "Where a window goes when you minimize it, and the others when you shake one.", "min"), pm = choice(mc, "lp-set-tiles", [
+          ["page", "Pages", p => win(toPage(p))],
+          ["pin", "Pin Corners", win([[7, 7], [41, 7], [7, 27], [41, 27]].map(([x, y]) => `<rect x="${x}" y="${y}" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>`).join(""))],
+          ["tab", "Tab Bar", p => win(toTab(p))]],
+          M.value, v => M.set(v));
+        const now = () => { for (const b of mc.querySelectorAll("button")) if (b.__v === "page") b.hidden = !window.vosFloors.pagesOn; pm(M.value); };   // (1.0.616: no pages: not into them)
         now(); live.push(now);
       }
     }
@@ -4458,12 +4535,10 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     if (window.vosPins) group(0, "Pin Apps", "A pinned app stays small at the side. Hold a window's yellow button to pin it.",   // 1.0.560
       [["desk", 60, 12, 200, 96], ["win", 112, 26, 96, 60], ["win2", 66, 78, 38, 24, 58, -26, 1.7, 100], ["win2", 216, 78, 38, 24, -58, -26, 1.7, 220]], () => {
       const P = window.vosPins, c = card(0), more = el("div", "lp-set-more"); more.hidden = !P.get("on");
-      const how = el("div", "lp-set-more"), pinOff = () => { for (const b of how.querySelectorAll("button")) if (b.__v === "pin") b.disabled = !P.get("on"); }; how.hidden = !P.get("shake");
-      row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; pinOff(); });
+      row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; });
       row(more, "Drag to Corner", () => P.get("drag"), v => P.set("drag", v), "Drag a window to a corner to pin it");
       c.append(more);
-      row(c, "Shake to Clear", () => P.get("shake"), v => { P.set("shake", v); how.hidden = !v; }, "Shake a window to clear the others. Shake again to bring them back");   // 1.0.562
-      choice(how, "lp-set-chips", [["pin", "Pin"], ["min", "Minimize"]], P.get("how"), v => P.set("how", v)); pinOff(); c.append(how);
+      row(c, "Shake to Clear", () => P.get("shake"), v => { P.set("shake", v); }, "Shake a window to clear the others. Shake again to bring them back");   // 1.0.562 (1.0.662: where they go: Shake & Minimize To)
     });
     group(0, "Desktops", "A set of apps for each thing you do. Hold a window at the top to move it to another.",
       [["desk", 26, 26, 82, 56, 30, 0, .9], ["desk2", 119, 18, 82, 56, 0, 0, .96], ["desk", 212, 26, 82, 56, -30, 0, .9], ["win", 36, 38, 34, 26, 30, 0, .9], ["win", 130, 29, 38, 30, 0, 0, .96], ["win2", 160, 39, 32, 26, 0, 8, .9, 110], ["win", 236, 38, 40, 32, -30, 0, .9], ["pill", 142, 92, 18, 6], ["dot", 164, 92, 6, 6], ["dot", 174, 92, 6, 6]], () => {
@@ -4481,13 +4556,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const pgs = el("div", "lp-set-more"), pgNow = () => { pgs.hidden = !F.pagesOn; }; pgNow();   // 1.0.616
       const pgRow = row(more, "Pages", () => F.pagesOn, v => { F.setPages(v); pgNow(); }, "Off: apps in a page wait in the tab bar, and go back to it when on"); live.push(() => { pgRow?.(); pgNow(); });
       more.append(pgs); row(pgs, "Shared Pages", () => F.shared, v => F.setShared(v), "The same pages on every desktop");
-      if ("pick" in F) {                              // 1.0.592: a page hovered shows its windows as a list
-        const sp = el("div", "lp-set-more"); sp.hidden = F.pick === "off";
-        row(pgs, "Window List", () => F.pick !== "off", v => { F.setPick(v ? "slow" : "off"); sp.hidden = !v; if (v) sp.__set?.("slow"); }, "Point at a page: its windows open as a list");
-        pgs.append(sp); sp.append(el("p", "lp-set-sub lp-set-sub2", "Opens"));
-        const S = [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]];
-        const draw = v => { sp.querySelector(".lp-set-chips")?.remove(); choice(sp, "lp-set-chips", S, v, x => F.setPick(x)); }; sp.__set = draw; draw(F.pick === "off" ? "slow" : F.pick);
-      }
+      if ("look" in F) row(pgs, "Quick Look", () => F.look, v => F.setLook(v), "Hold the pointer on a page: its windows spread out");   // 1.0.658
       if ("icons" in F) {                             // 1.0.625
         const box = el("div"), draw = () => { if (box.dataset.v === F.icons) return; box.dataset.v = F.icons; box.replaceChildren(); choice(box, "lp-set-chips", [["org", "Organizer"], ["tab", "Tab Bar"]], F.icons, v => { box.dataset.v = v; F.setIcons(v); }); };
         more.append(el("p", "lp-set-sub lp-set-sub2", "App Icons"), box); draw(); live.push(draw);
@@ -4994,21 +5063,22 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     p.dataset.look = window.vosClaudeChat?.look?.() || (document.getElementById("browser")?.classList.contains("theme-dark") ? "dark" : "light");
     // 1.0.503: it comes out of the Claude widget (the shown one): under it, or over it when the tab bar is at the bottom.
     // No widget shown: at the top of the window, as before.
-    const ic = [...document.querySelectorAll("#browser .vos-chain-vosclaude")].find(w => { const b = w.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; });
+    const sp = window.vosClaudeChat?.isOpen?.() ? null : window.vosClaudeChat?.spot?.(3500);   // 1.0.656: out of its widget in the Organizer (or on the desktop), where the chat opens (that open: the icon)
+    const ic = sp?.el || [...document.querySelectorAll("#browser .vos-chain-vosclaude")].find(w => { const b = w.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; });
     document.querySelectorAll("#browser .vos-chain-vosclaude[data-vos-reading]").forEach(w => w !== ic && w.removeAttribute("data-vos-reading"));
     if (ic) {
       // 1.0.510: out of the icon on ANY side - the tab bar at the top: under it; at the bottom: over it; on the left / right:
       // beside it. Its tail always points at the icon (also when the bubble is kept inside the window at an edge)
-      const b = ic.getBoundingClientRect(), br = document.getElementById("browser"), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-      const from = br?.classList.contains("tabs-left") ? "left" : br?.classList.contains("tabs-right") ? "right"
+      const b = sp?.b || ic.getBoundingClientRect(), o = sp?.c || b, br = document.getElementById("browser"), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+      const from = sp ? { right: "left", left: "right", above: "below", below: "above" }[sp.side] : br?.classList.contains("tabs-left") ? "left" : br?.classList.contains("tabs-right") ? "right"
         : br?.classList.contains("tabs-bottom") || cy > innerHeight / 2 ? "below" : "above";   // (from: where the icon is)
       p.setAttribute("data-from", from);
       p.style.setProperty("left", "0px", "important"); p.style.setProperty("top", "-999px", "important");
       p.style.setProperty("transform", "none", "important");
       const pw = p.offsetWidth, ph = p.offsetHeight, G = 10;
       let x, y;
-      if (from === "above" || from === "below") { x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2)); y = from === "below" ? b.top - ph - G : b.bottom + G; }
-      else { y = Math.max(8, Math.min(innerHeight - ph - 8, cy - ph / 2)); x = from === "left" ? b.right + G : b.left - pw - G; }
+      if (from === "above" || from === "below") { x = Math.max(8, Math.min(innerWidth - pw - 8, cx - pw / 2)); y = from === "below" ? o.top - ph - G : o.bottom + G; }
+      else { y = Math.max(8, Math.min(innerHeight - ph - 8, cy - ph / 2)); x = from === "left" ? o.right + G : o.left - pw - G; }
       p.style.removeProperty("transform");
       p.style.setProperty("left", x + "px", "important"); p.style.setProperty("top", y + "px", "important");
       p.style.setProperty("--vos-rd-ox", Math.round(Math.max(14, Math.min(pw - 14, cx - x))) + "px");
@@ -5595,8 +5665,9 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       n.style.removeProperty("transform"); n.style.removeProperty("opacity"); dy = 0;
     };
     n.addEventListener("pointerup", up); n.addEventListener("pointercancel", up);
-    return ms => setTimeout(() => {                                   // its time is up: now, or once the pointer has left it
+    return ms => setTimeout(function up() {                           // its time is up: now, or once the pointer has left it
       if (!n.isConnected) return;
+      if (document.getElementById("browser")?.hasAttribute("data-vos-mission")) return void setTimeout(up, 6000);   // 1.0.656: put aside for Mission Control: read after it
       if (!n.matches(":hover")) return close();
       n.addEventListener("mouseleave", () => setTimeout(() => { if (n.isConnected && !n.matches(":hover")) close(); }, 1500), { once: true });
     }, ms);

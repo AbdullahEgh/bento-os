@@ -4,6 +4,92 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.663 — Quick Look
+
+- **Quick Look:** drag a window out of it, straight to the desktop.
+- **Notes:** the note you chose stays highlighted in the list.
+- **Calendar:** click the widget to open the month.
+- **Organizer at the top or bottom:** its cards are no longer pills.
+- **Tab bar:** with the Organizer along it, it keeps the glass in full screen instead of turning black. It no longer stays dimmed after you move the Organizer.
+- **App icons:** drag one out and its window's place shows beside the Organizer, not under it.
+- **Shake & Minimize To:** choose Pages, Pin Corners or Tab Bar. Right-click the desktop, a window's title bar or the Organizer, or use Settings > Windows.
+- **Quick Look:** hold the pointer on a page and all its windows spread out, small, beside it. Click one to bring it to the desktop.
+- **Pages:** a split window has its icons in one pill.
+- **Title Bar:** show or hide it for all apps, in Settings > Windows or with a right click on it. Hidden: right-click the top of an app for its buttons, or click the small handle there.
+- **Notes:** type --- for a divider line. The widget's handle shows only with the pointer at its top.
+- **Organizer:** it and its cards are as round as the windows, and its glass follows the drag when you resize it.
+- **Split:** a window could still vanish when its page was split with another window's, and yellow in a full-screen split could leave the page out of its tabs. Fixed.
+- **Notes widget:** much smaller fades at the top and bottom.
+- **Split View:** Minimize or Full on a page of a split goes back to inner tabs.
+- **Minimized apps and waiting tabs:** they brighten slowly under the pointer.
+- **New Page:** the + shows only while you drag a window over the pages.
+- **Notes:** nested points. Tab moves a point in, Shift+Tab moves it out.
+- **Notes:** a handle at the top when you point at a note. Click it to open the Notes app.
+- **Notes menu:** every line has its icon.
+- **Mission Control and Pages:** a looser layout. Windows differ a little in size and sit a little off the line.
+- **Pages:** each page is a small Mission Control. Its windows fill it side by side, over each other only a little. The one under the pointer comes to the top.
+- **Claude and ChatGPT:** the chat and its message bubbles come out of their widget, in the Organizer first. Click one, and it opens from there.
+- **Popup Launchpad:** takes widgets, its own ones. The desktop keeps its own.
+- **Notes app:** drag a note to reorder. The order syncs with your other computers.
+- **Notes widget:** the list scrolls in an Organizer at the bottom or top too, and fades where there is more.
+- **Mission Control:** What's New and New Update no longer lie under the desktops panel. They wait until you close it.
+- **Windows and Tabs:** Edit is an icon.
+
+## 1.0.662 (beta)
+
+- **Quick Look:** drag a window out of it, straight to the desktop.
+- **Notes:** the note you chose stays highlighted in the list.
+- **Calendar:** click the widget to open the month.
+- **Organizer at the top or bottom:** its cards are no longer pills.
+- **Tab bar:** with the Organizer along it, it keeps the glass in full screen instead of turning black. It no longer stays dimmed after you move the Organizer.
+- **App icons:** drag one out and its window's place shows beside the Organizer, not under it.
+- **Shake & Minimize To:** choose Pages, Pin Corners or Tab Bar. Right-click the desktop, a window's title bar or the Organizer, or use Settings > Windows.
+
+## 1.0.661 (beta)
+
+- **Quick Look:** hold the pointer on a page and all its windows spread out, small, beside it. Click one to bring it to the desktop.
+- **Pages:** a split window has its icons in one pill.
+- **Title Bar:** show or hide it for all apps, in Settings > Windows or with a right click on it. Hidden: right-click the top of an app for its buttons, or click the small handle there.
+- **Notes:** type --- for a divider line. The widget's handle shows only with the pointer at its top.
+- **Organizer:** it and its cards are as round as the windows, and its glass follows the drag when you resize it.
+- **Split:** a window could still vanish when its page was split with another window's, and yellow in a full-screen split could leave the page out of its tabs. Fixed.
+
+## 1.0.660 (beta)
+
+- **Split View:** fixed a window that disappeared when its page was split with a tab from another window.
+- **Notes widget:** much smaller fades at the top and bottom.
+
+## 1.0.659 (beta)
+
+- **Quick Look:** the preview is bigger, moves out towards the desktop and has its icon on the bottom edge. It waits a little longer.
+- **Quick Look:** click it to bring that one window to the desktop. A quick click still swaps the whole page.
+- **Split View:** Minimize or Full on a page of a split goes back to inner tabs.
+- **Minimized apps and waiting tabs:** they brighten slowly under the pointer.
+- **Notes:** the handle is only a light line, no background.
+
+## 1.0.658 (beta)
+
+- **Pages:** hold the pointer on a window in a page and its preview gets bigger. Move to another one and that one does. It replaces the window list.
+- **New Page:** the + shows only while you drag a window over the pages.
+- **Notes:** nested points. Tab moves a point in, Shift+Tab moves it out.
+- **Notes:** a handle at the top when you point at a note. Click it to open the Notes app.
+- **Notes menu:** every line has its icon.
+
+## 1.0.657 (beta)
+
+- **Mission Control and Pages:** a looser layout. Windows differ a little in size and sit a little off the line.
+
+## 1.0.656 (beta)
+
+- **Pages:** each page is a small Mission Control. Its windows fill it side by side, over each other only a little. The one under the pointer comes to the top.
+- **Claude and ChatGPT:** the chat and its message bubbles come out of their widget, in the Organizer first. Click one, and it opens from there.
+- **Organizer:** it and its widgets are a little rounder, floating and sticky.
+- **Popup Launchpad:** takes widgets, its own ones. The desktop keeps its own.
+- **Notes app:** drag a note to reorder. The order syncs with your other computers.
+- **Notes widget:** the list scrolls in an Organizer at the bottom or top too, and fades where there is more.
+- **Mission Control:** What's New and New Update no longer lie under the desktops panel. They wait until you close it.
+- **Windows and Tabs:** Edit is an icon.
+
 ## 1.0.655 — Transparent tab bar
 
 - **Transparent tab bar:** the search field is glass.
