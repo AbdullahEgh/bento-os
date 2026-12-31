@@ -4,6 +4,16 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.665
+
+- **Claude and ChatGPT:** a chat left open during an update got stuck and could not be moved or closed. Now it stays open and keeps working. One that is already stuck goes away with this update.
+- **Pinned apps:** their icon and buttons stay beside them when title bars are hidden.
+
+## 1.0.664 (beta)
+
+- **Claude and ChatGPT:** a chat left open during an update got stuck and could not be moved or closed. Now it stays open and keeps working. One that is already stuck goes away with this update.
+- **Pinned apps:** their icon and buttons stay beside them when title bars are hidden.
+
 ## 1.0.663 — Quick Look
 
 - **Quick Look:** drag a window out of it, straight to the desktop.

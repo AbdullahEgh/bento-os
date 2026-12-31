@@ -125,7 +125,7 @@ window.vosBeat = window.vosBeat || (() => {
   const pip = [];                   // windows held small in the bottom-left corner, oldest first
   const pinP = { on: true, drag: true, shake: true, how: "min" };   // (1.0.583: a shake minimizes by default)   // (1.0.562: how: a shake pins the others, or ("min") minimizes them)
   //   // 1.0.560: Settings > Pin Apps: pinning at all; by a drag to a corner; the others by a shake
-  const bareWins = new Set();       // 1.0.405: windows shown with no title bar (a pinned app: no app icon beside it) - from its Mission Control menu
+  const pinPlain = new Set();       // pinned apps with no icon and buttons beside them: Hide App Icon in their own menu, nothing else (1.0.664: it was also "no title bar" of a window, before 1.0.661: such a window, pinned, had no buttons. That old mark is not read any more)
   const keepAwake = new Set();      // 1.0.405: windows that never sleep (App Sleep) - from its Mission Control menu
   const PIP_PAGE = 1;              // a pinned app's page scale unless you change it (Ctrl + / -: kept for that pin) - 1.0.405: its own 100%, not shrunk (was 75%: small, squeezed text, and every pin / unpin re-laid the page out twice)
   // 1.0.405: the stacking - pinned apps 100-127, the line between two of them 128, their circles 129, floating windows 130 and up
@@ -191,7 +191,7 @@ window.vosBeat = window.vosBeat || (() => {
   const tabsQuery = q => new Promise(r => chrome.tabs.query(q, t => r(t || [])));
   /* 1.0.429: LIVE UPDATE (js/0-live.js) - the old version's windows handed to the new one exactly as they are: their place
      and order, full screen, pinned, minimized, splits, Bento. Only plain data (Sets, Maps, objects) */
-  const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, bareWins, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
+  const KEEP = () => ({ floating, paneMin, minimized, minKind, origin, frac, appPlaces, tabUrl, noTitle, pip, pinPlain, keepAwake, pipZoomWas, pipAspect, pipOrder, pinMem, pipUserZoom,
     pipCorner, pipW, pipH, focusSet, zoomOf, titles, siteReady, sawStart, inSplit, groupFloat, groupMemory, splitFocus, lastGroup, startBorn, handStart, deskShown, raisedAt, splitOfTab, tileMeta,
     wsOfTab, panelTabs, roomPrev, roomOn, lookWins, pageZoom, paneSolo, paneAts, bentoOn, bentoLayouts, bentoWs, focusWs, backToBento, floorOf, floorNow, floorFull, fullHome, floorLast, pageSlots, pageN, pageLook, pageHome, pageGuest, org, stacks });
   function takeOver() {
@@ -902,7 +902,7 @@ window.vosBeat = window.vosBeat || (() => {
                                           m: minimized.has(id) && minKind.get(id) === "float" ? 1 : undefined,   // minimized: so again after a restart
                                           dk: lookWins.get(id) || undefined,   // 1.0.273: its own look ("light" / "dark")
                                           lp: !pc && pinMem.has(id) ? pinMem.get(id) : undefined,   // where it was pinned last (pinned again: there)
-                                          bare: bareWins.has(id) ? 1 : undefined, wa: keepAwake.has(id) ? 1 : undefined,   // 1.0.405: no title bar / never sleeps
+                                          pb: pinPlain.has(id) ? 1 : undefined, wa: keepAwake.has(id) ? 1 : undefined,   // 1.0.405: no title bar / never sleeps
                                           fl: floorOf.get(id) || undefined,   // its floor (G: none)
                                           ph: pageHome.get(id) || undefined,   // 1.0.595: its page
                                           st: stSave(id),   // 1.0.633: its inner tabs
@@ -954,7 +954,7 @@ window.vosBeat = window.vosBeat || (() => {
         const home = splitHome.get(String(ext(tab).tiling?.id || ""));
         if (home && home !== id) { persist(id); continue; }       // floating.has(id) is false: clears it
         if (f.r) frac[id] = f.r;
-        if (f.bare) bareWins.add(id);                                 // 1.0.405: no title bar / never sleeps - as it was
+        if (f.pb) pinPlain.add(id);                                 // 1.0.405: no title bar / never sleeps - as it was
         if (f.wa) keepAwake.add(id);
         if (f.fl >= 1 && f.fl <= PAGES_MAX) floorOf.set(id, f.fl);
         if (f.ph >= 1 && f.ph <= PAGES_MAX) pageHome.set(id, f.ph);
@@ -1968,7 +1968,7 @@ window.vosBeat = window.vosBeat || (() => {
   const pinBadges = new Map();                       // window id -> its circle (in the page area, beside the windows)
   function pinBadge(el, id, r, s, o) {
     let b = pinBadges.get(id);
-    if (!pip.includes(id) || awayWs(id) || minimized.has(id) || !r || bareWins.has(id)) { if (b) badgeGone(b, id); return; }   // (1.0.405: bare - no app icon beside it)
+    if (!pip.includes(id) || awayWs(id) || minimized.has(id) || !r || pinPlain.has(id)) { if (b) badgeGone(b, id); return; }   // (1.0.405: bare - no app icon beside it)
     // 1.0.405: the pinned app you clicked shows its circle (with a full screen app or Bento beside it too) - hidden again once
     // another window is clicked
     const isFront = topWindow(null) === id;
@@ -3961,7 +3961,7 @@ window.vosBeat = window.vosBeat || (() => {
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosLinkOpen" in ch) linkRead(ch.vosLinkOpen.newValue); }); } catch (e) {}
   /* 1.0.661: THE TITLE BARS of all windows, shown or hidden (Settings > Windows, a window's menu: the same choice). Hidden: the page up
      to its top edge, nothing on hover - a right click on its top 12px has the window's buttons. (A pinned app's icon: each its own) */
-  let bareAll = false; const isBare = id => pip.includes(id) ? bareWins.has(id) : bareAll;
+  let bareAll = false; const isBare = id => pip.includes(id) ? pinPlain.has(id) : bareAll;
   function barePut(v) { v = v === "off"; if (v === bareAll) return; bareAll = v; if (v) { btnMenuClose(); fsctl?.removeAttribute("data-reveal"); } fsHot?.toggleAttribute("data-bare", v); render(); dispatchEvent(new Event("vos-titlebars")); }
   setTimeout(() => vstore.get("vosTitleBars").then(barePut), 0);
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosTitleBars" in ch) barePut(ch.vosTitleBars.newValue); }); } catch (e) {}   // (the other windows)
@@ -7811,7 +7811,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       // 1.0.483: AS IT WAS - every setting of the window and of each of its apps goes with it (the window it leaves forgets
       // them as their tabs go): each app's look, page size, title bar, never-sleep, hidden panes, the app in front, its scale
       const props = {};
-      for (const x of ids.map(String)) props[x] = { dk: lookWins.get(x), pz: pageZoom[x], bare: bareWins.has(x) || undefined,
+      for (const x of ids.map(String)) props[x] = { dk: lookWins.get(x), pz: pageZoom[x], pb: pinPlain.has(x) || undefined,
         wa: keepAwake.has(x) || undefined, hid: (ids.length > 1 && paneMin.has(x)) || undefined };
       const win = { z: zoomOf[id], nt: noTitle.has(id), front: splitFocus.get(id) || activePage()?.dataset.id };
       vstore.set(DROP_KEY, { urls, ids: ids.map(String), split, tree, props, win, sx, sy, w: w0, h: h0, ox: held.ox, oy: held.oy, t: Date.now() });
@@ -7865,7 +7865,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     for (const [x, p] of Object.entries(d.props)) {
       if (p.dk === "light" || p.dk === "dark") lookWins.set(x, p.dk);
       if (p.pz > 0) pageZoom[x] = p.pz;
-      if (p.bare) bareWins.add(x); if (p.wa) keepAwake.add(x);
+      if (p.pb) pinPlain.add(x); if (p.wa) keepAwake.add(x);
       if (p.hid) hide.push(x);
     }
     if (d.win?.z > 0 && Math.abs(d.win.z - 1) > 0.01) zoomOf[w] = d.win.z;
@@ -8724,7 +8724,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     });
     add("Keep Awake", SUN, () => { awake ? keepAwake.delete(id) : keepAwake.add(id); persist(id); }, awake);
     add(bare ? (pinned ? "Show App Icon" : "Show Title Bar") : (pinned ? "Hide App Icon" : "Hide Title Bar"), bare ? BAR : BARE,
-        () => { if (!pinned) return window.vosTitleBars.set(bare); bare ? bareWins.delete(id) : bareWins.add(id); persist(id); render(); });   // (1.0.661: title bars: every window's)
+        () => { if (!pinned) return window.vosTitleBars.set(bare); bare ? pinPlain.delete(id) : pinPlain.add(id); persist(id); render(); });   // (1.0.661: title bars: every window's)
     window.vosNested?.(m, "Shake & Minimize To", window.vosMinTo.items, closeWsMenu);   // 1.0.662
     if (!pinned && !noPages()) {                              // its page
       const k = deskKey(), at = slotOf(floorOf.get(id) || 0), n = pageCount(k), go = i => { if (i === at || !i && !at) return; if (mission) { missionGlide(); toFloor(id, slotsFor(k)[i]); } else pageSend(id, i); };
@@ -11761,7 +11761,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   function stPlace(a, b) {                             // b takes a's place
     if (floating.has(a) || frac[a]) frac[b] = { ...(frac[a] || pxFrac(a)) };
     for (const m of [floorOf, pageHome, roomPrev, pageLook]) if (m.has(a)) m.set(b, m.get(a)); else m.delete(b);
-    for (const S of [roomOn, bareWins, pageGuest, shaken, backToBento]) { if (S.has(a)) S.add(b); else S.delete(b); }
+    for (const S of [roomOn, pinPlain, pageGuest, shaken, backToBento]) { if (S.has(a)) S.add(b); else S.delete(b); }
     for (const S of [roomOn, shaken, backToBento, focusSet]) if (S.delete(a)) S.add(b);
     if (cover === a) cover = b;
     if (traded.has(a)) { traded.set(b, traded.get(a)); traded.delete(a); }
@@ -12881,7 +12881,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       pagePics.delete(Number(id)); picAt.delete(Number(id)); paneShots.delete(id); shotAsked.delete(id);   // 1.0.403 perf: a closed tab's pictures (data URLs) let go - they were kept for good
       vsSince.delete(id); vsFixAt.delete(id); wsPending.delete(id);                // (1.0.403 perf: and its small bookkeeping)
       startBorn.delete(id); raisedAt.delete(id); handStart.delete(id); parked.delete(id);   // (1.0.405 perf: these were kept for every tab ever closed)
-      bareWins.delete(id); keepAwake.delete(id); floorOf.delete(id); fullHome.delete(id); pageHome.delete(id); pageGuest.delete(id);
+      pinPlain.delete(id); keepAwake.delete(id); floorOf.delete(id); fullHome.delete(id); pageHome.delete(id); pageGuest.delete(id);
       const wasFull = fullPast.includes(id) && !awayWs(id);
       forget(id); floorFull.delete(id); fullPast = fullPast.filter(x => x !== id);
       queueRender();
@@ -12916,7 +12916,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       { const z = zOrder.indexOf(r); if (z >= 0) zOrder[z] = a; }
       { const i = pip.indexOf(r); if (i >= 0) { pip[i] = a; for (const m of [pipCorner, pipW, pipH, pipAspect]) if (m.has(r)) m.set(a, m.get(r)); } }
       if (wsOfTab.has(r)) wsOfTab.set(a, wsOfTab.get(r));
-      if (bareWins.has(r)) bareWins.add(a); if (keepAwake.has(r)) keepAwake.add(a);
+      if (pinPlain.has(r)) pinPlain.add(a); if (keepAwake.has(r)) keepAwake.add(a);
       if (floorOf.has(r)) floorOf.set(a, floorOf.get(r)); if (pageHome.has(r)) pageHome.set(a, pageHome.get(r)); if (floorFull.has(r)) floorFull.set(a, floorFull.get(r)); if (fullHome.has(r)) fullHome.set(a, fullHome.get(r));
       gone(r); persist(a); queueRender();
     }); } catch (e) {}
@@ -13285,12 +13285,7 @@ function vosChatPopup(K) {
     void p.offsetWidth; p.setAttribute("data-on", "");
     clearTimeout(p.__t); p.__t = setTimeout(() => p.removeAttribute("data-on"), 9000);
   }
-  function frameFor(tab) {
-    let f = frames.get(tab);
-    if (f && f.__stamp !== stampNow()) { frames.delete(tab); f.remove(); f = null; }
-    if (!f) {
-      f = document.createElement("webview"); f.className = "vos-chat-frame"; f.__stamp = stampNow();
-      f.setAttribute("src", K.perTab ? `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}` : `chrome-extension://${CID}/${PAGE}`);
+  function hookFrame(f, tab) {
       f.addEventListener("close", () => { frames.delete(tab); f.remove(); show(); });
       f.addEventListener("exit", () => { if (frames.get(tab) === f) frames.delete(tab); f.remove(); revive(); });   // 1.0.453: (Claude reloaded or its page crashed: a new one)
       f.addEventListener("contentload", () => { reviveN = 0; });
@@ -13300,6 +13295,14 @@ function vosChatPopup(K) {
       f.addEventListener("contentload", () => lookFrame(f));
       f.addEventListener("contentload", () => { try { f.executeScript({ code: SAY_JS }, () => void chrome.runtime.lastError); } catch (e) {} });   // 1.0.514
       f.addEventListener("consolemessage", e => { const m = /^__vosAiMsg (.*)$/s.exec(e.message || ""); if (!m) return; try { said(JSON.parse(m[1])); } catch (x) {} });
+  }
+  function frameFor(tab) {
+    let f = frames.get(tab);
+    if (f && f.__stamp !== stampNow()) { frames.delete(tab); f.remove(); f = null; }
+    if (!f) {
+      f = document.createElement("webview"); f.className = "vos-chat-frame"; f.__stamp = stampNow();
+      f.setAttribute("src", K.perTab ? `chrome-extension://${CID}/${PAGE}?tabId=${tab}&vosLook=${lookNow()}` : `chrome-extension://${CID}/${PAGE}`);
+      f.__tab = tab; hookFrame(f, tab);
       body.appendChild(f);
     }
     frames.delete(tab); frames.set(tab, f);
@@ -13501,11 +13504,12 @@ function vosChatPopup(K) {
   const yelTitle = () => "Put it away in the " + K.name + " widget - hold: " + (dock ? "unpin it" : "pin it, as a pinned app");
   const yelMark = () => { const y = win?.querySelector('.vos-chat-lights > [data-l="yellow"]'); if (y) y.title = yelTitle(); };
   const grnMark = () => { const g = win?.querySelector('.vos-chat-lights > [data-l="green"]'); if (g) g.title = big ? "Back to its size" : "Full screen"; };
-  function build() {
-    win = document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key); win.dataset.mode = mode;   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
-    const box = document.createElement("div"); box.className = "vos-chat-box";
-    body = document.createElement("div"); body.className = "vos-chat-body";
-    box.append(body); win.appendChild(box);
+  function build(old) {                                              // old: one a live update left (adopt): only its page stays
+    if (old) for (const e of old.querySelectorAll(":scope > :not(.vos-chat-box), .vos-chat-note")) e.remove();
+    win = old || document.createElement("div"); win.className = "vos-chatwin vos-vars"; win.tabIndex = -1; win.setAttribute("data-ai", K.key); win.dataset.mode = mode;   // 1.0.504: its inner glow (Claude orange, ChatGPT blue)
+    const box = old?.querySelector(":scope > .vos-chat-box") || document.createElement("div"); box.className = "vos-chat-box";
+    body = old?.querySelector(".vos-chat-body") || document.createElement("div"); body.className = "vos-chat-body";
+    if (!old) { box.append(body); win.appendChild(box); }                // (a page moved in the document starts again: an old one's stays put)
     { const id = "vos-glow-" + K.key, NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"); g.setAttribute("class", "vos-chat-glow"); g.setAttribute("aria-hidden", "true");
       g.innerHTML = `<defs><clipPath id="${id}-c"><path data-d=""/></clipPath><filter id="${id}-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>`
         + `<filter id="${id}-w" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs><path class="g-fill"/>`
@@ -13590,10 +13594,38 @@ function vosChatPopup(K) {
       win.appendChild(g);
     }
     for (const t of ["pointerdown", "mousedown", "click", "contextmenu", "wheel"]) win.addEventListener(t, ev => ev.stopPropagation());
-    (document.getElementById("browser") || document.body).appendChild(win);
+    if (!old) (document.getElementById("browser") || document.body).appendChild(win);
     try { new ResizeObserver(() => { if (win && bub() && !win.hasAttribute("data-min")) bubGlow(win.offsetWidth, win.offsetHeight, parseFloat(win.style.getPropertyValue("--vos-caret")) || win.offsetWidth / 2, win.dataset.side || "below"); }).observe(win); } catch (e) {}
-    place();
+    if (!old) place();
   }
+  /* 1.0.664: AN OPEN CHAT GOES THROUGH A LIVE UPDATE. js/0-live.js leaves what holds a page: the popup stayed on the screen with
+     nothing behind it (no handle, no buttons: it could not be moved or closed), and a second one opened beside it. Now the new
+     version takes it over: the same page, the chat going on, at its place. Any other left by an older version goes */
+  function adopt() {
+    const L = [...document.querySelectorAll(`.vos-chatwin[data-ai="${K.key}"]`)], had = window.__vosLive?.kept || {}, k = had["chat-" + K.key], old = K.fill || k === null ? null : L.filter(w => w.querySelector(".vos-chat-body > webview.vos-chat-frame")).pop();
+    delete had["chat-" + K.key];
+    for (const w of L) if (w !== old) w.remove();
+    if (!old) return;
+    const q = old.getBoundingClientRect(), wasMode = old.dataset.mode, wasBig = old.hasAttribute("data-big");
+    for (const a of old.getAnimations()) a.cancel();
+    for (const n of ["data-sizing", "data-going", "data-opening", "data-unpin", "data-topin", "data-ctl", "data-glow"]) old.removeAttribute(n);
+    build(old);
+    for (const f of old.querySelectorAll("webview.vos-chat-frame")) {
+      const tab = K.perTab ? f.__tab ?? Number(/[?&]tabId=(\d+)/.exec(f.getAttribute("src") || "")?.[1]) : 0;
+      if (K.perTab && !tab || frames.has(tab)) { f.remove(); continue; }
+      f.__tab = tab; hookFrame(f, tab); frames.set(tab, f); if (f.hasAttribute("data-on")) activeTab = tab;
+      if (K.perTab) try { chrome.tabs.get(tab, t => { if (chrome.runtime.lastError || !t || frameDesk.has(tab)) return; let ws = null; try { ws = JSON.parse(t.vivExtData || "{}").workspaceId ?? null; } catch (e) {} frameDesk.set(tab, { win: t.windowId, ws }); }); } catch (e) {}
+    }
+    store.get("vosAiMode").then(() => setTimeout(() => {                // (what is kept is read by now)
+      if (win !== old) return;
+      if (k) { ({ at, size, bsize, dock, big, tabAsk } = k); loose = k.loose; }
+      else { loose = mode === "bubble" && wasMode === "window"; if (loose && !dock && !wasBig && q.width) { at = { x: Math.round(q.left), y: Math.round(q.top) }; size = { w: Math.round(q.width), h: Math.round(q.height) }; } if (wasBig && !big) win.removeAttribute("data-big"); }
+      setLoose(loose); yelMark(); grnMark(); grayMark(); checkKind(); mark(); bubLook();
+      if (bub()) setTimeout(() => { if (win === old && !win.hasAttribute("data-min") && !dragEnd) { from = tabAsk ? null : home(); win.toggleAttribute("data-from", !!from?.closest(".vos-org")); place(); } }, 1200);   // (once the Organizer is drawn again)
+      else if (!win.hasAttribute("data-min")) place();
+    }, 0));
+  }
+  if (window.__vosLive && !K.fill) window.__vosLive.keep["chat-" + K.key] = () => win ? { at, size, bsize, dock: dock && { c: dock.c, w: dock.w, h: dock.h }, big, loose, tabAsk } : null;
   addEventListener("resize", () => { if (win && !win.hasAttribute("data-min")) place(); });
   // 1.0.514: BUBBLE - a click outside it (anywhere in Vivaldi, a page too) puts it back into its icon; its icon does that itself
   const outside = t => win && bub() && !win.hasAttribute("data-min") && !dragEnd && !win.contains(t) && !t?.closest?.(".vos-chain-" + K.key + ", " + CARD + ", #vos-ai-say, .vos-setwin, .lp-set" + (K.fill ? ", .lp-menu, .lp-sheet" : ""));
@@ -13708,6 +13740,7 @@ function vosChatPopup(K) {
   chrome.tabs.onActivated.addListener(() => { if (win) setActive(); });
   chrome.windows.onFocusChanged.addListener(() => { if (win) setActive(); });
   chrome.tabs.onRemoved.addListener(tab => { const f = frames.get(tab); if (f) { f.remove(); frames.delete(tab); } });
+  adopt();
   // once: the widget in the tab bar when Claude for Vivaldi is there (taken off later, it stays off)
   setTimeout(async function claudeWidgetOnce() {
     if (!K.once || await store.get(K.once)) return;
