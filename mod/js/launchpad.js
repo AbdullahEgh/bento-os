@@ -3333,7 +3333,7 @@
     notes() { for (const root of new Set([document, parked?.layer, spare?.layer])) for (const c of root?.querySelectorAll(".lp-wk-note, .lp-wk-notes") || []) { const w = c.__get?.(); if (w) drawNote(c, w); } },
     items(m, card, done) {                            // what a widget's own menu has (Remove Widget is added by the one who shows it)
       const w = card?.__get?.(), N = window.vosNotebook; if (!w) return;
-      if (w.k === "go") { const G = window.vosGo, has = g => G.list(G.of(w)).includes(g); nestedItem(m, "Edit Controls", G.can().map(g => [goName(g), () => G.set(G.of(w), g, !has(g)), has(g), () => has(g)]), done); }   // 1.0.629
+      if (/^go(-|$)/.test(w.k)) { const G = window.vosGo, has = g => G.in(G.of(w)).includes(g); nestedItem(m, "Edit Controls", G.can().map(g => [goName(g), () => G.set(G.of(w), g, !has(g)), has(g), () => has(g)]), done); }   // 1.0.629
       if (isClock(w.k) && card.__retype) nestedItem(m, "Clock Type", (w.s === "m" && w.k !== "clockcal" && !card.closest(".vos-org") ? [...CLOCKS, ["Wide", "wide"]] : CLOCKS).filter(([, f]) => f !== "dig" || w.k === "clockcal" || (w.s || "s") === "s").map(([l, f]) => [l, () => card.__retype(f), faceOf(w) === f]), done);
       if (isClock(w.k)) nestedItem(m, "Appearance", LOOKS.map(([l, v]) => [l, () => { if (v) w.look = v; else delete w.look; lookOf(card, v); card.__saved?.(); staleAside(); }, (w.look || "") === v]), done);
       if (isClock(w.k) && faceOf(w) !== "dig") menuItem(m, "Second Hand", () => { delete w.ns; if (w.sec) delete w.sec; else w.sec = 1; card.toggleAttribute("data-nosec", !w.sec); secSync(card); card.__saved?.(); staleAside(); }, done, w.sec ? "lp-menu-on" : "");

@@ -4,6 +4,16 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.646 — Controls in one widget
+
+- **Add Widget, Controls:** all you choose goes into one new widget. Open the menu again for another one. The widgets you have stay as they are.
+- **Edit Controls** works on a control that stands alone too.
+
+## 1.0.645 (beta)
+
+- **Add Widget, Controls:** all you choose goes into one new widget. Open the menu again for another one. The widgets you have stay as they are.
+- **Edit Controls** works on a control that stands alone too.
+
 ## 1.0.644 — Mission Control and Controls
 
 - **Mission Control keeps the Organizer**, floating or as a Bar, with the windows beside it. Only Auto-Hide puts it away. The windows leave its pages while they are spread out.

@@ -6954,12 +6954,15 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     in(w) { return w.k === "go" ? this.list(w) : /^go-/.test(w.k) ? [w.k.slice(3)] : []; },   // 1.0.641: the controls a widget shows (the card, or one alone)
     of: w => org.W.find(x => x.u === w.u) || w,
     can() { return this.ALL.filter(k => k === "claude" ? window.vosClaudeChat : k === "gpt" ? window.vosGptChat : true); },
-    menu() {                                          // Add Widget > Controls: all of them, checked when they are there; it stays open
-      const card = () => org.W.find(w => w.k === "go" && w.all), one = k => org.W.find(w => w.k === "go-" + k), full = () => !!card();   // (1.0.643: All Controls is a widget of its own: the card you have stays as it is)
-      const all = () => { const c = card(); if (c) orgRmWg(c); else orgAddWg("go", null, { g: this.can(), all: 1 }); };
-      return [["All Controls", all, full(), full], "-", ...this.can().map(k => [orgKit().label("go-" + k), () => { const w = one(k); if (w) orgRmWg(w); else orgAddWg("go-" + k); }, !!one(k), () => !!one(k)])];
+    menu() {                                          // Add Widget > Controls: 1.0.645: what you choose while this menu is open goes into ONE new widget; the menu opened again: another one
+      let u = null; const cur = () => u && org.W.find(w => w.u === u), has = k => { const c = cur(); return !!c && this.in(c).includes(k); }, full = () => this.can().every(has);
+      const drop = c => { u = null; orgRmWg(c); }, make = g => { u = Date.now().toString(36) + Math.floor(Math.random() * 1e4); orgAddWg(g.length > 1 ? "go" : "go-" + g[0], null, { u, g, mk: 1 }); };
+      const one = k => { const c = cur(); if (!c) make([k]); else if (this.in(c).join() === k) drop(c); else this.set(c, k, !has(k)); };
+      const all = () => { const c = cur(); if (!c) make(this.can()); else if (full()) drop(c); else { c.g = this.can(); this.fit(c); } };
+      return [["All Controls", all, false, full], "-", ...this.can().map(k => [orgKit().label("go-" + k), () => one(k), false, () => has(k)])];
     },
-    set(w, k, on) { const g = this.list(w).filter(x => x !== k); if (on) g.push(k); if (!g.length) return; w.g = this.ALL.filter(x => g.includes(x)); orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); },
+    set(w, k, on) { const g = this.in(w).filter(x => x !== k); if (on) g.push(k); if (!g.length) return; if (w.k !== "go") w.mk = 1; w.g = this.ALL.filter(x => g.includes(x)); this.fit(w); },
+    fit(w) { if (w.mk) w.k = w.g.length > 1 ? "go" : "go-" + w.g[0]; orgSave(); orgGlide(() => { orgWidgets(); orgRefit(); }); },   // (made here: one control has its name beside it, more are a card)
     icon: k => k === "claude" ? CLAUDE_ICON : k === "gpt" ? GPT_ICON : k === "launchpad" ? LP_ICON : k === "tabs" ? CLOUD_ICON : k === "bento" ? bentoIcon(!!bento.on) : k === "mission" ? goDesks || MC_ICON : k === "dark" ? DARK_ICON : k === "settings" ? GEAR_ICON : k === "timer" ? GO_TIMER : k === "date" ? goDate() : PAGES_ICON(!noPages()),
     on: k => k === "bento" ? !!bento.on : k === "pages" ? !noPages() : k === "claude" ? !!window.vosClaudeChat?.isOpen?.() : k === "gpt" ? !!window.vosGptChat?.isOpen?.() : null,
     run: (k, b) => { if (k === "claude") window.vosClaudeChat?.toggle(b); else if (k === "gpt") window.vosGptChat?.toggle(b); else if (k === "launchpad") window.vosLaunchpad?.toggle(b); else if (k === "tabs") window.vosLaunchpad?.tabs(b); else if (k === "bento") bentoToggle(); else if (k === "pages") pagesSet(noPages()); else if (k === "dark") window.vosAppearance?.toggle(); else if (k === "settings") window.vosSettings?.(); else if (k === "timer") window.vosTimer?.at(b); else if (k === "date") window.vosClockPop?.(b); else if (wsStrip) closeWsStrip(); else if (Date.now() - wsClosedAt >= 450) openWsStrip(); },
@@ -12472,7 +12475,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       orgLoad(J(o), pos); if (fresh && !org.W.some(w => w.k === "clockcal")) { org.W.splice(org.W[0]?.k === "apps" ? 1 : 0, 0, { u: "clockcal1", k: "clockcal" }); orgNorm();   /* (at the top) */ } if (fresh) setTimeout(() => window.vosOnboarding?.first?.(), 1800);   // 1.0.583: the onboarding, once
       if (!org.slim1) { if (o && org.w === ORG_W && org.pos === "l-c" && org.mode === "float") org.w = ORG_DEF; org.slim1 = 1; setTimeout(() => orgSave(), 4000); }   // 1.0.632: slim at the left (once, and only where its size and place were still the old default)
       if (!org.go2) {                                  // 1.0.629: everyone has the Controls card (once: taken away, it stays away). 1.0.630: at the top (once: moved, it stays where you put it)
-        const g = org.W.find(w => w.k === "go" && !w.all) || (org.go1 ? null : { u: "go1", k: "go" }); if (g) org.W = [g, ...org.W.filter(w => w !== g)]; org.go1 = org.go2 = 1; setTimeout(() => orgSave(), 4000); }
+        const g = org.W.find(w => w.k === "go" && !w.all && !w.mk) || (org.go1 ? null : { u: "go1", k: "go" }); if (g) org.W = [g, ...org.W.filter(w => w !== g)]; org.go1 = org.go2 = 1; setTimeout(() => orgSave(), 4000); }
       if (all) for (const id of floorEarly || []) { const n = floorOfDesk(wsOfTab.get(id) ?? null); if (n && !floorOf.get(id) && (floating.has(id) || pageOf(id))) { floorOf.set(id, n); persist(id); } }
       floorEarly = null; stateLoad.done = true; if (!all || start.go) { orgReady = true; queueRender(); } });
   }
