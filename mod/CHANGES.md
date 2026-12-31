@@ -4,6 +4,75 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.655 — Transparent tab bar
+
+- **Transparent tab bar:** the search field is glass.
+- **Organizer:** its Bento button and the other controls answer to one click again.
+- **Tab bar color:** Transparent is the default. A color you picked yourself stays.
+- **Transparent tab bar:** it stays black while an app is full screen, also with other windows over it. The Bento dim and the glass of an Organizer at the top now cover the tab bar too.
+- **Controls:** no highlight when the pointer is over them.
+- **App icons, Organizer at the bottom or top:** the lines follow the size of the bar, as at the left and right.
+- **Tab bar color:** Website Color, Black or Transparent, in Bento OS Settings > Tab Bar.
+- **Transparent:** the wallpaper goes on behind the tab bar, and a sticky Organizer goes up to the top. Black over a full-screen app.
+- **Launchpad:** the popup has the edit buttons too: Folder, Websites, Widgets.
+- **Launchpad:** Wallpaper and Update are no longer in the edit buttons. Find them in Bento OS Settings.
+- **Mac updates:** Vivaldi OS Updater keeps the permission you gave it.
+- **Mac updates:** if macOS asks, App Management opens, and the downloaded update goes in once you allow it.
+- **New Update:** no longer turns into the Bento button.
+- **Updates:** a beta says Beta while it installs.
+- **Installer:** no Vivaldi yet? One press installs Vivaldi too, on Mac and Windows.
+- **Organizer:** the app icons wear the website's color, as the tab bar. Glass: right-click them > Background.
+- **Desktop widget Windows and Tabs:** glass again.
+- **Settings > Widgets:** round icons stay round under a long name.
+- **Mission Control:** a new desktop is only a +, without the label New.
+- **Popup Launchpad:** search results stay inside it and scroll. They ran out below it.
+- **Windows and Tabs:** Edit is at the right of the search bar.
+- **The Windows and Tabs widget** takes the color of the website, as the tab bar does. For glass: right-click it, then Background, Glass.
+
+## 1.0.654 (beta)
+
+- **Tab bar color:** Transparent is the default. A color you picked yourself stays.
+- **Transparent tab bar:** it stays black while an app is full screen, also with other windows over it. The Bento dim and the glass of an Organizer at the top now cover the tab bar too.
+- **Controls:** no highlight when the pointer is over them.
+
+## 1.0.653 (beta)
+
+- **App icons, Organizer at the bottom or top:** the lines follow the size of the bar, as at the left and right.
+
+## 1.0.652 (beta)
+
+- **Tab bar color:** Website Color, Black or Transparent, in Bento OS Settings > Tab Bar.
+- **Transparent:** the wallpaper goes on behind the tab bar, and a sticky Organizer goes up to the top. Black over a full-screen app.
+- **Launchpad:** the popup has the edit buttons too: Folder, Websites, Widgets.
+- **Launchpad:** Wallpaper and Update are no longer in the edit buttons. Find them in Bento OS Settings.
+
+## 1.0.651 (beta)
+
+- **Mac updates:** Vivaldi OS Updater keeps the permission you gave it.
+- **Mac updates:** if macOS asks, App Management opens, and the downloaded update goes in once you allow it.
+- **New Update:** no longer turns into the Bento button.
+
+## 1.0.650 (beta)
+
+- **Updates:** a beta says Beta while it installs.
+- **Installer:** no Vivaldi yet? One press installs Vivaldi too, on Mac and Windows.
+
+## 1.0.649 (beta)
+
+- **Organizer:** the app icons wear the website's color, as the tab bar. Glass: right-click them > Background.
+- **Desktop widget Windows and Tabs:** glass again.
+- **Settings > Widgets:** round icons stay round under a long name.
+
+## 1.0.648 (beta)
+
+- **Mission Control:** a new desktop is only a +, without the label New.
+
+## 1.0.647 (beta)
+
+- **Popup Launchpad:** search results stay inside it and scroll. They ran out below it.
+- **Windows and Tabs:** Edit is at the right of the search bar.
+- **The Windows and Tabs widget** takes the color of the website, as the tab bar does. For glass: right-click it, then Background, Glass.
+
 ## 1.0.646 — Controls in one widget
 
 - **Add Widget, Controls:** all you choose goes into one new widget. Open the menu again for another one. The widgets you have stay as they are.

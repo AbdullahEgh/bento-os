@@ -3006,6 +3006,7 @@ window.vosBeat = window.vosBeat || (() => {
         const e = pageOf(m); if (!e) continue; mark(e, "data-ft-under");
         for (let p = e.parentElement; p && p.id !== "webpage-stack"; p = p.parentElement) mark(p, "data-ft-chain");
       }
+      if (barFull !== !!underId) { barFull = !!underId; barTintShow(); }   // 1.0.654: a clear tab bar stays black with a window over the full-screen app
     }
     lap("markWindows");
     // measure everything first (one layout), then write
@@ -3257,6 +3258,21 @@ window.vosBeat = window.vosBeat || (() => {
     toneTimer = setTimeout(clockTone, 300);          // after a burst of changes (theme switch…)
   }
 
+  /* 1.0.652: THE TAB BAR'S COLOUR (Settings > Tab Bar): the website's, black, or none (default since 1.0.654) - the wallpaper goes on behind it,
+     as the Mac's menu bar over the desktop. A sticky Organizer at a side then goes on up behind it: one sheet of glass (07 css) */
+  let barTint = "clear", barFull = false;              // 1.0.654: Transparent to start; barFull: a full-screen app is in view, in front or under other windows (render)
+  // (Transparent, and an app fills the screen - or a split does: black, as the Mac's menu bar there; clear again on the desktop and in Mission Control)
+  const barTintShow = () => { const b = browserEl(); if (!b) return; const full = !b.hasAttribute("data-vos-mission") && (barFull || !b.hasAttribute("data-ft-desktop") && (b.hasAttribute("data-ft-maxpage") || b.hasAttribute("data-vos-fullsplit"))), v = barTint === "clear" && full ? "black" : barTint;
+    if (v === "site") b.removeAttribute("data-vos-bar"); else if (b.getAttribute("data-vos-bar") !== v) b.setAttribute("data-vos-bar", v);
+    if (barTintShow.on !== b) { barTintShow.on = b; new MutationObserver(barTintShow).observe(b, { attributes: true, attributeFilter: ["data-ft-maxpage", "data-vos-fullsplit", "data-vos-mission", "data-ft-desktop"] }); } };
+  const barTintPut = v => { barTint = ["black", "site"].includes(v) ? v : "clear"; barTintShow(); };
+  window.vosBarTint = { get now() { return barTint; }, set(v) { barTintPut(v); vstore.set("vosBarTint", barTint); } };
+  setTimeout(() => {
+    vstore.get("vosBarTint").then(barTintPut).catch(() => {});
+    try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosBarTint" in ch) barTintPut(ch.vosBarTint.newValue); }); } catch (e) {}   // (the other windows)
+  });
+
+  { let t = 0; addEventListener("resize", () => { if (barTint !== "clear") return; clearTimeout(t); t = setTimeout(() => { toneFor = null; toneLook = ""; clockTone(); }, 500); }); }   // (another shape of window shows another part of the wallpaper behind the bar: dark or white letters asked again, once it stands still)
   /* black or white text, from how bright the wallpaper is behind the clock */
   let toneFor = null, toneBusy = false, toneTimer = 0, toneLook = "";
   function clockTone() {
@@ -3277,7 +3293,9 @@ window.vosBeat = window.vosBeat || (() => {
     const setTone = lum => {
       if (lum == null) b.removeAttribute("data-ft-clock-tone");
       else b.setAttribute("data-ft-clock-tone", lum > 0.6 ? "dark" : "light");
+      b.toggleAttribute("data-vos-bar-dark", (barLum ?? lum ?? 0) > 0.6);          // 1.0.652: a clear tab bar over a bright wallpaper: dark letters
     };
+    let barLum = null;
     const fromColor = () => {                        // no image: use the background colour
       const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(color);
       setTone(m ? (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 : null);
@@ -3295,6 +3313,9 @@ window.vosBeat = window.vosBeat || (() => {
       cv.width = W; cv.height = H;
       const ctx = cv.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(bmp, 0, 0, W, H);                // the wallpaper is stretched over the window
+      { const c2 = document.createElement("canvas"); c2.width = 48; c2.height = 2; const x2 = c2.getContext("2d", { willReadFrequently: true });   // (the strip behind the tab bar, as "cover" shows it)
+        const k = Math.max(innerWidth / bmp.width, innerHeight / bmp.height) || 1, sw = innerWidth / k, sh = innerHeight / k; x2.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, 42 / k, 0, 0, 48, 2);
+        const p = x2.getImageData(0, 0, 48, 2).data; let t = 0; for (let i = 0; i < p.length; i += 4) t += (0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]) / 255; barLum = t / (p.length / 4); }
       const d = ctx.getImageData(Math.round(W * 0.3), 0, Math.round(W * 0.4), Math.max(2, Math.round(H * 0.1))).data;
       let sum = 0, n = 0;
       for (let i = 0; i < d.length; i += 4) { sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
@@ -5184,7 +5205,7 @@ window.vosBeat = window.vosBeat || (() => {
     u.dataset.pos = orgPos(); u.dataset.mode = st ? "sticky" : "float"; u.toggleAttribute("data-room", orgRoomy()); u.toggleAttribute("data-as", st && org.mode !== "sticky");   // (data-as: Floating as a Bar - the same places in it, another container)
     u.dataset.size = d.size; if (floorEdge) { floorEdge.dataset.pos = orgPos(); floorEdge.style.setProperty("--at", d.a.t + "px"); }
     const V = { "--al": d.a.l, "--at": d.a.t, "--ar": innerWidth - d.a.r, "--ab": innerHeight - d.a.b, "--bw": d.w, "--bh": d.bh, "--tw": d.tw, "--th": d.th, "--ro": d.ro, "--ri": d.ri, "--pd": d.pad }; u.toggleAttribute("data-low", row && d.w < 132);
-    for (const v in V) u.style.setProperty(v, V[v] + "px"); u.style.setProperty("--k", d.K); u.style.setProperty("--cols", d.cols);
+    for (const v in V) u.style.setProperty(v, V[v] + "px"); document.documentElement.style.setProperty("--vos-org-y", (orgPos()[2] === "b" ? V["--ab"] : V["--at"]) + "px"); document.documentElement.style.setProperty("--vos-org-x", (orgPos()[0] === "r" ? V["--ar"] : V["--al"]) + "px"); u.style.setProperty("--k", d.K); u.style.setProperty("--cols", d.cols);
     for (const e of u.querySelectorAll(".vos-org-sheet")) Object.assign(e.style, { width: d.W + "px", height: d.H + "px", transform: `translate(${d.OX}px, ${d.OY}px) scale(${d.K})` });
     oaFit(d); orgRoomFor(d);
   }
@@ -5684,6 +5705,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (oaHeld) return;                                // (one in your hand: as they are)
     const z = orgList(); if (!z) return;
     if (!oaEl || !z.contains(oaEl)) { oaEl = document.createElement("div"); oaEl.className = "vos-org-wg vos-org-apps"; oaEl.dataset.k = oaEl.dataset.u = "apps"; oaEl.setAttribute("role", "group"); oaEl.setAttribute("aria-label", "Apps"); oaSig = ""; orgNorm(); const i = org.W.findIndex(w => w.k === "apps"), next = org.W.slice(i + 1).map(w => z.querySelector(`:scope > [data-u="${w.u}"]`)).find(Boolean) || null; oaEl.__w = org.W[i]; oaEl.__f = ""; z.insertBefore(oaEl, next); }   // (where it was put)
+    oaEl.toggleAttribute("data-glass", !!org.W.find(w => w.k === "apps")?.glass);   // 1.0.649: the tab bar's colour, or glass
     const L = oaList(), sig = L.map(c => (c.pin ? "p" : "") + c.ids.join("+")).join();
     if (sig !== oaSig && !(oaWait > Date.now() && oaEl.childElementCount)) {
       const seen = !!orgUi.__seen && !!oaSig && !calm.matches && !orgUi.hasAttribute("data-hide"), old = new Map(); { const o = oaEl.getBoundingClientRect(); for (const e of oaEl.querySelectorAll(".vos-oa")) { const r = e.getBoundingClientRect(); old.set(e.dataset.id, [r.left - o.left, r.top - o.top, e]); } }
@@ -5736,13 +5758,15 @@ window.vosBeat = window.vosBeat || (() => {
     }
     for (const p of oaEl.querySelectorAll(".vos-oa-pill")) { pillSetTone(p, pillToneOf(p.__ids)); const m = !p.querySelector(".vos-oa:not([data-min])"); if (p.hasAttribute("data-min") !== m) p.toggleAttribute("data-min", m); }   // (the tab bar's pill: white or black, by its apps)
   }
-  function oaFit(d) {                                  // how many in a row; lying down: one row or two, over the pages' height
+  function oaFit(d) {                                  // how many in a row; lying down (1.0.653): as at the sides, turned: as many lines as its height takes, filled first, spread evenly
     if (!oaEl) return; const S = [...oaEl.children].map(e => (e.__ids || [1]).length), sum = S.reduce((p, q) => p + q, 0); const room = d.w - 2 * d.pad - (d.size === "thin" ? 10 : 16); let n = Math.max(2, Math.floor(room / 35));
+    let oi = Math.min(30, Math.floor(room / n) - 4);
     if (d.size === "row") {
       const rows = m => { let r = 1, x = 0; for (const k of S) { if (x + Math.min(k, m) > m) { r++; x = 0; } x += Math.min(k, m); } return r; };
-      n = Math.max(1, sum); if (d.th >= 76 && sum > 4) for (n = Math.max(Math.ceil(sum / 2), ...S); rows(n) > 2; n++);
+      const tall = d.th - 8, most = Math.max(1, Math.floor(tall / 32)); for (n = Math.max(1, Math.ceil(sum / most), ...S); rows(n) > most; n++);
+      const got = rows(n); oi = Math.max(20, Math.min(30, Math.floor(tall / got) - 4)); oaEl.style.setProperty("--l", got);
     }
-    oaEl.style.setProperty("--n", n); oaEl.style.setProperty("--oi", (d.size === "row" ? 28 : Math.min(30, Math.floor(room / n) - 4)) + "px"); for (const e of oaEl.children) { const k = Math.min((e.__ids || [1]).length, n); e.style.gridColumn = k > 1 ? "span " + k : ""; if (k > 1) e.style.setProperty("--k", k); }
+    oaEl.style.setProperty("--n", n); oaEl.style.setProperty("--oi", oi + "px"); for (const e of oaEl.children) { const k = Math.min((e.__ids || [1]).length, n); e.style.gridColumn = k > 1 ? "span " + k : ""; if (k > 1) e.style.setProperty("--k", k); }
   }
   function oaClick(ic, ev) {                           // the same press on its tab
     const t = tabCircle(ic.dataset.id); if (!t) return;
@@ -6104,7 +6128,8 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     const all = orgItems();
     const put = L => { for (const q of L) { if (q === "-") sep(); else if (Array.isArray(q[1])) kit.nested(m, q[0], q[1], closeWsMenu); else kit.item(m, q[0], q[1], closeWsMenu, q[2] ? "lp-menu-on" : ""); } };
     if (own) { kit.items(m, wg.querySelector(".lp-wcard"), closeWsMenu); sep(); kit.item(m, "Remove Widget", () => orgRmWg(w), closeWsMenu); sep(); kit.nested(m, "Organizer", all, closeWsMenu); }
-    else { if (i) { kit.item(m, "Swap with Desktop", () => orgSwap(i), closeWsMenu); if (n > 1) kit.item(m, "Remove Page", () => pageRemove(i), closeWsMenu); sep(); } put(all); }
+    else { if (w?.k === "apps") { const bg = v => () => { const x = org.W.find(q => q.k === "apps"); if (!x) return; if (v) x.glass = 1; else delete x.glass; oaEl?.toggleAttribute("data-glass", !!v); orgSave(); }; kit.nested(m, "Background", [["Website Color", bg(0), !w.glass], ["Glass", bg(1), !!w.glass]], closeWsMenu); sep(); }
+      if (i) { kit.item(m, "Swap with Desktop", () => orgSwap(i), closeWsMenu); if (n > 1) kit.item(m, "Remove Page", () => pageRemove(i), closeWsMenu); sep(); } put(all); }
     m.addEventListener("pointerdown", ev => ev.stopPropagation()); m.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
     (browserEl() || document.body).appendChild(m);
     m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px"; wsMenuEl = m; orgUi?.setAttribute("data-menu", "");
@@ -6399,23 +6424,25 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     bentoHot();
   }
   /* while Bento is on, the desktop behind the windows dims (fades in and out) */
-  let bDim = null;
+  let bDim = null, bDimBar = null;
   function bentoDim(s) {
     const host = stack();
     if (!bento.on || !host) {
       if (bDim && !bDim.__leaving) {
-        const d = bDim; bDim = null; d.__leaving = true;
+        const d = bDim, e = bDimBar; bDim = bDimBar = null; d.__leaving = true;
+        if (e) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 225, easing: "ease-out", fill: "forwards" }); setTimeout(() => e.remove(), 240); }
         d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 225, easing: "ease-out", fill: "forwards" })   /* 1.0.401 perf: x0.75 (was 300) */
           .finished.catch(() => {}).then(() => d.remove()) && setTimeout(() => d.remove(), 2500);
       }
       return;
     }
     const fresh = !bDim;
-    if (fresh) { bDim = document.createElement("div"); bDim.className = "bento-dim"; }
+    if (fresh) { bDim = document.createElement("div"); bDim.className = "bento-dim"; bDimBar = document.createElement("div"); bDimBar.className = "bento-dim-bar"; }   // 1.0.654: and the same behind a clear tab bar (07 css)
+    { const br = browserEl(); if (br && br.firstChild !== bDimBar) br.prepend(bDimBar); const ed = br?.matches(".tabs-bottom") ? "bottom" : "top", h = Math.round(ed === "top" ? s.top : innerHeight - s.bottom); if (bDimBar.__h !== ed + h) { bDimBar.__h = ed + h; bDimBar.style.cssText = `${ed}: 0; height: ${Math.max(0, h)}px`; } }
     if (bDim.parentElement !== host) host.appendChild(bDim);
     place(bDim, { x: 0, y: 0, w: s.width, h: s.height }, s, fixedOrigin(host));
     setStyle(bDim, "z-index", "99");                          // above the wallpaper, under every window
-    if (fresh) bDim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 225, easing: "ease-out" });   // 1.0.401 perf: x0.75 (was 300)
+    if (fresh) for (const d of [bDim, bDimBar]) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 225, easing: "ease-out" });   // 1.0.401 perf: x0.75 (was 300)
   }
   function bentoHot() {                             // the grabber in use, and the singles on a joined seam
     const hot = new Set();
@@ -6929,7 +6956,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
   function osChainButtons() {                       // Vivaldi's buttons for the OS chains, wherever they are
     const out = {};
     for (const b of document.querySelectorAll("#browser .toolbar button")) {
-      if (b.closest(".bento-toggle:not(.vos-bento-chain)")) continue;
+      if (b.closest(".vos-upd-tag, .bento-toggle:not(.vos-bento-chain)")) continue;   // 1.0.651: New Update / Restart Required are never a widget (its hint began with "Bento", so it became the Bento button)
       const t = (b.getAttribute("title") || b.getAttribute("aria-label") || "").trim();
       for (const o of OS_CHAINS)
         if (!out[o.key] && [o.label, ...(o.old || [])].some(l => t === l || t.startsWith(l + " ") || t.startsWith(l + "\n"))) out[o.key] = b;
@@ -9924,8 +9951,8 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     wsReorder(row, list);
     // New: another desktop (a workspace), and you are on it
     const more = document.createElement("div");
-    more.className = "vos-ws-card vos-ws-more"; more.tabIndex = 0; more.setAttribute("role", "button");
-    more.innerHTML = '<div class="vos-ws-mini"><span class="vos-ws-plus">+</span></div><div class="vos-ws-label"><span>New</span></div>';
+    more.className = "vos-ws-card vos-ws-more"; more.tabIndex = 0; more.setAttribute("role", "button"); more.setAttribute("aria-label", "New Desktop");
+    more.innerHTML = '<div class="vos-ws-mini"><span class="vos-ws-plus">+</span></div><div class="vos-ws-label"></div>';
     more.querySelector(".vos-ws-mini").style.aspectRatio = `${Math.max(1, ss.width)} / ${Math.max(1, ss.height)}`;
     more.style.setProperty("--cw", cardW + "px");
     more.addEventListener("click", async ev => {                    // a new desktop joins the row - you stay here

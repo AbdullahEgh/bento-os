@@ -1316,7 +1316,7 @@
 
 /* searching: one list (Spotlight / iOS) - your apps first, then tabs, bookmarks, history, the web - no icon grid */
 #browser .lp-layer[data-searching] .lp-grid { display: none !important; }
-#browser .lp-layer[data-searching] .lp-suggest { max-height: min(70vh, 640px) !important; overflow-y: auto !important; }
+#browser .lp-layer[data-searching]:not(.lp-pop) .lp-suggest { max-height: min(70vh, 640px) !important; overflow-y: auto !important; }
 #browser .lp-row-icon.lp-row-app { width: 34px !important; height: 34px !important; border-radius: 8px !important; background: var(--lp-tile) !important; box-shadow: inset 0 0 0 0.5px var(--lp-tile-ring) !important; }
 #browser .lp-row-icon.lp-row-app .lp-row-fav { width: 22px !important; height: 22px !important; border-radius: 5px !important; object-fit: contain !important; }   /* as in the grid: the icon about two thirds of its tile */
 #browser .lp-row[data-last-app] { margin-bottom: 7px !important; position: relative !important; }
@@ -1367,11 +1367,11 @@
 #browser .lp-gal-row::-webkit-scrollbar { display: none !important; }
 #browser .lp-gal-row > * { flex: none !important; scroll-snap-align: start !important; }
 /* Tab Bar: a tile each - icon, name, On / Off */
-#browser .lp-tb-tile { width: 112px !important; height: 118px !important; padding: 12px 8px 10px !important; border: 0 !important; border-radius: 20px !important; cursor: pointer !important;
+#browser .lp-tb-tile { width: 112px !important; height: auto !important; min-height: 118px !important; padding: 12px 8px 10px !important; border: 0 !important; border-radius: 20px !important; cursor: pointer !important;
   display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 7px !important;
   background: var(--lp-ios-group) !important; color: var(--lp-text, inherit) !important; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.16) !important; transition: transform 0.12s ease, box-shadow 0.12s ease !important; }   /* 1.0.401 perf: 0.15 -> 0.12 */
 #browser .lp-tb-tile:active { transform: scale(0.96) !important; }
-#browser .lp-tb-tile .lp-tb-ic { width: 44px !important; height: 44px !important; border-radius: 50% !important; display: grid !important; place-items: center !important; background: rgba(127, 127, 127, 0.16) !important; color: var(--lp-text, inherit) !important; transition: background 0.12s ease, color 0.12s ease !important; }   /* 1.0.401 perf: 0.15 -> 0.12 */
+#browser .lp-tb-tile .lp-tb-ic { flex: none !important; width: 44px !important; height: 44px !important; border-radius: 50% !important; display: grid !important; place-items: center !important; background: rgba(127, 127, 127, 0.16) !important; color: var(--lp-text, inherit) !important; transition: background 0.12s ease, color 0.12s ease !important; }   /* 1.0.401 perf: 0.15 -> 0.12 */
 #browser .lp-tb-tile .lp-tb-ic svg { width: 22px !important; height: 22px !important; }
 #browser .lp-tb-tile[data-on] .lp-tb-ic { background: var(--lp-blue, #0a84ff) !important; color: #fff !important; }
 #browser .lp-tb-tile[data-on] { box-shadow: inset 0 0 0 2px var(--lp-blue, #0a84ff) !important; }
@@ -1685,6 +1685,9 @@
 #browser .vos-upd[data-beta] > .vos-note-ico[data-k="upd"] { background: linear-gradient(180deg, #ffa733, #f07800) !important; }
 #browser .vos-upd[data-beta] .vos-upd-btn.vos-upd-main, #browser .lp-set-card .lp-set-btn[data-main][data-beta] { background: #f07800 !important; }
 #browser .vos-upd[data-beta] > .vos-upd-prog > i { background: #f07800 !important; }
+#browser .vos-upd[data-beta] .vos-upd-title { display: flex !important; align-items: center !important; }   /* 1.0.650: the word Beta after the title */
+#browser .vos-upd[data-beta] .vos-upd-title::before { content: "Beta"; order: 1; flex: none; margin-left: 7px; padding: 3px 7px; border-radius: 999px; background: #f07800; color: #fff; font: 600 11px/1 -apple-system, "Segoe UI", system-ui, sans-serif; }
+#browser .vos-upd[data-beta] .vos-upd-title[data-pct]::after { order: 2; float: none; margin-left: auto; padding-left: 10px; }
 #browser .vos-upd-tag[data-beta]::before { background: #ff9500 !important; }
 #browser .vos-upd > .vos-note-ico svg { width: 20px !important; height: 20px !important; display: block !important; }
 #browser .vos-upd > .vos-note-x { top: max(-8px, calc(2px - var(--vos-note-top, 6px))) !important; }
@@ -2291,8 +2294,8 @@
 #browser .lp-settings .lp-set-panel > .lp-set-card h3 { font-size: 15px !important; }
 #browser .lp-settings .lp-set-panel > .lp-set-card .lp-set-manual { top: 0 !important; right: 0 !important; }
 #browser .lp-settings .lp-set-panel > .lp-set-card + .lp-set-card .lp-set-manual { top: 14px !important; }
-#browser .lp-settings .lp-set-tbtiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
-#browser .lp-settings .lp-set-tbtiles .lp-tb-tile { position: relative !important; width: 100% !important; height: 108px !important; padding: 10px 4px 8px !important; background: rgba(127, 127, 127, 0.1) !important; }
+#browser .lp-settings .lp-set-tbtiles { display: grid !important; grid-auto-rows: 1fr !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
+#browser .lp-settings .lp-set-tbtiles .lp-tb-tile { position: relative !important; width: 100% !important; height: auto !important; min-height: 108px !important; padding: 10px 4px 8px !important; background: rgba(127, 127, 127, 0.1) !important; }
 #browser .lp-settings .lp-set-more { display: flex !important; flex-direction: column !important; gap: 10px !important; }
 #browser .lp-settings .lp-set-more[hidden] { display: none !important; }
 #browser .lp-settings .lp-set-where { display: flex !important; } #browser .lp-settings .lp-set-where .vos-org-where { margin: 0 !important; }
@@ -2370,7 +2373,6 @@
 #browser .lp-go-tm .lp-go-tm1 { opacity: 0; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm1 { opacity: 1; } #browser .lp-go-tm[data-st]:not([data-st="idle"]) .lp-go-tm0 { opacity: 0; } #browser .lp-go-tm[data-st="pause"] { opacity: .6; }
 #browser .lp-go-tm[data-over] .lp-go-tm1 { stroke: #8e8e93; } #browser .lp-go-tm[data-late] .lp-go-tm1 { stroke: #ff453a; } #browser .lp-go-tm[data-short] .lp-go-tm1 { stroke: #30d158; }
 #browser .vos-org-wg > :is(.lp-wk-go, [class*="lp-wk-go-"]) > .lp-go, #browser .vos-org-wg > [class*="lp-wk-go-"] .lp-go-t { color: #fff; }   /* 1.0.629: on the glass, as the bar's own words */
-#browser .vos-org-wg > :is(.lp-wk-go, [class*="lp-wk-go-"]) > .lp-go:hover { background: rgba(255,255,255,.1); }
 #browser .lp-go-ic > :is(.vos-claude-ic, .vos-gpt-ic) { display: block; width: 100% !important; height: 100% !important; margin: 0 !important; }
 #browser .lp-go[aria-pressed="false"] .lp-go-ic > :is(.vos-claude-ic, .vos-gpt-ic) { opacity: .35; }
 #browser .vos-org[data-size="row"]:not([data-low]) .vos-org-wg > .lp-wk-go > .lp-go { --gi: clamp(20px, 26cqmin, 36px) !important; }
@@ -2448,9 +2450,16 @@
 #browser .lp-pop > .lp-card { left: calc(var(--px) + 10px) !important; top: calc(var(--py) + 10px) !important; translate: none !important; width: calc(var(--pw) - 20px) !important; height: calc(var(--ph) - 20px) !important; max-height: none !important; padding: 16px 10px !important; border-radius: 20px !important; }
 #browser .lp-pop > .lp-card .lp-card-head { margin-bottom: 14px !important; } #browser .lp-pop > .lp-card .lp-card-title { font-size: 17px !important; }
 #browser .lp-pop > .lp-card .lp-card-grid { grid-template-columns: repeat(5, 1fr) !important; gap: 16px 0 !important; }
-#browser#browser .lp-pop > .lp-edge-l, #browser#browser .lp-pop > .lp-edge-r .lp-edge-btn:not(.lp-edge-done) { display: none !important; }
-#browser .lp-pop > .lp-edge-r { left: calc(var(--px) + var(--pw) - 86px) !important; right: auto !important; top: calc(var(--py) + 16px) !important; width: 70px !important; height: 34px !important; padding: 0 !important; }
-#browser .lp-pop > .lp-edge-r .lp-edge-btn { width: 70px !important; height: 34px !important; padding: 0 !important; justify-content: center !important; font-size: 13px !important; } #browser .lp-pop > .lp-edge-r .lp-edge-btn svg { display: none !important; }
+/* 1.0.652: editing: every button of the full screen one, in a row under the search field; Done stays beside the field. (Two boxes, one row: a third and two) */
+#browser#browser .lp-pop[data-editing] > .lp-edge { top: calc(var(--py) + 60px) !important; right: auto !important; height: 32px !important; padding: 0 !important; gap: 6px !important; --pr: calc((var(--pw) - 32px - 12px) / 3); }
+#browser#browser .lp-pop[data-editing] > .lp-edge-l { left: calc(var(--px) + 16px) !important; width: var(--pr) !important; }
+#browser#browser .lp-pop[data-editing] > .lp-edge-r { left: calc(var(--px) + 16px + var(--pr) + 6px) !important; width: calc(var(--pr) * 2 + 6px) !important; }
+#browser#browser .lp-pop > .lp-edge .lp-edge-btn:not(.lp-edge-done) { flex: 1 1 0 !important; min-width: 0; height: 32px !important; margin: 0 !important; padding: 0 4px !important; gap: 5px !important; justify-content: center !important; font-size: 12px !important; background: var(--lp-field) !important; backdrop-filter: none !important; box-shadow: inset 0 0 0 1px var(--lp-field-ring) !important; }
+#browser#browser .lp-pop > .lp-edge .lp-edge-btn:not(.lp-edge-done) svg { width: 15px !important; height: 15px !important; }
+#browser .lp-edge-btn > span > i { font-style: normal; white-space: pre; }
+#browser#browser .lp-pop > .lp-edge-r .lp-edge-done { position: fixed !important; left: calc(var(--px) + var(--pw) - 86px) !important; top: calc(var(--py) + 16px) !important; width: 70px !important; height: 34px !important; padding: 0 !important; justify-content: center !important; font-size: 13px !important; } #browser .lp-pop > .lp-edge-r .lp-edge-done svg { display: none !important; }
+#browser#browser .lp-pop[data-editing] > .lp-grid { top: calc(var(--py) + 106px) !important; height: calc(var(--ph) - 114px) !important; }
+#browser#browser .lp-pop[data-editing]:has(> .lp-card, > .lp-suggest:not([hidden])) > .lp-edge .lp-edge-btn:not(.lp-edge-done) { visibility: hidden !important; }
 #browser .lp-pop > .lp-card .lp-back { left: 4px !important; top: 50% !important; translate: 0 -50% !important; width: 32px !important; height: 32px !important; padding: 0 !important; display: grid !important; place-items: center !important; }
 #browser .lp-pop > .lp-card .lp-back:hover { background: var(--lp-field-ring) !important; box-shadow: inset 0 0 0 20px var(--lp-field) !important; }
 #browser .lp-pop > .lp-card .lp-card-head { min-height: 32px !important; padding: 0 44px !important; }
@@ -2493,7 +2502,7 @@
 #browser .lp-wt-sep { height: .5px; margin: 7px 8px; background: color-mix(in srgb, currentColor 22%, transparent); }
 /* 1.0.640: Edit, Select All, Close: capsules over the foot of the list; circles at the rows (the iPhone's) */
 #browser .lp-layer > .lp-wt { position: relative; } #browser .lp-layer.lp-pop > .lp-wt { position: fixed; }
-#browser .lp-wt:not([data-small]) > .lp-wt-col { padding-bottom: 48px; scroll-padding-bottom: 48px; }
+#browser .lp-wt[data-edit]:not([data-small]) > .lp-wt-col { padding-bottom: 48px; scroll-padding-bottom: 48px; }
 #browser .lp-wt-bar { position: absolute; inset: auto 8px 8px; display: flex; gap: 6px; pointer-events: none; }
 #browser .lp-wt-b { all: unset; box-sizing: border-box; pointer-events: auto; height: 30px; padding: 0 14px; border-radius: 15px; font: 600 12.500px/30px -apple-system, "Segoe UI", system-ui, sans-serif; cursor: default; white-space: nowrap; color: var(--lp-text); background: rgba(255,255,255,.55); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
 #browser.theme-dark .lp-wt-b { background: rgba(70,70,74,.62); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.24); }
@@ -2503,6 +2512,12 @@
 #browser .lp-wt-ck { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--lp-text) 45%, transparent); } #browser .lp-wt-ck > svg { width: 12px; height: 12px; }
 #browser .lp-wt-ck:is([data-on="all"], [data-on="part"]) { color: #fff; background: #0a84ff; box-shadow: none; } #browser .lp-wt-ck[data-on="part"] .a, #browser .lp-wt-ck:not([data-on="part"]) .p { display: none; }
 #browser .lp-wt[data-edit] .lp-wt-x { display: none !important; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-n { display: block; } #browser .lp-wt[data-edit] .lp-wt-row:is(:hover, [data-sel]):has(> .lp-wt-x) > .lp-wt-ch { display: grid; }
+/* 1.0.647: Edit / Done: at the right of the search, as the Launchpad's own Done; the cloud stays where it is */
+#browser .lp-searchbar > .lp-wt-ed { position: absolute; right: -78px; top: 0; width: 70px; height: 34px; padding: 0; border-radius: 17px; line-height: 34px; font-size: 13px; text-align: center; background: var(--lp-field); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--lp-field-ring); }
+#browser .lp-pop[data-wt="only"] > .lp-searchbar { width: calc(var(--pw) - 110px) !important; }
+#browser .lp-pop[data-wt=""] > .lp-searchbar { width: calc(var(--pw) - 154px) !important; }
+#browser .lp-layer[data-wt=""] .lp-wt-btn { right: -122px; }
+#browser .lp-layer:not(.lp-pop)[data-wt=""] > .lp-searchbar { width: calc(min(340px, 80vw) - 78px) !important; margin-right: 78px !important; }
 /* Full Screen: a third column comes at the right, the two others keep their place and width (the middle one was squeezed) */
 @media (min-width: 960px) { #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-col[data-c="1"] { flex-shrink: 0; } #browser .lp-layer:not(.lp-pop, .lp-desktop) > .lp-wt[data-wide] > .lp-wt-bar { right: -216px; } }
 #browser .lp-wt-hd { padding: 9px 8px 4px; font-size: 11px; line-height: 14px; font-weight: 600; opacity: .6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2909,6 +2909,7 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser .vos-ws-panel[data-slim] .vos-ws-card[data-current] .vos-ws-label { background: rgba(127, 127, 127, .28) !important; }
 #browser .vos-ws-panel[data-slim] .vos-ws-card:focus-visible .vos-ws-label { box-shadow: 0 0 0 2px var(--colorHighlightBg, #0a84ff) !important; }
 #browser .vos-ws-panel[data-slim] .vos-ws-more .vos-ws-label::before { content: "+"; }
+#browser .vos-ws-panel:not([data-slim]) .vos-ws-more .vos-ws-label { visibility: hidden !important; }   /* 1.0.648: only the + (its line stays, so the row keeps its height) */
 
    
 
@@ -3040,6 +3041,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-org-wg[data-hole] { opacity: 0; }
 /* the app icons, a widget on the pages' glass; no scroll of their own (1.0.626) */
 #browser > .vos-org .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { height: auto; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 13px 0; padding: 10px 8px 13px; place-items: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
+/* 1.0.649: the website's colour, as the tab bar; Glass: right-click > Background */
+#browser > .vos-org .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift):not([data-glass]) { background: var(--colorAccentBg, rgba(255,255,255,.08)); color: var(--colorAccentFg, #fff); box-shadow: inset 0 0 0 .5px color-mix(in srgb, currentColor 18%, transparent); }
+#browser > .vos-org .vos-org-apps:not([data-glass]) .vos-oa:is([data-join], :focus-visible) { outline-color: currentColor; }
 #browser > .vos-org .vos-org-apps[hidden] { display: none !important; }
 #browser > .vos-org[data-size="thin"] .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { padding: 8px 5px 12px; }
 #browser > .vos-org[data-size="wide"] .vos-org-apps { grid-column: 1 / -1; }
@@ -3062,9 +3066,9 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 .vos-oa-pill[data-vos-pill-tone="light"]::before { background: #fff; }
 #browser .vos-oa-pill > .vos-oa { --in: 3px; width: calc(var(--oi, 30px) - 6px); height: calc(var(--oi, 30px) - 6px); margin: 3px 0; }
 #browser .vos-oa-pill > .vos-oa > img { width: 66%; height: 66%; }
-/* lying down: one row or two, as high as the pages */
-#browser > .vos-org[data-size="row"] .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { width: auto; height: var(--th); padding: 0 6px; gap: 9px 0; align-content: center; grid-template-columns: repeat(var(--n, 4), 36px); }
-#browser > .vos-org[data-size="row"] .vos-oa-pill { gap: 9px 0; }
+/* lying down: as high as the pages, its lines (oaFit) spread over that height */
+#browser > .vos-org[data-size="row"] .vos-org-apps[data-k="apps"]:is([data-u], .vos-org-lift) { width: auto; height: var(--th); padding: 4px 6px; gap: 0; align-content: stretch; grid-template: repeat(var(--l, 1), minmax(0, 1fr)) / repeat(var(--n, 4), calc(var(--oi, 28px) + 8px)); }
+#browser > .vos-org[data-size="row"] .vos-oa-pill { gap: 0; }
 .vos-org-lift { position: absolute !important; z-index: 80; margin: 0; pointer-events: none; scale: 1.03; will-change: translate; filter: drop-shadow(0 10px 18px rgba(0,0,0,.34)); }
 /* wide: two in a row */
 [data-size="wide"] > .vos-org-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3211,3 +3215,47 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="wait"], #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser .vos-fsctl.vos-fsbar[data-vos-tabs] .vos-st-app[data-st="wait"] { opacity: .35 !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]):not([data-ft-front]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="vis"] { opacity: .4 !important; }
 #browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser#browser #webpage-stack [data-ft-float][data-ft-notitle]:not([data-ft-pip]):not([data-ft-front]) > .ft-titlebar[data-vos-tabs] .vos-st-app[data-st="wait"] { opacity: .25 !important; }
+
+/* 1.0.652: THE TAB BAR'S COLOUR - black, or clear (the wallpaper behind it, as the Mac's menu bar). The colours its parts are made
+   of are set on the bar itself, nowhere else: the Organizer's app icons keep their own background (Website Color / Glass) */
+#browser#browser[data-vos-bar="black"] #header { --colorAccentBg: #000 !important; --colorAccentBgDark: rgba(255,255,255,.15) !important; --colorAccentBgDarker: rgba(255,255,255,.22) !important; --colorAccentFg: #fff !important; --colorAccentFgFaded: rgba(255,255,255,.65) !important; --colorAccentBorder: transparent !important; --colorAccentBorderDark: transparent !important; }
+#browser#browser[data-vos-bar="clear"] #header { --colorAccentBg: transparent !important; --colorAccentBgDark: rgba(255,255,255,.2) !important; --colorAccentBgDarker: rgba(255,255,255,.28) !important; --colorAccentFg: #fff !important; --colorAccentFgFaded: rgba(255,255,255,.7) !important; --colorAccentBorder: transparent !important; --colorAccentBorderDark: transparent !important; }
+#browser#browser[data-vos-bar="clear"][data-vos-bar-dark] #header { --colorAccentBgDark: rgba(0,0,0,.1) !important; --colorAccentBgDarker: rgba(0,0,0,.16) !important; --colorAccentFg: #1a1a1a !important; --colorAccentFgFaded: rgba(0,0,0,.6) !important; }
+#browser#browser[data-vos-bar] :is(#header, .tabbar-wrapper, #tabs-tabbar-container) { background: var(--colorAccentBg) !important; border-color: transparent !important; box-shadow: none !important; }
+#browser#browser[data-vos-bar="clear"] :is(#header, .tabbar-wrapper, #tabs-tabbar-container) { background: transparent !important; }
+/* a sticky Organizer at a side goes on up behind a clear bar: ONE sheet of glass from the top edge to the bottom, under both (two
+   pieces would blur differently where they meet). Its own glass and the desktop's copy of the wallpaper under it make way */
+#browser[data-vos-bar="clear"]:is([data-vos-strip="l"], [data-vos-strip="r"]):has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]))::before { content: ""; position: fixed; top: 0; bottom: 0; width: var(--vos-strip); left: var(--vos-org-x, 0px); box-sizing: border-box; border-right: .5px solid rgba(255,255,255,.24); background: rgba(0,0,0,.05); backdrop-filter: blur(46px) saturate(1.45); pointer-events: none; }
+#browser.theme-dark[data-vos-bar="clear"]:is([data-vos-strip="l"], [data-vos-strip="r"])::before { background: rgba(0,0,0,.2) !important; }
+#browser[data-vos-bar="clear"][data-vos-strip="r"]:has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]))::before { left: auto; right: var(--vos-org-x, 0px); border-right: 0; border-left: .5px solid rgba(255,255,255,.24); }
+#browser#browser[data-vos-bar="clear"]:is([data-vos-strip="l"], [data-vos-strip="r"]):has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full])) #webview-container { background: none !important; }
+#browser[data-vos-bar="clear"]:is([data-vos-strip="l"], [data-vos-strip="r"]) > .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]) { background: none; backdrop-filter: none; border-color: transparent; }
+/* nothing behind them: a soft shadow keeps the bar's icons, letters and field readable on any wallpaper (on the parts, never on the
+   bar itself: a filter there would hold its popups) */
+#browser#browser[data-vos-bar="clear"] #header :is(.button-toolbar button, .vos-upd-tag, .vos-tm-mini) > :is(svg, img, span) { filter: drop-shadow(0 .5px 1.5px rgba(0,0,0,.38)); }
+#browser#browser[data-vos-bar="clear"] #header :is(.button-toolbar, .UrlBar-AddressField input, .vos-upd-tag) { text-shadow: 0 .5px 2px rgba(0,0,0,.38) !important; }
+#browser#browser[data-vos-bar="clear"] #header :is(.UrlBar-AddressField, .vos-upd-tag) { box-shadow: 0 1px 5px rgba(0,0,0,.16) !important; }
+#browser#browser[data-vos-bar="clear"] #header .tab-position .tab { filter: drop-shadow(0 .5px 2px rgba(0,0,0,.28)); }
+#browser#browser[data-vos-bar="clear"][data-vos-bar-dark] #header :is(.button-toolbar button, .vos-upd-tag, .vos-tm-mini) > :is(svg, img, span) { filter: drop-shadow(0 .5px 1.5px rgba(255,255,255,.55)); }
+#browser#browser[data-vos-bar="clear"][data-vos-bar-dark] #header :is(.button-toolbar, .UrlBar-AddressField input, .vos-upd-tag) { text-shadow: 0 .5px 2px rgba(255,255,255,.55) !important; }
+/* (Vivaldi paints a small BLURRED copy of the wallpaper behind its bars: here the picture itself, exactly where the desktop has it) */
+#browser#browser[data-vos-bar="clear"] { background-color: var(--browserBackgroundColor) !important; background-image: var(--browserBackgroundImage) !important; background-position: var(--browserBackgroundPosition) !important; background-repeat: var(--browserBackgroundRepeat) !important; background-size: var(--browserBackgroundSize) !important; background-attachment: fixed !important; }
+/* (Mac: the first icons start beside that column, not across its edge) */
+#browser#browser.mac.tabs-top:not(.fullscreen):not(.native)[data-vos-bar="clear"][data-vos-strip="l"]:has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full])) #tabs-tabbar-container { padding-left: max(calc(84px / var(--uiZoomLevel, 1)), calc(var(--vos-org-x, 0px) + var(--vos-strip) + 6px)) !important; }
+/* 1.0.654: the same with a sticky Organizer along the tab bar: one sheet of glass under both */
+#browser[data-vos-bar="clear"]:is(.tabs-top[data-vos-strip="t"], .tabs-bottom[data-vos-strip="b"]):has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]))::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: calc(var(--vos-org-y, 0px) + var(--vos-strip)); box-sizing: border-box; border-bottom: .5px solid rgba(255,255,255,.24); background: rgba(0,0,0,.05); backdrop-filter: blur(46px) saturate(1.45); pointer-events: none; }
+#browser[data-vos-bar="clear"].tabs-bottom[data-vos-strip="b"]:has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]))::before { top: auto; bottom: 0; border-bottom: 0; border-top: .5px solid rgba(255,255,255,.24); }
+#browser.theme-dark[data-vos-bar="clear"]:is([data-vos-strip="t"], [data-vos-strip="b"])::before { background: rgba(0,0,0,.2) !important; }
+#browser#browser[data-vos-bar="clear"]:is(.tabs-top[data-vos-strip="t"], .tabs-bottom[data-vos-strip="b"]):has(> .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full])) #webview-container { background: none !important; }
+#browser[data-vos-bar="clear"]:is(.tabs-top[data-vos-strip="t"], .tabs-bottom[data-vos-strip="b"]) > .vos-org[data-mode="sticky"]:not([data-hide], [data-moving], [data-over], [data-full]) { background: none; backdrop-filter: none; border-color: transparent; }
+/* 1.0.654: Bento on: the desktop's dim goes on behind a clear tab bar (not over an Organizer's sheet of glass, as on the desktop) */
+#browser > .bento-dim-bar { display: none; position: fixed; left: 0; right: 0; background: rgba(0, 0, 0, 0.28); pointer-events: none; }
+#browser[data-vos-bar="clear"][data-ft-desktop] > .bento-dim-bar { display: block; }
+#browser[data-vos-strip="l"] > .bento-dim-bar { left: calc(var(--vos-org-x, 0px) + var(--vos-strip)); }
+#browser[data-vos-strip="r"] > .bento-dim-bar { right: calc(var(--vos-org-x, 0px) + var(--vos-strip)); }
+#browser:is(.tabs-top[data-vos-strip="t"], .tabs-bottom[data-vos-strip="b"]) > .bento-dim-bar { display: none !important; }
+/* 1.0.655: these sheets are #browser's FIRST things (::before, then .bento-dim-bar), without a z-index: everything positioned in it is
+   drawn over them. Never "isolation" (or a z-index) on #browser: it would put the Organizer under the drags' cover (js orgTrack: 1899) and
+   its buttons would lose their clicks */
+/* 1.0.655: the search pill is glass on a clear tab bar (its name readable on any wallpaper; the bar itself stays without blur) */
+#browser#browser[data-vos-bar="clear"] #header .UrlBar-AddressField { backdrop-filter: blur(18px) saturate(1.4) !important; }

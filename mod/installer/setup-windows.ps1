@@ -119,14 +119,14 @@ function Show-Ready {
     $script:mode = 'ready'; $main.Text = 'Install Bento OS'; $main.Enabled = $true; $remove.Visible = $true; $own.Visible = $false
     $status.Text = ''
   } else {
-    $script:mode = 'novivaldi'; $main.Text = 'Install Vivaldi for me'; $main.Enabled = $true; $remove.Visible = $false; $own.Visible = $true
+    $script:mode = 'novivaldi'; $main.Text = 'Install Vivaldi and Bento OS'; $main.Enabled = $true; $remove.Visible = $false; $own.Visible = $true
     $status.ForeColor = $ink
-    $status.Text = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't on this PC yet. Install it first (free), then come back to this window."
+    $status.Text = "Bento OS runs inside the Vivaldi browser, and Vivaldi isn't on this PC yet. One press installs both (Vivaldi is free)."
   }
 }
 
 # ---------- running the installer hidden, its lines as steps ----------
-$proc = $null; $outFile = $null; $errFile = $null; $seen = 0; $job = 'install'
+$proc = $null; $outFile = $null; $errFile = $null; $seen = 0; $job = 'install'; $fresh = $false   # (fresh: no Vivaldi yet - this install brings it too)
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 250
 function Read-Shared($path) {
   if (-not (Test-Path $path)) { return '' }
@@ -136,7 +136,9 @@ $timer.Add_Tick({
   $lines = @((Read-Shared $script:outFile) -split "`r?`n" | Where-Object { $_ })
   for ($i = $script:seen; $i -lt $lines.Count; $i++) {
     $ln = $lines[$i]
-    if ($ln -like 'Vivaldi:*') { Set-Step 0 'done'; Set-Step 1 'now' }
+    if ($ln -like 'Downloading Vivaldi*') { $status.Text = 'Downloading and installing Vivaldi. This takes a minute or two.' }
+    elseif ($ln -like 'Installed Vivaldi*') { Set-Step 0 'done'; Set-Step 1 'now'; $status.Text = '' }
+    elseif ($ln -like 'Vivaldi:*') { Set-Step 0 'done'; if ($script:fresh) { Set-Step 1 'done'; Set-Step 2 'now' } else { Set-Step 1 'now' } }
     elseif ($ln -like 'First time*') { $status.Text = 'Setting up Vivaldi for the first time…' }
     elseif ($ln -like 'Closing Vivaldi*') { Set-Step 1 'now'; $status.Text = 'Vivaldi is closing. It keeps your open tabs and brings them back.' }
     elseif ($ln -like 'installed:*' -or $ln -like 'removed:*') { Set-Step 0 'done'; Set-Step 1 'done'; Set-Step 2 'now'; $status.Text = '' }
@@ -151,8 +153,13 @@ $timer.Add_Tick({
       $script:mode = 'done'
       0..4 | ForEach-Object { Set-Step $_ 'done' }
       $status.ForeColor = $good
-      $status.Text = if ($script:job -eq 'install') { "$(if ($lines -contains 'Vivaldi stays open.') { 'Bento OS is updated. Vivaldi stayed open.' } else { 'Bento OS is installed. Vivaldi is opening now.' })`nTip: right-click the desktop for its menu. Run this again after a Vivaldi update." } else { "Bento OS is removed. Vivaldi is opening as it was." }
+      $status.Text = if ($script:job -eq 'install') { "$(if ($lines -contains 'Vivaldi stays open.') { 'Bento OS is updated. Vivaldi stayed open.' } elseif ($script:fresh) { 'Vivaldi and Bento OS are installed. Vivaldi is opening now.' } else { 'Bento OS is installed. Vivaldi is opening now.' })`nTip: right-click the desktop for its menu. Run this again after a Vivaldi update." } else { "Bento OS is removed. Vivaldi is opening as it was." }
       $main.Text = 'Done'; $main.Enabled = $true; $close.Enabled = $true
+    } elseif ($script:fresh -and ($lines -like 'NO VIVALDI*')) {   # (its download page, then the rest from here)
+      $script:mode = 'novivaldi'; $steps | ForEach-Object { $_.Visible = $false }; $whatTitle.Visible = $true; $what.Visible = $true
+      Start-Process 'https://vivaldi.com/download/'
+      $status.ForeColor = $ink; $status.Text = "Vivaldi couldn't be installed automatically. Its download page is open in your browser: install it, then press the button."
+      $main.Text = 'I installed Vivaldi'; $main.Enabled = $true; $close.Enabled = $true
     } else {
       $script:mode = 'failed'
       for ($i = 0; $i -lt 5; $i++) { if ($steps[$i].Text.StartsWith('◉')) { Set-Step $i 'fail' } }
@@ -167,10 +174,13 @@ $timer.Add_Tick({
 function Start-Job2($kind) {
   $script:job = $kind
   $whatTitle.Visible = $false; $what.Visible = $false; $details.Visible = $false; $remove.Visible = $false; $own.Visible = $false
-  for ($i = 0; $i -lt 5; $i++) { $steps[$i].Visible = $true; Set-Step $i 'wait' }
+  $script:fresh = $kind -eq 'install' -and -not (Find-Vivaldi)
+  $stepNames[0] = if ($script:fresh) { 'Install Vivaldi' } else { 'Find Vivaldi' }
+  $stepNames[1] = if ($script:fresh) { 'Check Vivaldi' } else { 'Close Vivaldi (your tabs come back)' }
   $stepNames[2] = if ($kind -eq 'install') { 'Add Bento OS' } else { 'Take Bento OS out' }
   $stepNames[3] = if ($kind -eq 'install') { 'Set the look and settings' } else { 'Turn its look off' }
   $stepNames[4] = if ($kind -eq 'install') { 'Open Bento OS' } else { 'Open Vivaldi' }
+  for ($i = 0; $i -lt 5; $i++) { $steps[$i].Visible = $true; Set-Step $i 'wait' }
   Set-Step 0 'now'
   $status.ForeColor = $ink; $status.Text = ''
   $main.Enabled = $false; $main.Text = if ($kind -eq 'install') { 'Installing…' } else { 'Removing…' }; $close.Enabled = $false
@@ -186,22 +196,9 @@ function Start-Job2($kind) {
 $main.Add_Click({
   switch ($script:mode) {
     'done' { $form.Close() }
-    'novivaldi' {
-      $own.Visible = $false
-      if (Get-Command winget -ErrorAction SilentlyContinue) {
-        $main.Enabled = $false; $main.Text = 'Installing Vivaldi…'
-        $status.ForeColor = $ink; $status.Text = "Installing Vivaldi from the Microsoft Store catalogue (winget). This takes a minute or two."
-        $form.Refresh()
-        $w = Start-Process winget -ArgumentList 'install --id Vivaldi.Vivaldi -e --silent --accept-package-agreements --accept-source-agreements' -WindowStyle Hidden -PassThru
-        while (-not $w.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 150 }
-        Show-Ready
-        if ($script:mode -eq 'novivaldi') { Start-Process 'https://vivaldi.com/download/'; $status.Text = "Vivaldi couldn't be installed automatically. Its download page is open in your browser: install it, then press the button again." ; $main.Text = 'I installed Vivaldi' }
-      } else {
-        Start-Process 'https://vivaldi.com/download/'
-        $status.Text = "Vivaldi's download page is open in your browser. Install Vivaldi, then press the button again."
-        $main.Text = 'I installed Vivaldi'
-        Show-Ready; if ($script:mode -eq 'novivaldi') { $main.Text = 'I installed Vivaldi' }
-      }
+    'novivaldi' {                                 # 1.0.650: one press - the installer brings Vivaldi, then adds Bento OS
+      if ($main.Text -eq 'I installed Vivaldi' -and -not (Find-Vivaldi)) { $status.ForeColor = $ink; $status.Text = "Vivaldi isn't on this PC yet." }
+      else { Start-Job2 'install' }
     }
     default { Start-Job2 'install' }
   }

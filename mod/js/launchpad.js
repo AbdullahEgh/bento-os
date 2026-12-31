@@ -1045,7 +1045,7 @@
   function popPlace(L = lp) {                        // its size (as many rows as it has apps, then it scrolls), and its place beside the button
     if (!L?.pop || !L.layer.isConnected) return "translateY(0px)";
     const at = padAt?.isConnected ? padAt : null, w = Math.min(L.wt?.wide ? WTW : POPW, innerWidth - 16), rows = Math.ceil(L.grid.querySelectorAll(":scope > .lp-app").length / 5) || 1;
-    const h = Math.min(L.wt ? WTH : Math.max(300, rows * POPROW + 92), 542, innerHeight - 16), p = L.pane, w0 = Math.min(POPW, innerWidth - 16);
+    const h = Math.min(L.wt ? WTH : Math.max(300, rows * POPROW + 92) + (L.editing ? 44 : 0), 542, innerHeight - 16), p = L.pane, w0 = Math.min(POPW, innerWidth - 16);
     p.style.width = w + "px"; p.style.height = h + "px"; let way = "translateY(0px)";
     if (at && shown(at)) way = placeNear(p, at, 10, [w0, h]); else { p.style.left = Math.round((innerWidth - w0) / 2) + "px"; p.style.top = Math.round((innerHeight - h) / 2) + "px"; }
     const x0 = parseFloat(p.style.left), x = way === "translateX(8px)" ? Math.max(8, x0 + w0 - w) : Math.max(8, Math.min(x0, innerWidth - w - 8)), y = Math.max(8, Math.min(innerHeight - h - 8, parseFloat(p.style.top))); p.style.left = x + "px"; p.style.top = y + "px";   // (1.0.639: a column more: it grows to the right, away from an Organizer at the right)
@@ -1101,7 +1101,7 @@
     const root = document.createElement("div"), col = (c, label) => { const e = document.createElement("div"); e.className = "lp-wt-col"; e.dataset.c = c; e.setAttribute("role", "listbox"); e.setAttribute("aria-label", label); return e; };
     const C = [col(0, "Desktops"), col(1, "Windows"), col(2, "Tabs"), col(3, "Results")]; root.className = "lp-wt"; root.toggleAttribute("data-small", small); root.append(...(small ? [C[1]] : [C[0], C[1]]));
     let ed = false; const S = new Set();              // 1.0.640: Edit: the pages selected
-    const bar = document.createElement("div"), bt = (cls, act) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-wt-b " + cls; b.tabIndex = -1; b.addEventListener("click", ev => { ev.stopPropagation(); act(); }); bar.appendChild(b); return b; };
+    const bar = document.createElement("div"), bt = (cls, act) => { const b = document.createElement("button"); b.type = "button"; b.className = "lp-wt-b " + cls; b.tabIndex = -1; b.addEventListener("pointerdown", ev => ev.preventDefault()); b.addEventListener("click", ev => { ev.stopPropagation(); act(); }); bar.appendChild(b); return b; };
     bar.className = "lp-wt-bar"; const bEd = bt("lp-wt-ed", () => edit(!ed)), bAll = bt("lp-wt-all", () => all()), bCl = bt("lp-wt-cl", () => askShut());
     let D = [], sel = [0, -1, -1, 0], depth = 0, q = "", seq = 0, tm = 0, last = [0, 0], down = [0, 0], hits = [];
     const desk = () => D[sel[0]], win = () => desk()?.wins[sel[1]];
@@ -1176,7 +1176,7 @@
     root.addEventListener("pointerdown", ev => { down = [ev.clientX, ev.clientY]; if (!small) ev.preventDefault(); });   // (the search keeps the keyboard)
     root.addEventListener("click", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.detail && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) || lp?.swallow || (small && lp?.editing)) return; ev.stopPropagation(); clearTimeout(tm); const c = +r.parentElement.dataset.c; pick(c, +r.dataset.i); if (ed) { flip(r.__ids); return; } if (ev.target.closest(".lp-wt-x")) shut(); else if (c) go(); });
     if (small) root.addEventListener("keydown", ev => { const r = ev.target.closest(".lp-wt-row"); if (!r || (ev.key !== "Enter" && ev.key !== " ")) return; ev.preventDefault(); ev.stopPropagation(); pick(+r.parentElement.dataset.c, +r.dataset.i); go(true); });
-    const v = root.__v = { root, wide: false, over: null,
+    const v = root.__v = { root, bEd, wide: false, over: null,
       async load() { const n = ++seq, d = await wtData(small); if (n !== seq) return; const k0 = desk()?.id, had = D.length, k1 = win()?.k, T2 = win()?.tabs?.[sel[2]], k2 = T2?.k ?? T2?.ids[0]; D = d; if (S.size) { const A = new Set(D.flatMap(d => d.kind ? [] : d.wins.flatMap(w => w.all))); for (const i of S) if (!A.has(i)) S.delete(i); }   // (what is chosen stays chosen)
         const a = D.findIndex(x => x.id === k0); sel[0] = had && a >= 0 ? a : 0; sel[1] = k1 == null || (had && a < 0) ? -1 : D[sel[0]]?.wins.findIndex(w => w.k === k1) ?? -1; sel[2] = win()?.tabs && k2 != null ? win().tabs.findIndex(t => t.k === k2 || t.ids.includes(k2)) : -1;
         if (depth === 2 && sel[2] < 0) depth = 1; if (depth === 1 && sel[1] < 0) depth = 0; paint(); },
@@ -1197,11 +1197,12 @@
     b.addEventListener("pointerdown", ev => { ev.preventDefault(); ev.stopPropagation(); }); b.addEventListener("click", ev => { ev.stopPropagation(); if (lp) wtMode(!lp.wt); }); return b;
   }
   function wtGrow() { if (!lp?.pop) return; if (!calmNow()) { const l = lp.layer; l.setAttribute("data-wt-mv", ""); clearTimeout(wtMv); wtMv = setTimeout(() => l.removeAttribute("data-wt-mv"), 300); } popPlace(); }
-  function wtOff(L) { if (!L.wt) return; L.wt.root.remove(); L.wt = null; L.layer.removeAttribute("data-wt"); L.layer.removeAttribute("data-wt-mv"); L.search.value = ""; L.search.placeholder = "Search or enter address"; L.search.removeAttribute("aria-activedescendant"); L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "false"); }
+  function wtOff(L) { if (!L.wt) return; L.wt.root.remove(); L.wt.bEd.remove(); L.wt = null; L.layer.removeAttribute("data-wt"); L.layer.removeAttribute("data-wt-mv"); L.search.value = ""; L.search.placeholder = "Search or enter address"; L.search.removeAttribute("aria-activedescendant"); L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "false"); }
   function wtMode(on, only) {                         // the apps, or the list, in the Launchpad that is open
     if (!lp || lp.desktop || !!lp.wt === on) return; const L = lp;
     if (on) { closeMenu(); closeFolder(true); exitEdit(); L.search.value = ""; render(true); clearTimeout(sugTimer); sugSeq++; L.sug.hidden = true;
-      L.wt = wtMake(false, { done: () => close(), size: () => { if (lp === L) wtGrow(); }, at: id => L.search.setAttribute("aria-activedescendant", id) }); L.layer.setAttribute("data-wt", only ? "only" : ""); L.layer.appendChild(L.wt.root); L.search.placeholder = "Search windows and tabs"; L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "true"); }
+      L.wt = wtMake(false, { done: () => close(), size: () => { if (lp === L) wtGrow(); }, at: id => L.search.setAttribute("aria-activedescendant", id) }); L.layer.setAttribute("data-wt", only ? "only" : ""); L.layer.appendChild(L.wt.root); L.search.parentElement.append(L.wt.bEd);   // (1.0.647: Edit at the right of the search)
+      L.search.placeholder = "Search windows and tabs"; L.search.parentElement.querySelector(".lp-wt-btn")?.setAttribute("aria-pressed", "true"); }
     else { wtOff(L); render(true); }
     if (only) return; wtGrow(); if (!calmNow()) (L.wt?.root || L.grid).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); L.search.focus();
   }
@@ -1260,7 +1261,7 @@
     const sug = document.createElement("div");
     sug.className = "lp-suggest"; sug.hidden = true;
     const pane = pop ? document.createElement("div") : null; if (pane) { pane.className = "lp-pane"; layer.appendChild(pane); }
-    layer.append(bar, sug, grid, ...edges());
+    layer.append(bar, sug, grid, ...edges(desk));
     (desk ? document.getElementById("webpage-stack") : document.getElementById("browser") || document.body).appendChild(layer);
     lp = { layer, search, grid, sug, rows: [], sel: -1, card: null, menu: null, sheet: null, editing: false, swallow: false, desktop: desk, base: layer.childElementCount, pop, pane };
     render(true);                                    // (1.0.403 perf: a new one is built whole; the one put aside is not marked out of date by it)
@@ -1635,6 +1636,7 @@
     lp.editing = true;
     closeMenu();
     lp.layer.setAttribute("data-editing", "");
+    if (lp.pop) popPlace();                          // 1.0.652: room for the row of edit buttons
     requestAnimationFrame(fitEdges);
   }
   /* the top buttons never cover the search field: short of room, only their icons */
@@ -1662,6 +1664,7 @@
     if (!lp?.editing) return false;
     lp.editing = false;
     lp.layer.removeAttribute("data-editing");
+    if (lp.pop) popPlace();
     return true;
   }
   /* right-click menus: an icon on the left of every item (like macOS / iOS menus) */
@@ -1777,7 +1780,7 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.3 4.3 8.7-9.3"/></svg>',
     widget: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="3.75"/><rect x="3.5" y="13" width="17" height="7.5" rx="2.2"/></svg>',
   };
-  function edges() {                                // auto-hidden: they slide in at the edge (always, in editing mode)
+  function edges(desk) {                                // auto-hidden: they slide in at the edge (always, in editing mode)
     const mk = (side, list) => {
       const e = document.createElement("div");
       e.className = "lp-edge lp-edge-" + side;
@@ -1785,7 +1788,7 @@
         const b = document.createElement("button");
         b.type = "button"; b.className = "lp-edge-btn" + (cls ? " " + cls : ""); b.title = label;
         b.innerHTML = glyph;
-        const l = document.createElement("span"); l.textContent = label;
+        const l = document.createElement("span"), v = /^(\S+)(  v.+)$/.exec(label); l.textContent = v ? v[1] : label; if (v) l.append(Object.assign(document.createElement("i"), { textContent: v[2] }));   // (the version apart: the popup has no room for it)
         b.appendChild(l);
         b.addEventListener("click", ev => { ev.stopPropagation(); run(); });
         e.appendChild(b);
@@ -1794,8 +1797,8 @@
       e.addEventListener("click", ev => ev.stopPropagation());
       return e;
     };
-    return [mk("l", [["Folder", ICON.folder, folderPicker], ["Wallpaper", ICON.wall, () => { const b = lp?.layer.querySelector('.lp-edge-btn[title="Wallpaper"]')?.getBoundingClientRect(); wallpaperMenu(b ? b.left : 40, b ? b.bottom + 8 : 120); }],
-                     ["Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), ICON.update, () => checkUpdate(true)]]),
+    return [mk("l", [["Folder", ICON.folder, folderPicker], ...(!desk ? [] : [["Wallpaper", ICON.wall, () => { const b = lp?.layer.querySelector('.lp-edge-btn[title="Wallpaper"]')?.getBoundingClientRect(); wallpaperMenu(b ? b.left : 40, b ? b.bottom + 8 : 120); }],
+                     ["Update" + (window.vosVersion ? "  v" + window.vosVersion : ""), ICON.update, () => checkUpdate(true)]])]),   // (1.0.652: these two only on the desktop)
             mk("r", [["Websites", ICON.globe, siteGallery], ["Widgets", ICON.widget, widgetGallery], ["Done", ICON.check, exitEdit, "lp-edge-done"]])];
   }
 
@@ -4264,6 +4267,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
     const SET_IC = { desks: [ic("^desktops$|^move to desktop"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^appearance$"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
       org: [ic("^organizer$|^move to page|^swap with page|^new page$"), "#16a394"], popup: [ic("^(claude|chatgpt)$"), "#8e5cd9"],
+      bartint: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.500c3.500 4 6 7 6 10.200a6 6 0 0 1-12 0C6 10.500 8.500 7.500 12 3.500z"/></svg>', "#e5484d"],
       tabbar: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M3.500 10h17"/><path d="M14 7.500h.01M17 7.500h.01"/></svg>', "#6b7280"],
       title: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.5" cy="6.8" r=".6" fill="currentColor"/><circle cx="8.7" cy="6.8" r=".6" fill="currentColor"/></svg>', "#f08a24"],
       min: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9M8.500 9.800L12 13.300l3.500-3.500"/><rect x="5" y="16.500" width="14" height="4" rx="1.800" fill="currentColor" stroke="none"/></svg>', "#0a84ff"],
@@ -4513,6 +4517,11 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     });
     if (window.vosTabbarWidgets) group(1, "Tab Bar", "",
       tabArt, () => {
+      if (window.vosBarTint) {                       // 1.0.652: the bar's colour
+        const bar = (id, fill, on, extra = "") => `<svg viewBox="0 0 64 44" aria-hidden="true"><defs><linearGradient id="vbt${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa9e6"/><stop offset="1" stop-color="#3d5a98"/></linearGradient><clipPath id="vbc${id}"><rect x="1" y="1" width="62" height="42" rx="7"/></clipPath></defs><g clip-path="url(#vbc${id})"><rect width="64" height="44" fill="url(#vbt${id})"/>${fill ? `<rect width="64" height="12" fill="${fill}"/>` : ""}<circle cx="8" cy="6.500" r="1.800" fill="#fff"/><circle cx="14" cy="6.500" r="1.800" fill="#fff" opacity="0.6"/><rect x="22" y="4" width="20" height="5" rx="2.500" fill="#fff" opacity="0.32"/><rect x="50" y="5" width="8" height="3" rx="1.500" fill="#fff"/></g></svg>`;
+        const pt = choice(card(1, "Color", "", "bartint"), "lp-set-tiles", [["clear", "Transparent", bar("c", "")], ["site", "Website Color", bar("s", "#e5484d")], ["black", "Black", bar("b", "#000")]], window.vosBarTint.now, v => window.vosBarTint.set(v));
+        live.push(() => pt(window.vosBarTint.now));
+      }
       const g = el("div", "lp-set-tbtiles"); card(1, "Widgets", "", "tabbar").append(g); tbTiles(g, [["tabs", "Windows and Tabs"], ["bento", "Bento"], ["pages", "Pages"], ["dark", "Dark Mode"], ["timer", "Timer"], ["date", "Date"], ["settings", "Settings"]]);
     });
     group(0, "Claude & ChatGPT", "",
@@ -5410,6 +5419,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       else chrome.tabs.create({ url: "vivaldios://update", active: true }, go);
       // 1.0.434: no question and no Terminal - Vivaldi OS Updater installs it in the background, and What's New says when it is in
       const n = msg.closest(".vos-upd"), h = n?.querySelector(".vos-upd-title");
+      if (tag) n?.toggleAttribute("data-beta", isBetaTag(tag));   // 1.0.650: a beta says so while it goes in
       if (h) h.textContent = "Updating " + what;
       msg.textContent = isMac ? "Downloading…" : "In the background - your tabs stay open. (First time: Vivaldi asks to open the link - Always allow, Open.)";
       n?.querySelector(".vos-upd-btns")?.remove();
@@ -5418,36 +5428,58 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       // 1.0.484 (Mac): LIVE - the installer writes each step (vos-update.json, next to Bento OS's files in Vivaldi): the line
       // says what it is doing, the bar is how far it is. Before the installer starts (download, signature check) the bar
       // moves by the time that usually takes
-      let seen = false;
+      let seen = false, asking = false;
+      // 1.0.651: macOS said no (App Management): the installer keeps the download, opens that setting and goes on by itself once
+      // it is on. It cannot write into Vivaldi yet, so it says so in Bento OS's own style folder (--vos-update-wait: when)
+      const waits = () => new Promise(done => {
+        const l = document.querySelector('link[href*="css-mods"]'); if (!l) return done(false);
+        const f = document.createElement("iframe"); f.style.cssText = "position:fixed!important;width:0!important;height:0!important;border:0!important;visibility:hidden!important;pointer-events:none!important";   // (its own tiny page: the window's look is not touched)
+        const end = v => { if (!f.isConnected) return; f.remove(); done(v); };
+        document.body.appendChild(f); setTimeout(() => end(false), 4000);
+        try {
+          const D = f.contentDocument, c = D.createElement("link"); c.rel = "stylesheet"; c.href = l.href;
+          c.onload = () => { try { const w = +f.contentWindow.getComputedStyle(D.documentElement).getPropertyValue("--vos-update-wait"); end(w > 0 && Date.now() / 1000 - w < 20); } catch (e) { end(false); } };
+          c.onerror = () => end(false); D.head.appendChild(c);
+        } catch (e) { end(false); }
+      });
+      const openAM = () => chrome.tabs.create({ url: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles", active: true }, () => void chrome.runtime.lastError);
+      const row1 = () => { n.querySelector(".vos-upd-btns")?.remove(); const r = document.createElement("div"); r.className = "vos-upd-btns"; return r; };
+      const mk1 = (row, label, fn, main) => { const x = document.createElement("button"); x.type = "button"; x.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); x.textContent = label; x.addEventListener("click", ev => { ev.stopPropagation(); fn(x); }); row.appendChild(x); };
+      const ask = on => {
+        if (on === asking) return; asking = on;
+        if (on) { if (h) { h.textContent = "Allow the update"; h.removeAttribute("data-pct"); } msg.textContent = "It is downloaded and waiting. In App Management, turn on Vivaldi OS Updater: the update then goes in by itself. Already on? Turn it off and on."; const r = row1(); mk1(r, "Open App Management", openAM, true); n.appendChild(r); }
+        else { n.querySelector(".vos-upd-btns")?.remove(); if (h) h.textContent = "Updating " + what; msg.textContent = "Installing…"; setTimeout(stuck, 45000); }
+      };
       if (n) {                                                         // 1.0.523: Windows too (its installer writes the same steps)
         const bar = n.querySelector(".vos-upd-prog"), fill = bar?.querySelector("i"); bar?.setAttribute("data-real", "");
         // 1.0.523: A REAL PERCENTAGE - the number beside the title, and a bar that keeps moving between the installer's steps
         // (slowly, never past the next step) instead of standing still, then jumps to each step as it is written
         let shown = 0, goal = 0;
-        const draw = () => { if (fill) fill.style.setProperty("width", Math.max(3, shown) + "%", "important"); if (h) h.setAttribute("data-pct", Math.round(shown) + "%"); };
+        const draw = () => { if (fill) fill.style.setProperty("width", Math.max(3, shown) + "%", "important"); if (h && !asking) h.setAttribute("data-pct", Math.round(shown) + "%"); };
         const put = (pc, text) => { goal = Math.max(goal, Math.min(100, pc)); if (shown < goal) shown = goal; draw(); if (text && msg.textContent !== text) msg.textContent = text; };
-        const creep = setInterval(() => { if (!n.isConnected) return clearInterval(creep); const cap = goal >= 100 ? 100 : Math.min(99, goal + 9); if (shown < cap) { shown = Math.min(cap, shown + 0.35); draw(); } }, 250);
+        const creep = setInterval(() => { if (!n.isConnected) return clearInterval(creep); if (asking) return; const cap = goal >= 100 ? 100 : Math.min(99, goal + 9); if (shown < cap) { shown = Math.min(cap, shown + 0.35); draw(); } }, 250);
         const tick = async () => {
           if (!n.isConnected || window.vosVersion !== was) return;
           let st = null; try { st = await (await fetch("vos-update.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) {}
           if (st && st.t * 1000 >= t0 - 3000) {
-            seen = true;
+            seen = true; ask(false);
             if (st.p < 0) { clearInterval(creep); if (h) { h.textContent = "Update stopped"; h.removeAttribute("data-pct"); } goal = shown = 100; draw(); h?.removeAttribute("data-pct"); msg.textContent = st.s; bar?.setAttribute("data-bad", ""); return; }
             put(st.p, st.s === "Done" ? "Done" : st.s + "…");
             if (st.p >= 85) window.__vosLive?.check?.();                // the new version takes over now
             if (st.p >= 100 && !n.__cr) { n.__cr = 1; claudeAutoReload(); }   // 1.0.484: a newer Claude for Vivaldi loads now (once)
             if (st.p >= 100 && !newer(st.v, was)) { if (h) h.textContent = what + " is up to date"; msg.textContent = what === "Bento OS" ? "Version " + was : "Claude reloads by itself."; setTimeout(() => n.isConnected && n.remove(), 4000); return; }
-          } else { const s = (Date.now() - t0) / 1000; put(28 * (1 - Math.exp(-s / 6)), s < 2 ? "Downloading…" : "Checking the signature…"); }
-          setTimeout(tick, 500);
+          } else if (isMac && Date.now() - t0 > 2500 && await waits()) { if (!n.isConnected) return; ask(true); }
+          else if (asking) ask(false);
+          else { const s = (Date.now() - t0) / 1000; put(28 * (1 - Math.exp(-s / 6)), s < 2 ? "Downloading…" : msg.textContent === "Installing…" ? null : "Checking the signature…"); }
+          setTimeout(tick, asking ? 1500 : 500);
         };
         tick();
       }
       // 1.0.448: no Terminal window any more - if it never started, macOS stopped Vivaldi OS Updater (App Management,
       // allowed once): said here, with the button to that setting
-      setTimeout(() => {
-        if (!n?.isConnected || window.vosVersion !== was || seen) return;
-        const row = document.createElement("div"); row.className = "vos-upd-btns";
-        const mk = (label, fn, main) => { const x = document.createElement("button"); x.type = "button"; x.className = "vos-upd-btn" + (main ? " vos-upd-main" : ""); x.textContent = label; x.addEventListener("click", ev => { ev.stopPropagation(); fn(x); }); row.appendChild(x); };
+      function stuck() {
+        if (!n?.isConnected || window.vosVersion !== was || seen || asking) return;
+        const row = row1(), mk = (label, fn, main) => mk1(row, label, fn, main);
         n.querySelector(".vos-upd-prog")?.remove();
         if (!isMac) {
           if (h) h.textContent = "Not in yet";
@@ -5456,11 +5488,12 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
           n.appendChild(row); return;
         }
         if (h) h.textContent = "One step: allow Vivaldi OS Updater";
-        msg.textContent = "macOS asks you once to let Vivaldi OS Updater change Vivaldi: System Settings › Privacy & Security › App Management › turn on Vivaldi OS Updater. Then press Update again - from then on updates install by themselves.";
-        mk("Open App Management", () => chrome.tabs.create({ url: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles", active: true }, () => void chrome.runtime.lastError), true);
+        msg.textContent = "In App Management, turn on Vivaldi OS Updater (already on? Turn it off and on), then press Update.";
+        mk("Open App Management", openAM, true);
         mk("Update", x => macUpdate(x, msg, tag));
         n.appendChild(row);
-      }, 75000);
+      }
+      setTimeout(stuck, 75000);
     });
   }
   /* RELEASE SIGNATURE: Update Now installs only a release signed with Bento OS's release key
@@ -5831,6 +5864,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
 
   /* "New Update": a tag at the left end of the tab bar while a newer release exists */
   let tagFor = null, tagEl = null;
+  document.querySelectorAll(".vos-upd-tag:not(.vos-viv-tag)").forEach(e => e.remove());   // (a live update: the old one goes)
   function updTag(tag) {
     tagFor = tag;
     const { bar, after: spot } = tagSpot();
@@ -5854,7 +5888,6 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       });
     }
     tagEl.textContent = "New Update"; tagEl.toggleAttribute("data-beta", isBetaTag(tag));
-    tagEl.title = `Bento OS ${tag} is ready (you have ${window.vosVersion}) - click to see it`;
     lookLikeField(tagEl);
     const after = spot;
     if (after ? after.nextSibling !== tagEl : bar.firstChild !== tagEl) bar.insertBefore(tagEl, after ? after.nextSibling : bar.firstChild);
@@ -5899,7 +5932,6 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       vivEl.addEventListener("pointerdown", ev => ev.stopPropagation());
       vivEl.addEventListener("click", ev => { ev.stopPropagation(); vivNotice(); });
     }
-    vivEl.title = viv.update ? `Vivaldi ${viv.v || "update"} is ready - restart with Bento OS` : "Vivaldi needs a restart";
     const prev = tagEl?.isConnected ? tagEl : after;                 // (New Update first, then this one)
     if (prev ? prev.nextSibling !== vivEl : bar.firstChild !== vivEl) bar.insertBefore(vivEl, prev ? prev.nextSibling : bar.firstChild);
     if (!br.hasAttribute("data-vos-viv")) br.setAttribute("data-vos-viv", "");

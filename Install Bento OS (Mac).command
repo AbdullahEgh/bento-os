@@ -28,7 +28,7 @@ if [[ "$MODE" == "--get-vivaldi" ]]; then
   VT="4XF3XNRN6Y"                                                 # (Vivaldi Technologies' Apple Team ID)
   D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
   echo "Downloading Vivaldi…"
-  U="$(curl -fsSL --max-time 30 https://update.vivaldi.com/update/1.0/public/mac/appcast.xml | sed -n 's/.*<enclosure url="\(https:\/\/downloads\.vivaldi\.com\/[^"]*\.universal\.tar\.xz\)".*/\1/p' | head -1)"
+  U="$(curl -fsSL --max-time 30 https://update.vivaldi.com/update/1.0/public/mac/appcast.xml | sed -n 's/.*<enclosure url="\(https:\/\/downloads\.vivaldi\.com\/[^"]*\.universal\.tar\.xz\)".*/\1/p' | head -1)" || true   # (no internet: said below)
   [[ -n "$U" ]] || { echo "Vivaldi's download could not be found (no internet?)."; exit 4; }
   curl -fsSL --retry 2 "$U" -o "$D/v.tar.xz" || { echo "Vivaldi could not be downloaded (no internet?)."; exit 4; }
   echo "Unpacking Vivaldi…"
@@ -43,19 +43,48 @@ if [[ "$MODE" == "--get-vivaldi" ]]; then
 fi
 
 echo "== Bento OS $(cat "$PKG/VERSION" 2>/dev/null) installer =="
+# 1.0.650: no Vivaldi on this Mac: it is installed first, then Bento OS, in one go (never by the background updater: a Vivaldi you removed stays removed)
+if [[ "$MODE" == install && "${BENTO_AUTO:-0}" != 1 && ! -d "$APP" ]]; then
+  bash "$0" --get-vivaldi || { [[ -t 0 ]] && read -r -p "Press Return to close."; exit 4; }
+fi
 [[ -f "$WIN" ]] || { echo "Vivaldi not found in /Applications."; [[ -t 0 ]] && read -r -p "Press Return to close."; exit 1; }
 echo "Vivaldi: $APP"
 # 1.0.484: LIVE PROGRESS - each step written for the open Vivaldi (its "Updating Bento OS" notice reads it): p = percent,
 # s = the step; -1 = stopped (and why)
-ust() { printf '{"v":"%s","p":%s,"s":"%s","t":%s}\n' "$(cat "$PKG/VERSION" 2>/dev/null)" "$1" "$2" "$(date +%s)" > "$RES/vos-update.json" 2>/dev/null || true; }
+ust() { printf '{"v":"%s","p":%s,"s":"%s","t":%s}\n' "$(cat "$PKG/VERSION" 2>/dev/null)" "$1" "$2" "$(date +%s)" 2>/dev/null > "$RES/vos-update.json" || true; }
+# 1.0.651: macOS said no? The update WAITS with its download (below), instead of ending: then "Allow the update" in Vivaldi
+VOW="$USERDATA/VivaldiOS"; WNOTE="$VOW/css/zz-update-wait.css"; WAITF="$VOW/update.waiting"
+can_write() { { touch "$RES/.bento-os-write-test" && rm -f "$RES/.bento-os-write-test"; } 2>/dev/null; }
+wait_end() { if [[ "$(cat "$WAITF" 2>/dev/null)" == "$$" ]]; then rm -f "$WAITF" "$WNOTE" "$VOW/auto-update.go"; fi; }
+# one waits already and this is Vivaldi OS Updater started anew (macOS: "Quit & Reopen" after you allowed it): this one goes on
+# for it - you asked for this update, so it is not a silent one
+RESUME=0
+if [[ "$MODE" == install && -f "$WAITF" ]]; then
+  if (( $(date +%s) - $(stat -f %m "$WAITF") < 900 )); then RESUME=1; BENTO_AUTO=0; fi
+  rm -f "$WAITF" "$WNOTE"
+fi
 if [[ "$MODE" == install ]]; then
-  trap 'rc=$?; if (( rc == 3 )); then ust -1 "macOS needs your OK: App Management"; elif (( rc == 5 )); then ust -1 "Needs a Vivaldi restart"; elif (( rc )); then ust -1 "Stopped (error $rc)"; fi' EXIT
+  trap 'rc=$?; wait_end; if (( rc == 3 )); then ust -1 "macOS needs your OK: App Management"; elif (( rc == 5 )); then ust -1 "Needs a Vivaldi restart"; elif (( rc )); then ust -1 "Stopped (error $rc)"; fi' EXIT
   ust 30 "Preparing"
 fi
 # can this app change Vivaldi's files? (macOS asks once: Privacy & Security > App Management) - asked before Vivaldi closes
-if ! { touch "$RES/.bento-os-write-test" && rm -f "$RES/.bento-os-write-test"; } 2>/dev/null; then
+if ! can_write; then
   echo "NO ACCESS: macOS did not let this installer change Vivaldi. Allow it in System Settings > Privacy & Security > App Management, then run it again."
-  exit 3
+  # (only Update Now, by Vivaldi OS Updater: its output goes to auto-update.log. The setup window has its own button for this)
+  [[ "$MODE" == install && "${BENTO_AUTO:-0}" != 1 && -d "$VOW/css" ]] || exit 3
+  exec 9>&1; [[ "$(stat -f "%d %i" <&9)" == "$(stat -f "%d %i" "$VOW/auto-update.log" 2>/dev/null)" ]] || exit 3; exec 9>&-
+  echo "$$" > "$WAITF"; : > "$VOW/auto-update.go"      # (macOS may quit and reopen the app: it then goes on with this update)
+  (( RESUME )) || open "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles" 2>/dev/null || true
+  OKW=0
+  for (( i = 0; i < ${BENTO_WAIT:-600}; i++ )); do
+    [[ "$(cat "$WAITF" 2>/dev/null)" == "$$" ]] || { echo "Another run went on with it."; exit 3; }
+    (( i % 5 )) || printf ':root{--vos-update-wait:%s}\n' "$(date +%s)" > "$WNOTE"
+    if can_write; then OKW=1; break; fi
+    sleep 1
+  done
+  wait_end
+  (( OKW )) || { echo "Not allowed in time. Press Update again."; exit 3; }
+  echo "Allowed: going on."; ust 30 "Preparing"
 fi
 
 # LIVE UPDATE: Vivaldi open with Bento OS's live loader (js/0-live.js), and the same scripts (newer versions of them): the
@@ -216,6 +245,14 @@ if [[ -f "$PKG/installer/updater-mac.applescript" ]]; then
   sed "s#__CHANNEL__#$CH#g" "$PKG/installer/updater-mac.applescript" > "$UPS"
   SRC="$(shasum "$UPS" | cut -c1-20)"
   # made again only when it changed: macOS remembers what you allowed it (App Management) for this very app
+  # 1.0.651: a public release after a beta (or the other way) is no change: with Beta Updates on, the app asks the beta page
+  # whatever channel is written in it. Each switch made it anew, and macOS forgot that you had allowed it
+  if [[ "$(plutil -extract vivaldi.context_dialogs.seen.bento-os-beta raw -o - "$USERDATA/Default/Preferences" 2>/dev/null)" == true ]]; then
+    for c in AbdullahEgh/bento-os AbdullahEgh/bento-os-beta; do
+      S2="$(sed "s#__CHANNEL__#$c#g" "$PKG/installer/updater-mac.applescript" | shasum | cut -c1-20)"
+      if [[ "$(cat "$UPD/Contents/Resources/bento-src.sum" 2>/dev/null)" == "$S2" ]]; then SRC="$S2"; fi
+    done
+  fi
   if [[ "$(cat "$UPD/Contents/Resources/bento-src.sum" 2>/dev/null)" == "$SRC" ]]; then echo "updater: ready (Update Now and Automatic Updates)"
   elif rm -rf "$UPD" && osacompile -o "$UPD" "$UPS" 2>/dev/null; then
     PB=/usr/libexec/PlistBuddy; PL="$UPD/Contents/Info.plist"

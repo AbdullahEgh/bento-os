@@ -105,12 +105,26 @@ $roots = @(
   (Join-Path ${env:ProgramFiles(x86)} 'Vivaldi\Application')
 )
 $app = $null; $res = $null
-foreach ($root in $roots) {
-  if (-not (Test-Path $root)) { continue }
-  $ver = Get-ChildItem $root -Directory |
-    Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\window.html')) } |
-    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-  if ($ver) { $app = $root; $res = Join-Path $ver.FullName 'resources\vivaldi'; break }
+function Find-VivaldiFiles {
+  foreach ($root in $roots) {
+    if (-not (Test-Path $root)) { continue }
+    $ver = Get-ChildItem $root -Directory |
+      Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path (Join-Path $_.FullName 'resources\vivaldi\window.html')) } |
+      Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    if ($ver) { $script:app = $root; $script:res = Join-Path $ver.FullName 'resources\vivaldi'; break }
+  }
+}
+Find-VivaldiFiles
+# 1.0.650: no Vivaldi on this PC: it is installed first (winget, Windows' own installer of apps), then Bento OS, in one go. Never by
+# the background updater (a Vivaldi you removed stays removed), nor for a test profile
+if (-not $res -and -not $Auto -and -not $Uninstall -and -not $TestProfile -and -not $SettingsOnly) {
+  Write-Host 'Downloading Vivaldi...'
+  if (Get-Command winget -ErrorAction SilentlyContinue) {
+    try { $w = Start-Process winget -ArgumentList 'install --id Vivaldi.Vivaldi -e --silent --accept-package-agreements --accept-source-agreements' -WindowStyle Hidden -PassThru; $w.WaitForExit() } catch { Write-Host "(winget: $($_.Exception.Message))" }
+    for ($i = 0; $i -lt 20 -and -not $res; $i++) { Find-VivaldiFiles; if (-not $res) { Start-Sleep -Milliseconds 500 } }
+  }
+  if (-not $res) { Write-Host 'NO VIVALDI: it could not be installed automatically.'; exit 4 }
+  Write-Host 'Installed Vivaldi.'
 }
 if (-not $res) { throw 'Vivaldi not found in AppData\Local or Program Files.' }
 # 1.0.523: LIVE PROGRESS for the open Vivaldi's "Updating Bento OS" notice (as on the Mac): p = percent, s = the step
