@@ -3556,7 +3556,6 @@ window.vosBeat = window.vosBeat || (() => {
       return;
     }
 
-    if (action === "minimize" && minTo() === "pin" && !mission) { const w = winOf(id); if (w && floating.has(w) && !pip.includes(w) && !awayWs(w) && !offFloor(w)) return void holdAct("minimize", w); }   // 1.0.662: minimize to its corner
     if (action === "minimize" && org.min !== "tab" && !noPages() && orgReady && orgUi && !mission) {   // 1.0.547: minimize into the pages
       const w = winOf(id); if (w && floating.has(w) && !pip.includes(w) && !awayWs(w) && !offFloor(w)) return void pageSend(w, homePage(w)); }   // (1.0.595: its own page)
     if (action === "close" && !one && !pip.includes(winOf(id)) && (stMany(id) && (winOf(id) || stOf(id))) && !(isTiled(page) && !winOf(id))) return stClose(winOf(id) ? stFace(stOf(id) ? stUnit(stOf(id), id) : winOf(id)) : id);   // 1.0.633: the page in use; the others stay
@@ -3967,11 +3966,14 @@ window.vosBeat = window.vosBeat || (() => {
   try { chrome.storage.onChanged.addListener((ch, a) => { if (a === "local" && "vosTitleBars" in ch) barePut(ch.vosTitleBars.newValue); }); } catch (e) {}   // (the other windows)
   window.vosTitleBars = { get on() { return !bareAll; }, set(v) { vstore.set("vosTitleBars", v ? "on" : "off"); barePut(v ? "on" : "off"); } };
   window.vosLinks = { get how() { return linkHow; }, set(v) { linkRead(v); vstore.set("vosLinkOpen", linkHow); } };
-  /* 1.0.662: SHAKE & MINIMIZE TO: the pages, the corners (pinned) or the tab bar: one choice for both, in the right-click menus and in Settings */
-  const minTo = () => org.min === "pin" && pinP.on ? "pin" : org.min === "tab" || noPages() ? "tab" : "page";
-  const shakeTo = () => pinP.on && (pinP.how === "pin" || org.min === "pin") ? "pin" : "min";
-  window.vosMinTo = { get value() { return minTo(); }, set(v) { if (!["page", "pin", "tab"].includes(v)) return; if (v === "pin") window.vosPins.set("on", true); window.vosPins.set("how", v === "pin" ? "pin" : "min"); orgSet({ min: v }); },
-    get items() { const n = minTo(); return [...(noPages() ? [] : [["Pages", () => this.set("page"), n === "page"]]), ["Pin Corners", () => this.set("pin"), n === "pin"], ["Tab Bar", () => this.set("tab"), n === "tab"]]; } };
+  /* 1.0.666: MINIMIZE TO: the pages (as it comes) or the tab bar - and, a choice of its own, SHAKE TO: the pages, the corners (pinned) or the
+     tab bar. In the right-click menus and in Settings. (1.0.662 to 665 had one choice for both: a shake keeps it, Minimize never pins) */
+  const minTo = () => org.min === "tab" || noPages() ? "tab" : "page";
+  const shakeOwn = () => org.shake || (pinP.how === "pin" || org.min === "pin" ? "pin" : org.min === "tab" ? "tab" : "page");
+  const shakeTo = () => { const v = shakeOwn(); return v === "pin" && pinP.on ? "pin" : v === "tab" || noPages() ? "tab" : "page"; };
+  const toItems = (T, pin) => { const n = T.value; return [...(noPages() ? [] : [["Pages", () => T.set("page"), n === "page"]]), ...(pin ? [["Pin Corners", () => T.set("pin"), n === "pin"]] : []), ["Tab Bar", () => T.set("tab"), n === "tab"]]; };
+  window.vosMinTo = { get value() { return minTo(); }, set(v) { if (v === "page" || v === "tab") orgSet({ min: v, shake: shakeOwn() }); }, get items() { return toItems(this); } };
+  window.vosShakeTo = { get value() { return shakeTo(); }, set(v) { if (!["page", "pin", "tab"].includes(v)) return; if (v === "pin") window.vosPins.set("on", true); window.vosPins.set("how", v === "pin" ? "pin" : "min"); orgSet({ min: org.min === "tab" ? "tab" : "page", shake: v }); }, get items() { return toItems(this, true); } };
   window.vosPins = { get: k => pinP[k], set(k, v) { if (k === "how") v = v === "min" ? "min" : "pin"; else v = !!v; if (pinP[k] === v) return; pinP[k] = v; vstore.set("vosPins", JSON.stringify(pinP)); pinsTold(); } };
   window.vosPinApp = async id => {
     id = String(id); if (!pinP.on) return false;
@@ -4331,7 +4333,7 @@ window.vosBeat = window.vosBeat || (() => {
     if (what === "unpin") return [["Back to the Desktop", click]];
     if (what === "minimize") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Minimize", click],
       ...(own && !pinned && !big && org.min !== "tab" && !noPages() && orgReady && orgUi && !awayWs(win) ? (n => [...Array.from({ length: n }, (_, i) => ["Page " + (i + 1), () => pageSend(win, i + 1)]), ...(n < PAGES_MAX ? [["New Page", () => pageSend(win, n + 1)]] : [])])(pageCount()) : []),   // 1.0.560: straight into a page
-      ...(!pinP.on ? [] : own && !pinned ? minTo() === "pin" && !big ? [] : [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
+      ...(!pinP.on ? [] : own && !pinned ? [["Pin to the Side", () => holdAct("minimize", win)]] : full ? [["Pin to the Side", () => holdSmallFromFull(id)]] : [])];
     if (what === "zoom") return [[full || big || !win ? "Exit Full Screen" : pinned ? "Back to the Desktop" : "Full Screen", click],
       ...(own && !pinned ? [["Full Screen on a New Desktop", () => holdAct("zoom", win)]] : [])];
     if (what !== "res") return null;
@@ -5119,7 +5121,7 @@ window.vosBeat = window.vosBeat || (() => {
     return pxRect(id, ss);
   }
   /* 1.0.656: A PAGE IS A SMALL MISSION CONTROL: its windows side by side, as large as the page allows: neighbours may lie over each
-     other by a sixth of the smaller one (OV), and only when the page is short of room; the one under the pointer comes to the top (css).
+     other by a sixth of the smaller one (OV), and only when the page is short of room (1.0.666: the one under the pointer stays where it lies).
      Rows in reading order; every way to break them into rows is tried, the one that shows the windows largest stays. Two windows may
      also lie corner over corner. On the tile: __r the window's real place, __s its place in the page (k: how much of its real size) */
   function orgSlots(list, W, H, K) {
@@ -5234,9 +5236,9 @@ window.vosBeat = window.vosBeat || (() => {
     return { u, out };
   }
   const lookMove = (e, to, ms, opt) => { const from = getComputedStyle(e).transform; e.style.transform = to; if (!calm.matches) return e.animate([{ transform: from }, { transform: to }], { duration: ms, easing: LOOK_EASE, ...opt }); };
-  function lookHov(e) {                               // the one under the pointer: a little larger, on top
-    if (!lookEl || lookEl.hov === e) return; const o = lookEl.hov; lookEl.hov = e; if (o) { o.style.zIndex = ""; lookMove(o, o.__big, 200); }
-    if (e) { const b = e.__b, g = LOOK.grow, w = b.w * g, h = b.h * g, x = Math.max(6, Math.min(innerWidth - 6 - w, b.x - (w - b.w) / 2)), y = Math.max(6, Math.min(innerHeight - 18 - h, b.y - (h - b.h) / 2)); e.style.zIndex = 90403; lookMove(e, `translate(${x - e.__f.left}px, ${y - e.__f.top}px) scale(${e.__z * g})`, 200); }
+  function lookHov(e) {                               // the one under the pointer: a little larger, at its place in the pile (1.0.666: not brought to the top)
+    if (!lookEl || lookEl.hov === e) return; const o = lookEl.hov; lookEl.hov = e; if (o) { lookMove(o, o.__big, 200); }
+    if (e) { const b = e.__b, g = LOOK.grow, w = b.w * g, h = b.h * g, x = Math.max(6, Math.min(innerWidth - 6 - w, b.x - (w - b.w) / 2)), y = Math.max(6, Math.min(innerHeight - 18 - h, b.y - (h - b.h) / 2)); lookMove(e, `translate(${x - e.__f.left}px, ${y - e.__f.top}px) scale(${e.__z * g})`, 200); }
   }
   function orgLookShow(p) {
     if (!p?.isConnected || liveMove || mission || !orgUi || orgUi.hasAttribute("data-drag") || orgUi.hasAttribute("data-hide") || !p.matches(":hover") || lookEl?.p === p) return; orgLookEnd(true);
@@ -5297,8 +5299,8 @@ window.vosBeat = window.vosBeat || (() => {
     const cols = size === "wide" ? Math.min(n, 3) : 1, tw = row ? Math.round(w * .8) : (w - 2 * pad - 8 * (cols - 1)) / cols;
     let W = a.w, H = a.h; if (st) { if (row) H -= Math.round(tw / Math.max(1.3, Math.min(2, a.w / a.h))) + 2 * pad; else W -= w; }
     const ar = Math.max(1.2, Math.min(2, row ? a.w / a.h : W / H)), th = Math.round(tw / ar), K = Math.min(tw / W, th / H);
-    const bh = th + 2 * pad, ro = 17;   // 1.0.661: its corner and its cards': a window's own (--ft-radius)
-    return { a, w, size, pad, cols, tw, th, K, W, H, OX: (tw - W * K) / 2, OY: (th - H * K) / 2, bh, ro, ri: row ? Math.min(ro, Math.max(10, Math.round(th * .12))) : ro };   // (1.0.662: lying down its cards are low: less round, no pills)
+    const bh = th + 2 * pad, thick = row ? bh : w, ro = Math.round(Math.max(9, Math.min(17, 9 + (thick - 60) / 16)));   // 1.0.661: its corner and its cards': a window's own (--ft-radius: 17). 1.0.667: that from 188 px on, thinner is less round
+    return { a, w, size, pad, cols, tw, th, K, W, H, OX: (tw - W * K) / 2, OY: (th - H * K) / 2, bh, ro, ri: row ? Math.min(ro, Math.max(8, Math.round(th * .12))) : ro };   // (1.0.662: lying down its cards are low: less round, no pills)
   }
   function orgFit() {
     if (!orgUi) return; if (orgKeep && !orgUi.hasAttribute("data-drag")) { orgKeep.style.transform = ""; orgKeep = null; }
@@ -6238,7 +6240,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       ["Floating", set({ mode: "float" }), org.mode !== "sticky"], ["Bar", set({ mode: "sticky" }), org.mode === "sticky"], ["Auto-Hide", set({ auto: !org.auto }), !!org.auto],
       ["App Icons", [["Organizer", () => oaSet("org"), org.icons !== "tab"], ["Tab Bar", () => oaSet("tab"), org.icons === "tab"]]], ...(noPages() ? [] : ["-",
       ["Pages Across Desktops", [["Shared Pages", set({ share: true }), orgShared()], ["Isolated Pages", set({ share: false }), !orgShared()]]]]),
-      ["Shake & Minimize To", window.vosMinTo.items]];
+      ["Minimize To", window.vosMinTo.items], ["Shake To", window.vosShakeTo.items]];
   }
   function orgMenu(x, y, wg, pg) {
     closeWsMenu(); const m = document.createElement("div"), kit = orgKit(); m.className = "lp-menu vos-vars vos-ws-menu"; m.__org = true; if (!kit) return;
@@ -7527,7 +7529,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
         shook = ev.timeStamp;                                        // Bento on: Bento off; else the others pinned to the corners / back
         if (perf.shakes.length > 20) perf.shakes.shift();
         perf.shakes.push({ id, bento: !!bento.on, at: Math.round(ev.timeStamp) });
-        if (bento.on) bentoToggle(false); else if (shakeTo() === "min") shakeAside(id); else shakeWindows(id);
+        if (bento.on) bentoToggle(false); else if (shakeTo() !== "pin") shakeAside(id); else shakeWindows(id);
       }
       if (!moved && Math.hypot(px - sx, py - sy) > 4 && roomOn.has(id)) {   // moved or resized by hand: out of the room - a window again
         const ss = stackRect(), cur = pxRect(id, ss), prev = roomPrev.get(id);
@@ -7934,7 +7936,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     glideMark(SPR_GROW.duration + 150);
     flip(live.map(p => targetOf(pageOf(p))), () => zoomsAfter(() => { for (const p of live) { pipOff(p); persist(p); } raise(id); render(); }));   // (they glide back at their real size - a small page blown up looked blurred; the one held stays on top - their zooms after it)
   }
-  /* 1.0.562: SHAKE TO MINIMIZE: the others go where Minimize puts them (the first page, or their tabs), together; shaken again
+  /* 1.0.562: SHAKE TO MINIMIZE: the others go into the pages, or their tabs (Shake To), together; shaken again
      with none of them left here, the ones a shake put away come back, in their places and order */
   const shaken = new Set();
   function shakeAside(id) {
@@ -7945,7 +7947,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     { const q = perf.shakes[perf.shakes.length - 1]; if (q) q.did = out.length ? "min" : back.length ? "back" : ""; }
     if (out.length) {
       for (const w of out) shaken.add(w);
-      if (org.min !== "tab" && !noPages() && orgReady && orgUi) {
+      if (shakeTo() === "page" && orgReady && orgUi) {
         orgPeek(1300); render(); const was = orgLeave(out);
         const to = new Map(); for (const w of out) { const i = homePage(w); to.set(i, [...(to.get(i) || []), w]); toFloor(w, slotsFor(k)[i]); }   // 1.0.595: each to its page
         raise(id); render(); for (const [i, ids] of to) orgFlyOut(ids, was, i); return;
@@ -8717,7 +8719,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
       { const row = barBtns(bar), t = document.createElement("span"); t.textContent = head.textContent; row.className = "vos-bar-row"; row.__done = closeWsMenu; const look = row.querySelector('[data-pa="look"]'); if (look) look.before(t); else row.append(t); head.replaceWith(row); }   // its title bar, here
       const more = [its("zoom").find(q => /New Desktop$/.test(q[0])), its("close")[1], its("minimize").find(q => q[0] === "Pin to the Side")].filter(Boolean), size = its("res").filter(q => /%$/.test(q[0]));
       more.forEach(put); if (size.length) window.vosNested?.(m, "Page Size", size, closeWsMenu); if (more.length || size.length) sep();
-      if (fs) { add("Show Title Bar", BAR, () => window.vosTitleBars.set(true)); window.vosNested?.(m, "Shake & Minimize To", window.vosMinTo.items, closeWsMenu); return wsMenuPut(m, x, y); }
+      if (fs) { add("Show Title Bar", BAR, () => window.vosTitleBars.set(true)); window.vosNested?.(m, "Minimize To", window.vosMinTo.items, closeWsMenu); window.vosNested?.(m, "Shake To", window.vosShakeTo.items, closeWsMenu); return wsMenuPut(m, x, y); }
     }
     add("Sleep Now", MOON, () => {                                   // its page(s) let go now (not the tab you are on: the browser keeps that one)
       for (const t of tabsOf()) try { chrome.tabs.discard(Number(t), () => void chrome.runtime.lastError); } catch (e) {}
@@ -8725,7 +8727,7 @@ const tabs = () => [...document.querySelectorAll("#tabs-container .tab-strip .ta
     add("Keep Awake", SUN, () => { awake ? keepAwake.delete(id) : keepAwake.add(id); persist(id); }, awake);
     add(bare ? (pinned ? "Show App Icon" : "Show Title Bar") : (pinned ? "Hide App Icon" : "Hide Title Bar"), bare ? BAR : BARE,
         () => { if (!pinned) return window.vosTitleBars.set(bare); bare ? pinPlain.delete(id) : pinPlain.add(id); persist(id); render(); });   // (1.0.661: title bars: every window's)
-    window.vosNested?.(m, "Shake & Minimize To", window.vosMinTo.items, closeWsMenu);   // 1.0.662
+    window.vosNested?.(m, "Minimize To", window.vosMinTo.items, closeWsMenu); window.vosNested?.(m, "Shake To", window.vosShakeTo.items, closeWsMenu);   // 1.0.662
     if (!pinned && !noPages()) {                              // its page
       const k = deskKey(), at = slotOf(floorOf.get(id) || 0), n = pageCount(k), go = i => { if (i === at || !i && !at) return; if (mission) { missionGlide(); toFloor(id, slotsFor(k)[i]); } else pageSend(id, i); };
       window.vosNested?.(m, "Move to Page", [["Desktop", () => go(0), !at], ...Array.from({ length: n }, (_, x) => ["Page " + (x + 1), () => go(x + 1), at === x + 1]), ...(n < PAGES_MAX ? ["-", ["New Page", () => { const i = pageAdd(k); if (i) go(i); }]] : [])], closeWsMenu);

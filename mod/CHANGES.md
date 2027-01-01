@@ -4,6 +4,26 @@
      and Publish Release puts this version's points at the top of its GitHub release. -->
 
 
+## 1.0.668
+
+- **Settings:** a wall of tiles, one for each setting, in as many columns as the window has room for.
+- **Folders on the desktop:** the tab bar is blurred too while a folder is open.
+- **Organizer:** its corners follow its size. The thinner it is, the less round.
+- **Minimize To:** its own choice now, Pages or Tab Bar. Pages is the default. Minimize no longer pins to the corners.
+- **Shake To:** Pages, Pin Corners or Tab Bar, apart from Minimize. Your choice stays.
+- **Pages and Quick Look:** the window under the pointer no longer jumps on top of the others.
+
+## 1.0.667 (beta)
+
+- **Folders on the desktop:** the tab bar is blurred too while a folder is open.
+- **Organizer:** its corners follow its size. The thinner it is, the less round.
+
+## 1.0.666 (beta)
+
+- **Minimize To:** its own choice now, Pages or Tab Bar. Pages is the default. Minimize no longer pins to the corners.
+- **Shake To:** Pages, Pin Corners or Tab Bar, apart from Minimize. Your choice stays.
+- **Pages and Quick Look:** the window under the pointer no longer jumps on top of the others.
+
 ## 1.0.665
 
 - **Claude and ChatGPT:** a chat left open during an update got stuck and could not be moved or closed. Now it stays open and keeps working. One that is already stuck goes away with this update.

@@ -3014,8 +3014,8 @@ html[data-vos-ws-silent] .ToolbarButtonPopup { opacity: 0 !important; pointer-ev
 /* a window in a page (drawn at its real size, the sheet is scaled: --k) */
 .vos-org-win { position: absolute; display: flex; flex-direction: column; pointer-events: auto; border-radius: calc(var(--ri, 22px) * .36 / var(--k)); background: #d9dbdd; box-shadow: 0 0 0 calc(.5px / var(--k)) rgba(0,0,0,.25), 0 calc(2px / var(--k)) calc(6px / var(--k)) rgba(0,0,0,.24); }
 .theme-dark .vos-org-win { background: #3a3c40; }
-/* 1.0.656: neighbours lie over each other a little: the one under the pointer comes to the top */
-.vos-org-pg .vos-org-win:hover { z-index: 9999 !important; box-shadow: 0 0 0 calc(.5px / var(--k)) rgba(0,0,0,.3), 0 calc(4px / var(--k)) calc(14px / var(--k)) rgba(0,0,0,.42); }
+/* 1.0.656: neighbours lie over each other a little (1.0.666: the one under the pointer stays where it lies) */
+.vos-org-pg .vos-org-win:hover { box-shadow: 0 0 0 calc(.5px / var(--k)) rgba(0,0,0,.3), 0 calc(4px / var(--k)) calc(14px / var(--k)) rgba(0,0,0,.42); }
 .vos-org-tb { flex: none; display: flex; align-items: center; gap: calc(8px * var(--w, 1)); padding: 0 calc(14px * var(--w, 1)); background: #f3f3f4; }
 .theme-dark .vos-org-tb { background: #2c2d31; }
 .vos-org-tb i { flex: none; width: calc(12px * var(--w, 1)); height: calc(12px * var(--w, 1)); border-radius: 50%; background: #ff5f57; } .vos-org-tb i:nth-child(2) { background: #febc2e; } .vos-org-tb i:nth-child(3) { background: #28c840; }

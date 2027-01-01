@@ -609,6 +609,21 @@
     if (lp.pop && parked?.shown && qOnly !== true) { const p = lp; lp = parked; try { render(); } finally { lp = p; parked.stale = false; } }   // (the desktop seen behind the popup, in step)
   }
 
+  /* 1.0.667: A FOLDER OPEN ON THE DESKTOP: its blur lies in the desktop, under the tab bar - so the tab bar gets the same over it,
+     fading into the desktop's below it. There only while the folder is; a click on it closes the folder, as beside it */
+  let foldVeil = null;
+  function foldVeilOn() {
+    const b = document.getElementById("browser"), h = document.getElementById("header")?.getBoundingClientRect().bottom || 0;
+    if (foldVeil || !b || !lp?.desktop || h < 8) return;
+    // (two: its colour over the bar alone, then one blur over the bar and the seam. Each fades by itself: in a fading parent they would have nothing behind them)
+    foldVeil = ["tint", "blur"].map(k => { const v = document.createElement("div"); v.className = "vos-foldveil"; v.dataset.k = k; v.style.setProperty("--h", h + "px"); v.addEventListener("click", () => { if (!closeFolder()) foldVeilOff(true); }); return v; });
+    b.append(...foldVeil); for (const v of foldVeil) v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease" });
+  }
+  function foldVeilOff(instant) {
+    const V = foldVeil; if (!V) return; foldVeil = null;
+    for (const v of V) { v.style.pointerEvents = "none"; if (instant) { v.remove(); continue; }
+      v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease", fill: "forwards" }); setTimeout(() => v.remove(), 130); }
+  }
   function openFolder(n, trail, rename, quiet) {
     /* 1.0.405: the open folder redrawn (an app deleted, moved, renamed): only its icons are new - the card and the blur behind
        it stay (it was closed and opened again: the blur went off and came back - a blink) */
@@ -667,7 +682,7 @@
     card.appendChild(grid);
     card.addEventListener("click", ev => ev.stopPropagation());
     lp.layer.appendChild(card);
-    lp.layer.setAttribute("data-folder", "");
+    lp.layer.setAttribute("data-folder", ""); foldVeilOn();
     if (!trail.length && !quiet) {                  // it grows out of its own icon (iOS)
       const from = folderMorph(card, n);
       if (from) {
@@ -685,7 +700,7 @@
     if (!lp?.card) return false;
     const c = lp.card;
     lp.card = null;
-    lp.layer.removeAttribute("data-folder");
+    lp.layer.removeAttribute("data-folder"); foldVeilOff(instant);
     secRestart(lp.grid);                            // 1.0.405: the second hands (resting under the open folder's blur - 09-launchpad.css) go again, on the right second
     if (instant) { c.remove(); return true; }
     c.style.setProperty("pointer-events", "none", "important");   // 1.0.405: the card shrinking back takes no click (an icon in it no longer opens while it goes)
@@ -921,7 +936,7 @@
   function orgMenuItem(m, add, done) {              // 1.0.553: the Organizer's own menu, whole, in the desktop's
     const F = window.vosFloors; if (!F?.menu) return;
     if (F.enabled) nestedItem(m, "Organizer", [...F.menu(), "-", ["Turn Off Organizer", () => F.enable(false)]], done); else add("Turn On Organizer", () => F.enable(true));
-    if (window.vosMinTo) nestedItem(m, "Shake & Minimize To", window.vosMinTo.items, done);   // 1.0.662
+    if (window.vosMinTo) { nestedItem(m, "Minimize To", window.vosMinTo.items, done); nestedItem(m, "Shake To", window.vosShakeTo.items, done); }   // 1.0.662
   }
   function spaceMenu(x, y) {                       // the empty space: like the iOS / macOS desktop
     closeMenu();
@@ -1674,7 +1689,8 @@
     [/^desktops$|^move to desktop/i, '<svg class="lp-mi-ic" viewBox="0 0 18 18" fill="currentColor" stroke="none"><rect x="1.5" y="7" width="7" height="4" rx="2"/><circle cx="12" cy="9" r="2"/><circle cx="16" cy="9" r="1.6" opacity="0.55"/></svg>'],   // (beta) the desktops: the tab bar's Desktops icon (this desktop a line, the others dots)
     [/^organizer$|^move to page|^swap with page|^new page$|^page \d$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 5v14M5.7 8.5h1.2M5.7 11.500h1.2"/>')],   // 1.0.545
     // 1.0.553: no item without its icon
-    [/^shake & minimize to$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 8.500v6M9.300 12l2.700 2.700 2.700-2.700"/>')],   // 1.0.662
+    [/^shake to$/i, MI('<rect x="7" y="6.5" width="10" height="11" rx="2"/><path d="M4 9v6M20 9v6"/>')],   // 1.0.666
+    [/^minimize to$/i, MI('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 8.500v6M9.300 12l2.700 2.700 2.700-2.700"/>')],   // 1.0.662
     [/^pin corners$/i, MI('<rect x="3.5" y="4.5" width="6" height="5" rx="1.5"/><rect x="14.5" y="4.5" width="6" height="5" rx="1.5"/><rect x="3.5" y="14.5" width="6" height="5" rx="1.5"/><rect x="14.5" y="14.5" width="6" height="5" rx="1.5"/>')],
     [/^divider/i, MI('<path d="M4 12h16"/><path d="M7 6.500h10M7 17.500h10" opacity=".4"/>')],
     [/^page size$/i, MI('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l4.500 4.500M8 10.500h5M10.500 8v5"/>')],   // 1.0.661
@@ -4326,13 +4342,24 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       wallpaperSettings();
     }
   }
-  /* 1.0.430: BENTO OS SETTINGS - a sheet of cards of their own heights, in columns (as Pinterest). From the desktop's menu, or
+  /* 1.0.430: BENTO OS SETTINGS - a sheet of cards of their own heights, in columns. From the desktop's menu, or
      the tab bar's Settings widget (off until you turn it on) */
   function settingsSheet() {
     if (!lp) return;
     const body = sheetBox("lp-settings", "Bento OS Settings");
     body.setAttribute("data-new", ""); setTimeout(() => body.removeAttribute("data-new"), 600);
-    const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "lp-set-col"; body.appendChild(c); return c; });
+    /* 1.0.668: a wall of tiles, as Pinterest: each one goes into the shortest column, as many columns as the window has room
+       for. Only placed, never moved in the page (focus and order stay). A tile that grows keeps its column: the ones under it slide */
+    const wall = document.createElement("div"); wall.className = "lp-set-wall"; body.appendChild(wall);
+    const born = performance.now(), colOf = new Map(); let wallN = 0, wallW = 0;
+    const lay = () => { const W = wall.clientWidth; if (!W) return;
+      const GAP = 14, n = Math.max(1, Math.floor((W + GAP) / (280 + GAP))), w = Math.floor((W - (n - 1) * GAP) / n), all = [...wall.children], early = performance.now() - born < 700, sort = n !== wallN || early;
+      wall.toggleAttribute("data-move", !early && W === wallW); wallN = n; wallW = W;
+      for (const t of all) t.style.setProperty("width", w + "px", "important");
+      const H = all.map(t => t.offsetHeight), y = Array(n).fill(0);
+      all.forEach((t, i) => { const c = sort || !colOf.has(t) ? y.indexOf(Math.min(...y)) : colOf.get(t); colOf.set(t, c); t.style.setProperty("translate", c * (w + GAP) + "px " + y[c] + "px", "important"); y[c] += H[i] + GAP; });
+      wall.style.setProperty("height", Math.max(0, Math.max(...y) - GAP) + "px", "important"); };
+    settingsSheet.lay = lay; const wallRO = new ResizeObserver(lay); wallRO.observe(wall);
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
     const ic = re => (MENU_ICONS.find(([r]) => r.source === re) || [null, BLANK_IC])[1];   // 1.0.431: each card's icon (the menu's own)
     const SET_IC = { desks: [ic("^desktops$|^move to desktop"), "#0a84ff"], wall: [ic("wallpaper"), "#2fa7d8"], dark: [ic("^appearance$"), "#5e5ce6"], sleep: [ic("sleep"), "#8e5cd9"],
@@ -4349,7 +4376,8 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       chatgpt: ['<svg class="lp-mi-ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>', "#000"] };
     let host = null;                                 // 1.0.554: the column of the group being made
     const card = (col, title, sub, icon) => {
-      const c = el("section", "lp-set-card"), h = el("h3"); if (!title) { host.append(c); return c; }   // (1.0.556: the only part of its group: the group's name is enough)
+      const c = el("section", "lp-set-card"), h = el("h3"); if (host.querySelector(":scope > .lp-set-card")) { const g = host.dataset.g; host = tile(g); host.append(el("div", "lp-set-of", g)); }   // (1.0.668: each part its own tile, its group's name small)
+      if (!title) { host.append(c); return c; }   // (1.0.556: the only part of its group: the group's name is enough)
       if (SET_IC[icon]) { const i = el("i", "lp-set-ic"); i.innerHTML = SET_IC[icon][0]; i.style.setProperty("background", SET_IC[icon][1], "important"); h.append(i);
         // 1.0.458: Claude's own logo (its shape from the Claude extension in this Vivaldi, at run time); none there: the drawn one
         if (icon === "claude") try { chrome.management.get("fcoeoabgfenejglbffodgkkbkcdhcgfn", x => { void chrome.runtime.lastError; if (x) i.innerHTML = '<span class="lp-set-claude-logo"></span>';
@@ -4369,7 +4397,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       st.append(i); } return st; };
     /* 1.0.557: the pictures show your own arrangement: the tab bar on its side, the Organizer at its place. Drawn again when that changes */
     const live = [], place = () => { const b = document.getElementById("browser")?.classList, o = window.vosFloors;
-      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", bar: !!o?.sticky, min: window.vosMinTo?.value || "tab", pg: !!o?.pagesOn, tb: window.vosTitleBars?.on }; };
+      return { tab: ["bottom", "left", "right"].find(s => b?.contains("tabs-" + s)) || "top", org: o?.org?.pos || "l-c", bar: !!o?.sticky, min: window.vosMinTo?.value || "tab", shk: window.vosShakeTo?.value, pg: !!o?.pagesOn, tb: window.vosTitleBars?.on }; };
     let placeKey = JSON.stringify(place());
     const replace = () => { const p = place(), k = JSON.stringify(p); if (k === placeKey) return; placeKey = k; for (const f of live) f(p); };
     { const mo = new MutationObserver(() => body.isConnected ? replace() : off()), on = () => setTimeout(() => body.isConnected ? replace() : off(), 350), off = () => { mo.disconnect(); removeEventListener("click", on, true); };
@@ -4401,11 +4429,12 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const pan = (x, y, w, h, px, py) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="currentColor" opacity="0.3"/><rect x="${px}" y="${py}" width="7" height="6" rx="1.500" fill="currentColor" opacity="0.9"/>`;
       if (p.org[0] === "c") return v === "t" ? gone(15, 19, 34, 19) + pan(18, 5, 28, 10, 22, 7) : gone(15, 6, 34, 19) + pan(18, 29, 28, 10, 22, 31);
       const y = v === "t" ? 5 : v === "b" ? 13 : 9; return gone(end ? 8 : 22, 10, 34, 24) + pan(end ? 47 : 6, y, 11, 26, end ? 49 : 8, y + 7); };
+    const tile = g => { const t = el("section", "lp-set-panel"); t.dataset.g = g; wall.append(t); wallRO.observe(t); return t; };
     const group = (col, name, line, art, build) => {    // 1.0.556: a container: its name big, the line, the picture, then its parts
-      host = el("section", "lp-set-panel"); host.dataset.g = name; host.append(el("h2", "lp-set-group", name)); if (line) host.append(el("p", "", line));
+      host = tile(name); host.append(el("h2", "lp-set-group", name)); if (line) host.append(el("p", "", line));
       if (art) { const a = el("div", "lp-art"); a.setAttribute("aria-hidden", "true"); const draw = p => { const s = stage(typeof art === "function" ? art(p) : art); s.dataset.tab = p.tab; return s; }; a.append(draw(place())); host.append(a);
         if (typeof art === "function") { let was = JSON.stringify(art(place())); live.push(p => { const k = JSON.stringify(art(p)); if (k !== was) { was = k; a.replaceChildren(draw(p)); } }); } }
-      cols[col].append(host); build();
+      build();
     };
     const tap = (b, fn) => b.addEventListener("click", ev => { ev.stopPropagation(); fn(); });
     // 1.0.479: "Show in Tab Bar" - a switch for a tab bar widget (Claude, ChatGPT), the same as Launchpad's Tab Bar tiles
@@ -4498,7 +4527,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const c = card(1, "Double Click a Title Bar", "", "title");
       const paint = choice(c, "lp-set-tiles", [
         ["zoom", "Full Screen", win('<rect x="5" y="5" width="54" height="34" rx="4" fill="currentColor" opacity="0.75"/>')],
-        ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : p.min === "pin" ? '<rect x="7" y="27" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>' : toTab(p))]],
+        ["minimize", "Minimize", p => win(p.min === "page" ? toPage(p) : toTab(p))]],
         "zoom", v => vstore.set("vosTitleDbl", v));
       vstore.get("vosTitleDbl").then(v => paint(v === "minimize" ? v : "zoom"));
       {                                              // 1.0.638: the Launchpad: a popup out of its button, or the whole window
@@ -4518,12 +4547,11 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
         live.push(() => pl(window.vosLinks.how));
       }
       if (window.vosFloors) {                        // 1.0.547: where a minimized window goes
-        const M = window.vosMinTo, mc = card(1, "Shake & Minimize To", "Where a window goes when you minimize it, and the others when you shake one.", "min"), pm = choice(mc, "lp-set-tiles", [
-          ["page", "Pages", p => win(toPage(p))],
-          ["pin", "Pin Corners", win([[7, 7], [41, 7], [7, 27], [41, 27]].map(([x, y]) => `<rect x="${x}" y="${y}" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>`).join(""))],
-          ["tab", "Tab Bar", p => win(toTab(p))]],
-          M.value, v => M.set(v));
-        const now = () => { for (const b of mc.querySelectorAll("button")) if (b.__v === "page") b.hidden = !window.vosFloors.pagesOn; pm(M.value); };   // (1.0.616: no pages: not into them)
+        const pin = win([[7, 7], [41, 7], [7, 27], [41, 27]].map(([x, y]) => `<rect x="${x}" y="${y}" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>`).join("")), P = ["page", "Pages", p => win(toPage(p))], T = ["tab", "Tab Bar", p => win(toTab(p))];
+        const one = (M, title, note, icon, list) => { const c = card(1, title, note, icon), pm = choice(c, "lp-set-tiles", list, M.value, v => M.set(v));
+          return () => { for (const b of c.querySelectorAll("button")) if (b.__v === "page") b.hidden = !window.vosFloors.pagesOn; pm(M.value); }; };   // (1.0.616: no pages: not into them)
+        const a = one(window.vosMinTo, "Minimize To", "Where a window goes with its yellow button.", "min", [P, T]), b = one(window.vosShakeTo, "Shake To", "Where the others go when you shake a window.", "min", [P, ["pin", "Pin Corners", pin], T]);   // 1.0.666: each its own
+        const now = () => { a(); b(); };
         now(); live.push(now);
       }
     }
@@ -4538,7 +4566,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       row(c, "Pin Apps", () => P.get("on"), v => { P.set("on", v); more.hidden = !v; });
       row(more, "Drag to Corner", () => P.get("drag"), v => P.set("drag", v), "Drag a window to a corner to pin it");
       c.append(more);
-      row(c, "Shake to Clear", () => P.get("shake"), v => { P.set("shake", v); }, "Shake a window to clear the others. Shake again to bring them back");   // 1.0.562 (1.0.662: where they go: Shake & Minimize To)
+      row(c, "Shake to Clear", () => P.get("shake"), v => { P.set("shake", v); }, "Shake a window to clear the others. Shake again to bring them back");   // 1.0.562 (1.0.666: where they go: Shake To)
     });
     group(0, "Desktops", "A set of apps for each thing you do. Hold a window at the top to move it to another.",
       [["desk", 26, 26, 82, 56, 30, 0, .9], ["desk2", 119, 18, 82, 56, 0, 0, .96], ["desk", 212, 26, 82, 56, -30, 0, .9], ["win", 36, 38, 34, 26, 30, 0, .9], ["win", 130, 29, 38, 30, 0, 0, .96], ["win2", 160, 39, 32, 26, 0, 8, .9, 110], ["win", 236, 38, 40, 32, -30, 0, .9], ["pill", 142, 92, 18, 6], ["dot", 164, 92, 6, 6], ["dot", 174, 92, 6, 6]], () => {
@@ -4812,10 +4840,10 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
       const box = body.closest(".lp-ios"), head = box.querySelector(".lp-ios-head"), h = head.querySelector(".lp-ios-title");
       const page = el("div", "lp-set-page"), back = el("button", "lp-set-back"), was = h.textContent;
       back.append(el("b", "", "‹"), el("span", "", "Settings"));
-      cols.forEach(c => (c.hidden = true)); h.textContent = title; head.append(back); body.append(page); body.scrollTop = 0;
+      wall.hidden = true; h.textContent = title; head.append(back); body.append(page); body.scrollTop = 0;
       build(page);
       page.animate([{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
-      tap(back, () => { page.remove(); back.remove(); h.textContent = was; cols.forEach(c => (c.hidden = false)); });
+      tap(back, () => { page.remove(); back.remove(); h.textContent = was; wall.hidden = false; lay(); });
     }
     if (settingsSheet.open === "log") { settingsSheet.open = ""; push("Update Log", updateLog); }
   }
@@ -4931,6 +4959,7 @@ const svgOf = i => `<svg viewBox="0 0 480 250"><defs><linearGradient id="vos-onb
     head?.prepend(lights);
     head?.addEventListener("dblclick", ev => { if (!ev.target.closest("button")) zoomIt(); });
     (document.getElementById("browser") || document.body).appendChild(w);
+    settingsSheet.lay?.();
     const W = w.offsetWidth, H = w.offsetHeight;
     const at = setWinAt || { x: Math.round((innerWidth - W) / 2), y: Math.round(Math.max(56, (innerHeight - H) / 2)) };
     // 1.0.552: a Sticky Organizer is over it (the glass blurs it): its title bar always stays out of that strip
